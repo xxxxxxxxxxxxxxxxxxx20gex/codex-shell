@@ -45,7 +45,7 @@ export function CodexHomeCard({ path, disabled, onRestart }: Props) {
     <section className="preferences-runtime-card codex-home-card">
       <header>
         <span>CODEX_HOME</span>
-        <i>{path ? "isolated" : "waiting"}</i>
+        <i>{path ? "已隔离" : "等待初始化"}</i>
       </header>
       <strong>{path || "等待 app-server 初始化"}</strong>
       <p>默认使用 ~/.codex-shell，与官方 ~/.codex 完全隔离。切换自定义目录不会移动或合并已有数据。</p>

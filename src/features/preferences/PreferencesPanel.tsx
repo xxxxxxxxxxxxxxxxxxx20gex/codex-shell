@@ -30,10 +30,10 @@ interface Props {
 
 export type PreferencesSection = "personalization" | "appearance" | "providers" | "runtime" | "diagnostics";
 
-const themeOptions: Array<{ value: ThemePreference; label: string; description: string }> = [
-  { value: "light", label: "浅色", description: "明亮的工作台" },
-  { value: "dark", label: "深色", description: "中性黑灰，适合夜间" },
-  { value: "system", label: "跟随系统", description: "使用 Windows 外观设置" },
+const themeOptions: Array<{ value: ThemePreference; label: string }> = [
+  { value: "light", label: "浅色" },
+  { value: "dark", label: "深色" },
+  { value: "system", label: "跟随系统" },
 ];
 
 export function PreferencesPanel({
@@ -93,7 +93,6 @@ export function PreferencesPanel({
             {section === "personalization" && (
               <div className="preferences-section">
                 <h3>个性化提示词</h3>
-                <p>为新对话设定回答风格和协作习惯。</p>
                 <label className="preferences-field"><span>自定义提示词</span><textarea value={draft.customInstructions} onChange={(event) => setDraft({ ...draft, customInstructions: event.target.value })} placeholder="例如：回答时优先给出结论，代码改动前先说明风险。" rows={8} /></label>
                 <small className="preferences-hint">保存后仅对新对话生效。</small>
               </div>
@@ -101,9 +100,8 @@ export function PreferencesPanel({
             {section === "appearance" && (
               <div className="preferences-section">
                 <h3>外观</h3>
-                <p>跟随 Windows，或为工作台单独选择主题。</p>
                 <div className="theme-options" role="radiogroup" aria-label="界面主题">
-                  {themeOptions.map((option) => <label key={option.value} className={`theme-option ${draft.theme === option.value ? "active" : ""}`}><input type="radio" name="appearance-theme" checked={draft.theme === option.value} onChange={() => setDraft({ ...draft, theme: option.value })} /><span className={`theme-swatch ${option.value}`} aria-hidden="true"><i className="theme-mini-window"><i /></i></span><span><strong>{option.label}{draft.theme === option.value && <Check aria-hidden="true" />}</strong><small>{option.description}</small></span></label>)}
+                  {themeOptions.map((option) => <label key={option.value} className={`theme-option ${draft.theme === option.value ? "active" : ""}`}><input type="radio" name="appearance-theme" checked={draft.theme === option.value} onChange={() => setDraft({ ...draft, theme: option.value })} /><span className={`theme-swatch ${option.value}`} aria-hidden="true"><i className="theme-mini-window"><i /></i></span><span><strong>{option.label}{draft.theme === option.value && <Check aria-hidden="true" />}</strong></span></label>)}
                 </div>
               </div>
             )}

@@ -56,15 +56,12 @@ export function RuntimePreferences({
   return (
     <div className="preferences-section preferences-runtime">
       <h3>运行环境</h3>
-      <p>配置本机沙箱、应用更新和数据目录。</p>
       <section className="preferences-runtime-card sandbox-preferences-card">
         <header>
           <span><ShieldCheck aria-hidden="true" />Windows Sandbox</span>
-          <i>{windowsSandboxReadiness ? SANDBOX_LABELS[windowsSandboxReadiness] : "检查中"}</i>
+          <i data-state={windowsSandboxReadiness ?? "checking"}>{windowsSandboxReadiness ? SANDBOX_LABELS[windowsSandboxReadiness] : "检查中"}</i>
         </header>
-        <p>{windowsSandboxReadiness === "ready"
-          ? "app-server 原生 Windows 沙箱已可用。"
-          : "沙箱可降低本地命令和文件操作的风险，配置过程需要管理员权限。"}</p>
+        <p>沙箱降低本地命令和文件操作的风险；配置需要管理员权限。</p>
         {windowsSandboxReadiness && windowsSandboxReadiness !== "ready" && (
           <button className="secondary-button" onClick={() => void onSetupWindowsSandbox("elevated")}>使用管理员权限配置</button>
         )}
@@ -74,7 +71,7 @@ export function RuntimePreferences({
           <span><ExternalLink aria-hidden="true" />Codex Shell 更新</span>
           <i>v{APP_VERSION}</i>
         </header>
-        <p>安全检查官方签名更新并安装最新版本。更新时应用会自动重启。</p>
+        <p>安装更新后，应用会重启。</p>
         <button className="secondary-button" type="button" disabled={updateState === "checking" || updateState === "installing"} onClick={() => void installLatestUpdate()}>
           {updateState === "checking" ? "检查中…" : updateState === "installing" ? "下载并安装中…" : updateState === "current" ? "已是最新版本" : "检查并更新"}
         </button>

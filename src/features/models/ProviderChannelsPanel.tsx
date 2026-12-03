@@ -177,7 +177,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   return (
     <div className="preferences-section preferences-providers">
       <h3>{draft ? (draft.isNew ? `新增 ${vendorDescriptor(draft.vendor).label} 渠道` : "编辑渠道") : "模型渠道"}</h3>
-      <p>{draft ? vendorDescriptor(draft.vendor).label : "同一时刻仅一个渠道生效。切换渠道将重启执行核心。"}</p>
+      {!draft?.isNew && <p>{draft ? vendorDescriptor(draft.vendor).label : "切换渠道会重启执行核心。"}</p>}
       {!draft && VENDORS.map((vendor) => {
         const channels = settings.channels.filter((channel) => channel.vendor === vendor.id);
         return (
@@ -199,7 +199,6 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
                 <Plus aria-hidden="true" />新增渠道
               </button>
             </header>
-            <small>{vendor.summary}</small>
             {channels.length === 0 && <p className="channel-empty">尚未配置渠道</p>}
             {channels.map((channel) => (
               <article className={`channel-row ${channel.id === current?.id ? "active" : ""}`} key={channel.id}>

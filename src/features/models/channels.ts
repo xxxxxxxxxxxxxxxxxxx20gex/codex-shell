@@ -5,7 +5,6 @@ export interface VendorDescriptor {
   id: VendorId;
   label: string;
   defaultBaseUrl: string;
-  summary: string;
 }
 
 /** 内置厂商表。厂商只描述协议差异，不描述用户选择。 */
@@ -14,13 +13,11 @@ export const VENDORS: VendorDescriptor[] = [
     id: "openai",
     label: "OpenAI",
     defaultBaseUrl: "https://api.openai.com/v1",
-    summary: "官方地址或 OpenAI 兼容路由，模型目录来自 Codex Core。",
   },
   {
     id: "deepseek",
     label: "DeepSeek",
     defaultBaseUrl: "https://api.deepseek.com",
-    summary: "官方 Responses API，使用随应用内置的 DeepSeek 模型目录。",
   },
 ];
 
