@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, X } from "lucide-react";
 import type { ReasoningSummary } from "../../generated/app-server/ReasoningSummary";
 import type { Model } from "../../generated/app-server/v2/Model";
+import { useSettingsDialog } from "../../shared/useSettingsDialog";
 import { errorMessage } from "../../shared/errors";
 import { vendorDescriptor } from "./channels";
 import type { ModelSettings, ProviderSettings, ServiceTier, Verbosity } from "./types";
@@ -31,6 +32,7 @@ export function ModelSettingsPanel({
   const [draft, setDraft] = useState(settings);
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
+  const dialogRef = useSettingsDialog(() => { if (!saving) onClose(); });
   const [models, setModels] = useState<Model[]>([]);
 
   useEffect(() => {
@@ -78,9 +80,10 @@ export function ModelSettingsPanel({
 
   return (
     <div className="modal-backdrop" onMouseDown={() => { if (!saving) onClose(); }}>
-      <section className="settings-modal" onMouseDown={(event) => event.stopPropagation()}>
-        <header><div><span className="eyebrow">高级设置</span><h2>网关与自定义模型</h2><p>渠道与密钥在设置中统一管理，这里只选择渠道并调整参数。</p></div><button className="close-button" onClick={onClose} aria-label="关闭高级设置" title="关闭高级设置"><X aria-hidden="true" /></button></header>
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="model-settings-title" tabIndex={-1} className="settings-modal" onMouseDown={(event) => event.stopPropagation()}>
+        <header><div><h2 id="model-settings-title">网关与自定义模型</h2></div><button className="close-button" disabled={saving} onClick={onClose} aria-label="关闭高级设置" title="关闭高级设置"><X aria-hidden="true" /></button></header>
         <div className="settings-body" inert={saving}>
+          <section className="model-settings-group"><h3>模型连接</h3>
           <div className="field">
             <div className="channel-picker-header"><span>渠道</span><button className="channel-picker-manage" onClick={onManageChannels} title="前往设置管理渠道">管理渠道<ArrowRight aria-hidden="true" /></button></div>
             <div className="channel-picker" role="group" aria-label="渠道选择">
@@ -103,9 +106,12 @@ export function ModelSettingsPanel({
             <small>{channelId !== activeChannelId ? (switchDisabled ? "有回合正在执行，完成或中断后才能切换渠道。" : "切换渠道会在保存后按新渠道的模型目录校准参数。") : "当前生效的渠道。"}</small>
           </div>
           <label className="field"><span>自定义模型 ID</span><input value={draft.modelId} onChange={(event) => setDraft({ ...draft, modelId: event.target.value })} placeholder="留空则使用该渠道目录的默认模型" /></label>
-          <div className="field"><span>推理摘要</span><div className="segmented five"><button className={draft.reasoningSummary === null ? "active" : ""} onClick={() => setDraft({ ...draft, reasoningSummary: null })}>默认</button>{(["auto", "concise", "detailed", "none"] as ReasoningSummary[]).map((summary) => <button key={summary} className={draft.reasoningSummary === summary ? "active" : ""} onClick={() => setDraft({ ...draft, reasoningSummary: summary })}>{summary === "auto" ? "自动" : summary === "concise" ? "简洁" : summary === "detailed" ? "详细" : "关闭"}</button>)}</div></div>
-          <div className="field"><span>回答冗余度</span><div className="segmented four"><button className={draft.verbosity === null ? "active" : ""} onClick={() => setDraft({ ...draft, verbosity: null })}>默认</button>{(["low", "medium", "high"] as Verbosity[]).map((verbosity) => <button key={verbosity} className={draft.verbosity === verbosity ? "active" : ""} onClick={() => setDraft({ ...draft, verbosity })}>{verbosity === "low" ? "简洁" : verbosity === "medium" ? "适中" : "详细"}</button>)}</div></div>
-          <div className="field"><span>服务层级</span><div className={`segmented ${availableServiceTiers.length >= 2 ? "three" : "two"}`}><button className={draft.serviceTier === "default" ? "active" : ""} onClick={() => setDraft({ ...draft, serviceTier: "default" })}>标准</button>{availableServiceTiers.map((tier) => <button key={tier.id} title={tier.description} className={draft.serviceTier === tier.id ? "active" : ""} onClick={() => setDraft({ ...draft, serviceTier: tier.id as ServiceTier })}>{tier.name || tier.id}</button>)}</div></div>
+          </section>
+          <section className="model-settings-group"><h3>回答偏好</h3>
+          <div className="field"><span>推理摘要</span><div className="segmented five"><button aria-pressed={draft.reasoningSummary === null} className={draft.reasoningSummary === null ? "active" : ""} onClick={() => setDraft({ ...draft, reasoningSummary: null })}>默认</button>{(["auto", "concise", "detailed", "none"] as ReasoningSummary[]).map((summary) => <button key={summary} aria-pressed={draft.reasoningSummary === summary} className={draft.reasoningSummary === summary ? "active" : ""} onClick={() => setDraft({ ...draft, reasoningSummary: summary })}>{summary === "auto" ? "自动" : summary === "concise" ? "简洁" : summary === "detailed" ? "详细" : "关闭"}</button>)}</div></div>
+          <div className="field"><span>回答冗余度</span><div className="segmented four"><button aria-pressed={draft.verbosity === null} className={draft.verbosity === null ? "active" : ""} onClick={() => setDraft({ ...draft, verbosity: null })}>默认</button>{(["low", "medium", "high"] as Verbosity[]).map((verbosity) => <button key={verbosity} aria-pressed={draft.verbosity === verbosity} className={draft.verbosity === verbosity ? "active" : ""} onClick={() => setDraft({ ...draft, verbosity })}>{verbosity === "low" ? "简洁" : verbosity === "medium" ? "适中" : "详细"}</button>)}</div></div>
+          <div className="field"><span>服务层级</span><div className="segmented tier-options"><button aria-pressed={draft.serviceTier === "default"} className={draft.serviceTier === "default" ? "active" : ""} onClick={() => setDraft({ ...draft, serviceTier: "default" })}>标准</button>{availableServiceTiers.map((tier) => <button key={tier.id} title={tier.description} className={draft.serviceTier === tier.id ? "active" : ""} onClick={() => setDraft({ ...draft, serviceTier: tier.id as ServiceTier })}>{tier.name || tier.id}</button>)}</div></div>
+          </section>
           {status && <div className="form-status">{status}</div>}
         </div>
         <footer><button className="secondary-button" disabled={saving} onClick={onClose}>取消</button><button className="primary-button" disabled={saving} onClick={() => void save()}>{saving ? "保存中…" : "保存配置"}</button></footer>

@@ -86,46 +86,53 @@ try {
   for (const [width, height] of [[1440, 900], [1280, 780], [1024, 720], [900, 700]]) {
     const viewport = `${width}x${height}`;
     await page.setViewportSize({ width, height });
-    for (const kind of ["providers", "advanced"]) {
-      await page.evaluate((view) => window.show(view), kind);
-      await assertSurface(kind, viewport);
-      await page.screenshot({ path: join(output, `${kind}-${width}.png`) });
-      if (kind === "advanced") {
-        const manage = page.getByRole("button", { name: "管理渠道", exact: true });
-        assert.equal(await manage.evaluate(el => el.closest(".channel-picker")), null);
-        assert.equal((await manage.boundingBox()).height, 28);
-        await manage.focus();
-        const managed = await page.evaluate(() => window.__managed ?? 0);
-        await page.keyboard.press("Enter");
-        assert.equal(await page.evaluate(() => window.__managed), managed + 1);
-        const choice = page.getByRole("button", { name: /DeepSeek 官方直连备用路由/ });
-        await choice.click();
-        assert.equal(await choice.getAttribute("aria-pressed"), "true");
-        assert.equal((await choice.boundingBox()).height, 32);
-        await choice.locator("strong").evaluate(el => { el.textContent = "长渠道名称".repeat(30); });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      for (const kind of ["providers", "advanced"]) {
+        await page.evaluate((view) => window.show(view), kind);
         await assertSurface(kind, viewport);
-        assert.equal(await page.locator('.channel-picker button[aria-pressed="true"] strong').evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis"), true);
-      }
-      if (kind === "providers") {
-        await page.getByRole("button", { name: "编辑 DeepSeek 官方直连备用路由" }).click();
-        await page.getByLabel("名称", { exact: true }).fill("未保存的渠道名称");
-        await assertSurface(kind, viewport);
-        await page.screenshot({ path: join(output, `editor-${width}.png`) });
-        assert.equal(await page.getByRole("button", { name: /最大化设置|最小化设置|恢复设置|还原设置窗口/ }).count(), 0);
-        const bounds = await page.getByRole("dialog").boundingBox();
-        assert.equal(bounds.width, Math.min(1040, width - 32));
-        assert.equal(bounds.height, Math.min(760, height - 32));
-        const before = await page.evaluate(() => window.__closed ?? 0);
-        assert.equal(await page.getByLabel("名称", { exact: true }).inputValue(), "未保存的渠道名称");
-        await page.getByRole("button", { name: "取消", exact: true }).click();
-        await page.getByRole("button", { name: "关闭设置", exact: true }).focus();
-        await page.keyboard.press("Tab");
-        assert.equal(await page.getByRole("button", { name: "个性化提示词" }).evaluate(el => el === document.activeElement), true);
-        await page.getByRole("button", { name: "关闭", exact: true }).focus();
-        await page.keyboard.press("Tab");
-        assert.equal(await page.getByRole("button", { name: "关闭设置", exact: true }).evaluate(el => el === document.activeElement), true);
-        await page.mouse.click(2, 2);
-        assert.equal(await page.evaluate(() => window.__closed ?? 0), before + 1);
+        await page.screenshot({ path: join(output, `${kind}-${theme}-${width}.png`) });
+        if (kind === "advanced") {
+          const dialog = page.getByRole("dialog", { name: "网关与自定义模型" });
+          await dialog.getByRole("button", { name: "保存配置" }).focus();
+          await page.keyboard.press("Tab");
+          assert.equal(await dialog.getByRole("button", { name: "关闭高级设置" }).evaluate(el => el === document.activeElement), true);
+          const manage = page.getByRole("button", { name: "管理渠道", exact: true });
+          assert.equal(await manage.evaluate(el => el.closest(".channel-picker")), null);
+          assert.equal((await manage.boundingBox()).height, 28);
+          await manage.focus();
+          const managed = await page.evaluate(() => window.__managed ?? 0);
+          await page.keyboard.press("Enter");
+          assert.equal(await page.evaluate(() => window.__managed), managed + 1);
+          const choice = page.getByRole("button", { name: /DeepSeek 官方直连备用路由/ });
+          await choice.click();
+          assert.equal(await choice.getAttribute("aria-pressed"), "true");
+          assert.equal((await choice.boundingBox()).height, 32);
+          await choice.locator("strong").evaluate(el => { el.textContent = "长渠道名称".repeat(30); });
+          await assertSurface(kind, viewport);
+          assert.equal(await page.locator('.channel-picker button[aria-pressed="true"] strong').evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis"), true);
+        }
+        if (kind === "providers") {
+          await page.getByRole("button", { name: "编辑 DeepSeek 官方直连备用路由" }).click();
+          await page.getByLabel("名称", { exact: true }).fill("未保存的渠道名称");
+          await assertSurface(kind, viewport);
+          await page.screenshot({ path: join(output, `editor-${theme}-${width}.png`) });
+          assert.equal(await page.getByRole("button", { name: /最大化设置|最小化设置|恢复设置|还原设置窗口/ }).count(), 0);
+          const bounds = await page.getByRole("dialog").boundingBox();
+          assert.equal(bounds.width, Math.min(1040, width - 32));
+          assert.equal(bounds.height, Math.min(760, height - 32));
+          const before = await page.evaluate(() => window.__closed ?? 0);
+          assert.equal(await page.getByLabel("名称", { exact: true }).inputValue(), "未保存的渠道名称");
+          await page.getByRole("button", { name: "取消", exact: true }).click();
+          await page.getByRole("button", { name: "关闭设置", exact: true }).focus();
+          await page.keyboard.press("Tab");
+          assert.equal(await page.getByRole("button", { name: "个性化提示词" }).evaluate(el => el === document.activeElement), true);
+          await page.getByRole("button", { name: "关闭", exact: true }).focus();
+          await page.keyboard.press("Tab");
+          assert.equal(await page.getByRole("button", { name: "关闭设置", exact: true }).evaluate(el => el === document.activeElement), true);
+          await page.mouse.click(2, 2);
+          assert.equal(await page.evaluate(() => window.__closed ?? 0), before + 1);
+        }
       }
     }
   }

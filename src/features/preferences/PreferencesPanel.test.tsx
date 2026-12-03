@@ -133,6 +133,7 @@ describe("PreferencesPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "运行环境" }));
     expect(screen.getByText("Windows Sandbox")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
     expect(screen.getByText("CODEX_HOME")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "使用管理员权限配置" }));
     expect(props.onSetupWindowsSandbox).toHaveBeenCalledWith("elevated");
@@ -149,7 +150,7 @@ describe("PreferencesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
 
     await waitFor(() => expect(check).toHaveBeenCalled());
-    expect(screen.getByText("当前已是最新版本")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "已是最新版本" })).toBeTruthy();
   });
 
   it("limits model channels to their own section without a shared save button", () => {

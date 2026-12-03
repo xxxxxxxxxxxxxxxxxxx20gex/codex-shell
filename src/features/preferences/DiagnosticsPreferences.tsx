@@ -12,7 +12,7 @@ export function DiagnosticsPreferences({ noticeStore, logStore }: Props) {
   return (
     <div className="preferences-section preferences-diagnostics">
       <h3>诊断</h3>
-      <p>查看本次运行期间收到的 app-server 提示和有界 stderr 日志。</p>
+      <p>查看本次运行的提示和错误日志。</p>
       <RuntimeNoticeList store={noticeStore} />
       <RuntimeLogPanel store={logStore} />
     </div>

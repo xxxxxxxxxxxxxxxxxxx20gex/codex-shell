@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Activity, Palette, Save, ServerCog, UserRound, Waypoints, X } from "lucide-react";
+import { useState } from "react";
+import { useSettingsDialog } from "../../shared/useSettingsDialog";
+import { Check, Activity, Palette, Save, ServerCog, UserRound, Waypoints, X } from "lucide-react";
 import type { WindowsSandboxReadiness } from "../../generated/app-server/v2/WindowsSandboxReadiness";
 import type { WindowsSandboxSetupMode } from "../../generated/app-server/v2/WindowsSandboxSetupMode";
 import { ProviderChannelsPanel } from "../models/ProviderChannelsPanel";
@@ -55,35 +56,8 @@ export function PreferencesPanel({
   const [draft, setDraft] = useState(settings);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
-  const dialogRef = useRef<HTMLElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    const previousFocus = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCloseRef.current();
-      if (event.key === "Tab") {
-        const controls = dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]');
-        const visible = Array.from(controls ?? []).filter((element) => element.getClientRects().length > 0);
-        const first = visible[0];
-        const last = visible[visible.length - 1];
-        if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      window.removeEventListener("keydown", closeOnEscape);
-      previousFocus?.focus();
-    };
-  }, []);
+  const dialogRef = useSettingsDialog(onClose);
+  const draftPage = section === "personalization" || section === "appearance";
 
   async function save() {
     setSaving(true);
@@ -107,37 +81,39 @@ export function PreferencesPanel({
         </header>
         <div className="preferences-layout">
           <nav className="preferences-nav" aria-label="设置分类">
-            <button className={section === "personalization" ? "active" : ""} onClick={() => setSection("personalization")}><UserRound aria-hidden="true" /><span>个性化提示词</span></button>
-            <button className={section === "appearance" ? "active" : ""} onClick={() => setSection("appearance")}><Palette aria-hidden="true" /><span>外观</span></button>
-            <button className={section === "providers" ? "active" : ""} onClick={() => setSection("providers")}><Waypoints aria-hidden="true" /><span>模型渠道</span></button>
-            <button className={section === "runtime" ? "active" : ""} onClick={() => setSection("runtime")}><ServerCog aria-hidden="true" /><span>运行环境</span></button>
-            <button className={section === "diagnostics" ? "active" : ""} onClick={() => setSection("diagnostics")}><Activity aria-hidden="true" /><span>诊断</span></button>
+            <span className="settings-group-label">偏好</span>
+            <button aria-current={section === "personalization" ? "page" : undefined} className={section === "personalization" ? "active" : ""} onClick={() => setSection("personalization")}><UserRound aria-hidden="true" /><span>个性化提示词</span></button>
+            <button aria-current={section === "appearance" ? "page" : undefined} className={section === "appearance" ? "active" : ""} onClick={() => setSection("appearance")}><Palette aria-hidden="true" /><span>外观</span></button>
+            <span className="settings-group-label">连接与系统</span>
+            <button aria-current={section === "providers" ? "page" : undefined} className={section === "providers" ? "active" : ""} onClick={() => setSection("providers")}><Waypoints aria-hidden="true" /><span>模型渠道</span></button>
+            <button aria-current={section === "runtime" ? "page" : undefined} className={section === "runtime" ? "active" : ""} onClick={() => setSection("runtime")}><ServerCog aria-hidden="true" /><span>运行环境</span></button>
+            <button aria-current={section === "diagnostics" ? "page" : undefined} className={section === "diagnostics" ? "active" : ""} onClick={() => setSection("diagnostics")}><Activity aria-hidden="true" /><span>诊断</span></button>
           </nav>
-          <div className="preferences-content">
+          <div className="preferences-content" key={section}>
             {section === "personalization" && (
               <div className="preferences-section">
                 <h3>个性化提示词</h3>
-                <p>告诉 Codex 你希望它如何协作。保存后只会在新建对话时作为原生 developer instructions 发送。</p>
+                <p>为新对话设定回答风格和协作习惯。</p>
                 <label className="preferences-field"><span>自定义提示词</span><textarea value={draft.customInstructions} onChange={(event) => setDraft({ ...draft, customInstructions: event.target.value })} placeholder="例如：回答时优先给出结论，代码改动前先说明风险。" rows={8} /></label>
-                <small className="preferences-hint">不会改写历史 Session，也不会注入到已经开始的对话中。</small>
+                <small className="preferences-hint">保存后仅对新对话生效。</small>
               </div>
             )}
             {section === "appearance" && (
               <div className="preferences-section">
                 <h3>外观</h3>
-                <p>选择 Codex Shell 的界面主题。</p>
+                <p>跟随 Windows，或为工作台单独选择主题。</p>
                 <div className="theme-options" role="radiogroup" aria-label="界面主题">
-                  {themeOptions.map((option) => <label key={option.value} className={`theme-option ${draft.theme === option.value ? "active" : ""}`}><input type="radio" name="appearance-theme" checked={draft.theme === option.value} onChange={() => setDraft({ ...draft, theme: option.value })} /><span className={`theme-swatch ${option.value}`} aria-hidden="true" /><span><strong>{option.label}</strong><small>{option.description}</small></span></label>)}
+                  {themeOptions.map((option) => <label key={option.value} className={`theme-option ${draft.theme === option.value ? "active" : ""}`}><input type="radio" name="appearance-theme" checked={draft.theme === option.value} onChange={() => setDraft({ ...draft, theme: option.value })} /><span className={`theme-swatch ${option.value}`} aria-hidden="true"><i className="theme-mini-window"><i /></i></span><span><strong>{option.label}{draft.theme === option.value && <Check aria-hidden="true" />}</strong><small>{option.description}</small></span></label>)}
                 </div>
               </div>
             )}
             {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={onSaveProviderSettings} switchDisabled={providerSwitchBlocked} />}
             {section === "runtime" && <RuntimePreferences codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} windowsSandboxReadiness={windowsSandboxReadiness} onSetupWindowsSandbox={onSetupWindowsSandbox} onRestart={onRestart} />}
             {section === "diagnostics" && <DiagnosticsPreferences noticeStore={noticeStore} logStore={logStore} />}
-            {status && <div className="form-status">{status}</div>}
+            {draftPage && status && <div role="status" className="form-status">{status}</div>}
           </div>
         </div>
-        <footer><button className="secondary-button" onClick={onClose}>{section === "providers" ? "关闭" : "取消"}</button>{section !== "providers" && <button className="primary-button" onClick={() => void save()} disabled={saving}><Save aria-hidden="true" />{saving ? "保存中…" : "保存"}</button>}</footer>
+        <footer><button className="secondary-button" onClick={onClose}>{draftPage ? "取消" : "关闭"}</button>{draftPage && <button className="primary-button" onClick={() => void save()} disabled={saving}><Save aria-hidden="true" />{saving ? "保存中…" : "保存"}</button>}</footer>
       </section>
     </div>
   );

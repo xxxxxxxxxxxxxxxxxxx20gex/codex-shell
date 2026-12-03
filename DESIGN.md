@@ -318,7 +318,7 @@ Radii:
 ## Shared Surfaces
 
 - Skills use unframed two-line rows; remove icon tiles and keep 16px icons, 28px hit targets and right-aligned switches. Search is a quiet inset field. Skill details render readable Markdown on an unframed content area.
-- Settings retain the five actual categories and the same lifecycle. Runtime groups and channel rows have no surrounding cards. Theme previews are three small visual samples. Advanced model choices use lavender selection on a borderless row, never a yellow button wall.
+- Settings use a quiet navigation rail grouped by task, one page title, and a centered reading column. The editor, appearance previews, connection fields, runtime list and diagnostics console each have a layout suited to their content. Group related controls on one surface, never outline every row. Keep the global Save action on draft pages only. Advanced model settings separate connection and response controls; both settings dialogs contain keyboard focus and restore it on dismissal.
 - Slash, add, permission, model and context menus share a 12px surface radius, subtle boundary and popover shadow; entries have no individual border.
 - Forms use `--surface-input` and `--border-input`; selected controls use lavender and keyboard focus remains visible. Avoid nested cards in approvals, questions and diagnostics.
 - The page title token is 18px; ordinary section titles remain 14px. No illustrative decoration in approvals, settings or error states.

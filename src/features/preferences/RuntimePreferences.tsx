@@ -54,9 +54,9 @@ export function RuntimePreferences({
   }
 
   return (
-    <div className="preferences-section">
+    <div className="preferences-section preferences-runtime">
       <h3>运行环境</h3>
-      <p>管理 Codex Shell 独立数据目录和 Windows 命令隔离能力。</p>
+      <p>配置本机沙箱、应用更新和数据目录。</p>
       <section className="preferences-runtime-card sandbox-preferences-card">
         <header>
           <span><ShieldCheck aria-hidden="true" />Windows Sandbox</span>
@@ -78,7 +78,7 @@ export function RuntimePreferences({
         <button className="secondary-button" type="button" disabled={updateState === "checking" || updateState === "installing"} onClick={() => void installLatestUpdate()}>
           {updateState === "checking" ? "检查中…" : updateState === "installing" ? "下载并安装中…" : updateState === "current" ? "已是最新版本" : "检查并更新"}
         </button>
-        {updateState === "current" && <small className="update-preferences-note">当前已是最新版本</small>}
+
         {updateError && <small className="update-preferences-error" role="alert">{updateError}</small>}
       </section>
       <CodexHomeCard path={codexHome} disabled={codexHomeDisabled} onRestart={onRestart} />

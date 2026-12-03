@@ -175,7 +175,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   }
 
   return (
-    <div className="preferences-section">
+    <div className="preferences-section preferences-providers">
       <h3>{draft ? (draft.isNew ? `新增 ${vendorDescriptor(draft.vendor).label} 渠道` : "编辑渠道") : "模型渠道"}</h3>
       <p>{draft ? vendorDescriptor(draft.vendor).label : "同一时刻仅一个渠道生效。切换渠道将重启执行核心。"}</p>
       {!draft && VENDORS.map((vendor) => {
@@ -249,7 +249,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
           <label className="preferences-field"><span>Base URL</span><input value={draft.baseUrl} onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })} /></label>
           <label className="preferences-field"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="保留为空则继续使用已保存的密钥" autoComplete="off" /></label>
           <label className="preferences-field"><span>默认模型 ID</span><input value={draft.modelId} onChange={(event) => setDraft({ ...draft, modelId: event.target.value })} placeholder="留空则使用该渠道目录的默认模型" /></label>
-          <small className="preferences-hint">密钥写入 Windows 凭据管理器；前端只能写入，不能读回。</small>
+          <small className="preferences-hint">密钥保存在 Windows 凭据管理器中。</small>
           <div className="channel-editor-actions">
             <button type="button" className="secondary-button" disabled={probing || busy} onClick={() => void testConnection()}>{probing ? "测试中…" : "测试连接"}</button>
             <button type="button" className="secondary-button" disabled={busy || probing} onClick={() => { setDraft(null); setApiKey(""); setProbe(null); }}>取消</button>
