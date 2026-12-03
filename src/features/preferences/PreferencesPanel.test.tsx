@@ -124,7 +124,7 @@ describe("PreferencesPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "外观" }));
     fireEvent.click(screen.getByRole("radio", { name: /浅色/ }));
-    expect(screen.getByRole("radio", { name: /浅色/ }).getAttribute("aria-checked")).toBe("true");
+    expect((screen.getByRole("radio", { name: /浅色/ }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("moves runtime configuration and diagnostics into dedicated sections", () => {

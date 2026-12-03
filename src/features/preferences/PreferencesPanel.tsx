@@ -127,7 +127,7 @@ export function PreferencesPanel({
                 <h3>外观</h3>
                 <p>选择 Codex Shell 的界面主题。</p>
                 <div className="theme-options" role="radiogroup" aria-label="界面主题">
-                  {themeOptions.map((option) => <button key={option.value} role="radio" aria-checked={draft.theme === option.value} className={`theme-option ${draft.theme === option.value ? "active" : ""}`} onClick={() => setDraft({ ...draft, theme: option.value })}><span className={`theme-swatch ${option.value}`} aria-hidden="true" /><span><strong>{option.label}</strong><small>{option.description}</small></span></button>)}
+                  {themeOptions.map((option) => <label key={option.value} className={`theme-option ${draft.theme === option.value ? "active" : ""}`}><input type="radio" name="appearance-theme" checked={draft.theme === option.value} onChange={() => setDraft({ ...draft, theme: option.value })} /><span className={`theme-swatch ${option.value}`} aria-hidden="true" /><span><strong>{option.label}</strong><small>{option.description}</small></span></label>)}
                 </div>
               </div>
             )}

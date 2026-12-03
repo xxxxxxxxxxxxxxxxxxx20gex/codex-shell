@@ -246,7 +246,9 @@ function App() {
     <main className="app-shell" data-theme={personalization.theme}>
       {conversationImage && <AttachmentPreviewDialog key={conversationImage} target={{ kind: "image", name: conversationImage.split(/[\\/]/).pop() || "图片", path: conversationImage }} readFile={session.readWorkspaceFile} onClose={() => setConversationImage(null)} onOpenPath={openResourceInExplorer} onOpenInExplorer={openResourceInExplorer} />}
       {sketchOpen && <AttachmentPreviewDialog sketchMode target={{ kind: "image", name: "草图.png", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='%23101112'/%3E%3C/svg%3E" }} readFile={session.readWorkspaceFile} onClose={() => setSketchOpen(false)} />}
-      <WindowTitleBar />
+      <WindowTitleBar><nav className="workspace-navigation" aria-label="工作区导航">
+        {([['conversation', '工作台'], ['skills', '技能']] as const).map(([view, label]) => <button type="button" key={view} aria-current={mainView === view ? 'page' : undefined} onClick={() => { setMainView(view); setSideChatMaximized(false); setCommandPanel(null); }}>{label}</button>)}
+      </nav></WindowTitleBar>
       <ContextMenuPolicy projectPath={currentProjectPath} />
       <section
         ref={workspaceGridRef}
@@ -260,10 +262,6 @@ function App() {
             <button className="sidebar-action sidebar-action-new" onClick={() => { setMainView("conversation"); startNewTask(); }} disabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}>
               <MessageSquarePlus aria-hidden="true" />
               <span>新建对话</span>
-            </button>
-            <button className={`sidebar-action ${mainView === "skills" ? "active" : ""}`} type="button" onClick={() => { setMainView("skills"); setCommandPanel(null); }} title="管理技能">
-              <Sparkles aria-hidden="true" />
-              <span>技能</span>
             </button>
           </nav>
           <ThreadHistoryList
@@ -308,7 +306,7 @@ function App() {
         <section className="conversation panel">
           <header className="conversation-header" title={session.thread ? `Session ID：${session.thread.id}` : undefined}>
             <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen((open) => !open)} label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<PanelLeft aria-hidden="true" />} />
-            <strong title={session.thread ? threadFullTitle(session.thread) : undefined}>{session.thread ? threadTitle(session.thread) : "新对话"}</strong>
+            <strong title={session.thread ? threadFullTitle(session.thread) : undefined}>{mainView === "skills" ? "技能" : session.thread ? threadTitle(session.thread) : "新对话"}</strong>
             <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<PanelRight aria-hidden="true" />} />
           </header>
           {mainView === "skills" ? <SkillManagementPage loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
@@ -334,7 +332,7 @@ function App() {
               onOpenError={setUiError}
             />
           ) : (
-            <div className="timeline"><EmptyWorkspace /></div>
+            <div className="timeline"><EmptyWorkspace intent={composerIntent} onSelect={!session.thread && !session.running ? setComposerIntent : undefined} /></div>
           )}
           <div className="composer-wrap">
             <RuntimeNoticeBanner
@@ -367,7 +365,7 @@ function App() {
                 onRemoveFile={(path) => setMentions((current) => current.filter((item) => item.path !== path))}
                 onRemoveImage={(index) => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
               />
-              <textarea ref={composerInputRef} value={draft} onChange={(event) => { setDraft(event.target.value); setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false); }} onPaste={(event) => void handleComposerPaste(event)} onKeyDown={handleComposerKeyDown} placeholder={session.running ? "输入下一条消息，当前回答完成后发送…" : composerIntent === "goal" ? "描述你的目标，最好包含可衡量的结果…" : composerIntent === "plan" ? "描述需要分析和规划的任务…" : currentProjectPath ? "交给 Codex 一个任务，输入 / 使用命令，输入 @ 引用文件…" : "正在准备默认项目目录…"} />
+              <textarea aria-label="任务内容" ref={composerInputRef} value={draft} onChange={(event) => { setDraft(event.target.value); setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false); }} onPaste={(event) => void handleComposerPaste(event)} onKeyDown={handleComposerKeyDown} placeholder={session.running ? "输入下一条消息，当前回答完成后发送…" : composerIntent === "goal" ? "描述你的目标，最好包含可衡量的结果…" : composerIntent === "plan" ? "描述需要分析和规划的任务…" : currentProjectPath ? "交给 Codex 一个任务，输入 / 使用命令，输入 @ 引用文件…" : "正在准备默认项目目录…"} />
               {currentProjectPath && mentionQuery !== null && <FileMentionMenu query={mentionQuery} results={mentionResults} loading={mentionLoading} onSelect={selectMention} />}
               {slashMenuVisible && <SlashCommandMenu query={slashQuery ?? ""} selectedIndex={slashSelectedIndex} hasThread={Boolean(session.thread)} running={session.running} onSelect={(id) => void runSlashCommand(id)} />}
               {commandPanel === "skills" && <SkillPicker selected={skills} revision={session.skillsRevision} loadSkills={session.listSkills} onToggle={toggleSkill} onClose={() => setCommandPanel(null)} />}

@@ -130,9 +130,9 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
         if (view === "appearance") {
           await page.keyboard.press('Tab');
           await page.getByRole('radio',{name:/浅色/}).focus();
-          assert.equal(await page.getByRole('radio',{name:/浅色/}).evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+          assert.equal(await page.getByRole('radio',{name:/浅色/}).evaluate(el=>getComputedStyle(el.closest('label')).outlineStyle),'solid');
           await page.getByRole('radio',{name:/深色/}).click();
-          assert.equal(await page.getByRole('radio',{name:/深色/}).getAttribute('aria-checked'),'true');
+          assert.equal(await page.getByRole('radio',{name:/深色/}).isChecked(),true);
           await page.getByRole('radio',{name:theme === 'light' ? /浅色/ : /深色/}).click();
         }
         const undersized = await locator.locator('button,input,textarea,small,p,strong,span').evaluateAll(elements => elements.filter(el=>el.getClientRects().length && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize)<11).map(el=>el.textContent));
@@ -148,7 +148,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
     await page.emulateMedia({colorScheme:'dark'});
     assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--surface-canvas').trim()),'#101112');
     await page.emulateMedia({colorScheme:'light'});
-    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--surface-canvas').trim()),'#FCF9F4');
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--surface-canvas').trim()),'#F8F8FA');
     console.log(`${width}x${height}: skills, menus, settings, empty state, portals, contrast and system theme passed`);
   }
   assert.deepEqual(errors, []);

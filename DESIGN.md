@@ -1,23 +1,27 @@
 # Codex Shell Design Standard
 
-> Status: Soft Notebook contract v2. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-10-23.
+> Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
+> Last updated: 2026-12-03.
 
 ## Product Character
 
 Codex Shell is a personal Windows AI development workstation. The interface must feel quiet, precise, and operational: optimized for long sessions, scanning, comparison, and repeated action. It is not a marketing surface, a dashboard of decorative cards, or a showcase for visual effects.
 
-The design direction is **Soft Notebook**:
+The design direction is **Studio Notebook**:
 
-- warm ivory writing surfaces, lavender selection and butter-yellow primary actions in light appearance;
+- neutral pearl writing surfaces, lavender selection and soft violet primary actions in light appearance;
 - high legibility with restrained contrast between structural layers;
-- lavender accent for active text and selection in light appearance, with a separate yellow primary fill and dark ink; blue, amber, and red retain semantic meaning in both appearances;
+- lavender accent for active text and selection in light appearance, with a separate soft violet primary fill and dark ink; blue, amber, and red retain semantic meaning in both appearances;
 - dark appearance keeps neutral black and gray layers;
 - small 16px icons without decorative tiles; borderless actions and lists with stable 28px hit targets;
 - subtle rounded writing surfaces; the user-provided two-dog illustration is allowed only in an empty state, never in settings or approvals; preserve both reference characters, their poses, proportions and hand-drawn identity; adapt the reference into a transparent illustration without screenshot scenery or a rectangular background; display at 162px wide with its natural aspect ratio, without theme filters. The illustration uses SVG paths traced from the adapted reference artwork, preserving its silhouette and face rather than replacing them with simplified geometric figures. Each dog gently bobs and sways independently on a 1.6-second native transform loop, above a small muted grass patch with repeating grass tufts. Preserve the beige floppy-eared dog, white fluffy dog and intentional outline gaps; keep body fills continuous beneath those gaps. Illustration colors and timing belong to the artwork, not the UI token scale. At the user’s explicit request this illustration loops even with reduced motion enabled; keep its layout dimensions stable;
 - assistant output integrated into the timeline instead of boxed into repeated cards.
 - assistant responses use one 2px action marker at the first answer line; completed responses do not carry a full-height gray rail, and continuation blocks do not repeat the marker.
 - elapsed durations use compact `s`/`m s` units, and transient reconnect notices stay inside the active process status instead of occupying the Composer error slot.
+
+## Workbench hierarchy
+
+Apply Apple desktop hierarchy to the Windows shell: title-bar destinations preserve the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), the original dog artwork, one supporting line, and native radio cards for writing, planning and goals. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.
 
 ## Source Of Truth
 
@@ -67,19 +71,19 @@ Rules:
 
 ### Light appearance (default)
 
-Primary action fills use `--surface-action: #FAE1A0` and `--text-on-action: #34333A`. `--accent-action` is lavender foreground, not a filled-button background. Small accent markers use `--text-on-accent` (light: #FEFBF7; dark: #191B1C). The light palette follows the approved mockup’s paper samples: near-white cream rather than a yellow wash. `--border-composer-focus` keeps the focused writing surface quiet while keyboard controls retain their visible focus rings. Editing surfaces use `--surface-input`, with a transparent resting border and a visible focus ring. The black drawing field uses `--surface-sketch: #000000` independently of the theme.
+Primary action fills use `--surface-action: #DDD5F2` and `--text-on-action: #34333A`. `--accent-action` is lavender foreground, not a filled-button background. Small accent markers use `--text-on-accent` (light: #FFFFFF; dark: #191B1C). The light palette follows the approved mockup’s paper samples: pearl canvas with white content surfaces. `--border-composer-focus` keeps the focused writing surface quiet while keyboard controls retain their visible focus rings. Editing surfaces use `--surface-input`, with a transparent resting border and a visible focus ring. The black drawing field uses `--surface-sketch: #000000` independently of the theme.
 
 ### Neutral surfaces
 
 | Token | Value | Role |
 | --- | --- | --- |
-| `--surface-canvas` | `#FCF9F4` | application canvas |
-| `--surface-sidebar` | `#FBF7F2` | navigation and inspector base |
-| `--surface-panel` | `#FEFBF7` | composer, menus, bounded tools |
-| `--surface-raised` | `#F5F1F5` | hover rows, elevated controls |
-| `--surface-selected` | `#EEE7F7` | selected rows and pressed controls |
-| `--border-subtle` | `#EEE9E7` | structural separators |
-| `--border-default` | `#E5DEE7` | controls and popovers |
+| `--surface-canvas` | `#F8F8FA` | application canvas |
+| `--surface-sidebar` | `#F0F0F3` | navigation and inspector base |
+| `--surface-panel` | `#FFFFFF` | composer, menus, bounded tools |
+| `--surface-raised` | `#EBEBF0` | hover rows, elevated controls |
+| `--surface-selected` | `#E9E6F4` | selected rows and pressed controls |
+| `--border-subtle` | `#E6E6EB` | structural separators |
+| `--border-default` | `#DADAE2` | controls and popovers |
 | `--border-strong` | `#B5A2D2` | focused or emphasized boundaries |
 
 ### Text and semantics
@@ -110,7 +114,7 @@ Context usage uses a dedicated continuous scale because it encodes a quantitativ
 Rules:
 
 - Accent colors communicate action or state; they are not decoration.
-- In light mode the yellow fill appears once per local action group. Lavender active text and selected surfaces do not become filled primary buttons.
+- In light mode the soft violet fill appears once per local action group. Lavender active text and selected surfaces do not become filled primary buttons.
 - Text contrast must meet WCAG AA against its actual surface.
 - Avoid pure white, pure black, gradients, glow decoration, and large tinted backgrounds.
 - Destructive controls stay neutral until hover or confirmation, then use danger semantics.
@@ -118,7 +122,7 @@ Rules:
 ### Appearance modes
 
 - The application offers dark, light, and Windows-system appearance preferences.
-- New installations default to light Soft Notebook. Existing explicit dark/light/system preferences remain unchanged. Dark uses neutral black/gray surfaces, gray selection and pale gray primary actions; system follows Windows live. Dark canvas/sidebar/panel are #101112 / #141617 / #191B1C; primary/muted text are #F1F3F1 / #A0A6A1. Do not carry the light palette’s purple tint into dark surfaces, text or theme previews. Unless explicitly limited to light appearance, selection and action descriptions refer to their semantic tokens and resolve through the active palette. Palette details live in tokens.css.
+- New installations default to light Studio Notebook. Existing explicit dark/light/system preferences remain unchanged. Dark uses neutral black/gray surfaces, gray selection and pale gray primary actions; system follows Windows live. Dark canvas/sidebar/panel are #101112 / #141617 / #191B1C; primary/muted text are #F1F3F1 / #A0A6A1. Do not carry the light palette’s purple tint into dark surfaces, text or theme previews. Unless explicitly limited to light appearance, selection and action descriptions refer to their semantic tokens and resolve through the active palette. Palette details live in tokens.css.
 - Light mode uses the same semantic surface, border, text, and accent roles; feature CSS must never branch on a theme name.
 - System mode resolves through `prefers-color-scheme` and must remain live when Windows changes its appearance.
 - Theme preview colors are tokens owned by `src/styles/tokens.css`; feature styles do not introduce literal colors.
@@ -152,8 +156,8 @@ Stable dimensions:
 Radii:
 
 - row and inline highlight: `4px`;
-- button, input, compact control: `6px`;
-- menu: `12px`; dialog and composer: `16px` to distinguish the primary writing surface;
+- button, input, compact control: `8px`;
+- menu: `12px`; dialog and composer: `18px` to distinguish the primary writing surface;
 - do not use pills unless the value is a short status or removable selection.
 
 ## Icons
@@ -177,7 +181,7 @@ Radii:
 
 ### Buttons
 
-- `primary`: `--surface-action` with `--text-on-action`, butter-yellow in light and pale gray in dark; one per action group. The sidebar new-conversation action uses a quiet raised surface and primary text, with the selected surface on hover or keyboard focus; do not use the bright primary fill across the navigation row.
+- `primary`: `--surface-action` with `--text-on-action`, soft violet in light and pale gray in dark; one per action group. The sidebar new-conversation action uses a quiet raised surface and primary text, with the selected surface on hover or keyboard focus; do not use the bright primary fill across the navigation row.
 - `secondary`: borderless text action with a neutral hover surface.
 - `ghost`: transparent until hover; default for toolbar and row actions.
 - `danger`: neutral by default, danger color on hover and in confirmation.
@@ -214,7 +218,7 @@ Radii:
 
 - The product title belongs to the frameless window title bar and is not repeated inside the sidebar.
 - Sidebar primary actions use borderless icon-and-label rows, not framed buttons.
-- The sidebar action set is New conversation and Skills; MCP is accessed from the composer. Plugin marketplace management is outside the shell product surface.
+- New conversation stays in the sidebar; Workbench and Skills are title-bar destinations; MCP is accessed from the composer. Plugin marketplace management is outside the shell product surface.
 
 ## Panels, Menus, And Dialogs
 
@@ -236,7 +240,7 @@ Radii:
 
 - Launch maximized within the Windows work area, keeping the taskbar and title-bar controls available. Restore centers the window at 85% of the current monitor's work-area width and height. Apply a 900x640 logical-pixel minimum after DPI conversion, capped by the available work area on small screens. Window placement is not persisted between launches.
 - When a normal window changes monitor, DPI, or work area, refresh its minimum size and constrain only geometry that no longer fits. Preserve manual size and position where possible; do not reset to 85% or recenter on ordinary moves. Maximized/minimized windows defer these adjustments until restored.
-- Windows uses a 32px product-owned frameless title bar instead of native decorations.
+- Windows uses a 40px product-owned frameless title bar instead of native decorations.
 - The whole non-interactive title-bar area remains draggable; double-click toggles maximize and restore.
 - Minimize, maximize/restore, and close stay in a fixed right-side control group. Maximize/restore uses the Rust window-layout command so monitor geometry stays in the system layer; minimize and close call Tauri window APIs directly.
 - Window buttons are borderless and rectangular. Only the close button uses danger color, and only on hover.
@@ -277,7 +281,7 @@ Radii:
 - Permission triggers are borderless 28px ghost controls with regular 12px labels. Full access retains an amber shield only; do not tint the entire control. Running status uses a small semantic dot and muted 12px text, without a badge border or tinted fill.
 - Left group: add, permission, mode, activity. Right group: model, effort, send.
 - Goal and Plan share one mutually exclusive mode slot.
-- Send and stop use stable 32px squares with the shared 12px panel radius and centered 16px icons. Send uses an upward arrow and the yellow action fill when available; disabled send uses a quiet raised surface. Stop uses a filled square on a neutral surface, with danger color on hover or keyboard focus; no persistent red outline or tinted block.
+- Send and stop use stable 32px squares with the shared 12px panel radius and centered 16px icons. Send uses an upward arrow and the soft violet action fill when available; disabled send uses a quiet raised surface. Stop uses a filled square on a neutral surface, with danger color on hover or keyboard focus; no persistent red outline or tinted block.
 - Queued messages appear in one borderless sibling list immediately above the input, sharing the composer's left and right edges. Use continuous 40px rows, 13px single-line previews, optional 32px image thumbnails, and stable right-aligned actions. The labeled Steer action precedes 28px delete and more buttons; edit lives in the shared menu. Running queues omit repeated waiting labels and headings; idle queues retain the resume action. Long queues scroll within a four-row viewport, and menus render outside that scroll region.
 
 ## Sketch Workspace
@@ -311,7 +315,7 @@ Radii:
 - Verify desktop at `1280x780` and `1440x900`, compact at `1024x720`, and narrow at `900x700`.
 - Verify keyboard focus, tooltip naming, outside-click dismissal, reduced motion, truncation, and Chinese/Latin alignment.
 
-## Soft Notebook Shared Surfaces
+## Shared Surfaces
 
 - Skills use unframed two-line rows; remove icon tiles and keep 16px icons, 28px hit targets and right-aligned switches. Search is a quiet inset field. Skill details render readable Markdown on an unframed content area.
 - Settings retain the five actual categories and the same lifecycle. Runtime groups and channel rows have no surrounding cards. Theme previews are three small visual samples. Advanced model choices use lavender selection on a borderless row, never a yellow button wall.

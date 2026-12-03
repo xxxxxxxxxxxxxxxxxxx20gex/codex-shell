@@ -5,15 +5,16 @@
 - 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。专项入口见 [测试脚本说明](../../tests/scripts/README.md)。
 - 已知问题：缺少 CI、Windows Authenticode、超长活动虚拟化和三栏拖拽端到端覆盖；`test:extension-layout` 指向缺失文件，技能和 MCP 应分别使用 Soft Notebook、MCP 专项。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。生图 `--mask` 未接通上传，不得据参数存在宣称遮罩编辑可用。
 - 下一步：真实系统凭据、多渠道对话、第三方 MCP OAuth、干净 Windows 安装升级、大型历史迁移，以及生图编辑／遮罩契约补齐后的专项验证。
-- 最后更新：2026-11-11
+- 最后更新：2026-12-03
 
 ## 当前验证基线
 
-- 2026-11-11，main 侧聊布局修复执行 `pnpm test:quality` 通过：80 个文件／515 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。`pnpm desktop:build` 通过，Debug Runtime 与 companion 哈希通过；未生成新生产包，线上仍为 v0.2.0。保留 Vite 大 chunk 与 Debug 链接器信息提示。
+- 2026-12-03，Studio Notebook 源码版执行 `pnpm test:quality` 通过：80 个文件／515 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。`pnpm desktop:build` 通过，Debug Runtime 与 companion 哈希通过；未生成新生产包，线上仍为 v0.2.0。保留 Vite 大 chunk 与 Debug 链接器信息提示。
 - 2026-11-02，`pnpm desktop:build` 与 `pnpm release:package` 通过；Debug／Release 文件版本均为 0.2.0。Runtime 兼容门禁、安装器 minisign 签名、可信注释、manifest 及 Core／三个 helper 哈希通过；47 个 Release Skill 资源与源码一致。保留既有 Vite 大 chunk 与 Rust 链接器信息提示。
 - 2026-10-23，复核全部 39 份跟踪 Markdown 的职责与引用；本地链接、标题锚点、文档中的 pnpm 命令名称，以及发布分支与 tag 的提交一致性分别检查。有效入口不等于已运行专项；已知失效的 extension 探针单独保留为问题。
 - 以下为当前实现仍有效的最近专项证据，各行日期独立，不意味着本次文档整理重新执行了全部浏览器、Runtime 或在线服务验收。旧版本和被替代的验证流水由 Git 保留。
 
+- 2026-12-03，`tests/scripts/check-studio-workspace.mjs` 在完整前端验证三种任务模式、键盘切换、跨视图草稿与模式保留、外观选择和关闭设置后的焦点；`check-soft-notebook-layout.mjs` 验证菜单、弹窗、对比度、系统主题及小狗动画。两项均覆盖四个规定尺寸、浅深主题。工作台、渠道、Composer 和异步问答专项同时通过；未发送远程任务。
 - 2026-11-02，Soft Notebook、工作台、渠道、MCP、Composer、草图及异步问答专项四尺寸通过；均使用真实前端组件和模拟回调，不代表真实外部服务或完整 WebView2 安装升级验收。
 
 ## 专项覆盖与边界
