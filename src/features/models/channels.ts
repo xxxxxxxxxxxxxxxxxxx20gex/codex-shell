@@ -23,10 +23,6 @@ export const VENDORS: VendorDescriptor[] = [
 
 const OPENAI_BUILTIN_MODEL_IDS = ["gpt-6-sol", "gpt-6.1-sol"] as const;
 
-export function isOpenAiBuiltinModelId(modelId: string) {
-  return OPENAI_BUILTIN_MODEL_IDS.includes(modelId.trim().toLowerCase() as (typeof OPENAI_BUILTIN_MODEL_IDS)[number]);
-}
-
 export function appendOpenAiBuiltinModels(models: Model[]): Model[] {
   const builtins: Model[] = OPENAI_BUILTIN_MODEL_IDS.map((id) => models.find((model) =>
     model.id.toLowerCase() === id || model.model.toLowerCase() === id,

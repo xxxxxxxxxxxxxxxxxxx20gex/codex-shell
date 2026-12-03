@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  isExpectedCustomModelMetadataWarning,
+  isModelMetadataFallbackWarning,
   isOmittedServiceTierWarning,
   isExpectedDevelopmentFeatureWarning,
   sendOrQueue,
@@ -9,24 +9,18 @@ import {
   windowsSandboxSetupMessage,
 } from "./useAgentSession";
 
-describe("custom model metadata warning", () => {
-  it("recognizes only the fallback warning for the active custom model", () => {
-    const warning = "Model metadata for 'gpt-6-sol' not found. Defaulting to fallback metadata: this can degrade performance and cause issues.";
-    expect(isExpectedCustomModelMetadataWarning(warning, "gpt-6-sol")).toBe(true);
-    expect(isExpectedCustomModelMetadataWarning(warning, "gpt-6-astra")).toBe(false);
-    expect(isExpectedCustomModelMetadataWarning("Model metadata for 'gpt-6-sol' not found.", "gpt-6-sol")).toBe(false);
+describe("model metadata fallback warning", () => {
+  it.each([
+    "Model metadata for `gpt-6.2-astra` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.",
+    "Model metadata for 'gpt-6-sol' not found. Defaulting to fallback metadata: this can degrade performance and cause issues.",
+    'Model metadata for "gateway/custom" not found. Defaulting to fallback metadata.',
+  ])("silences the known informational message: %s", message => {
+    expect(isModelMetadataFallbackWarning(message)).toBe(true);
   });
 
-  it("silences metadata warnings for CS built-in OpenAI model IDs", () => {
-    expect(isExpectedCustomModelMetadataWarning("Model metadata for 'GPT-6-SOL' not found. Defaulting to fallback metadata: this can degrade performance and cause issues.", "gpt-6-sol")).toBe(true);
-  });
-
-  it("matches the warning after the model changes without recreating the subscription", () => {
-    const currentModelId = { current: "gpt-6-sol" };
-    const warning = "Model metadata for 'gpt-6-sol' not found. Defaulting to fallback metadata: this can degrade performance and cause issues.";
-    expect(isExpectedCustomModelMetadataWarning(warning, currentModelId.current)).toBe(true);
-    currentModelId.current = "gpt-6-astra";
-    expect(isExpectedCustomModelMetadataWarning(warning, currentModelId.current)).toBe(false);
+  it("does not suppress missing models or failure to apply fallback", () => {
+    expect(isModelMetadataFallbackWarning("Model `gpt-6.2-astra` not found")).toBe(false);
+    expect(isModelMetadataFallbackWarning("Model metadata for 'gateway/custom' not found. Defaulting to fallback metadata failed.")).toBe(false);
   });
 });
 

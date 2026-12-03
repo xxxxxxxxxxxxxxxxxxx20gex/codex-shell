@@ -20,7 +20,6 @@ import { canSteerRunningTurn, runningTurnLabel, useRunningTurns } from "./useRun
 import { useThreadController } from "./useThreadController";
 import { useWorkspaceFiles } from "./useWorkspaceFiles";
 import { useSideChat } from "./useSideChat";
-import { isOpenAiBuiltinModelId } from "../models/channels";
 
 export type { FileMention, ImageAttachment, SkillMention } from "./sessionInput";
 
@@ -50,12 +49,9 @@ export function visibleRetryingMessage(
   return retryingError?.threadId === activeThreadId ? retryingError.message : "";
 }
 
-/** Core has no catalog metadata for an intentionally custom model ID. */
-export function isExpectedCustomModelMetadataWarning(message: string, modelId: string) {
-  if (!modelId.trim()) return false;
-  const match = message.match(/^Model metadata for ['"]([^'"]+)['"] not found\. Defaulting to fallback metadata/i);
-  return Boolean(match && match[1].trim().toLowerCase() === modelId.trim().toLowerCase()
-    && (isOpenAiBuiltinModelId(match[1]) || match[1].trim().toLowerCase() === modelId.trim().toLowerCase()));
+/** Core already recovered by using default model capabilities. */
+export function isModelMetadataFallbackWarning(message: string) {
+  return /^Model metadata for ([`'"])[^`'"\r\n]+\1 not found\. Defaulting to fallback metadata(?:[;:] this can degrade performance and cause issues)?\.?$/i.test(message.trim());
 }
 
 export function isOmittedServiceTierWarning(message: string, modelId: string) {
@@ -274,7 +270,7 @@ export function useAgentSession(
       onThreadQueueChanged,
       onServerRequestResolved: (notification) => interactionStore.dismiss(notification.requestId),
       onWarning: (notification) => {
-        if (isExpectedCustomModelMetadataWarning(notification.message, currentModelIdRef.current)
+        if (isModelMetadataFallbackWarning(notification.message)
           || isOmittedServiceTierWarning(notification.message, currentModelIdRef.current)
           || isExpectedDevelopmentFeatureWarning(notification.message)) return;
         runtimeNoticeStore.push({

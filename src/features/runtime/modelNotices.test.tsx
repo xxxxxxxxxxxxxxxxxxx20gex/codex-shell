@@ -107,3 +107,12 @@ it("waits for sandbox completion, reports service failure, and permits retry", a
     expect(result.current.sandboxSetup).toEqual({pending:false,error:""});
   } finally { start.mockRestore(); }
 });
+
+it("keeps Core metadata fallback out of the banner and count after a model switch", () => {
+  const { store, handlers } = setup();
+  const warn = (message: string) => act(() => handlers().onWarning({threadId: "other", message}));
+  warn("Model metadata for `gpt-6.2-astra` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.");
+  expect(store.getSnapshot()).toHaveLength(0);
+  warn("模型请求失败");
+  expect(store.getSnapshot().map(notice => notice.message)).toEqual(["模型请求失败"]);
+});
