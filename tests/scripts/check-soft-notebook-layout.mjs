@@ -35,13 +35,14 @@ const logStore=new RuntimeLogStore(), noticeStore=new RuntimeNoticeStore();
 function Host({view}) {
  const [selected,setSelected]=React.useState('');
  const [closed,setClosed]=React.useState(false);
+ const [sandboxSetup,setSandboxSetup]=React.useState({pending:false,error:''});
  if(closed)return h('button',{id:'reopen',onClick:()=>setClosed(false)},'重新打开');
  const close=()=>{window.closedCount=(window.closedCount||0)+1;setClosed(true)};
  if(view==='skills')return h('div',{style:{height:'100%',overflow:'auto'}},h(SkillManagementPage,{loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
- return h(PreferencesPanel,{initialSection:view,settings:{customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:true,windowsSandboxReadiness:'ready',noticeStore,logStore,onSetupWindowsSandbox:async()=>true,onRestart:async()=>{},onClose:close,onSave:async()=>{}});
+ return h(PreferencesPanel,{initialSection:view,settings:{customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:true,windowsSandboxReadiness:'notConfigured',sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用'});return true},onRestart:async()=>{},onClose:close,onSave:async()=>{}});
 }
 window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('skills');
 </script></body></html>` }));
@@ -126,6 +127,13 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.getByRole('option').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
           await page.getByRole('option').first().click();
           assert.equal(await page.evaluate(()=>window.selectedCommand),'skills');
+        }
+        if (view === "runtime") {
+          await page.getByRole('button',{name:'使用管理员权限配置'}).click();
+          assert(await page.getByRole('button',{name:'正在配置…'}).isDisabled());
+          await page.evaluate(()=>window.failSetup());
+          await page.getByRole('alert').filter({hasText:'沙箱配置服务不可用'}).waitFor();
+          assert(await page.getByRole('button',{name:'重新配置'}).isEnabled());
         }
         if (view === "appearance") {
           await page.keyboard.press('Tab');

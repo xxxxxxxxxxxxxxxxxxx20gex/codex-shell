@@ -117,7 +117,14 @@ pub fn app_server_start(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
-    command.creation_flags(CREATE_NO_WINDOW);
+    {
+        // CS ships a standalone CLI and setup helper, not a registered MSIX Core.
+        // A parent desktop app's selection belongs only to its own runtime.
+        if application.with_file_name("codex.exe").canonicalize().is_ok_and(|p| p == executable) {
+            command.env_remove("CODEX_WINDOWS_REGISTERED_CORE");
+        }
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
 
     let mut child = command
         .spawn()

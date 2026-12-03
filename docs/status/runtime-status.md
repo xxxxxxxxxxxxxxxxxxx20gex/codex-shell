@@ -13,6 +13,7 @@
 - 增量构建：`build.rs` 监听 binaries 目录变化，避免 Tauri 沿用旧 sidecar；`desktop:build` 在完成后逐项比较 Debug 目录中的主 Runtime 与三个 helper 的 SHA-256，输出与暂存 manifest 不一致即失败。
 - 已知问题：Runtime 二进制被 Git 忽略，跨机器发布需要安全复制同版本 Runtime 与无密码 signing key；兼容门禁覆盖现有生成文件、方法、通知和反向请求保留，但不替代真实 smoke；旧 CODEX_HOME 迁移仍依赖同卷 `rename`，跨卷用户目录需要单独的可恢复复制方案；进程崩溃后的自动恢复尚未实现。实时 stderr 仅保存在当前窗口的有界内存中，应用退出后仍以 Core 的 SQLite 日志为长期诊断来源。
 - 发布状态：公开安装包仍为 v0.1.13，main 的 Soft Notebook 和任务栏图标修复仅进入源码／Debug；Updater 公钥未更换。签名资产、Runtime 哈希与发布验收边界由 [测试与发布状态](testing-release-status.md) 维护。
+- 独立 Runtime：仅对 CS 随包的 `codex.exe` 清除父进程的 `CODEX_WINDOWS_REGISTERED_CORE` 选择标记，让 Core 自行按独立 CLI 路径配置沙箱；其他外部 Runtime 保留宿主选择。
 - 交互校正：Windows Sandbox 未配置或需要更新时，运行时提示会明确引导到“设置 → 运行环境 → 使用管理员权限配置”，不再指向不存在的右侧状态页。
 - 提示跳转：运行提示携带明确目标；Windows Sandbox 配置与结果进入“运行环境”，其他 app-server、配置、Guardian、模型与 MCP 提示进入“诊断”，不再统一跳到无关的运行环境页面。
 - 相关决策：[ADR-001：使用原版 Codex app-server](../decisions/ADR-001-unmodified-codex-app-server.md)、[ADR-002：隔离运行数据与凭据](../decisions/ADR-002-isolated-runtime-data.md)、[ADR-004：以厂商分组的渠道承载模型路由](../decisions/ADR-004-model-provider-channels.md)。

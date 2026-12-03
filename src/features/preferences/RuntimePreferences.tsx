@@ -11,6 +11,7 @@ interface Props {
   codexHome: string;
   codexHomeDisabled: boolean;
   windowsSandboxReadiness: WindowsSandboxReadiness | null;
+  sandboxSetup?: { pending: boolean; error: string };
   onSetupWindowsSandbox: (mode: WindowsSandboxSetupMode) => Promise<boolean>;
   onRestart: () => Promise<void>;
 }
@@ -25,6 +26,7 @@ export function RuntimePreferences({
   codexHome,
   codexHomeDisabled,
   windowsSandboxReadiness,
+  sandboxSetup,
   onSetupWindowsSandbox,
   onRestart,
 }: Props) {
@@ -59,12 +61,13 @@ export function RuntimePreferences({
       <section className="preferences-runtime-card sandbox-preferences-card">
         <header>
           <span><ShieldCheck aria-hidden="true" />Windows Sandbox</span>
-          <i data-state={windowsSandboxReadiness ?? "checking"}>{windowsSandboxReadiness ? SANDBOX_LABELS[windowsSandboxReadiness] : "检查中"}</i>
+          <i data-state={windowsSandboxReadiness ?? "checking"} role="status">{sandboxSetup?.pending ? "配置中" : windowsSandboxReadiness ? SANDBOX_LABELS[windowsSandboxReadiness] : "检查中"}</i>
         </header>
         <p>沙箱降低本地命令和文件操作的风险；配置需要管理员权限。</p>
         {windowsSandboxReadiness && windowsSandboxReadiness !== "ready" && (
-          <button className="secondary-button" onClick={() => void onSetupWindowsSandbox("elevated")}>使用管理员权限配置</button>
+          <button className="secondary-button" disabled={sandboxSetup?.pending} onClick={() => void onSetupWindowsSandbox("elevated")}>{sandboxSetup?.pending ? "正在配置…" : sandboxSetup?.error ? "重新配置" : "使用管理员权限配置"}</button>
         )}
+        {sandboxSetup?.error && <small className="update-preferences-error" role="alert">{sandboxSetup.error}</small>}
       </section>
       <section className="preferences-runtime-card update-preferences-card">
         <header>

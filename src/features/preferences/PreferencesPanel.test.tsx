@@ -171,3 +171,13 @@ describe("PreferencesPanel", () => {
     expect(screen.getByRole("region", { name: "app-server 实时日志" })).toBeTruthy();
   });
 });
+
+it("shows sandbox progress and a retryable failure inside runtime settings", () => {
+  const props = panelProps();
+  const view = render(<PreferencesPanel {...props} onSave={vi.fn()} initialSection="runtime" sandboxSetup={{pending:true,error:""}} />);
+  expect((screen.getByRole("button", {name:"正在配置…"}) as HTMLButtonElement).disabled).toBe(true);
+  view.rerender(<PreferencesPanel {...props} onSave={vi.fn()} initialSection="runtime" sandboxSetup={{pending:false,error:"沙箱配置服务不可用"}} />);
+  expect(screen.getByRole("alert").textContent).toContain("沙箱配置服务不可用");
+  fireEvent.click(screen.getByRole("button", {name:"重新配置"}));
+  expect(props.onSetupWindowsSandbox).toHaveBeenCalledWith("elevated");
+});

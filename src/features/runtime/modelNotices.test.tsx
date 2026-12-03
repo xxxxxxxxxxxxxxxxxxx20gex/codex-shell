@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { AppServerClient } from "./appServerClient";
 import { subscribeToSessionEvents } from "./sessionSubscriptions";
 import { useAgentSession } from "./useAgentSession";
 import { RuntimeNoticeBanner } from "./RuntimeNoticeBanner";
@@ -83,4 +84,26 @@ it("shows only the active thread's model notices in the banner and identifies di
   expect(view.container.textContent).toBe("");
   view.rerender(<RuntimeNoticeList store={store} />);
   expect(screen.getByText("会话：side · 回合：two")).toBeTruthy();
+});
+
+it("waits for sandbox completion, reports service failure, and permits retry", async () => {
+  const { result } = renderHook(() => useAgentSession(settings, "full", "user", null, undefined, false));
+  const [client, handlers] = vi.mocked(subscribeToSessionEvents).mock.lastCall!;
+  vi.spyOn(client, "connectionStatus", "get").mockReturnValue("ready");
+  vi.spyOn(client, "readWindowsSandboxReadiness").mockResolvedValue({ status: "notConfigured" });
+  const start = vi.spyOn(AppServerClient.prototype, "startWindowsSandboxSetup").mockResolvedValue({ started: true });
+  try {
+    await act(async () => { await result.current.setupWindowsSandbox("elevated"); await result.current.setupWindowsSandbox("elevated"); });
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(result.current.sandboxSetup.pending).toBe(true);
+    act(() => handlers.onSandboxSetupCompleted({ mode: "elevated", success: false, error: "app runtime provisioning service is unavailable; refusing helper fallback" }));
+    expect(result.current.sandboxSetup.error).toContain("沙箱配置服务不可用");
+    start.mockResolvedValueOnce({ started: false });
+    await act(async () => { await result.current.setupWindowsSandbox("elevated"); });
+    expect(result.current.sandboxSetup).toEqual({pending:false, error:"运行环境未启动沙箱配置，请重试。"});
+    await act(async () => { await result.current.setupWindowsSandbox("elevated"); });
+    act(() => handlers.onSandboxSetupCompleted({ mode: "elevated", success: true, error: null }));
+    expect(result.current.windowsSandboxReadiness).toBe("ready");
+    expect(result.current.sandboxSetup).toEqual({pending:false,error:""});
+  } finally { start.mockRestore(); }
 });

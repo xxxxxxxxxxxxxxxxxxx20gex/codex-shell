@@ -104,6 +104,8 @@ export function useAgentSession(
   const [error, setError] = useState("");
   const [retryingError, dispatchRetryingError] = useReducer(updateRetryingError, null);
   const [windowsSandboxReadiness, setWindowsSandboxReadiness] = useState<WindowsSandboxReadiness | null>(null);
+  const [sandboxSetup, setSandboxSetup] = useState<{ pending: boolean; error: string }>({ pending: false, error: "" });
+  const sandboxAttempt = useRef<symbol | null>(null);
   const currentModelIdRef = useRef(settings.modelId);
   currentModelIdRef.current = settings.modelId;
   const runtimeLogStore = useStableStore(() => new RuntimeLogStore());
@@ -310,13 +312,18 @@ export function useAgentSession(
           : `${notification.samplePaths.join("、")}${notification.extraCount > 0 ? `，另有 ${notification.extraCount} 项` : ""}`,
       }),
       onSandboxSetupCompleted: (notification) => {
-        setWindowsSandboxReadiness(notification.success ? "ready" : "notConfigured");
+        sandboxAttempt.current = null;
+        const failure = notification.error || "沙箱配置未完成，请重试。";
+        const message = /app runtime provisioning service is unavailable/i.test(failure)
+          ? "沙箱配置服务不可用。请确认使用的是与当前 Runtime 配套的安装包。" : failure;
+        setSandboxSetup({ pending: false, error: notification.success ? "" : message });
+        if (notification.success) setWindowsSandboxReadiness("ready");
         if (notification.success) clearSandboxNotices(runtimeNoticeStore);
         runtimeNoticeStore.push({
           kind: notification.success ? "info" : "security",
           destination: "runtime",
           title: notification.success ? "Windows Sandbox 已就绪" : "Windows Sandbox 设置失败",
-          message: notification.error ?? `已完成 ${notification.mode} 模式设置。`,
+          message: notification.success ? "沙箱已可用。" : message,
         });
       },
       onModelRerouted: (notification) => runtimeNoticeStore.push({
@@ -365,6 +372,8 @@ export function useAgentSession(
         runtimeNoticeStore.dismissWhere((notice) => Boolean(notice.threadId) || notice.category === "mcpStartup");
         dispatchRetryingError({ type: "clear" });
         setCodexHome("");
+        sandboxAttempt.current = null;
+        setSandboxSetup(previous => ({ pending: false, error: previous.pending ? "运行环境已停止，配置结果未确认。" : "" }));
         setWindowsSandboxReadiness(null);
         sandboxReadinessCheckedRef.current = false;
         clearRunningTurns();
@@ -450,21 +459,24 @@ export function useAgentSession(
   }, [currentThreadId, removeThreadGoal]);
 
   const setupWindowsSandbox = useCallback(async (mode: WindowsSandboxSetupMode) => {
+    if (sandboxAttempt.current) return false;
+    const attempt = Symbol();
+    sandboxAttempt.current = attempt;
+    setSandboxSetup({ pending: true, error: "" });
     try {
       const client = await ensureConnected();
-      await client.startWindowsSandboxSetup({ mode, cwd: activeProjectCwd });
-      runtimeNoticeStore.push({
-        kind: "info",
-        destination: "runtime",
-        title: "Windows Sandbox 设置已开始",
-        message: "app-server 会在设置完成后发送结果。",
-      });
+      if (sandboxAttempt.current !== attempt) return false;
+      const { started } = await client.startWindowsSandboxSetup({ mode, cwd: activeProjectCwd });
+      if (!started) throw new Error("运行环境未启动沙箱配置，请重试。");
       return true;
     } catch (setupError) {
-      setError(errorMessage(setupError));
+      if (sandboxAttempt.current === attempt) {
+        sandboxAttempt.current = null;
+        setSandboxSetup({ pending: false, error: errorMessage(setupError) });
+      }
       return false;
     }
-  }, [activeProjectCwd, ensureConnected, runtimeNoticeStore]);
+  }, [activeProjectCwd, ensureConnected]);
 
   const restart = useCallback(async (connect = true) => {
     const threadIdToRestore = currentThreadId() ?? restartThreadRef.current;
@@ -474,6 +486,8 @@ export function useAgentSession(
     clearRunningTurns();
     interactionStore.clear();
     sandboxReadinessCheckedRef.current = false;
+    sandboxAttempt.current = null;
+    setSandboxSetup({ pending: false, error: "" });
     setWindowsSandboxReadiness(null);
     try {
       await clientRef.current?.stop();
@@ -531,6 +545,7 @@ export function useAgentSession(
     runtimeNoticeStore,
     interactionStore,
     windowsSandboxReadiness,
+    sandboxSetup,
     setupWindowsSandbox,
     searchFiles,
     readWorkspaceDirectory,

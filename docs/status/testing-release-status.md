@@ -9,7 +9,9 @@
 
 ## 当前验证基线
 
-- 2026-12-03，Studio Notebook 源码版执行 `pnpm test:quality` 通过：80 个文件／515 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。`pnpm desktop:build` 通过，Debug Runtime 与 companion 哈希通过；未生成新生产包，线上仍为 v0.2.0。保留 Vite 大 chunk 与 Debug 链接器信息提示。
+- 2026-12-03，Debug 实际进程核对：从注册模式宿主启动 CS，随包 Core 子进程不继承注册模式标志；四尺寸深浅主题覆盖设置页进行中、失败及重试状态。未执行管理员授权或验收本机沙箱安装。
+
+- 2026-12-03，Studio Notebook 源码版执行 `pnpm test:quality` 通过：80 个文件／517 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。`pnpm desktop:build` 通过，Debug Runtime 与 companion 哈希通过；未生成新生产包，线上仍为 v0.2.0。保留 Vite 大 chunk 与 Debug 链接器信息提示。
 - 2026-11-02，`pnpm desktop:build` 与 `pnpm release:package` 通过；Debug／Release 文件版本均为 0.2.0。Runtime 兼容门禁、安装器 minisign 签名、可信注释、manifest 及 Core／三个 helper 哈希通过；47 个 Release Skill 资源与源码一致。保留既有 Vite 大 chunk 与 Rust 链接器信息提示。
 - 2026-10-23，复核全部 39 份跟踪 Markdown 的职责与引用；本地链接、标题锚点、文档中的 pnpm 命令名称，以及发布分支与 tag 的提交一致性分别检查。有效入口不等于已运行专项；已知失效的 extension 探针单独保留为问题。
 - 以下为当前实现仍有效的最近专项证据，各行日期独立，不意味着本次文档整理重新执行了全部浏览器、Runtime 或在线服务验收。旧版本和被替代的验证流水由 Git 保留。

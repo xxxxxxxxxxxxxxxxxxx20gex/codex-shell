@@ -476,6 +476,7 @@ function App() {
         windowsSandboxReadiness={session.windowsSandboxReadiness}
         noticeStore={session.runtimeNoticeStore}
         logStore={session.runtimeLogStore}
+        sandboxSetup={session.sandboxSetup}
         onSetupWindowsSandbox={session.setupWindowsSandbox}
         onRestart={async () => { if (!await session.restart()) throw new Error("执行核心重启失败"); }}
         onClose={() => setPreferencesOpen(false)}

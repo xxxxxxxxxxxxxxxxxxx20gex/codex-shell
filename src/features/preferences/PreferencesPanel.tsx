@@ -22,6 +22,7 @@ interface Props {
   windowsSandboxReadiness: WindowsSandboxReadiness | null;
   noticeStore: RuntimeNoticeStore;
   logStore: RuntimeLogStore;
+  sandboxSetup?: { pending: boolean; error: string };
   onSetupWindowsSandbox: (mode: WindowsSandboxSetupMode) => Promise<boolean>;
   onRestart: () => Promise<void>;
   onClose: () => void;
@@ -47,6 +48,7 @@ export function PreferencesPanel({
   windowsSandboxReadiness,
   noticeStore,
   logStore,
+  sandboxSetup,
   onSetupWindowsSandbox,
   onRestart,
   onClose,
@@ -106,7 +108,7 @@ export function PreferencesPanel({
               </div>
             )}
             {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={onSaveProviderSettings} switchDisabled={providerSwitchBlocked} />}
-            {section === "runtime" && <RuntimePreferences codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} windowsSandboxReadiness={windowsSandboxReadiness} onSetupWindowsSandbox={onSetupWindowsSandbox} onRestart={onRestart} />}
+            {section === "runtime" && <RuntimePreferences codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox} onRestart={onRestart} />}
             {section === "diagnostics" && <DiagnosticsPreferences noticeStore={noticeStore} logStore={logStore} />}
             {draftPage && status && <div role="status" className="form-status">{status}</div>}
           </div>
