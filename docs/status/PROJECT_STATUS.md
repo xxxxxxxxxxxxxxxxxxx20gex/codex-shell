@@ -7,7 +7,7 @@
 
 ## 跨模块当前快照
 
-- 源码／Debug 已采用 Studio Notebook：全局语义颜色、标题栏导航与新会话模式卡片见 [桌面 UI 壳](ui-shell-status.md)。公开 v0.2.0 仍使用 Soft Notebook。
+- 源码／Debug 已采用 Studio Notebook：全局语义颜色、侧栏导航与新会话模式卡片见 [桌面 UI 壳](ui-shell-status.md)。公开 v0.2.0 仍使用 Soft Notebook。
 
 - 图片附件已贯通历史附件、生成/工具图片与项目文件预览，支持坐标批注和本地草图编辑原型；自由画笔与橡皮擦使用合并指针采样逐段绘制平滑曲线，草图导出复用 Tauri 附件保存与原生 `localImage` 输入，托管 `fileId` 图片仍只读。剪贴板图片在 Tauri 边界限制格式和单张大小后保存到独立 CODEX_HOME，再以原生 `localImage` 输入发送。终端空轮询不进入时间线，真实终端输入收纳到折叠过程组。验证边界见时间线、客户端和测试状态。
 

@@ -21,7 +21,7 @@ The design direction is **Studio Notebook**:
 
 ## Workbench hierarchy
 
-Apply Apple desktop hierarchy to the Windows shell: title-bar destinations preserve the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), the original dog artwork, and compact icon-and-label radio cards for writing, planning and goals. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.
+Apply Apple desktop hierarchy to the Windows shell: opening Skills from the sidebar preserves the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), the original dog artwork, and compact icon-and-label radio cards for writing, planning and goals. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.
 
 ## Source Of Truth
 
@@ -218,7 +218,7 @@ Radii:
 
 - The product title belongs to the frameless window title bar and is not repeated inside the sidebar.
 - Sidebar primary actions use borderless icon-and-label rows, not framed buttons.
-- New conversation stays in the sidebar; Workbench and Skills are title-bar destinations; MCP is accessed from the composer. Plugin marketplace management is outside the shell product surface.
+- Place Skills directly below New conversation in the sidebar; the default conversation needs no Workbench tab; MCP is accessed from the composer. Plugin marketplace management is outside the shell product surface.
 
 ## Panels, Menus, And Dialogs
 

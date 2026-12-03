@@ -32,6 +32,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar-action-new { color: var(--text-primary); background: var(--surface-raised); }
 .sidebar-action-new:hover, .sidebar-action-new:focus-visible { color: var(--text-primary); background: var(--surface-selected); }
 .sidebar-action:not(.sidebar-action-new):focus-visible { background: var(--surface-raised); }
+.sidebar-action[aria-current="page"] { color: var(--text-primary); background: var(--surface-selected); }
 .sidebar-action:disabled { color: var(--text-disabled); cursor: default; }
 .sidebar-action svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.75; }
 .primary-button { border: 0; border-radius: var(--ui-control-radius); color: var(--ui-accent-ink); background: var(--surface-action); font-weight: 500; cursor: pointer; }

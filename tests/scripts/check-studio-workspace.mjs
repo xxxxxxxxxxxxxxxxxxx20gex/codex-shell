@@ -13,7 +13,7 @@ try {
   for (const [width, height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({ width, height });
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}`);
-    const nav = page.getByRole('navigation', { name: '工作区导航' });
+    const nav = page.getByRole('navigation', { name: '主要操作' });
     const draft = page.getByRole('textbox', { name: '任务内容' });
     for (const theme of ['light','dark']) {
       await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; }, theme);
@@ -25,9 +25,18 @@ try {
       assert.match(await draft.getAttribute('placeholder'),/规划/);
       await page.getByRole('radio',{name:/设定目标/}).check();
       assert.match(await draft.getAttribute('placeholder'),/目标/);
-      await nav.getByRole('button',{name:'技能'}).click();
+      const skills = nav.getByRole('button',{name:'技能'});
+      assert.equal(await page.getByRole('button',{name:'工作台',exact:true}).count(),0);
+      const newRow = await nav.getByRole('button',{name:'新建对话'}).boundingBox();
+      const skillRow = await skills.boundingBox();
+      assert.equal(skillRow.x,newRow.x);
+      assert(skillRow.y >= newRow.y + newRow.height);
+      await skills.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await skills.getAttribute('aria-current'),'page');
       await page.getByPlaceholder('搜索技能').waitFor();
-      await nav.getByRole('button',{name:'工作台'}).click();
+      await page.getByRole('button',{name:'返回会话'}).click();
+      assert.equal(await skills.getAttribute('aria-current'),null);
       assert.equal(await draft.inputValue(),'保留这份草稿');
       assert(await page.getByRole('radio',{name:/设定目标/}).isChecked());
       const cards = await page.locator('.workspace-modes').boundingBox();

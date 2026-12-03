@@ -246,9 +246,7 @@ function App() {
     <main className="app-shell" data-theme={personalization.theme}>
       {conversationImage && <AttachmentPreviewDialog key={conversationImage} target={{ kind: "image", name: conversationImage.split(/[\\/]/).pop() || "图片", path: conversationImage }} readFile={session.readWorkspaceFile} onClose={() => setConversationImage(null)} onOpenPath={openResourceInExplorer} onOpenInExplorer={openResourceInExplorer} />}
       {sketchOpen && <AttachmentPreviewDialog sketchMode target={{ kind: "image", name: "草图.png", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='%23101112'/%3E%3C/svg%3E" }} readFile={session.readWorkspaceFile} onClose={() => setSketchOpen(false)} />}
-      <WindowTitleBar><nav className="workspace-navigation" aria-label="工作区导航">
-        {([['conversation', '工作台'], ['skills', '技能']] as const).map(([view, label]) => <button type="button" key={view} aria-current={mainView === view ? 'page' : undefined} onClick={() => { setMainView(view); setSideChatMaximized(false); setCommandPanel(null); }}>{label}</button>)}
-      </nav></WindowTitleBar>
+      <WindowTitleBar />
       <ContextMenuPolicy projectPath={currentProjectPath} />
       <section
         ref={workspaceGridRef}
@@ -262,6 +260,10 @@ function App() {
             <button className="sidebar-action sidebar-action-new" onClick={() => { setMainView("conversation"); startNewTask(); }} disabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}>
               <MessageSquarePlus aria-hidden="true" />
               <span>新建对话</span>
+            </button>
+            <button type="button" className="sidebar-action" aria-current={mainView === "skills" ? "page" : undefined} onClick={() => { setMainView("skills"); setSideChatMaximized(false); setCommandPanel(null); }}>
+              <Sparkles aria-hidden="true" />
+              <span>技能</span>
             </button>
           </nav>
           <ThreadHistoryList

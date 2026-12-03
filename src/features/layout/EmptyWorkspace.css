@@ -8,4 +8,4 @@
 .workspace-modes svg { grid-area: 1 / 1; width: var(--icon-size); height: var(--icon-size); stroke-width: 1.75; color: var(--text-muted); transition: color var(--motion-fast); }
 .workspace-modes label:has(:checked) svg { color: var(--accent-action); }
 .workspace-modes strong { grid-area: 1 / 2; font-size: var(--text-ui); color: var(--text-primary); font-weight: 500; }
-@media (prefers-reduced-motion: reduce) { .workspace-modes label, .workspace-modes svg, .workspace-navigation button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .workspace-modes label, .workspace-modes svg { transition: none; } }
