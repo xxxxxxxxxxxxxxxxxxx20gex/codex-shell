@@ -18,7 +18,7 @@ fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_config_dir()
         .map(|directory| directory.join(SETTINGS_FILE_NAME))
-        .map_err(|error| format!("无法解析 Codex Shell 配置目录：{error}"))
+        .map_err(|error| format!("无法解析 栖舟 配置目录：{error}"))
 }
 
 fn read_settings(app: &AppHandle) -> Result<RuntimeSettings, String> {
@@ -92,7 +92,7 @@ fn validate_isolated_path(path: &Path, official_home: &Path) -> Result<(), Strin
     if path_is_same_or_descendant(path, official_home)
         || path_is_same_or_descendant(official_home, path)
     {
-        return Err("Codex Shell 目录不能与官方 ~/.codex 目录重叠".to_string());
+        return Err("栖舟 目录不能与官方 ~/.codex 目录重叠".to_string());
     }
     Ok(())
 }
@@ -163,7 +163,7 @@ fn prepare_default_path(
                 })?,
                 (false, false) => {
                     return Err(format!(
-                        "检测到两个非空的 Codex Shell 数据目录：{} 和 {}。为避免历史丢失，未自动选择或合并，请先备份并整理后重试。",
+                        "检测到两个非空的 栖舟 数据目录：{} 和 {}。为避免历史丢失，未自动选择或合并，请先备份并整理后重试。",
                         default_home.display(),
                         legacy_home.display()
                     ));
@@ -188,7 +188,7 @@ fn prepare_default_path(
 
     fs::create_dir_all(default_home).map_err(|error| {
         format!(
-            "创建 Codex Shell 默认 CODEX_HOME（{}）失败：{error}",
+            "创建 栖舟 默认 CODEX_HOME（{}）失败：{error}",
             default_home.display()
         )
     })?;
@@ -213,7 +213,7 @@ pub fn resolve_codex_home(app: &AppHandle) -> Result<PathBuf, String> {
     let legacy_home = app
         .path()
         .app_local_data_dir()
-        .map_err(|error| format!("无法解析 Codex Shell 旧数据目录：{error}"))?
+        .map_err(|error| format!("无法解析 栖舟 旧数据目录：{error}"))?
         .join(LEGACY_DIRECTORY_NAME);
     prepare_default_path(&default_home, &legacy_home, &official_home)
 }
@@ -233,7 +233,7 @@ pub fn set_codex_home(app: AppHandle, path: Option<String>) -> Result<String, St
             let legacy_home = app
                 .path()
                 .app_local_data_dir()
-                .map_err(|error| format!("无法解析 Codex Shell 旧数据目录：{error}"))?
+                .map_err(|error| format!("无法解析 栖舟 旧数据目录：{error}"))?
                 .join(LEGACY_DIRECTORY_NAME);
             prepare_default_path(&default_home, &legacy_home, &official_home)?
         }

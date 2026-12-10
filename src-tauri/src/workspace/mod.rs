@@ -30,7 +30,7 @@ pub fn resolve_default_project_directory(
     let project_directory = default_project_directory_paths(&documents, &date);
     fs::create_dir_all(&project_directory.path).map_err(|error| {
         format!(
-            "创建 Codex Shell 默认项目目录（{}）失败：{error}",
+            "创建 栖舟 默认项目目录（{}）失败：{error}",
             project_directory.path.display()
         )
     })?;

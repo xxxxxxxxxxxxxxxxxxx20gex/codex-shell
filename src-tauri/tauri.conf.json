@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Codex Shell",
+        "title": "栖舟",
         "width": 1280,
         "height": 780,
         "minWidth": 900,

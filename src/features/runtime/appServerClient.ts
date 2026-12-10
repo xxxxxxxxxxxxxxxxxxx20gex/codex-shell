@@ -457,7 +457,7 @@ export class AppServerClient {
       await this.attachTransportListeners();
       this.activeProcess = await this.transport.start();
       this.initializeResponse = await this.requestRaw<InitializeResponse>("initialize", {
-        clientInfo: { name: "codex-shell", title: "Codex Shell", version: APP_VERSION },
+        clientInfo: { name: "codex-shell", title: "栖舟", version: APP_VERSION },
         capabilities: {
           experimentalApi: true,
           requestAttestation: false,

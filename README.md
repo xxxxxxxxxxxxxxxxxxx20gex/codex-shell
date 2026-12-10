@@ -1,8 +1,10 @@
-# Codex Shell
+# 栖舟 · Qizhou
 
 **用自己的 API Key，把 GPT、DeepSeek 和项目开发工作放进一个 Windows 桌面工作台。**
 
-Codex Shell（简称 **CS**）是面向个人开发者的 Windows 智能体工作台。通过图形界面配置 OpenAI / GPT、DeepSeek 或兼容网关，保存自己的模型渠道，让 AI 在项目中阅读代码、执行命令、修改文件；对话、执行过程和代码变更都能在同一个窗口查看。
+栖舟（**Qizhou**，原名 Codex Shell，历史简称 **CS**）是面向个人开发者的 Windows 智能体工作台。通过图形界面配置 OpenAI / GPT、DeepSeek 或兼容网关，保存自己的模型渠道，让 AI 在项目中阅读代码、执行命令、修改文件；对话、执行过程和代码变更都能在同一个窗口查看。
+
+源码与 Debug 已采用「栖舟」名称和雾蓝纸舟图标；公开 v0.2.0 仍为旧品牌。为保留升级兼容，技术包名、安装器产品标识 `codex-shell`、应用标识、数据目录、凭据条目和更新地址保持不变；既有会话无需迁移。本文历史简称 CS 均指同一应用。
 
 CS 复用原版 `codex app-server` 作为执行内核，提供独立的桌面界面和数据目录。模型渠道采用 API Key 配置，无需登录 OpenAI / ChatGPT 账户，也不会改动官方 Codex 的会话与设置。
 
@@ -23,7 +25,7 @@ CS 复用原版 `codex app-server` 作为执行内核，提供独立的桌面界
 - **用图片和草图表达问题**：预览本地图片、添加位置批注；还可用 `/绘图` 打开空白画布，或在本地图片上画线、标记后作为附件发送。托管图片仅支持查看。
 - **回复中的文件能直接找**：本地图片和 Markdown 资源集中展示，文件可在 CS 中预览或定位；资源列表先核对文件是否存在，避免把失效路径显示为附件。
 - **执行边界清楚**：支持只读、工作区写入和完全访问等原生权限范围，审批请求与工具状态集中展示。
-- **按需扩展工作流**：管理 Skills 和 MCP；CS 内置目录提供生图、高德地图、项目文档管理、凭证管理和 CS 文档技能，安装后按需启用，外部依赖和 Key 由用户配置。
+- **按需扩展工作流**：管理 Skills 和 MCP；栖舟内置目录提供生图、高德地图、项目文档管理、凭证管理和 栖舟文档技能，安装后按需启用，外部依赖和 Key 由用户配置。
 - **与官方 Codex 隔离**：配置、Session、SQLite、日志、缓存、Skills 和默认项目目录独立保存，不污染官方 Codex。
 
 多个 Session 共用当前激活渠道；切换渠道需等待任务结束，并会重启执行核心。模型调用使用你配置的服务，费用由对应服务商收取，CS 不提供内置 API 额度。侧边聊天固定只读，每个主会话独立保留一个，最多保留 10 个；主动关闭对应侧聊、永久删除所属主会话、重启应用或重置执行核心后清理，不会持久保存。它适合临时讨论，不负责修改文件或处理审批。
@@ -52,7 +54,7 @@ CS 将模型回答、执行过程、文件变更、回复文件和折叠过程�
 
 ### 管理扩展
 
-- 左栏 **技能** 只管理技能，按 **CS 内置、个人、系统** 分组。兔子生图 `image-gen`、高德地图 `amap` 、项目文档管理 `project-management-docs` 和凭证管理 `local-credential-memory` 安装前后留在 CS 内置组；CS 文档 `cs-docs` 安装前后固定在系统组。内置技能安装后会请求 Core 默认关闭，失败或有效状态仍启用时明确提示。个人组包含独立用户技能；系统组汇总系统、项目和管理员技能，后两者保留来源标签。支持从本地目录安装个人技能；项目和管理员技能不提供卸载入口；CS 文档仍支持安装、启停和卸载，底层使用 CS 隔离用户目录。对话 `/skills` 汇总所有已启用技能。
+- 左栏 **技能** 只管理技能，按 **栖舟内置、个人、系统** 分组。兔子生图 `image-gen`、高德地图 `amap` 、项目文档管理 `project-management-docs` 和凭证管理 `local-credential-memory` 安装前后留在 栖舟内置组；栖舟文档 `cs-docs` 安装前后固定在系统组。内置技能安装后会请求 Core 默认关闭，失败或有效状态仍启用时明确提示。个人组包含独立用户技能；系统组汇总系统、项目和管理员技能，后两者保留来源标签。支持从本地目录安装个人技能；项目和管理员技能不提供卸载入口；栖舟文档仍支持安装、启停和卸载，底层使用 CS 隔离用户目录。对话 `/skills` 汇总所有已启用技能。
 - 在 Composer 的 **MCP** 面板添加、编辑、启停或删除用户级服务器，支持 stdio 命令、JSON 参数数组、环境变量引用及 HTTP。原配置中未编辑的工具策略等字段会保留；项目或管理员层配置不会被此表单删除。
 - HTTP 接入使用 Streamable HTTP：远程地址要求 HTTPS，仅本机回环地址允许 HTTP；旧的远程 HTTP 配置仍可禁用或删除，启用前需改为 HTTPS。Bearer Token 输入后保存到 Windows Credential Manager，普通配置只写环境变量名。新增或更换 Token 后，等待任务结束，在“设置 → 运行环境”重启使其生效；不会自动中断当前任务。stdio 服务的密钥可通过系统环境变量引用。
 - 保存期间 MCP 面板暂时禁止关闭；刷新保留草稿及原编辑版本，出现配置冲突时需返回列表重新编辑。配置／凭据处理完成但重载失败时，可点击“刷新”重试；凭据保存失败需重新编辑输入 Token，删除凭据失败可在确认框重试。
@@ -60,8 +62,8 @@ CS 将模型回答、执行过程、文件变更、回复文件和折叠过程�
 
 MCP 的 reload、OAuth 和已配置服务器可能主动连接各自服务端；这些通信独立于模型请求。
 
-CS 内置目录的兔子 `image-gen` Skill 使用独立生图配置：`TUZI_API_KEY` 支持进程、Windows 用户和系统环境变量（按此优先级读取），地址默认 `https://api.tu-zi.com/v1`，可通过 `TUZI_BASE_URL` 覆盖。首次使用见 [配置说明](bundled/skills/image-gen/references/cli.md#首次配置)。
-CS 内置目录也提供“高德地图” `amap`，支持地点、路线、距离和天气查询；驾车可设置有序途经点及避收费等路线偏好，地点搜索可分页（同一查询最多 200 条）。地址路线遇到多个候选时会停止并要求确认，不默认选第一个。安装后默认关闭，安装和卸载前后都留在内置组。它依赖系统 PATH 中的 Bun，以及 Windows 用户环境变量 `AMAP_MAPS_API_KEY` 中的高德 Web 服务 API Key；设置后重启 CS。CS 不内置 Bun、不复用对话渠道密钥。已有安装不会被覆盖；更新内置 Skill 请先备份自定义内容，再卸载重装。命令示例见 [高德地图](bundled/skills/amap/references/examples.md)。
+栖舟内置目录的兔子 `image-gen` Skill 使用独立生图配置：`TUZI_API_KEY` 支持进程、Windows 用户和系统环境变量（按此优先级读取），地址默认 `https://api.tu-zi.com/v1`，可通过 `TUZI_BASE_URL` 覆盖。首次使用见 [配置说明](bundled/skills/image-gen/references/cli.md#首次配置)。
+栖舟内置目录也提供“高德地图” `amap`，支持地点、路线、距离和天气查询；驾车可设置有序途经点及避收费等路线偏好，地点搜索可分页（同一查询最多 200 条）。地址路线遇到多个候选时会停止并要求确认，不默认选第一个。安装后默认关闭，安装和卸载前后都留在内置组。它依赖系统 PATH 中的 Bun，以及 Windows 用户环境变量 `AMAP_MAPS_API_KEY` 中的高德 Web 服务 API Key；设置后重启 CS。CS 不内置 Bun、不复用对话渠道密钥。已有安装不会被覆盖；更新内置 Skill 请先备份自定义内容，再卸载重装。命令示例见 [高德地图](bundled/skills/amap/references/examples.md)。
 
 高德 Skill 还提供[真实地图行程图模板](bundled/skills/amap/references/travel-map.md)，可生成带时间表的 PNG、图片型 PDF、预览和数据记录；出图另需 Python 3、Pillow 和中文字体，CS 不捆绑这些依赖。支持地铁、公交、步行、骑行与明确标注的示意段；底图缓存校验中心和缩放等参数。旧地图缓存没有参数记录时需要换新缓存路径重新下载。模板不自动核实班次、门票或住宿，不使用生图替代真实地图。
 办公能力应作为独立 Skill 安装和使用；CS 不负责插件市场或插件生命周期。办公 Skill 可自行声明 PDF、DOCX、XLSX、XLSM、CSV、TSV、PPTX 等格式及本地 Python 依赖。
@@ -73,7 +75,7 @@ Skill 所需 Python、LibreOffice 等依赖由 Skill 自己声明和检查；CS 
 已安装的插件不会再由 CS 管理；如需继续使用，请将能力迁移为独立 Skill 并按 Skill 目录安装。
 v0.2.0 起内置目录提供“凭证管理” `local-credential-memory`，安装后默认关闭。它按授权使用 `%USERPROFILE%\.codex-shell-credentials\credentials.toml` 明文文件，可用 `CS_CREDENTIAL_MEMORY_PATH` 指定位置；不会自动读取 Codex 凭证，也不会导出 CS 渠道的 Windows Credential Manager 密钥。请限制该文件的访问权限。
 
-更新应用不会覆盖已安装的用户 Skill；已有安装请备份自定义修改后，在 CS 内置目录卸载并重新安装新版，再按需启用。
+更新应用不会覆盖已安装的用户 Skill；已有安装请备份自定义修改后，在 栖舟内置目录卸载并重新安装新版，再按需启用。
 
 ```text
 CS 桌面壳（Tauri + React）
@@ -200,7 +202,7 @@ Composer 中的权限选择对应 app-server 的原生沙盒边界：
 
 ### 默认路径与隔离
 
-Codex Shell 使用应用标识 `com.codexshell.desktop`，不会复用官方 Codex 的 `CODEX_HOME`：
+栖舟使用应用标识 `com.codexshell.desktop`，不会复用官方 Codex 的 `CODEX_HOME`：
 
 - 应用配置：`%APPDATA%\com.codexshell.desktop`
 - 本地数据：`%LOCALAPPDATA%\com.codexshell.desktop`

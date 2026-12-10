@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { WindowTitleBar } from "./WindowTitleBar";
-import productMarkUrl from "../../../assets/branding/cs-app-icon.svg";
-import productMarkSource from "../../../assets/branding/cs-app-icon.svg?raw";
+import productMarkUrl from "../../../assets/branding/qizhou-app-icon.svg";
+import productMarkSource from "../../../assets/branding/qizhou-app-icon.svg?raw";
 import bundleConfigSource from "../../../src-tauri/tauri.conf.json?raw";
 
 const mocks = vi.hoisted(() => ({
@@ -34,20 +34,21 @@ it("uses monitor-aware restore for both the window button and title-bar double-c
   expect(mocks.invoke).toHaveBeenCalledTimes(2);
 });
 
-it("uses the shared CS product mark", () => {
+it("uses the shared Qizhou product mark", () => {
   const { container } = render(<WindowTitleBar />);
   const mark = container.querySelector<HTMLImageElement>(".window-title-mark");
   expect(mark?.getAttribute("src")).toBe(productMarkUrl);
   expect(mark?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.getByText("栖舟")).toBeTruthy();
 });
 
-it("keeps the approved mist-blue mark as self-contained vector artwork", () => {
+it("keeps the approved mist-blue sailboat mark as self-contained vector artwork", () => {
   const svg = new DOMParser().parseFromString(productMarkSource, "image/svg+xml");
   expect(svg.querySelector("parsererror")).toBeNull();
   expect(svg.documentElement.getAttribute("viewBox")).toBe("0 0 256 256");
   expect(svg.querySelector("rect")?.getAttribute("fill")).toBe("#DCE9FA");
-  expect(svg.querySelector("path")?.getAttribute("fill")).toBe("#28548C");
-  expect(svg.querySelector("path")?.getAttribute("d")?.match(/M/g)).toHaveLength(2);
+  expect([...svg.querySelectorAll("path")].map((path) => path.getAttribute("fill"))).toEqual(["#537EB4", "#38649C", "#28548C", "none", "none"]);
+  expect(svg.querySelectorAll("path")).toHaveLength(5);
   expect(svg.querySelector("image, script, foreignObject, [href]")).toBeNull();
 });
 
@@ -63,7 +64,10 @@ it("keeps minimize and close actions on the frameless shell", async () => {
 });
 
 it("uses the same native icon for the app, installer and uninstaller", () => {
-  const { bundle } = JSON.parse(bundleConfigSource);
+  const { bundle, productName, identifier, app } = JSON.parse(bundleConfigSource);
+  expect(app.windows[0].title).toBe("栖舟");
+  expect(productName).toBe("codex-shell");
+  expect(identifier).toBe("com.codexshell.desktop");
   expect(bundle.windows.nsis.installerIcon).toBe("icons/icon.ico");
   expect(bundle.windows.nsis.uninstallerIcon).toBe(bundle.windows.nsis.installerIcon);
   expect(bundle.icon).toContain(bundle.windows.nsis.installerIcon);

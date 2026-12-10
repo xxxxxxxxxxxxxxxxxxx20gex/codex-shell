@@ -71,7 +71,7 @@ export function RuntimePreferences({
       </section>
       <section className="preferences-runtime-card update-preferences-card">
         <header>
-          <span><ExternalLink aria-hidden="true" />Codex Shell 更新</span>
+          <span><ExternalLink aria-hidden="true" />栖舟更新</span>
           <i>v{APP_VERSION}</i>
         </header>
         <p>安装更新后，应用会重启。</p>

@@ -1,11 +1,11 @@
-# Codex Shell Design Standard
+# 栖舟 · Qizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
 > Last updated: 2026-12-10.
 
 ## Product Character
 
-Codex Shell is a personal Windows AI development workstation. The interface must feel quiet, precise, and operational: optimized for long sessions, scanning, comparison, and repeated action. It is not a marketing surface, a dashboard of decorative cards, or a showcase for visual effects.
+Qizhou (栖舟, formerly Codex Shell) is a personal Windows AI development workstation. The interface must feel quiet, precise, and operational: optimized for long sessions, scanning, comparison, and repeated action. It is not a marketing surface, a dashboard of decorative cards, or a showcase for visual effects.
 
 The design direction is **Studio Notebook**:
 
@@ -171,9 +171,9 @@ Radii:
 
 ### Product mark
 
-- The approved Codex Shell application mark is the mist-blue C/S shell symbol in `assets/branding/cs-app-icon.svg`: a `#DCE9FA` rounded-square tile with a `#28548C` symbol. It is traced from the selected generated artwork, with two curved subpaths and transparent corners; no embedded raster, external resources, gradients or glow.
-- Preserve the approved silhouette, centered visual balance, rounded endpoints and open central space. Keep the brand colors identical in both appearance modes, independent of UI semantic tokens; this does not change the workbench theme palette.
-- Title-bar branding uses the SVG master. Generate platform icons with `pnpm tauri icon assets/branding/cs-app-icon.svg`; do not hand-edit individual PNG, ICO, or ICNS derivatives or maintain a second raster master.
+- The Qizhou application mark is the mist-blue sailboat in `assets/branding/qizhou-app-icon.svg`: a `#DCE9FA` rounded-square tile, a dark blue hull (`#28548C`), two folded-sail facets (`#537EB4`, `#38649C`), a thin cutwater and two offset wakes (`#6D91BE`). The final silhouette is hand-refined as vector artwork from the specified `gpt-image-2.6-flare` concept. Keep the off-center sail, rising bow, fine rim and separated wakes; they distinguish it from a generic centered paper-boat glyph at small sizes. No embedded raster, external resources, gradients or glow.
+- Preserve the broad boat silhouette, centered visual balance, rounded hull corners and visible sail fold. Keep the brand colors identical in both appearance modes, independent of UI semantic tokens; this does not change the workbench theme palette.
+- Title-bar branding uses the SVG master. Generate platform icons with `pnpm tauri icon assets/branding/qizhou-app-icon.svg`; do not hand-edit individual PNG, ICO, or ICNS derivatives or maintain a second raster master.
 - Keep the transparent corners and rounded-square silhouette intact so the mark remains legible in Windows taskbar, shortcut, and installer sizes.
 - Before showing a Windows window, set its taskbar large icon from the executable's Tauri-generated ICO resource; the small window icon alone does not cover the running taskbar button. Keep both native icon roles aligned with the approved master.
 

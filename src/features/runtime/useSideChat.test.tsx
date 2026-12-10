@@ -156,7 +156,7 @@ describe("useSideChat", () => {
     const { client, result } = setup();
     await act(async () => { await result.current.openChat(); });
     expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({
-      developerInstructions: expect.stringContaining("你当前运行于 Codex Shell"),
+      developerInstructions: expect.stringContaining("你当前运行于栖舟"),
     }));
   });
 

@@ -1,13 +1,15 @@
 ---
 name: "cs-docs"
-description: "依据仓库文档和源码，说明与排查 Codex Shell 当前实现。适用于 CS 功能、配置、开发和使用问题；不替代 OpenAI 或 Codex 官方产品文档。"
+description: "依据仓库文档和源码，说明与排查 栖舟当前实现。适用于 CS 功能、配置、开发和使用问题；不替代 OpenAI 或 Codex 官方产品文档。"
 metadata:
-  short-description: "说明 Codex Shell 当前实现、配置、开发流程和能力边界。"
+  short-description: "说明 栖舟当前实现、配置、开发流程和能力边界。"
 ---
 
-# Codex Shell Docs
+# 栖舟 Docs
 
-Use this skill when the user asks how Codex Shell currently works, whether CS supports a feature, how to configure or build CS, or how the CS code and documentation are organized.
+栖舟 (Qizhou) is the same application formerly named Codex Shell (CS). Technical identifiers, data directories and the skill ID `cs-docs` remain unchanged.
+
+Use this skill when the user asks how 栖舟 currently works, whether CS supports a feature, how to configure or build CS, or how the CS code and documentation are organized.
 
 ## Source priority
 

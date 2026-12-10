@@ -1,8 +1,8 @@
-# Codex Shell 项目约束
+# 栖舟项目约束
 
 ## 项目目标
 
-Codex Shell 是面向个人开发者的 Windows 桌面智能体工作台。产品使用 Tauri 2、React、TypeScript 与 Rust 构建，以原版 `codex app-server` 为执行核心，通过 stdio JSON-RPC 通信，不修改 Codex Core。Runtime 在发布/打包时绑定实际版本并记录哈希；开发和维护环境允许同源兼容更新，但必须通过协议兼容门禁。
+栖舟（Qizhou，原名 Codex Shell，历史简称 CS）是面向个人开发者的 Windows 桌面智能体工作台。产品使用 Tauri 2、React、TypeScript 与 Rust 构建，以原版 `codex app-server` 为执行核心，通过 stdio JSON-RPC 通信，不修改 Codex Core。Runtime 在发布/打包时绑定实际版本并记录哈希；开发和维护环境允许同源兼容更新，但必须通过协议兼容门禁。
 
 ## 架构边界
 

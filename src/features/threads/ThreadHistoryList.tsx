@@ -151,7 +151,7 @@ export function ThreadHistoryList(props: Props) {
         {order.error && <p className="sidebar-error" role="alert">{order.error}</p>}
         {props.error && <p className="sidebar-error">{props.error}</p>}
         {!props.error && !props.loading && props.threads.length === 0 && (
-          <p className="sidebar-empty">{props.archived ? "当前没有已归档 Session。" : "本机还没有 Codex Shell 历史会话。"}</p>
+          <p className="sidebar-empty">{props.archived ? "当前没有已归档 Session。" : "本机还没有栖舟历史会话。"}</p>
         )}
         {groups.map((group) => <details className="history-project" key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label}>
           <summary className="history-project-heading" title={group.pinned ? "置顶会话" : group.path}>

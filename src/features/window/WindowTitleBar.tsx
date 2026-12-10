@@ -49,7 +49,7 @@ export function WindowTitleBar() {
     >
       <div className="window-title" data-tauri-drag-region>
         <ProductMark className="window-title-mark" />
-        <span data-tauri-drag-region>Codex Shell</span>
+        <span data-tauri-drag-region>栖舟</span>
       </div>
       <div className="window-controls">
         <button type="button" onClick={() => run("minimize")} onDoubleClick={(event) => event.stopPropagation()} aria-label="最小化窗口" title="最小化"><Minus aria-hidden="true" /></button>

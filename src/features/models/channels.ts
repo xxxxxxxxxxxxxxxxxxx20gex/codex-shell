@@ -31,7 +31,7 @@ export function appendOpenAiBuiltinModels(models: Model[]): Model[] {
     model.id.toLowerCase() === id || model.model.toLowerCase() === id,
   ) ?? ({
     id, model: id, upgrade: null, upgradeInfo: null, availabilityNux: null, availableAccessPrograms: null,
-    displayName: id, description: "CS 内置 GPT 模型 ID", modelSpecialty: null,
+    displayName: id, description: "栖舟内置 GPT 模型 ID", modelSpecialty: null,
     hidden: false, supportedReasoningEfforts: (id === "gpt-6.1-terra" || id === "gpt-6-luna"
       ? ["none", "low", "medium", "high", "xhigh", "max"]
       : ["low", "medium", "high"]).map((reasoningEffort) => ({ reasoningEffort, description: reasoningEffort })),

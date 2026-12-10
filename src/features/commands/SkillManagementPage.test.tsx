@@ -20,7 +20,7 @@ const defaults = () => ({
   loadSkills: vi.fn(async (): Promise<SkillMetadata[]> => []),
   setEnabled: vi.fn(async (_path: string, enabled: boolean) => enabled),
 });
-const titles = () => Array.from(screen.getByRole("region", { name: "CS 内置" }).querySelectorAll("strong"), (node) => node.textContent);
+const titles = () => Array.from(screen.getByRole("region", { name: "栖舟内置" }).querySelectorAll("strong"), (node) => node.textContent);
 const installButton = () => within(screen.getByText("项目文档管理").closest("article")!).getByRole("button", { name: "安装" });
 
 it("installs credential instructions disabled in a stable slot and keeps the plaintext notice in details", async () => {

@@ -10,7 +10,7 @@ pub fn bundled_tool_path(application: &Path, inherited: Option<&OsStr>) -> Resul
         .parent()
         .ok_or_else(|| "无法解析 CS 工具目录".to_string())?;
     if !directory.join("rg.exe").is_file() {
-        return Err("CS 内置 rg.exe 缺失，请重新构建或重新安装应用".to_string());
+        return Err("栖舟内置 rg.exe 缺失，请重新构建或重新安装应用".to_string());
     }
     let mut paths = vec![directory.to_path_buf()];
     if let Some(inherited) = inherited {
@@ -21,7 +21,7 @@ pub fn bundled_tool_path(application: &Path, inherited: Option<&OsStr>) -> Resul
 
 pub fn resolve_codex_executable() -> Result<PathBuf, String> {
     let current_directory =
-        env::current_dir().map_err(|error| format!("无法解析 Codex Shell 当前目录：{error}"))?;
+        env::current_dir().map_err(|error| format!("无法解析 栖舟 当前目录：{error}"))?;
 
     if let Some(path) = env::var_os("CODEX_SHELL_RUNTIME") {
         let resolved =

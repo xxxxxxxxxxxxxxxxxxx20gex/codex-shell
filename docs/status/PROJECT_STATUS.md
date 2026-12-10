@@ -7,6 +7,8 @@
 
 ## 跨模块当前快照
 
+- 源码／Debug 品牌改为「栖舟」（Qizhou，原名 Codex Shell），采用雾蓝纸舟图标。旧技术标识、安装身份、数据目录与更新地址不变；公开 v0.2.0 仍是旧品牌。可见入口与兼容边界见 [桌面 UI 壳](ui-shell-status.md) 和 [README](../../README.md)。
+
 - 源码／Debug 已采用 Studio Notebook：全局语义颜色、侧栏导航与新会话模式卡片见 [桌面 UI 壳](ui-shell-status.md)。公开 v0.2.0 仍使用 Soft Notebook。
 
 - 图片附件已贯通历史附件、生成/工具图片与项目文件预览，支持坐标批注和本地草图编辑原型；自由画笔与橡皮擦使用合并指针采样逐段绘制平滑曲线，草图导出复用 Tauri 附件保存与原生 `localImage` 输入，托管 `fileId` 图片仍只读。剪贴板图片在 Tauri 边界限制格式和单张大小后保存到独立 CODEX_HOME，再以原生 `localImage` 输入发送。终端空轮询不进入时间线，真实终端输入收纳到折叠过程组。验证边界见时间线、客户端和测试状态。
@@ -46,6 +48,8 @@
 4. 建立 CI 与 Windows Authenticode 代码签名基线，并持续在干净 Windows 用户环境回归 elevated Sandbox 与 sidecar。
 
 ## 完整验证基线
+
+- 2026-12-10 栖舟改名与 sailboat 图标：完整质量门禁通过（529 项前端、34 项高德离线、52 项 Rust，1 项忽略）；四尺寸深浅主题标题栏和完整前端导航回归通过。Debug 重建、原生窗口标题／图标及随包文档 Skill 哈希通过；技术安装身份未改，未发布生产包。详见 [测试与发布](testing-release-status.md)。
 
 - 2026-12-10 历史项目分组与折叠：`pnpm test:quality` 通过，529 项前端、34 项高德离线、52 项 Rust 测试（1 项忽略）及全部静态／构建门禁通过。工作台与历史排序四尺寸浏览器回归通过，Debug 已重建；分组与折叠仅改变展示及组内排序边界，不迁移 Core 会话数据。详见 [项目与线程](workspace-thread-status.md) 和 [测试与发布](testing-release-status.md)。
 

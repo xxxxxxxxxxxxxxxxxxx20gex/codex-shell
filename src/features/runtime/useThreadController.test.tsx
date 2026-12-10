@@ -388,7 +388,7 @@ describe("useThreadController", () => {
       approvalPolicy: "on-request",
       approvalsReviewer: "user",
       sandbox: "read-only",
-      developerInstructions: expect.stringContaining("你当前运行于 Codex Shell"),
+      developerInstructions: expect.stringContaining("你当前运行于栖舟"),
     }));
     expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({
       approvalPolicy: "on-request",

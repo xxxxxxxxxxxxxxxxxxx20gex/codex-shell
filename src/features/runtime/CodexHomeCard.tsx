@@ -32,7 +32,7 @@ export function CodexHomeCard({ path, disabled, onRestart }: Props) {
       const selected = await open({
         directory: true,
         multiple: false,
-        title: "选择 Codex Shell 数据目录",
+        title: "选择栖舟数据目录",
         defaultPath: path || undefined,
       });
       if (typeof selected === "string") await applyPath(selected);
