@@ -60,6 +60,7 @@ try {
    const projectOrder=()=>page.locator('[data-history-project]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')));
    const dateHeading=page.locator('details[aria-label="2026-12-10"] summary');
    const originalOrder=await projectOrder();
+   assert.deepEqual(await page.locator('.thread-list > *').evaluateAll(rows=>rows.map(el=>el.hasAttribute('data-history-project')?'project':el.matches('.pinned')?'pinned':'ordinary')),['project','project','pinned','ordinary','ordinary']);
    await dateHeading.click();
    const from=await dateHeading.boundingBox(), to=await heading.boundingBox();
    const rootTarget=await page.locator('[data-history-thread="a"]').boundingBox();
@@ -84,6 +85,12 @@ try {
    await heading.focus(); await page.keyboard.press('Alt+ArrowUp');
    assert.deepEqual(await projectOrder(),['OKR','2026-12-10']);
    assert.equal(await heading.evaluate(el=>el===document.activeElement),true);
+   const upper=await heading.boundingBox(), lower=await dateHeading.boundingBox();
+   await page.mouse.move(upper.x+60,upper.y+10); await page.mouse.down();
+   await page.mouse.move(lower.x+60,lower.y+lower.height-4,{steps:12});
+   assert.equal(await page.locator('.project-drop-marker.after').count(),1);
+   await page.mouse.up(); assert.deepEqual(await projectOrder(),['2026-12-10','OKR']);
+   await heading.focus(); await page.keyboard.press('Alt+ArrowUp');
    await page.screenshot({path:join(output,`${width}-${theme}.png`)});
    assert.equal(await page.locator('details[aria-label="2026-12-10"]').count(),1);
    const hide=page.getByRole('button',{name:'移除项目 OKR'});

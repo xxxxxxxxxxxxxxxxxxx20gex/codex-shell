@@ -26,7 +26,8 @@ export function useHistoryDrag(items: { id: string; group: string }[], enabled: 
     const destination = items.find(item => item.id === row?.getAttribute(attribute));
     let next: DropTarget | null = null;
     if (row && list?.contains(row) && source && destination && source.id !== destination.id && source.group === destination.group) {
-      const bounds = row.getBoundingClientRect();
+      // Expanded children belong to the folder, but must not shift the heading's drop midpoint.
+      const bounds = (attribute === "data-history-project" ? row.querySelector(":scope > summary") ?? row : row).getBoundingClientRect();
       next = { id: destination.id, after: y >= bounds.top + bounds.height / 2 };
     }
     current.target = next;

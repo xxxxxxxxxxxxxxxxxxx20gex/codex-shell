@@ -25,7 +25,7 @@ function projectGroupKey(cwd: string, defaultRoot?: string) {
   return `project:${path}`;
 }
 
-/** Project order is a sidebar preference; pinned/ordinary slots and Core cwd stay unchanged. */
+/** Projects occupy the first section regardless of recent conversation activity. */
 export function historyGroups(ordered: Thread[], baseline: Thread[], defaultRoot?: string, addedProjects: string[] = [], projectOrder: string[] = []) {
   const groups = new Map<string, { key: string; label: string; path: string; pinned: boolean; threads: Thread[] }>();
   for (const thread of orderThreadsByBranch(baseline)) {
@@ -46,7 +46,6 @@ export function historyGroups(ordered: Thread[], baseline: Thread[], defaultRoot
   for (const group of result) if (!group.pinned && group.key !== "ordinary" && names.get(group.label)! > 1) group.label = group.path;
   const rank = new Map(projectOrder.map((path, index) => [historyProjectKey(path), index]));
   const projects = result.filter(group => group.key.startsWith("project:"));
-  projects.sort((a, b) => (rank.get(historyProjectKey(a.path)) ?? Infinity) - (rank.get(historyProjectKey(b.path)) ?? Infinity));
-  let index = 0;
-  return result.map(group => group.key.startsWith("project:") ? projects[index++] : group);
+  projects.sort((a, b) => (rank.get(historyProjectKey(a.path)) ?? rank.size) - (rank.get(historyProjectKey(b.path)) ?? rank.size));
+  return projects.concat(result.filter(group => !group.key.startsWith("project:")));
 }
