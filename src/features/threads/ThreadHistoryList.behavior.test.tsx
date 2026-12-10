@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import { ThreadHistoryList } from "./ThreadHistoryList";
 import { writeClipboardText } from "./clipboard";
+import { PINNED_THREAD_SECTION_ID } from "./threadPresentation";
 
 vi.mock("./clipboard", () => ({ writeClipboardText: vi.fn(async () => undefined) }));
 
@@ -48,6 +49,34 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("hides a project's active and pinned sessions without deleting or interrupting them, and restores after remount", () => {
+    const values = props({ orderScope: "C:/CS", activeThreadId: "a", runningThreadIds: new Set(["a"]), threads: [thread("a"), { ...thread("p"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread] });
+    const view = render(<ThreadHistoryList {...values} />);
+    fireEvent.click(screen.getByRole("button", { name: "从侧栏隐藏 work" }));
+    expect(view.container.querySelectorAll("[data-history-thread]")).toHaveLength(0);
+    expect(values.onDelete).not.toHaveBeenCalled();
+    expect(values.onArchive).not.toHaveBeenCalled();
+    expect(values.onOpen).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "本地历史" }));
+    view.unmount();
+    const next = render(<ThreadHistoryList {...values} archived />);
+    expect(next.container.querySelectorAll("[data-history-thread]")).toHaveLength(0);
+    next.container.querySelector<HTMLDetailsElement>(".history-hidden-projects")!.open = true;
+    fireEvent.click(screen.getByRole("button", { name: "恢复项目 c:/work" }));
+    expect(next.container.querySelectorAll("[data-history-thread]")).toHaveLength(2);
+  });
+
+  it("combines ordinary chats and allows keyboard ordering across their daily directories", () => {
+    const root = "C:/default";
+    const values = props({ defaultProjectRoot: root, threads: [{ ...thread("a"), cwd: `${root}/2026-12-10` }, { ...thread("b"), cwd: `${root}/2026-12-09` }] });
+    const view = render(<ThreadHistoryList {...values} />);
+    expect(view.container.querySelectorAll("summary")).toHaveLength(1);
+    expect(screen.getByText("普通对话")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /从侧栏隐藏/ })).toBeNull();
+    fireEvent.keyDown(view.container.querySelector('[data-history-thread="a"] .thread-main')!, { key: "ArrowDown", altKey: true });
+    expect([...view.container.querySelectorAll(".thread-title-text")].map(el=>el.textContent)).toEqual(["b","a"]);
+    expect(values.threads.map(t=>t.cwd)).toEqual([`${root}/2026-12-10`,`${root}/2026-12-09`]);
+  });
   it("uses native project disclosures and preserves their state on list updates", () => {
     const values = props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }] });
     const view = render(<ThreadHistoryList {...values} />);

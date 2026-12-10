@@ -637,6 +637,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     permissionMode,
     approvalReviewer,
     pendingProjectPath,
+    defaultProjectRoot: defaultProjectDirectory?.rootPath,
     workspaceExplorerInitialPath,
     mentions,
     setMentions,

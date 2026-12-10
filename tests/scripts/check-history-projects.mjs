@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+const { chromium } = await import(pathToFileURL(process.argv[2]).href);
+const browser = await chromium.launch({executablePath:process.argv[3],headless:true});
+try {
+ const page=await browser.newPage({reducedMotion:'reduce'});
+ const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/project-visibility-probe',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><html><body><div id="root"></div><script type="module">
+ import RefreshRuntime from '/@react-refresh'; RefreshRuntime.injectIntoGlobalHook(window);
+ window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>(type)=>type;window.__vite_plugin_react_preamble_installed__=true;
+ await import('/@vite/client');
+ const {default:React}=await import('/node_modules/.vite/deps/react.js');
+ const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
+ await import('/src/styles/tokens.css');await import('/src/App.css');
+ const {ThreadHistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
+ const threads=[['a','C:/default/2026-12-10'],['b','C:/default/2026-12-09'],['custom','D:/OKR'],['pin','D:/OKR'],['date','D:/2026-12-10']].map(([id,cwd])=>({id,cwd,name:id,preview:'',path:null,updatedAt:1,section:id==='pin'?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
+ window.calls=[]; const noop=()=>window.calls.push('mutation');
+ ReactDOM.createRoot(document.getElementById('root')).render(React.createElement('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},React.createElement(ThreadHistoryList,{threads,defaultProjectRoot:'C:/default',orderScope:'visibility-probe',archived:false,activeThreadId:'custom',runningThreadIds:new Set(['custom']),loading:false,error:'',disabled:false,actionThreadId:null,hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop})));
+ </script></body></html>`}));
+ for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+  await page.setViewportSize({width,height});
+  await page.goto(`http://localhost:${process.argv[4]??1437}/project-visibility-probe`);
+  await page.locator('[data-history-thread="a"]').waitFor();
+  for(const theme of ['light','dark']) {
+   await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+   const ordinary=page.locator('details[aria-label="普通对话"]');
+   assert.equal(await ordinary.locator('[data-history-thread]').count(),2);
+   assert.equal(await ordinary.getByRole('button',{name:/从侧栏隐藏/}).count(),0);
+   assert.equal(await page.locator('details[aria-label="2026-12-10"]').count(),1);
+   const hide=page.getByRole('button',{name:'从侧栏隐藏 OKR'});
+   const box=await hide.boundingBox();assert.equal(box.width,28);
+   await hide.focus(); assert.notEqual(await hide.evaluate(e=>getComputedStyle(e).outlineStyle),'none');
+   await page.keyboard.press('Enter');
+   assert.equal(await page.locator('[data-history-thread="custom"], [data-history-thread="pin"]').count(),0);
+   assert.equal(await page.getByRole('button',{name:'本地历史',exact:true}).evaluate(e=>e===document.activeElement),true);
+   await page.reload(); await ordinary.waitFor();
+   assert.equal(await page.locator('[data-history-thread="custom"]').count(),0);
+   await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+   const recovery=page.locator('.history-hidden-projects summary');await recovery.focus();await page.keyboard.press('Space');
+   const restore=page.getByRole('button',{name:'恢复项目 d:/okr'});await restore.focus();await page.keyboard.press('Enter');
+   assert.equal(await page.locator('[data-history-thread="custom"], [data-history-thread="pin"]').count(),2);
+   assert.equal(await page.locator('.history-hidden-projects').count(),0);
+   assert.deepEqual(await page.evaluate(()=>window.calls),[]);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  console.log(width+'x'+height+' ordinary chats and hide/restore passed');
+ }
+ assert.deepEqual(errors,[]);
+} finally {await browser.close();}

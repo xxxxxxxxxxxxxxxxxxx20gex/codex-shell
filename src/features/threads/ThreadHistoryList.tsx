@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -7,6 +7,8 @@ import {
   ChevronDown,
   Copy,
   FilePenLine,
+  EyeOff,
+  MessageSquare,
   Folder,
   FolderOpen,
   Pin,
@@ -20,7 +22,8 @@ import { writeClipboardText } from "./clipboard";
 import { SessionActionConfirmDialog } from "./SessionActionConfirmDialog";
 import { useHistoryOrder } from "./useHistoryOrder";
 import { useHistoryDrag } from "./useHistoryDrag";
-import { historyGroupKey, historyGroups } from "./historyGroups";
+import { historyGroupKey, historyGroups, historyProjectKey } from "./historyGroups";
+import { useHiddenProjects } from "./useHiddenProjects";
 import {
   isThreadPinned,
   threadReference,
@@ -32,6 +35,7 @@ import {
 
 interface Props {
   orderScope?: string;
+  defaultProjectRoot?: string;
   threads: Thread[];
   archived: boolean;
   activeThreadId: string | null;
@@ -67,18 +71,22 @@ interface ThreadMenuState {
 }
 
 export function ThreadHistoryList(props: Props) {
-  const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived);
+  const hidden = useHiddenProjects(props.orderScope ?? "default");
+  const historyToggle = useRef<HTMLButtonElement>(null);
+  const hiddenPaths = new Set(hidden.paths);
+  const visibleThreads = props.threads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd)));
+  const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, props.defaultProjectRoot);
   const orderedThreads = order.ordered;
-  const groups = historyGroups(orderedThreads, props.threads);
+  const groups = historyGroups(orderedThreads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd))), visibleThreads, props.defaultProjectRoot);
   const canReorder = !props.archived && !props.disabled && !props.loading && !props.actionThreadId;
-  const drag = useHistoryDrag(props.threads, canReorder, order.move);
+  const drag = useHistoryDrag(visibleThreads, canReorder, order.move, props.defaultProjectRoot);
   const [copyFeedback, setCopyFeedback] = useState<{ threadId: string; label: string } | null>(null);
   const [menu, setMenu] = useState<ThreadMenuState | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Thread | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
 
   function neighbor(thread: Thread, direction: number) {
-    const members = groups.find((group) => group.key === historyGroupKey(thread))!.threads;
+    const members = groups.find((group) => group.key === historyGroupKey(thread, props.defaultProjectRoot))!.threads;
     return members[members.findIndex((item) => item.id === thread.id) + direction];
   }
 
@@ -141,23 +149,29 @@ export function ThreadHistoryList(props: Props) {
     ];
   }
 
-  const menuThread = menu ? props.threads.find((thread) => thread.id === menu.threadId) : undefined;
+  const menuThread = menu ? visibleThreads.find((thread) => thread.id === menu.threadId) : undefined;
+
+  function setProjectHidden(path: string, value: boolean) {
+    if (hidden.setHidden(path, value)) historyToggle.current?.focus();
+  }
 
   return (
     <>
       <div className="section-heading">
-        <button className="history-view-toggle" onClick={() => props.onShowArchived(!props.archived)}>{props.archived ? "已归档" : "本地历史"}<ChevronDown aria-hidden="true" className="chevron-icon" /></button>
+        <button ref={historyToggle} className="history-view-toggle" onClick={() => props.onShowArchived(!props.archived)}>{props.archived ? "已归档" : "本地历史"}<ChevronDown aria-hidden="true" className="chevron-icon" /></button>
       </div>
       <nav className="thread-list" aria-label="本地历史会话">
         {order.error && <p className="sidebar-error" role="alert">{order.error}</p>}
+        {hidden.error && <p className="sidebar-error" role="alert">{hidden.error}</p>}
         {props.error && <p className="sidebar-error">{props.error}</p>}
         {!props.error && !props.loading && props.threads.length === 0 && (
           <p className="sidebar-empty">{props.archived ? "当前没有已归档 Session。" : "本机还没有栖舟历史会话。"}</p>
         )}
         {groups.map((group) => <details className="history-project" key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label}>
-          <summary className="history-project-heading" title={group.pinned ? "置顶会话" : group.path}>
-            {group.pinned ? <Pin aria-hidden="true" /> : <><Folder className="history-folder-closed" aria-hidden="true" /><FolderOpen className="history-folder-open" aria-hidden="true" /></>}
+          <summary className="history-project-heading" title={group.pinned ? "置顶会话" : group.key === "ordinary" ? "普通对话" : group.path}>
+            {group.pinned ? <Pin aria-hidden="true" /> : group.key === "ordinary" ? <MessageSquare aria-hidden="true" /> : <><Folder className="history-folder-closed" aria-hidden="true" /><FolderOpen className="history-folder-open" aria-hidden="true" /></>}
             <span>{group.label}</span>
+            {!group.pinned && group.key !== "ordinary" && <CompactIconButton className="history-project-hide" label={`从侧栏隐藏 ${group.label}`} title="从侧栏隐藏（保留文件和会话）" icon={<EyeOff aria-hidden="true" />} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setProjectHidden(group.path, true); }} />}
           </summary>
           {group.threads.map((thread) => {
           const busy = props.disabled || props.actionThreadId === thread.id;
@@ -208,6 +222,10 @@ export function ThreadHistoryList(props: Props) {
           );
         })}</details>)}
         {props.hasMore && <button className="load-more" disabled={props.loading} onClick={props.onLoadMore}>{props.loading ? "加载中…" : "加载更多"}</button>}
+        {hidden.paths.length > 0 && <details className="history-project history-hidden-projects">
+          <summary className="history-project-heading"><EyeOff aria-hidden="true" /><span>已隐藏项目（{hidden.paths.length}）</span></summary>
+          {hidden.paths.map(path => <div className="history-hidden-row" key={path}><span>{path}</span><button type="button" onClick={() => setProjectHidden(path, false)} aria-label={`恢复项目 ${path}`}>恢复</button></div>)}
+        </details>}
       </nav>
       {menu && menuThread && <ContextMenu label="会话操作" x={menu.x} y={menu.y} anchor={menu.anchor} actions={menuActions(menuThread)} onClose={closeMenu} onError={() => setCopyFeedback({ threadId: menuThread.id, label: "操作失败" })} />}
       {pendingDelete && (

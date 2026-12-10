@@ -77,6 +77,8 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await project.evaluate(el=>el.open),false);
     await page.keyboard.press('Tab');
+    assert.equal(await heading.locator('.history-project-hide').evaluate(el=>el===document.activeElement),true);
+    await page.keyboard.press('Tab');
     assert.equal(await page.locator('.history-project').nth(1).locator('summary').evaluate(el=>el===document.activeElement),true);
     await heading.focus();
     assert.equal(await heading.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');

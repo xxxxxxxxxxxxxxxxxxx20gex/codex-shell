@@ -99,6 +99,7 @@ function App() {
     permissionMode,
     approvalReviewer,
     pendingProjectPath,
+    defaultProjectRoot,
     workspaceExplorerInitialPath,
     mentions,
     setMentions,
@@ -269,6 +270,7 @@ function App() {
           <ThreadHistoryList
             key={session.codexHome}
             orderScope={session.codexHome}
+            defaultProjectRoot={defaultProjectRoot}
             threads={session.history}
             archived={session.historyArchived}
             activeThreadId={session.thread?.id ?? null}

@@ -8,7 +8,7 @@ interface Drag {
   active: boolean; button: HTMLButtonElement; target: DropTarget | null;
 }
 
-export function useHistoryDrag(threads: Thread[], enabled: boolean, move: (source: string, target: string, after: boolean) => void) {
+export function useHistoryDrag(threads: Thread[], enabled: boolean, move: (source: string, target: string, after: boolean) => void, defaultRoot?: string) {
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
   const [target, setTarget] = useState<DropTarget | null>(null);
@@ -27,13 +27,13 @@ export function useHistoryDrag(threads: Thread[], enabled: boolean, move: (sourc
     const source = threads.find((thread) => thread.id === current.id);
     const destination = threads.find((thread) => thread.id === row?.dataset.historyThread);
     let next: DropTarget | null = null;
-    if (row && list?.contains(row) && source && destination && source.id !== destination.id && historyGroupKey(source) === historyGroupKey(destination)) {
+    if (row && list?.contains(row) && source && destination && source.id !== destination.id && historyGroupKey(source, defaultRoot) === historyGroupKey(destination, defaultRoot)) {
       const bounds = row.getBoundingClientRect();
       next = { id: destination.id, after: y >= bounds.top + bounds.height / 2 };
     }
     current.target = next;
     setTarget(next);
-  }, [threads]);
+  }, [threads, defaultRoot]);
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => { if (event.key === "Escape") cancel(); };
