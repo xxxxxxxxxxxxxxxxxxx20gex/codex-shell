@@ -1,4 +1,4 @@
-import productMarkUrl from "../../assets/branding/cs-app-icon.png";
+import productMarkUrl from "../../assets/branding/cs-app-icon.svg";
 
 interface ProductMarkProps {
   className?: string;

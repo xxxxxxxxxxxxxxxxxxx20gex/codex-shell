@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { WindowTitleBar } from "./WindowTitleBar";
-import productMarkUrl from "../../../assets/branding/cs-app-icon.png";
+import productMarkUrl from "../../../assets/branding/cs-app-icon.svg";
+import productMarkSource from "../../../assets/branding/cs-app-icon.svg?raw";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn().mockResolvedValue(undefined),
@@ -37,6 +38,16 @@ it("uses the shared CS product mark", () => {
   const mark = container.querySelector<HTMLImageElement>(".window-title-mark");
   expect(mark?.getAttribute("src")).toBe(productMarkUrl);
   expect(mark?.getAttribute("aria-hidden")).toBe("true");
+});
+
+it("keeps the approved mist-blue mark as self-contained vector artwork", () => {
+  const svg = new DOMParser().parseFromString(productMarkSource, "image/svg+xml");
+  expect(svg.querySelector("parsererror")).toBeNull();
+  expect(svg.documentElement.getAttribute("viewBox")).toBe("0 0 256 256");
+  expect(svg.querySelector("rect")?.getAttribute("fill")).toBe("#DCE9FA");
+  expect(svg.querySelector("path")?.getAttribute("fill")).toBe("#28548C");
+  expect(svg.querySelector("path")?.getAttribute("d")?.match(/M/g)).toHaveLength(2);
+  expect(svg.querySelector("image, script, foreignObject, [href]")).toBeNull();
 });
 
 it("keeps minimize and close actions on the frameless shell", async () => {

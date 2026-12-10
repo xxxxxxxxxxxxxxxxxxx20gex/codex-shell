@@ -1,7 +1,7 @@
 # Codex Shell Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-03.
+> Last updated: 2026-12-10.
 
 ## Product Character
 
@@ -171,10 +171,10 @@ Radii:
 
 ### Product mark
 
-- The Codex Shell application mark is the approved C concept: two violet mirrored code brackets on a pale lavender rounded square, stored in `assets/branding/cs-app-icon.png`.
-- Preserve the approved generated artwork, centered visual balance, rounded endpoints and open central space. Only remove the outside white canvas and prepare transparent margins; do not redraw the symbol or replace it with letters. Keep the brand bright in both appearance modes, independent of UI semantic tokens.
-- Title-bar branding uses the same PNG master. Platform icons are generated through the Tauri icon generator; do not hand-edit individual PNG, ICO, or ICNS derivatives.
-- Keep the transparent outer margin and rounded-square silhouette intact so the mark remains legible in Windows taskbar, shortcut, and installer sizes.
+- The approved Codex Shell application mark is the mist-blue C/S shell symbol in `assets/branding/cs-app-icon.svg`: a `#DCE9FA` rounded-square tile with a `#28548C` symbol. It is traced from the selected generated artwork, with two curved subpaths and transparent corners; no embedded raster, external resources, gradients or glow.
+- Preserve the approved silhouette, centered visual balance, rounded endpoints and open central space. Keep the brand colors identical in both appearance modes, independent of UI semantic tokens; this does not change the workbench theme palette.
+- Title-bar branding uses the SVG master. Generate platform icons with `pnpm tauri icon assets/branding/cs-app-icon.svg`; do not hand-edit individual PNG, ICO, or ICNS derivatives or maintain a second raster master.
+- Keep the transparent corners and rounded-square silhouette intact so the mark remains legible in Windows taskbar, shortcut, and installer sizes.
 - Before showing a Windows window, set its taskbar large icon from the executable's Tauri-generated ICO resource; the small window icon alone does not cover the running taskbar button. Keep both native icon roles aligned with the approved master.
 
 ## Controls
