@@ -7,13 +7,13 @@ metadata:
 
 # 栖舟 Docs
 
-栖舟 (Qizhou) is the same application formerly named Codex Shell (CS). Technical identifiers, data directories and the skill ID `cs-docs` remain unchanged.
+栖舟 (Qizhou) is the same application formerly named Codex Shell (CS). The dedicated `pnpm desktop:build` command produces `xizhou.exe`; this does not rename the installed product, data directories, repository or skill ID `cs-docs`. Follow the repository README for the current launch commands and paths rather than inferring them from the display name.
 
 Use this skill when the user asks how 栖舟 currently works, whether CS supports a feature, how to configure or build CS, or how the CS code and documentation are organized.
 
 ## Source priority
 
-When the Codex Shell repository is available, use these sources in order:
+When the 栖舟 repository is available, use these sources in order:
 
 1. Current source code and generated protocol types for actual behavior.
 2. `AGENTS.md` for durable project rules and architecture boundaries.
@@ -26,7 +26,7 @@ Treat `design-plans/` as proposed work and Git history as historical context, no
 
 ## Keep CS separate from official Codex
 
-Codex Shell uses the official Codex app-server, but it is a separate Windows client with its own UI, isolated `CODEX_HOME`, configuration, and supported feature set. Do not infer that an official Codex desktop or CLI feature is available in CS. When comparing them, state separately:
+栖舟 uses the official Codex app-server, but it is a separate Windows client with its own UI, isolated `CODEX_HOME`, configuration, and supported feature set. Do not infer that an official Codex desktop or CLI feature is available in 栖舟. When comparing them, state separately:
 
 - what the official Codex documentation promises;
 - what the current CS source and verification evidence implement;

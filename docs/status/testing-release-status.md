@@ -10,6 +10,8 @@
 
 ## 当前验证基线
 
+- 2026-12-10，随包 Skill 品牌文案：扫描内置目录，修正 cs-docs 当前产品称呼及 Debug 命名边界，保留有效数据路径与迁移说明。Skill 格式校验、TypeScript、production build、Debug 构建和 Runtime 哈希、Cargo check／52 项 Rust 测试（1 项忽略）／Clippy 通过；Debug 中 cs-docs 正文与源码 SHA-256 一致。未覆盖用户已安装副本，未进行真实模型调用验收。
+
 - 2026-12-10，最近交互改动复审：新增回归复现项目菜单切换数据目录再返回后重新出现的问题，清除失效菜单状态后通过。完整质量门禁通过（83 文件／561 项前端、34 项高德离线、52 项 Rust，1 项忽略）。本轮无视觉几何变化，四尺寸浏览器证据沿用对应功能最近记录；未重复真实 WebView2 人工验收。
 
 - 2026-12-10，任务模式卡片居中：Studio 工作台专项在四尺寸浅深主题通过图标／文字组合水平中心和文字垂直中心几何断言，并回归模式切换、草稿保留、导航、设置及键盘焦点。TypeScript、production build、Debug 构建及 Runtime 哈希、Cargo check、52 项 Rust 测试（1 项忽略）和 Clippy 通过；未做真实 WebView2 人工验收。
