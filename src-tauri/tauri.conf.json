@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "codex-shell",
+  "productName": "栖舟",
   "mainBinaryName": "xizhou",
   "version": "0.3.1",
   "identifier": "com.codexshell.desktop",
@@ -39,8 +39,11 @@
     "active": true,
     "createUpdaterArtifacts": true,
     "targets": ["nsis"],
+    "publisher": "栖舟",
     "windows": {
       "nsis": {
+        "template": "installer/installer.nsi",
+        "installerHooks": "installer/brand-migration.nsh",
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico"
       }

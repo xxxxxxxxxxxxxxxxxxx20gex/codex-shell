@@ -23,7 +23,7 @@ try {
     }
     if (-not $Repository) { $Repository = $env:GITHUB_REPOSITORY }
     if (-not $Repository) { throw "Pass -Repository OWNER/REPOSITORY." }
-    $config = Get-Content -Raw (Join-Path $projectRoot "src-tauri\tauri.conf.json") | ConvertFrom-Json
+    $config = Get-Content -Raw -Encoding UTF8 (Join-Path $projectRoot "src-tauri\tauri.conf.json") | ConvertFrom-Json
     if (-not $Tag) { $Tag = "v$($config.version)" }
     if (-not $Tag.StartsWith("v")) { $Tag = "v$Tag" }
     if ($Tag.Substring(1) -ne [string]$config.version) {

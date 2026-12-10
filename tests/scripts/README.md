@@ -4,6 +4,8 @@
 
 ## 脚本
 
+- `powershell -NoProfile -File tests/scripts/check-brand-shortcuts.ps1 [-Target debug|release]`：在临时目录编译并执行 NSIS 测试，使用实际 Tauri 快捷方式宏验证旧／新 EXE 链接迁移、其他应用同名链接保护及目标名称冲突保护。不写用户桌面、开始菜单或注册表；需先构建 NSIS 以生成 utils.nsh。
+
 - `powershell -NoProfile -File tests/scripts/check-installer-name.ps1`：在临时目录验证安装器改名、签名配对、重复构建清除旧签名、缺少新产物时报错，以及 updater URL 使用新文件名；不读取真实私钥或执行安装。
 
 - `pnpm test:workspace-dogs <playwright/index.mjs绝对路径> <浏览器exe绝对路径> [Vite端口=1441]`：四尺寸深浅主题检查内联小狗的局部指针跟随、点击／键盘问候、自动复位、Escape、焦点、reduced-motion 和布局稳定；截图存入临时目录，不连接真实 Runtime。

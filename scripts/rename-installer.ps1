@@ -4,7 +4,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$config = Get-Content -Raw (Join-Path $projectRoot "src-tauri/tauri.conf.json") | ConvertFrom-Json
+$config = Get-Content -Raw -Encoding UTF8 (Join-Path $projectRoot "src-tauri/tauri.conf.json") | ConvertFrom-Json
 $directory = [IO.Path]::GetFullPath($BundleDirectory)
 $source = Join-Path $directory "$($config.productName)_$($config.version)_x64-setup.exe"
 $destination = Join-Path $directory "xizhou_$($config.version)_x64-setup.exe"

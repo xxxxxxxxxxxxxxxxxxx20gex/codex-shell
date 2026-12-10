@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$config = Get-Content -Raw (Join-Path $root "src-tauri/tauri.conf.json") | ConvertFrom-Json
+$config = Get-Content -Raw -Encoding UTF8 (Join-Path $root "src-tauri/tauri.conf.json") | ConvertFrom-Json
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ("xizhou-installer-test-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temporary | Out-Null
 try {

@@ -171,6 +171,8 @@ Radii:
 
 ### Product mark
 
+- User-facing Windows product metadata, installers, uninstall entries and newly created shortcuts use “栖舟”. Legacy installation registry keys and the application identifier are compatibility identities, not display names.
+
 - The Qizhou application mark is the mist-blue sailboat in `assets/branding/qizhou-app-icon.svg`: a `#DCE9FA` rounded-square tile, a dark blue hull (`#28548C`), two folded-sail facets (`#537EB4`, `#38649C`), a thin cutwater and two offset wakes (`#6D91BE`). The final silhouette is hand-refined as vector artwork from the specified `gpt-image-2.6-flare` concept. Keep the off-center sail, rising bow, fine rim and separated wakes; they distinguish it from a generic centered paper-boat glyph at small sizes. No embedded raster, external resources, gradients or glow.
 - Preserve the broad boat silhouette, centered visual balance, rounded hull corners and visible sail fold. Keep the brand colors identical in both appearance modes, independent of UI semantic tokens; this does not change the workbench theme palette.
 - Title-bar branding uses the SVG master. Generate platform icons with `pnpm tauri icon assets/branding/qizhou-app-icon.svg`; do not hand-edit individual PNG, ICO, or ICNS derivatives or maintain a second raster master.

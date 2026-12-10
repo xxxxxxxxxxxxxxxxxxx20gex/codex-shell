@@ -5,6 +5,7 @@ import { WindowTitleBar } from "./WindowTitleBar";
 import productMarkUrl from "../../../assets/branding/qizhou-app-icon.svg";
 import productMarkSource from "../../../assets/branding/qizhou-app-icon.svg?raw";
 import bundleConfigSource from "../../../src-tauri/tauri.conf.json?raw";
+import installerSource from "../../../src-tauri/installer/installer.nsi?raw";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn().mockResolvedValue(undefined),
@@ -66,10 +67,16 @@ it("keeps minimize and close actions on the frameless shell", async () => {
 it("uses the same native icon for the app, installer and uninstaller", () => {
   const { bundle, productName, mainBinaryName, identifier, app } = JSON.parse(bundleConfigSource);
   expect(app.windows[0].title).toBe("栖舟");
-  expect(productName).toBe("codex-shell");
+  expect(productName).toBe("栖舟");
   expect(mainBinaryName).toBe("xizhou");
   expect(identifier).toBe("com.codexshell.desktop");
   expect(bundle.windows.nsis.installerIcon).toBe("icons/icon.ico");
   expect(bundle.windows.nsis.uninstallerIcon).toBe(bundle.windows.nsis.installerIcon);
   expect(bundle.icon).toContain(bundle.windows.nsis.installerIcon);
+  expect(bundle.publisher).toBe("栖舟");
+  expect(bundle.windows.nsis.template).toBe("installer/installer.nsi");
+  expect(bundle.windows.nsis.installerHooks).toBe("installer/brand-migration.nsh");
+  expect(installerSource).toContain('!define UNINSTKEY "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\codex-shell"');
+  expect(installerSource).toContain('!define MANUPRODUCTKEY "Software\\codexshell\\codex-shell"');
+  expect(installerSource).toContain('!define PRODUCTNAME "{{product_name}}"');
 });

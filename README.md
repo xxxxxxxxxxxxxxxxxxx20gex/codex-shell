@@ -4,13 +4,13 @@
 
 栖舟（**Qizhou**，原名 Codex Shell，历史简称 **CS**）是面向个人开发者的 Windows 智能体工作台。通过图形界面配置 OpenAI / GPT、DeepSeek 或兼容网关，保存自己的模型渠道，让 AI 在项目中阅读代码、执行命令、修改文件；对话、执行过程和代码变更都能在同一个窗口查看。
 
-源码采用「栖舟」名称和雾蓝纸舟图标，Cargo/npm 包名和程序文件名统一为 `xizhou`；打包脚本输出 `xizhou_<版本>_x64-setup.exe`。公开 v0.2.0 仍为旧品牌。为保留升级兼容，安装器内部产品标识 `codex-shell`、应用标识、数据目录、凭据条目和更新地址保持不变，安装界面仍可能显示旧名；既有会话无需迁移。本文历史简称 CS 均指同一应用。
+产品名为「栖舟」，使用雾蓝纸舟图标；Cargo/npm 包名和程序文件名为 `xizhou`，打包脚本输出 `xizhou_<版本>_x64-setup.exe`。源码／Debug 已统一 Windows 产品名称、安装器、卸载列表和快捷方式显示为「栖舟」，公开 v0.3.1 尚未包含该系统名称修复。旧安装注册键、应用标识、数据目录、凭据条目和更新地址仅用于兼容保留，既有会话无需迁移。安装时会迁移本应用的旧桌面／开始菜单快捷方式；Windows 已固定的旧任务栏项目若仍缓存旧名，可取消固定，再从“栖舟”快捷方式固定。本文历史简称 CS 均指同一应用。
 
 CS 复用原版 `codex app-server` 作为执行内核，提供独立的桌面界面和数据目录。模型渠道采用 API Key 配置，无需登录 OpenAI / ChatGPT 账户，也不会改动官方 Codex 的会话与设置。
 
 [下载 Windows 版](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell/releases/latest) · [配置 GPT / DeepSeek](#配置-gpt--deepseek) · [从源码运行](#从源码运行)
 
-当前版本 `v0.2.0` 使用 Codex Core `0.160.1`，带来 Soft Notebook 界面改版、新应用图标与空状态动画，并更新项目文档管理、加入可选凭证管理 Skill；也可[从源码构建 Debug 桌面端](#从源码运行)。从旧版升级前，请关闭 CS 并备份 `%USERPROFILE%\.codex-shell`（自定义 CODEX_HOME 请备份对应目录）；Core 会迁移旧历史，降级安装器不能还原数据。
+当前版本 `v0.3.1` 使用 Codex Core `0.160.1`，提供 Studio Notebook、项目管理、关于页和低频更新提示；也可[从源码构建 Debug 桌面端](#从源码运行)。从旧版升级前，请关闭栖舟并备份 `%USERPROFILE%\.codex-shell`（自定义 CODEX_HOME 请备份对应目录）；Core 会迁移旧历史，降级安装器不能还原数据。
 
 源码开发版使用 Studio Notebook：左栏「新建对话」下方可打开「技能」，点击「返回会话」继续当前对话，新对话可选择直接开始、制定计划或设定目标；切换时保留草稿。浅色使用珍珠灰底和淡紫主动作，深色使用中性黑灰。新配置默认浅色；已有主题选择会保留，可在“设置 → 外观”切换浅色、深色或跟随系统。公开安装器版本以 Releases 为准。
 
@@ -99,7 +99,7 @@ CS 不修改 Codex Core，也不在前端复制一套 Agent 执行循环。所�
 
 ### 下载 Windows 安装包
 
-当前版本为 [Codex Shell v0.2.0](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell/releases/tag/v0.2.0)：下载
+当前版本为 [栖舟 v0.3.1](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell/releases/tag/v0.3.1)：下载
 `xizhou_0.3.1_x64-setup.exe` 后按向导安装。当前版本已启用 Tauri Updater，但公开 Release 未进行 Windows Authenticode 代码签名，
 Windows SmartScreen 可能在首次运行时显示提示；这是个人二开项目，不代表 OpenAI
 官方产品或背书。
