@@ -36,7 +36,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar-action:disabled { color: var(--text-disabled); cursor: default; }
 .sidebar-action svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.75; }
 .primary-button { border: 0; border-radius: var(--ui-control-radius); color: var(--ui-accent-ink); background: var(--surface-action); font-weight: 500; cursor: pointer; }
-.thread-list button:not(.compact-icon-button) { display: flex; align-items: center; width: 100%; border: 0; border-radius: var(--ui-control-radius); text-align: left; background: transparent; cursor: pointer; }
+.thread-list :where(button:not(.compact-icon-button)) { display: flex; align-items: center; width: 100%; border: 0; border-radius: var(--ui-control-radius); text-align: left; background: transparent; cursor: pointer; }
 .sidebar-footer span { display: flex; min-width: 0; flex-direction: column; }
 .sidebar-footer strong { font-size: var(--text-ui); font-weight: 500; }
 .section-heading { display: flex; height: 28px; align-items: center; justify-content: space-between; margin: 0 8px; padding: 0 8px; color: var(--text-muted); font-size: var(--text-label); font-weight: 500; }
@@ -46,7 +46,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .chevron-icon { width: 16px; height: 16px; flex: 0 0 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.75; }
 .thread-list { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 2px; overflow-x: hidden; overflow-y: auto; padding: 0 0 12px 8px; scrollbar-width: none; font-family: var(--font-ui); }
 .thread-list::-webkit-scrollbar { width: 0; height: 0; }
-.thread-list button:not(.compact-icon-button) { justify-content: space-between; min-height: var(--control-height); padding: 9px 10px; color: var(--text-secondary); font-size: var(--text-ui); transition: color var(--ui-motion-fast), background-color var(--ui-motion-fast); }
+.thread-list :where(button:not(.compact-icon-button)) { justify-content: space-between; min-height: var(--control-height); padding: 9px 10px; color: var(--text-secondary); font-size: var(--text-ui); transition: color var(--ui-motion-fast), background-color var(--ui-motion-fast); }
 .thread-list button:disabled { cursor: default; }
 .thread-list button.active { color: var(--text-primary); background: var(--surface-selected); }
 .thread-list button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -336,7 +336,8 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .thread-main[aria-keyshortcuts] { touch-action: none; user-select: none; }
 .thread-row.running .thread-main small { color: var(--accent-action); }
 .thread-row.running .thread-main small::before { display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-radius: 50%; background: var(--accent-action); content: ""; }
-.thread-list .thread-main { display: flex; width: 100%; min-width: 0; height: var(--control-height); min-height: var(--control-height); align-items: center; justify-content: flex-start; padding: 0 var(--space-3) 0 calc(var(--space-3) + var(--icon-size) + var(--space-2)); border-radius: inherit; transition: color var(--motion-fast), background-color var(--motion-fast); }
+.thread-list .thread-main { display: flex; width: 100%; min-width: 0; height: var(--control-height); min-height: var(--control-height); align-items: center; justify-content: flex-start; padding: 0 var(--space-3); border-radius: inherit; transition: color var(--motion-fast), background-color var(--motion-fast); }
+.history-project.project > .thread-row > .thread-main { padding-left: calc(var(--space-3) + var(--icon-size) + var(--space-2)); }
 .thread-list .thread-copy { display: flex; align-items: center; min-width: 0; width: 100%; gap: var(--space-2); overflow: hidden; }
 .thread-list .thread-title { display: flex; flex: 1; min-width: 0; align-items: center; overflow: hidden; color: var(--text-secondary); font-size: var(--text-title); font-weight: 400; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .thread-row.active .thread-title { color: var(--text-primary); }

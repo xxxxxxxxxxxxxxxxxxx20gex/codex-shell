@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const output=await mkdtemp(join(tmpdir(),'qizhou-history-indent-'));
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
 const browser = await chromium.launch({executablePath:process.argv[3],headless:true});
 try {
@@ -30,6 +34,30 @@ try {
    assert.equal(await ordinary.count(),2);
    assert.equal(await page.getByText('普通对话',{exact:true}).count(),0);
    assert.equal(await page.locator('details[aria-label="OKR"] [data-history-thread="custom"]').count(),1);
+   const ordinaryBox=await page.locator('[data-history-thread="a"]').boundingBox();
+   const projectBox=await page.locator('[data-history-thread="custom"]').boundingBox();
+   assert.equal(projectBox.x,ordinaryBox.x,'selected backgrounds should retain full row width');
+   const ordinaryTitle=await page.locator('[data-history-thread="a"] .thread-title').boundingBox();
+   const projectTitle=await page.locator('[data-history-thread="custom"] .thread-title').boundingBox();
+   const folderLabel=await page.locator('details[aria-label="OKR"] summary > span').boundingBox();
+   assert.equal(projectTitle.x,folderLabel.x,'project title should align with folder label');
+   assert.equal(projectTitle.x-ordinaryTitle.x,24,'project title needs one visible indent');
+   assert.equal(ordinaryTitle.x-ordinaryBox.x,12);
+   assert.equal(projectBox.height,32);
+   const main=page.locator('[data-history-thread="custom"] .thread-main');
+   await main.hover(); await main.focus();
+   assert.equal((await page.locator('[data-history-thread="custom"] .thread-title').boundingBox()).x,projectTitle.x);
+   assert.notEqual(await main.evaluate(e=>getComputedStyle(e).outlineStyle),'none');
+   await main.click({button:'right'});
+   await page.getByRole('menu').waitFor(); await page.keyboard.press('Escape');
+   assert.equal(await page.getByRole('menu').count(),0);
+   await main.click({button:'right'}); await page.getByRole('menu').waitFor();
+   await page.mouse.click(500,100); assert.equal(await page.getByRole('menu').count(),0);
+   const heading=page.locator('details[aria-label="OKR"] summary');
+   await heading.click(); assert.equal(await main.isVisible(),false);
+   assert.equal(await page.locator('[data-history-thread="a"]').isVisible(),true);
+   await page.keyboard.press('Enter'); assert.equal(await main.isVisible(),true);
+   await page.screenshot({path:join(output,`${width}-${theme}.png`)});
    assert.equal(await page.locator('details[aria-label="2026-12-10"]').count(),1);
    const hide=page.getByRole('button',{name:'移除项目 OKR'});
    const box=await hide.boundingBox();assert.equal(box.width,28);
@@ -50,4 +78,5 @@ try {
   console.log(width+'x'+height+' ordinary chats and remove/re-add passed');
  }
  assert.deepEqual(errors,[]);
+ console.log('Screenshots: '+output);
 } finally {await browser.close();}

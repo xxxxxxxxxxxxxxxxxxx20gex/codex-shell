@@ -214,7 +214,7 @@ export function ThreadHistoryList(props: Props) {
         )}
         {groups.map((group) => group.key === "ordinary" ? (
           <Fragment key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`}>{renderThreads(group)}</Fragment>
-        ) : <details className="history-project" key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label}>
+        ) : <details className={`history-project ${group.pinned ? "pinned" : "project"}`} key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label}>
           <summary className="history-project-heading" title={group.pinned ? "置顶会话" : group.path}>
             {group.pinned ? <Pin aria-hidden="true" /> : <><Folder className="history-folder-closed" aria-hidden="true" /><FolderOpen className="history-folder-open" aria-hidden="true" /></>}
             <span>{group.label}</span>

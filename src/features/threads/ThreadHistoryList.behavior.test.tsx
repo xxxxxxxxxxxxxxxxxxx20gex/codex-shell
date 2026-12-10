@@ -108,6 +108,7 @@ describe("ThreadHistoryList behavior", () => {
     })} />);
     expect(view.container.querySelector('[data-history-thread="ordinary"]')?.parentElement?.closest("details")).toBeNull();
     expect(view.container.querySelector('[data-history-thread="project"]')?.parentElement?.closest("details")?.getAttribute("aria-label")).toBe("OKR");
+    expect(view.container.querySelector('[data-history-thread="project"]')?.parentElement?.closest("details")?.classList.contains("project")).toBe(true);
   });
   it("uses native project disclosures and preserves their state on list updates", () => {
     const values = props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }] });
