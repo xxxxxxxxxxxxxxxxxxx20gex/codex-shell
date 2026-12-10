@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import { isThreadPinned, orderThreadsByBranch } from "./threadPresentation";
+import { historyGroupKey } from "./historyGroups";
 
 const LIMIT = 10_000;
 
@@ -40,7 +41,7 @@ export function useHistoryOrder(threads: Thread[], scope: string, archived: bool
     if (archived || sourceId === targetId) return;
     const source = ordered.find((thread) => thread.id === sourceId);
     const target = ordered.find((thread) => thread.id === targetId);
-    if (!source || !target || isThreadPinned(source) !== isThreadPinned(target)) return;
+    if (!source || !target || historyGroupKey(source) !== historyGroupKey(target)) return;
     const ids = ordered.map((thread) => thread.id).filter((id) => id !== sourceId);
     ids.splice(ids.indexOf(targetId) + Number(after), 0, sourceId);
     const visible = new Set(ids);

@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Copy,
   FilePenLine,
+  FolderOpen,
   Pin,
   RotateCcw,
   Trash2,
@@ -18,6 +19,7 @@ import { writeClipboardText } from "./clipboard";
 import { SessionActionConfirmDialog } from "./SessionActionConfirmDialog";
 import { useHistoryOrder } from "./useHistoryOrder";
 import { useHistoryDrag } from "./useHistoryDrag";
+import { historyGroupKey, historyGroups } from "./historyGroups";
 import {
   isThreadPinned,
   threadReference,
@@ -49,6 +51,7 @@ interface Props {
 }
 
 const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
+  year: "numeric",
   month: "2-digit",
   day: "2-digit",
   hour: "2-digit",
@@ -65,6 +68,7 @@ interface ThreadMenuState {
 export function ThreadHistoryList(props: Props) {
   const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived);
   const orderedThreads = order.ordered;
+  const groups = historyGroups(orderedThreads, props.threads);
   const canReorder = !props.archived && !props.disabled && !props.loading && !props.actionThreadId;
   const drag = useHistoryDrag(props.threads, canReorder, order.move);
   const [copyFeedback, setCopyFeedback] = useState<{ threadId: string; label: string } | null>(null);
@@ -73,8 +77,8 @@ export function ThreadHistoryList(props: Props) {
   const closeMenu = useCallback(() => setMenu(null), []);
 
   function neighbor(thread: Thread, direction: number) {
-    const next = orderedThreads[orderedThreads.findIndex((item) => item.id === thread.id) + direction];
-    return next && isThreadPinned(next) === isThreadPinned(thread) ? next : undefined;
+    const members = groups.find((group) => group.key === historyGroupKey(thread))!.threads;
+    return members[members.findIndex((item) => item.id === thread.id) + direction];
   }
 
   useEffect(() => {
@@ -149,13 +153,18 @@ export function ThreadHistoryList(props: Props) {
         {!props.error && !props.loading && props.threads.length === 0 && (
           <p className="sidebar-empty">{props.archived ? "当前没有已归档 Session。" : "本机还没有 Codex Shell 历史会话。"}</p>
         )}
-        {orderedThreads.map((thread) => {
+        {groups.map((group) => <section className="history-project" key={group.key} aria-label={group.label}>
+          <div className="history-project-heading" title={group.pinned ? "置顶会话" : group.path}>
+            {group.pinned ? <Pin aria-hidden="true" /> : <FolderOpen aria-hidden="true" />}
+            <span>{group.label}</span>
+          </div>
+          {group.threads.map((thread) => {
           const busy = props.disabled || props.actionThreadId === thread.id;
           const running = props.runningThreadIds.has(thread.id);
           const menuOpen = menu?.threadId === thread.id;
           const feedback = copyFeedback?.threadId === thread.id ? copyFeedback.label : null;
           return (
-            <div className={`thread-row ${thread.id === props.activeThreadId ? "active" : ""} ${running ? "running" : ""} ${thread.forkedFromId ? "branched" : ""} ${menuOpen ? "action-open" : ""}`} style={{ "--thread-depth": threadBranchDepth(thread, props.threads) } as CSSProperties} key={thread.id} onContextMenu={(event) => openMenu(event, thread.id)}
+            <div className={`thread-row ${thread.id === props.activeThreadId ? "active" : ""} ${running ? "running" : ""} ${thread.forkedFromId ? "branched" : ""} ${menuOpen ? "action-open" : ""}`} style={{ "--thread-depth": Math.min(2, threadBranchDepth(thread, group.threads)) } as CSSProperties} key={thread.id} onContextMenu={(event) => openMenu(event, thread.id)}
               data-history-thread={thread.id}
             >
               {drag.target?.id === thread.id && <span aria-hidden="true" className={`thread-drop-marker ${drag.target.after ? "after" : "before"}`} />}
@@ -174,15 +183,16 @@ export function ThreadHistoryList(props: Props) {
                   if (target) order.move(thread.id, target.id, event.key === "ArrowDown");
                 }}
                 aria-keyshortcuts={canReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+                aria-current={thread.id === props.activeThreadId ? "page" : undefined}
                 disabled={busy || props.archived}
                 onClick={() => { if (!drag.consumeClick()) props.onOpen(thread.id); }}
                 title={props.archived
-                  ? `${threadFullTitle(thread)}\n恢复 Session 后可打开`
-                  : `${threadFullTitle(thread)}\n${thread.cwd}\n拖动调整顺序，或按 Alt+↑ / Alt+↓`}
+                  ? `${threadFullTitle(thread)}\n${dateFormatter.format(new Date(thread.updatedAt * 1000))}\n恢复 Session 后可打开`
+                  : `${threadFullTitle(thread)}\n${thread.cwd}\n${dateFormatter.format(new Date(thread.updatedAt * 1000))}\n在组内拖动调整顺序，或按 Alt+↑ / Alt+↓`}
               >
                 <span className="thread-copy">
                   <span className="thread-title">{isThreadPinned(thread) && <Pin className="thread-pin-indicator" aria-hidden="true" fill="currentColor" />}<span className="thread-title-text">{threadTitle(thread)}</span></span>
-                  <small className={feedback ? "thread-feedback" : undefined}>{feedback ?? (running ? "运行中" : dateFormatter.format(new Date(thread.updatedAt * 1000)))}</small>
+                  {(feedback || running) && <small role="status" className={feedback ? "thread-feedback" : undefined}>{feedback ?? "运行中"}</small>}
                 </span>
               </button>
               <div className={`thread-actions ${menuOpen ? "menu-open" : ""}`}>
@@ -195,7 +205,7 @@ export function ThreadHistoryList(props: Props) {
               </div>
             </div>
           );
-        })}
+        })}</section>)}
         {props.hasMore && <button className="load-more" disabled={props.loading} onClick={props.onLoadMore}>{props.loading ? "加载中…" : "加载更多"}</button>}
       </nav>
       {menu && menuThread && <ContextMenu label="会话操作" x={menu.x} y={menu.y} anchor={menu.anchor} actions={menuActions(menuThread)} onClose={closeMenu} onError={() => setCopyFeedback({ threadId: menuThread.id, label: "操作失败" })} />}

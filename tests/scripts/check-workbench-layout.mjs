@@ -25,10 +25,10 @@ try {
  const {CompactIconButton}=await import('/src/shared/CompactIconButton.tsx');
  const {PanelLeft,PanelRight,Plus,Settings,Folder,MessageSquare}=await import('/node_modules/.vite/deps/lucide-react.js');
  const h=React.createElement,noop=()=>{};
- const threads=Array.from({length:9},(_,i)=>({id:'thread-'+i,name:i===0?'优化工作台布局、统一按钮及提示信息并检查长标题显示':'检查项目界面与交互 '+(i+1),preview:'',path:null,updatedAt:1786334400-i*1000,cwd:'C:/fixture',source:'cli',modelProvider:'openai'}));
+ const threads=Array.from({length:9},(_,i)=>({id:'thread-'+i,name:i===0?'优化工作台布局、统一按钮及提示信息并检查长标题显示':'检查项目界面与交互 '+(i+1),preview:'',path:null,updatedAt:1786334400-i*1000,cwd:i<5?'C:/projects/新池-网关':'D:/projects/Codex Shell',source:'cli',modelProvider:'openai'}));
  const fence=String.fromCharCode(96).repeat(3);
  const content=['已完成界面调整。菜单与操作按钮使用统一尺寸，长文本在空间不足时截断。','','检查当前改动：',fence+'powershell','git status',fence].join('\\n');
- const history=h(ThreadHistoryList,{threads,archived:false,activeThreadId:'thread-0',loading:false,error:'',disabled:false,actionThreadId:null,runningThreadIds:new Set(),hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop});
+ const history=h(ThreadHistoryList,{threads,archived:false,activeThreadId:'thread-0',loading:false,error:'',disabled:false,actionThreadId:null,runningThreadIds:new Set(['thread-2']),hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop});
  const iconButton=(label,Icon,cls)=>h(CompactIconButton,{className:cls,label,icon:h(Icon)});
  ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'app-shell'},h('div',{style:{padding:'4px 12px',fontSize:13}},'Codex Shell'),h('div',{className:'workspace-grid'+(innerWidth<1180?' inspector-hidden':''),style:{'--sidebar-width':'248px','--inspector-width':'288px'}},
  h('aside',{className:'sidebar panel'},h('div',{className:'sidebar-actions'},h('button',{className:'sidebar-action sidebar-action-new'},h(Plus),'新建对话')),history,h('button',{className:'sidebar-footer'},h(Settings),h('span',null,h('strong',null,'设置')))),
@@ -58,7 +58,11 @@ try {
   const actions=historyRow.locator('.thread-actions');
   const before=await title.boundingBox(); const rowBefore=await historyRow.boundingBox();
   assert.equal(await actions.evaluate(el=>getComputedStyle(el).opacity),'0');
-  assert(rowBefore.x+rowBefore.width-before.x-before.width<12,'hidden actions reserve a blank column');
+  assert(rowBefore.x+rowBefore.width-before.x-before.width<=12,'hidden actions reserve a blank column');
+  assert.equal(rowBefore.height,32,'history is not compact');
+  assert.equal(await historyRow.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.equal(await page.locator('.history-project-heading').count(),2);
+  assert.equal(await page.locator('.thread-row.running [role="status"]').textContent(),'运行中');
   await title.hover(); const after=await title.boundingBox();
   assert(after.width<before.width,'visible actions need title space');
   assert(after.x+after.width<=(await actions.boundingBox()).x,'actions cover title');

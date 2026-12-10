@@ -315,24 +315,29 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .composer-workspace-button:disabled { cursor: default; opacity: .5; }
 .composer-workspace-button svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.75; }
 .composer-workspace-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.thread-row { position: relative; display: grid; min-height: 56px; grid-template-columns: minmax(0, 1fr); align-items: stretch; margin-left: calc(var(--thread-depth, 0) * 14px); border-radius: var(--radius-sm); transition: background-color var(--motion-fast), box-shadow var(--motion-fast); }
+.history-project { flex: 0 0 auto; min-width: 0; margin-bottom: var(--space-2); }
+.history-project-heading { display: flex; height: var(--control-height-large); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); color: var(--text-secondary); font-size: var(--text-title); font-weight: 500; }
+.history-project-heading svg { width: var(--icon-size); height: var(--icon-size); flex: 0 0 var(--icon-size); stroke-width: 1.75; }
+.history-project-heading span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-row { position: relative; display: grid; min-height: var(--control-height); grid-template-columns: minmax(0, 1fr); align-items: stretch; margin-left: calc(var(--thread-depth, 0) * var(--space-3)); border-radius: var(--radius-panel); transition: background-color var(--motion-fast); }
 .thread-row.branched::before { position: absolute; top: 0; bottom: 0; left: -8px; width: 1px; background: var(--border-default); content: ""; }
 .thread-row.branched::after { position: absolute; top: 18px; left: -8px; width: 8px; height: 1px; background: var(--border-default); content: ""; }
-.thread-row.active { background: var(--surface-selected); box-shadow: inset 2px 0 0 var(--accent-action); }
-.thread-row:hover, .thread-row:focus-within { background: var(--surface-raised); box-shadow: inset 2px 0 0 var(--border-strong); }
-.thread-row.active:hover, .thread-row.active:focus-within, .thread-row.active.action-open { background: var(--surface-selected); box-shadow: inset 2px 0 0 var(--accent-action); }
+.thread-row.active { background: var(--surface-selected); }
+.thread-row:hover, .thread-row:focus-within { background: var(--surface-raised); }
+.thread-row.active:hover, .thread-row.active:focus-within, .thread-row.active.action-open { background: var(--surface-selected); }
 .thread-drop-marker { position: absolute; inset-inline: 0; height: 2px; background: var(--accent-info); pointer-events: none; z-index: 1; }
 .thread-drop-marker.before { top: 0; }
 .thread-drop-marker.after { bottom: 0; }
 .thread-main[aria-keyshortcuts] { touch-action: none; user-select: none; }
 .thread-row.running .thread-main small { color: var(--accent-action); }
 .thread-row.running .thread-main small::before { display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-radius: 50%; background: var(--accent-action); content: ""; }
-.thread-list .thread-main { display: flex; width: 100%; min-width: 0; min-height: 56px; align-items: center; justify-content: flex-start; padding: 9px 10px; transition: color var(--motion-fast), background-color var(--motion-fast); }
-.thread-list .thread-copy { display: grid; min-width: 0; width: 100%; grid-template-rows: 20px 16px; gap: 2px; overflow: hidden; }
-.thread-list .thread-title { display: flex; min-width: 0; align-items: center; overflow: hidden; color: var(--text-primary); font-size: var(--text-title); font-weight: 500; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.thread-list .thread-main { display: flex; width: 100%; min-width: 0; height: var(--control-height); min-height: var(--control-height); align-items: center; justify-content: flex-start; padding: 0 var(--space-3) 0 calc(var(--space-3) + var(--icon-size) + var(--space-2)); border-radius: inherit; transition: color var(--motion-fast), background-color var(--motion-fast); }
+.thread-list .thread-copy { display: flex; align-items: center; min-width: 0; width: 100%; gap: var(--space-2); overflow: hidden; }
+.thread-list .thread-title { display: flex; flex: 1; min-width: 0; align-items: center; overflow: hidden; color: var(--text-secondary); font-size: var(--text-title); font-weight: 400; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.thread-row.active .thread-title { color: var(--text-primary); }
 .thread-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-row:hover .thread-main, .thread-row:focus-within .thread-main, .thread-row.action-open .thread-main { padding-right: 60px; }
-.thread-list .thread-main small { display: block; min-width: 0; overflow: hidden; color: var(--text-muted); font: var(--text-meta)/16px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.thread-list .thread-main small { display: block; flex: 0 1 auto; max-width: 55%; min-width: 0; overflow: hidden; color: var(--text-muted); font: var(--text-meta)/16px var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
 .thread-list .thread-main small.thread-feedback { color: var(--accent-success); font-family: var(--font-ui); }
 .thread-list .thread-main:hover .thread-title, .thread-list .thread-main:focus-visible .thread-title { color: var(--text-primary); }
 .thread-row:hover .thread-main, .thread-row:focus-within .thread-main { color: var(--text-primary); }

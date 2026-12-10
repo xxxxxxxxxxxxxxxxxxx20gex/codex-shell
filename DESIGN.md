@@ -145,7 +145,7 @@ Stable dimensions:
 - icon-only button: `28px` square;
 - compact control: `28px` high;
 - regular control and list row: `32px` high;
-- history row: `56px` high when the title and timestamp are stacked;
+- history row: `32px` high with a single-line title; project headings: `40px`;
 - composer toolbar: `32px` high;
 - icon: `16px`, stroke `1.75px`;
 - sidebar target width: `248px`, inspector target width: `288px`; project files and previews open at `400px`;
@@ -201,11 +201,12 @@ Radii:
 ## Lists And Navigation
 
 - Lists are unframed and separated by spacing or subtle dividers, not individual cards.
-- History rows use a fixed `56px` height. Idle titles use the full row width and truncate with an ellipsis; do not reserve a blank action column while buttons are hidden.
-- History titles support pointer reordering within the pinned or unpinned group, with a 2px information-blue insertion line, edge scrolling, and Escape cancellation. Dragging does not open a conversation or change its pinned state. Alt+Up/Down and context-menu Move up/Move down provide keyboard alternatives; Reset manual order restores the default order. Archived history is not reorderable. Keep row geometry and existing file-drop behavior unchanged.
-- The history action group occupies `60px` (two 28px `CompactIconButton`s) at the right edge. On row hover, keyboard focus, or an open context menu, the title and timestamp reserve this space without changing row height; buttons appear by opacity and have no group background or mask. Active rows show Pin and Archive; archived rows show Restore. Secondary actions (copy reference, rename, delete) live in the shared context menu, opened by right-click, the ContextMenu key, or Shift+F10 on the row. Copy feedback temporarily replaces the timestamp line.
-- Row action hover uses the neutral `CompactIconButton` treatment; lavender is reserved for the selected-row indicator and running status.
-- Selected rows use `--surface-selected` plus a 2px action-accent indicator on the left.
+- History uses project-directory groups with a 40px folder-and-label heading and single-line 32px conversation rows. Titles align with the heading text using a 36px inset; active rows use the shared 12px radius and selected surface, without a left accent rail. Group names use 14px medium text; conversation titles use 14px regular text. Windows path spelling/case variations share a group; equal directory basenames show their paths to distinguish them. Pinned conversations occupy a separate leading group. Group order follows the loaded Core history, while saved manual order applies within groups; grouping does not move files or rewrite Core sections.
+- Idle titles use the full available row width and truncate with an ellipsis; do not reserve a blank action column while buttons are hidden. Full date (including year), title and project path remain in the row tooltip. Running status and copy feedback remain visible inline, not as a permanent second line.
+- History titles support pointer reordering within the same project group or within the pinned group, with a 2px information-blue insertion line, edge scrolling, and Escape cancellation. Dragging does not open a conversation, change its project or pinned state. Alt+Up/Down and context-menu Move up/Move down use the same group boundary; Reset manual order restores the default order. Archived history is not reorderable. Keep row geometry and existing file-drop behavior unchanged.
+- The history action group occupies `60px` (two 28px `CompactIconButton`s) at the right edge. On row hover, keyboard focus, or an open context menu, title and inline status reserve this space without changing row height; buttons appear by opacity and have no group background or mask. Active rows show Pin and Archive; archived rows show Restore. Secondary actions (copy reference, rename, delete) live in the shared context menu, opened by right-click, the ContextMenu key, or Shift+F10 on the row.
+- Row action hover uses the neutral `CompactIconButton` treatment; running status retains its semantic accent.
+- Selected file-tree rows use `--surface-selected` plus a 2px action-accent indicator on the left. History rows use only their rounded selected surface.
 - The project file tree keeps the file shown in the preview marked as the current item, including when it was opened from a conversation link; path separator and casing differences must not remove the highlight, and opening a nested file scrolls its row into view.
 - Hover actions stay at the right edge and never change row height or cover text; the title start position stays fixed while its ellipsis boundary adjusts.
 - Primary label is `--text-ui`; metadata is `--text-meta`; both align to the same 16px icon grid.

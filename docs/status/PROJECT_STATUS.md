@@ -47,6 +47,8 @@
 
 ## 完整验证基线
 
+- 2026-12-10 历史项目分组：`pnpm test:quality` 通过，528 项前端、34 项高德离线、52 项 Rust 测试（1 项忽略）及全部静态／构建门禁通过。工作台与历史排序四尺寸浏览器回归通过，Debug 已重建；分组仅改变展示与组内排序边界，不迁移 Core 会话数据。详见 [项目与线程](workspace-thread-status.md) 和 [测试与发布](testing-release-status.md)。
+
 - 2026-12-10 模型目录与品牌图标更新：安装器图标配置补齐后 `pnpm test:quality` 通过，523 项前端、34 项高德离线、52 项 Rust 测试（1 项交互测试忽略）及全部静态／构建门禁通过。快捷模型目录与标题栏图标四尺寸深浅主题检查通过；未验证新模型的真实网关调用。具体行为见 [模型配置](model-config-status.md) 和 [桌面 UI 壳](ui-shell-status.md)。
 - 2026-12-03 Studio Notebook：`pnpm test:quality` 通过，包含 519 项前端、34 项高德离线、52 项 Rust 测试（1 项交互测试忽略）、TypeScript、ESLint、Knip、production build、Cargo check 和严格 Clippy。工作台导航、模式卡片、草稿、菜单与设置四尺寸深浅主题回归通过，Debug 已启动并验证原生窗口内导航；未发布新生产包。浏览器夹具不等同于完整 App／WebView2 或真实外部服务验收。
 - v0.2.0 的签名 NSIS、manifest 与 Runtime 同源哈希校验通过，47 个随包 Skill 文件与源码一致；同版本 Debug 已重建。资产与未覆盖范围见 [测试与发布状态](testing-release-status.md#最近发布)。

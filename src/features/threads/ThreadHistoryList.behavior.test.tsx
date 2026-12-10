@@ -48,6 +48,20 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("groups projects and limits keyboard moves to their visible siblings", () => {
+    const a = thread("a"), b = { ...thread("b"), cwd: "D:/other" }, c = thread("c");
+    const view = render(<ThreadHistoryList {...props({ threads: [a, b, c], activeThreadId: "a" })} />);
+    const rows = () => Array.from(view.container.querySelectorAll(".thread-title-text"), node => node.textContent);
+    expect(rows()).toEqual(["a", "c", "b"]);
+    const main = view.container.querySelector<HTMLButtonElement>('[data-history-thread="a"] .thread-main')!;
+    expect(main.getAttribute("aria-current")).toBe("page");
+    expect(main.title).toContain("1970");
+    expect(main.querySelector("small")).toBeNull();
+    fireEvent.keyDown(main, { key: "ArrowDown", altKey: true });
+    expect(rows()).toEqual(["c", "a", "b"]);
+    fireEvent.keyDown(main, { key: "ArrowDown", altKey: true });
+    expect(rows()).toEqual(["c", "a", "b"]);
+  });
   it("supports keyboard ordering without opening a session and restores default order from the menu", () => {
     const values = props({ threads: [thread("a"), thread("b"), thread("c")] });
     const view = render(<ThreadHistoryList {...values} />);
@@ -147,7 +161,7 @@ describe("ThreadHistoryList behavior", () => {
     expect(menu.style.top).toBe("152px");
   });
 
-  it("reports copy feedback in the row timestamp slot", async () => {
+  it("reports copy feedback inline without a permanent timestamp row", async () => {
     render(<ThreadHistoryList {...props({ threads: [{ ...thread("thread-1"), path: "C:\\sessions\\1.jsonl" }] })} />);
 
     fireEvent.contextMenu(screen.getByRole("button", { name: /thread-1/ }).closest(".thread-row")!);

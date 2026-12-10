@@ -5,11 +5,18 @@ import type { Thread } from "../../generated/app-server/v2/Thread";
 import { PINNED_THREAD_SECTION_ID } from "./threadPresentation";
 import { useHistoryOrder } from "./useHistoryOrder";
 
-const thread = (id: string, pinned = false) => ({ id, section: pinned ? { id: PINNED_THREAD_SECTION_ID } : null } as Thread);
+const thread = (id: string, pinned = false) => ({ id, cwd: "C:/fixture", section: pinned ? { id: PINNED_THREAD_SECTION_ID } : null } as Thread);
 const ids = (threads: Thread[]) => threads.map((item) => item.id);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.restoreAllMocks(); });
 
 describe("history display order", () => {
+  it("rejects cross-project moves without changing stored order", () => {
+    const threads = [thread("a"), { ...thread("b"), cwd: "D:/other" }];
+    const { result } = renderHook(() => useHistoryOrder(threads, "cs", false));
+    act(() => result.current.move("b", "a", false));
+    expect(result.current.customized).toBe(false);
+    expect(localStorage.getItem("codex-shell.history-order:cs")).toBeNull();
+  });
   it("persists moves across refresh, recency changes and remount, keeping new entries and pagination in normal slots", () => {
     const { result, rerender, unmount } = renderHook(({ threads }) => useHistoryOrder(threads, "C:\\CS", false), { initialProps: { threads: [thread("a"), thread("b"), thread("c")] } });
     act(() => result.current.move("c", "a", false));

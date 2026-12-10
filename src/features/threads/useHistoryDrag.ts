@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
-import { isThreadPinned } from "./threadPresentation";
+import { historyGroupKey } from "./historyGroups";
 
 interface DropTarget { id: string; after: boolean }
 interface Drag {
@@ -27,7 +27,7 @@ export function useHistoryDrag(threads: Thread[], enabled: boolean, move: (sourc
     const source = threads.find((thread) => thread.id === current.id);
     const destination = threads.find((thread) => thread.id === row?.dataset.historyThread);
     let next: DropTarget | null = null;
-    if (row && list?.contains(row) && source && destination && source.id !== destination.id && isThreadPinned(source) === isThreadPinned(destination)) {
+    if (row && list?.contains(row) && source && destination && source.id !== destination.id && historyGroupKey(source) === historyGroupKey(destination)) {
       const bounds = row.getBoundingClientRect();
       next = { id: destination.id, after: y >= bounds.top + bounds.height / 2 };
     }

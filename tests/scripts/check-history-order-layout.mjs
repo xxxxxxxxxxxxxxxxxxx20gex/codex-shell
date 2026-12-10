@@ -21,7 +21,7 @@ try {
     const {ThreadHistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
     const h=React.createElement, noop=()=>{};
     window.opened=[];
-    const threads=Array.from({length:30},(_,i)=>({id:'t'+i,name:i===1?'用于验证历史会话长标题省略以及中英文混排的 Session 名称':'历史会话 '+i,preview:'',path:null,cwd:'C:/fixture',updatedAt:1786334400-i,section:i===0?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
+    const threads=Array.from({length:32},(_,i)=>({id:'t'+i,name:i===1?'用于验证历史会话长标题省略以及中英文混排的 Session 名称':'历史会话 '+i,preview:'',path:null,cwd:i<30?'C:/fixture':'D:/other',updatedAt:1786334400-i,section:i===0?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
     ReactDOM.createRoot(document.getElementById('root')).render(h('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},h(ThreadHistoryList,{threads,orderScope:'probe',archived:false,activeThreadId:'t1',loading:false,error:'',disabled:false,actionThreadId:null,runningThreadIds:new Set(['t2']),hasMore:false,onOpen:id=>window.opened.push(id),onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop})));
   </script></body></html>` }));
   const order = () => page.locator('[data-history-thread]').evaluateAll(rows => rows.map(row => row.dataset.historyThread));
@@ -32,7 +32,9 @@ try {
     await page.mouse.move(a.x + 40, a.y + 25); await page.mouse.down();
     await page.mouse.move(b.x + 40, b.y + 6, { steps: 8 });
     if (cancel) await page.keyboard.press('Escape');
-    else if (target !== 't0') {
+    else if (target === 't30') {
+      assert.equal(await page.locator('.thread-drop-marker').count(), 0, 'cross-project drop must not be offered');
+    } else if (target !== 't0') {
       assert.equal(await page.locator('.thread-drop-marker.before').count(), 1);
       await page.screenshot({ path: join(output, 'drop-' + page.viewportSize().width + '.png') });
     }
@@ -62,7 +64,7 @@ try {
     assert.equal(await page.getByRole('menu', {name:'会话操作'}).count(),0);
     await button('t2').click({button:'right'}); await page.getByRole('menuitem',{name:'重置手动排序'}).click();
     assert.deepEqual((await order()).slice(0,4), ['t0','t1','t2','t3']);
-    assert.equal(await button('t1').evaluate(el=>el.getBoundingClientRect().height),56);
+    assert.equal(await button('t1').evaluate(el=>el.getBoundingClientRect().height),32);
     assert(await button('t1').locator('.thread-title-text').evaluate(el=>el.scrollWidth>el.clientWidth));
     assert(await page.locator('.thread-list').evaluate(el=>el.scrollWidth<=el.clientWidth));
     await page.emulateMedia({reducedMotion:'reduce'});
@@ -75,6 +77,11 @@ try {
     await page.mouse.move(start.x+40,list.y+list.height-5,{steps:8});
     await page.waitForFunction(()=>document.querySelector('.thread-list').scrollTop>60);
     await page.keyboard.press('Escape'); await page.mouse.up();
+    await button('t30').scrollIntoViewIfNeeded();
+    const beforeCrossProject = await order();
+    await dragTo('t29','t30');
+    assert.deepEqual(await order(),beforeCrossProject,'cross-project drag changed order');
+    assert.deepEqual(await page.evaluate(()=>window.opened),[],'drag unexpectedly opened a conversation');
     console.log(width+'x'+height+' passed');
   }
   assert.deepEqual(errors, []);

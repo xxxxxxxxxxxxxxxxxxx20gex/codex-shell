@@ -9,6 +9,8 @@
 
 ## 当前验证基线
 
+- 2026-12-10，历史项目分组与紧凑样式更新后 `pnpm test:quality` 通过：81 个文件／528 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。工作台、历史排序两个浏览器专项覆盖四尺寸、浅深主题、项目标题／会话对齐、32px 行高、状态提示、菜单焦点与关闭、组内排序和跨项目拖放拒绝。Debug 构建与 Runtime／companion 哈希通过；未发布生产包，未做真实 WebView2 人工回归。
+
 - 2026-12-10，使用关闭 updater artifacts 的临时配置执行 `tauri bundle --debug --bundles nsis --no-sign` 成功，生成本地 Debug 安装器；提取最终 EXE 图标确认雾蓝图形，生成的 NSIS 脚本中安装器与卸载程序均引用同一源 ICO。未执行安装／卸载，未签名、上传或替换线上 v0.2.0 资产。
 
 - 2026-12-10，原生图标检查发现增量构建的 EXE 仍嵌入旧图标；窗口／EXE 一致不足以证明使用新资源，已增加源 ICO 对照和 `build.rs` 的 `icons` 目录依赖。修复后 `pnpm desktop:build` 与 Runtime／companion 哈希通过；Windows PowerShell 5／7 原生检查通过，窗口 ICON_BIG、EXE 与源 ICO 像素一致。另通过 UI Automation 定位 Explorer 任务栏按钮并截取屏幕，确认当前 Debug 显示雾蓝图标；不将图标句柄检查等同于 Explorer 屏幕验收。未生成生产包，未验证已固定的旧快捷方式缓存。保留既有 Vite 大 chunk 与 Debug 链接器信息提示。
