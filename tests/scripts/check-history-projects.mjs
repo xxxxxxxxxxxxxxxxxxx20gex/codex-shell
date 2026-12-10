@@ -26,9 +26,10 @@ try {
   await page.locator('[data-history-thread="a"]').waitFor();
   for(const theme of ['light','dark']) {
    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
-   const ordinary=page.locator('details[aria-label="普通对话"]');
-   assert.equal(await ordinary.locator('[data-history-thread]').count(),2);
-   assert.equal(await ordinary.getByRole('button',{name:/移除项目/}).count(),0);
+   const ordinary=page.locator('.thread-list > [data-history-thread]');
+   assert.equal(await ordinary.count(),2);
+   assert.equal(await page.getByText('普通对话',{exact:true}).count(),0);
+   assert.equal(await page.locator('details[aria-label="OKR"] [data-history-thread="custom"]').count(),1);
    assert.equal(await page.locator('details[aria-label="2026-12-10"]').count(),1);
    const hide=page.getByRole('button',{name:'移除项目 OKR'});
    const box=await hide.boundingBox();assert.equal(box.width,28);
@@ -36,7 +37,7 @@ try {
    await page.keyboard.press('Enter');
    assert.equal(await page.locator('[data-history-thread="custom"], [data-history-thread="pin"]').count(),0);
    assert.equal(await page.getByRole('button',{name:'本地历史',exact:true}).evaluate(e=>e===document.activeElement),true);
-   await page.reload(); await ordinary.waitFor();
+   await page.reload(); await page.locator('[data-history-thread="a"]').waitFor();
    assert.equal(await page.locator('[data-history-thread="custom"]').count(),0);
    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
    const restore=page.getByRole('button',{name:'添加项目'});await restore.focus();await page.keyboard.press('Enter');

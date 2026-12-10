@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -7,7 +7,6 @@ import {
   FilePenLine,
   X,
   FolderPlus,
-  MessageSquare,
   Folder,
   FolderOpen,
   Pin,
@@ -149,6 +148,57 @@ export function ThreadHistoryList(props: Props) {
     if (projects.remove(path)) historyToggle.current?.focus();
   }
 
+  function renderThreads(group: (typeof groups)[number]) {
+    return group.threads.map((thread) => {
+      const busy = props.disabled || props.actionThreadId === thread.id;
+      const running = props.runningThreadIds.has(thread.id);
+      const menuOpen = menu?.threadId === thread.id;
+      const feedback = copyFeedback?.threadId === thread.id ? copyFeedback.label : null;
+      return (
+        <div className={`thread-row ${thread.id === props.activeThreadId ? "active" : ""} ${running ? "running" : ""} ${thread.forkedFromId ? "branched" : ""} ${menuOpen ? "action-open" : ""}`} style={{ "--thread-depth": Math.min(2, threadBranchDepth(thread, group.threads)) } as CSSProperties} key={thread.id} onContextMenu={(event) => openMenu(event, thread.id)}
+          data-history-thread={thread.id}
+        >
+          {drag.target?.id === thread.id && <span aria-hidden="true" className={`thread-drop-marker ${drag.target.after ? "after" : "before"}`} />}
+          <button
+            className="thread-main"
+            onPointerDown={(event) => drag.pointerDown(event, thread.id)}
+            onPointerMove={drag.pointerMove}
+            onPointerUp={drag.pointerUp}
+            onPointerCancel={drag.cancel}
+            onLostPointerCapture={drag.cancel}
+            onDragStart={(event) => event.preventDefault()}
+            onKeyDown={(event) => {
+              if (!canReorder || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+              event.preventDefault();
+              const target = neighbor(thread, event.key === "ArrowUp" ? -1 : 1);
+              if (target) order.move(thread.id, target.id, event.key === "ArrowDown");
+            }}
+            aria-keyshortcuts={canReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+            aria-current={thread.id === props.activeThreadId ? "page" : undefined}
+            disabled={busy || props.archived}
+            onClick={() => { if (!drag.consumeClick()) props.onOpen(thread.id); }}
+            title={props.archived
+              ? `${threadFullTitle(thread)}\n${dateFormatter.format(new Date(thread.updatedAt * 1000))}\n恢复 Session 后可打开`
+              : `${threadFullTitle(thread)}\n${thread.cwd}\n${dateFormatter.format(new Date(thread.updatedAt * 1000))}\n在组内拖动调整顺序，或按 Alt+↑ / Alt+↓`}
+          >
+            <span className="thread-copy">
+              <span className="thread-title">{isThreadPinned(thread) && <Pin className="thread-pin-indicator" aria-hidden="true" fill="currentColor" />}<span className="thread-title-text">{threadTitle(thread)}</span></span>
+              {(feedback || running) && <small role="status" className={feedback ? "thread-feedback" : undefined}>{feedback ?? "运行中"}</small>}
+            </span>
+          </button>
+          <div className={`thread-actions ${menuOpen ? "menu-open" : ""}`}>
+            {props.archived ? (
+              <CompactIconButton className="thread-action-button" disabled={busy} onClick={() => props.onUnarchive(thread.id)} label="恢复 Session" icon={<ArchiveRestore aria-hidden="true" />} />
+            ) : <>
+              <CompactIconButton className="thread-action-button" disabled={busy} onClick={() => props.onTogglePin(thread)} label={isThreadPinned(thread) ? "取消置顶" : "置顶"} icon={<Pin aria-hidden="true" fill={isThreadPinned(thread) ? "currentColor" : "none"} />} />
+              <CompactIconButton className="thread-action-button" disabled={busy || running} onClick={() => props.onArchive(thread.id)} label={running ? "运行中无法归档" : "归档"} icon={<Archive aria-hidden="true" />} />
+            </>}
+          </div>
+        </div>
+      );
+    });
+  }
+
   return (
     <>
       <div className="section-heading">
@@ -162,61 +212,17 @@ export function ThreadHistoryList(props: Props) {
         {!props.error && !props.loading && groups.length === 0 && (
           <p className="sidebar-empty">{props.archived ? "当前没有可显示的已归档会话。" : "当前没有可显示的会话。"}</p>
         )}
-        {groups.map((group) => <details className="history-project" key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label}>
-          <summary className="history-project-heading" title={group.pinned ? "置顶会话" : group.key === "ordinary" ? "普通对话" : group.path}>
-            {group.pinned ? <Pin aria-hidden="true" /> : group.key === "ordinary" ? <MessageSquare aria-hidden="true" /> : <><Folder className="history-folder-closed" aria-hidden="true" /><FolderOpen className="history-folder-open" aria-hidden="true" /></>}
+        {groups.map((group) => group.key === "ordinary" ? (
+          <Fragment key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`}>{renderThreads(group)}</Fragment>
+        ) : <details className="history-project" key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label}>
+          <summary className="history-project-heading" title={group.pinned ? "置顶会话" : group.path}>
+            {group.pinned ? <Pin aria-hidden="true" /> : <><Folder className="history-folder-closed" aria-hidden="true" /><FolderOpen className="history-folder-open" aria-hidden="true" /></>}
             <span>{group.label}</span>
-            {!group.pinned && group.key !== "ordinary" && <CompactIconButton className="history-project-remove" label={`移除项目 ${group.label}`} title="移除项目（保留文件和会话，可重新添加）" icon={<X aria-hidden="true" />} onClick={(event) => { event.preventDefault(); event.stopPropagation(); removeProject(group.path); }} />}
+            {!group.pinned && <CompactIconButton className="history-project-remove" label={`移除项目 ${group.label}`} title="移除项目（保留文件和会话，可重新添加）" icon={<X aria-hidden="true" />} onClick={(event) => { event.preventDefault(); event.stopPropagation(); removeProject(group.path); }} />}
           </summary>
           {group.threads.length === 0 && <p className="sidebar-empty">暂无会话</p>}
-          {group.threads.map((thread) => {
-          const busy = props.disabled || props.actionThreadId === thread.id;
-          const running = props.runningThreadIds.has(thread.id);
-          const menuOpen = menu?.threadId === thread.id;
-          const feedback = copyFeedback?.threadId === thread.id ? copyFeedback.label : null;
-          return (
-            <div className={`thread-row ${thread.id === props.activeThreadId ? "active" : ""} ${running ? "running" : ""} ${thread.forkedFromId ? "branched" : ""} ${menuOpen ? "action-open" : ""}`} style={{ "--thread-depth": Math.min(2, threadBranchDepth(thread, group.threads)) } as CSSProperties} key={thread.id} onContextMenu={(event) => openMenu(event, thread.id)}
-              data-history-thread={thread.id}
-            >
-              {drag.target?.id === thread.id && <span aria-hidden="true" className={`thread-drop-marker ${drag.target.after ? "after" : "before"}`} />}
-              <button
-                className="thread-main"
-                onPointerDown={(event) => drag.pointerDown(event, thread.id)}
-                onPointerMove={drag.pointerMove}
-                onPointerUp={drag.pointerUp}
-                onPointerCancel={drag.cancel}
-                onLostPointerCapture={drag.cancel}
-                onDragStart={(event) => event.preventDefault()}
-                onKeyDown={(event) => {
-                  if (!canReorder || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
-                  event.preventDefault();
-                  const target = neighbor(thread, event.key === "ArrowUp" ? -1 : 1);
-                  if (target) order.move(thread.id, target.id, event.key === "ArrowDown");
-                }}
-                aria-keyshortcuts={canReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-                aria-current={thread.id === props.activeThreadId ? "page" : undefined}
-                disabled={busy || props.archived}
-                onClick={() => { if (!drag.consumeClick()) props.onOpen(thread.id); }}
-                title={props.archived
-                  ? `${threadFullTitle(thread)}\n${dateFormatter.format(new Date(thread.updatedAt * 1000))}\n恢复 Session 后可打开`
-                  : `${threadFullTitle(thread)}\n${thread.cwd}\n${dateFormatter.format(new Date(thread.updatedAt * 1000))}\n在组内拖动调整顺序，或按 Alt+↑ / Alt+↓`}
-              >
-                <span className="thread-copy">
-                  <span className="thread-title">{isThreadPinned(thread) && <Pin className="thread-pin-indicator" aria-hidden="true" fill="currentColor" />}<span className="thread-title-text">{threadTitle(thread)}</span></span>
-                  {(feedback || running) && <small role="status" className={feedback ? "thread-feedback" : undefined}>{feedback ?? "运行中"}</small>}
-                </span>
-              </button>
-              <div className={`thread-actions ${menuOpen ? "menu-open" : ""}`}>
-                {props.archived ? (
-                  <CompactIconButton className="thread-action-button" disabled={busy} onClick={() => props.onUnarchive(thread.id)} label="恢复 Session" icon={<ArchiveRestore aria-hidden="true" />} />
-                ) : <>
-                  <CompactIconButton className="thread-action-button" disabled={busy} onClick={() => props.onTogglePin(thread)} label={isThreadPinned(thread) ? "取消置顶" : "置顶"} icon={<Pin aria-hidden="true" fill={isThreadPinned(thread) ? "currentColor" : "none"} />} />
-                  <CompactIconButton className="thread-action-button" disabled={busy || running} onClick={() => props.onArchive(thread.id)} label={running ? "运行中无法归档" : "归档"} icon={<Archive aria-hidden="true" />} />
-                </>}
-              </div>
-            </div>
-          );
-        })}</details>)}
+          {renderThreads(group)}
+        </details>)}
         {props.hasMore && <button className="load-more" disabled={props.loading} onClick={props.onLoadMore}>{props.loading ? "加载中…" : "加载更多"}</button>}
       </nav>
       {menu && menuThread && <ContextMenu label="会话操作" x={menu.x} y={menu.y} anchor={menu.anchor} actions={menuActions(menuThread)} onClose={closeMenu} onError={() => setCopyFeedback({ threadId: menuThread.id, label: "操作失败" })} />}

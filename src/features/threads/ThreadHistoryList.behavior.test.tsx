@@ -88,16 +88,26 @@ describe("ThreadHistoryList behavior", () => {
     expect(screen.queryByText("new-project")).toBeNull();
   });
 
-  it("combines ordinary chats and allows keyboard ordering across their daily directories", () => {
+  it("shows ordinary chats as root rows and allows ordering across their daily directories", () => {
     const root = "C:/default";
     const values = props({ defaultProjectRoot: root, threads: [{ ...thread("a"), cwd: `${root}/2026-12-10` }, { ...thread("b"), cwd: `${root}/2026-12-09` }] });
     const view = render(<ThreadHistoryList {...values} />);
-    expect(view.container.querySelectorAll("summary")).toHaveLength(1);
-    expect(screen.getByText("普通对话")).toBeTruthy();
+    expect(view.container.querySelectorAll("summary")).toHaveLength(0);
+    expect(screen.queryByText("普通对话")).toBeNull();
+    expect(view.container.querySelectorAll(".thread-list > [data-history-thread]")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /移除项目/ })).toBeNull();
     fireEvent.keyDown(view.container.querySelector('[data-history-thread="a"] .thread-main')!, { key: "ArrowDown", altKey: true });
     expect([...view.container.querySelectorAll(".thread-title-text")].map(el=>el.textContent)).toEqual(["b","a"]);
     expect(values.threads.map(t=>t.cwd)).toEqual([`${root}/2026-12-10`,`${root}/2026-12-09`]);
+  });
+  it("keeps project conversations nested under their project heading", () => {
+    const root = "C:/default";
+    const view = render(<ThreadHistoryList {...props({
+      defaultProjectRoot: root,
+      threads: [{ ...thread("ordinary"), cwd: `${root}/2026-12-10` }, { ...thread("project"), cwd: "D:/OKR" }],
+    })} />);
+    expect(view.container.querySelector('[data-history-thread="ordinary"]')?.parentElement?.closest("details")).toBeNull();
+    expect(view.container.querySelector('[data-history-thread="project"]')?.parentElement?.closest("details")?.getAttribute("aria-label")).toBe("OKR");
   });
   it("uses native project disclosures and preserves their state on list updates", () => {
     const values = props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }] });

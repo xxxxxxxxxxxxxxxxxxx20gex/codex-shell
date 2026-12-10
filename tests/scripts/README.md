@@ -66,7 +66,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/scripts/run-quality-ga
 
 ## Soft Notebook 界面
 
-`node tests/scripts/check-history-projects.mjs <playwright/index.mjs绝对路径> <浏览器exe绝对路径> [Vite端口=1437]`：先启动对应端口 Vite；四尺寸深浅主题、reduced-motion 下检查普通对话合并、自选日期目录保留、移除置顶与运行会话、刷新保留、键盘重新添加、焦点及按钮尺寸。使用模拟会话，不访问真实 Core 历史。
+`node tests/scripts/check-history-projects.mjs <playwright/index.mjs绝对路径> <浏览器exe绝对路径> [Vite端口=1437]`：先启动对应端口 Vite；四尺寸深浅主题、reduced-motion 下检查普通对话根级显示、自选日期目录保留、项目会话嵌套、移除置顶与运行会话、刷新保留、键盘重新添加、焦点及按钮尺寸。使用模拟会话，不访问真实 Core 历史。
 
 启动 `pnpm dev --host 127.0.0.1 --port 1435` 后运行：
 
