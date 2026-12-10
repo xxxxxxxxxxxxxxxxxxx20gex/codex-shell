@@ -60,6 +60,15 @@ try {
    const projectOrder=()=>page.locator('[data-history-project]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')));
    const dateHeading=page.locator('details[aria-label="2026-12-10"] summary');
    const originalOrder=await projectOrder();
+   await dateHeading.click({button:'right'});
+   await page.getByRole('menuitem',{name:'置顶',exact:true}).click();
+   assert.deepEqual(await projectOrder(),['2026-12-10','OKR']);
+   await page.reload(); await heading.waitFor();
+   await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+   assert.deepEqual(await projectOrder(),['2026-12-10','OKR']);
+   await dateHeading.click({button:'right'});
+   await page.getByRole('menuitem',{name:'取消置顶',exact:true}).click();
+   assert.deepEqual(await projectOrder(),originalOrder);
    assert.deepEqual(await page.locator('.thread-list > *').evaluateAll(rows=>rows.map(el=>el.hasAttribute('data-history-project')?'project':el.matches('.pinned')?'pinned':'ordinary')),['project','project','pinned','ordinary','ordinary']);
    await dateHeading.click();
    const from=await dateHeading.boundingBox(), to=await heading.boundingBox();
@@ -93,9 +102,9 @@ try {
    await heading.focus(); await page.keyboard.press('Alt+ArrowUp');
    await page.screenshot({path:join(output,`${width}-${theme}.png`)});
    assert.equal(await page.locator('details[aria-label="2026-12-10"]').count(),1);
-   const hide=page.getByRole('button',{name:'移除项目 OKR'});
-   const box=await hide.boundingBox();assert.equal(box.width,28);
-   await hide.focus(); assert.notEqual(await hide.evaluate(e=>getComputedStyle(e).outlineStyle),'none');
+   await heading.click({button:'right'});
+   const hide=page.getByRole('menuitem',{name:'从侧栏移除（保留文件和会话）'});
+   await hide.focus();
    await page.keyboard.press('Enter');
    assert.equal(await page.locator('[data-history-thread="custom"], [data-history-thread="pin"]').count(),0);
    assert.equal(await page.getByRole('button',{name:'本地历史',exact:true}).evaluate(e=>e===document.activeElement),true);

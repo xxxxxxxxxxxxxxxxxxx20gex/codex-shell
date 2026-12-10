@@ -79,8 +79,6 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await project.evaluate(el=>el.open),false);
     await page.keyboard.press('Tab');
-    assert.equal(await heading.locator('.history-project-remove').evaluate(el=>el===document.activeElement),true);
-    await page.keyboard.press('Tab');
     assert.equal(await page.locator('.history-project').nth(1).locator('summary').evaluate(el=>el===document.activeElement),true);
     await heading.focus();
     assert.equal(await heading.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
@@ -102,10 +100,10 @@ try {
       assert.equal(await action.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
       await action.blur();
     }
-    const remove=heading.locator('.history-project-remove');
-    await remove.hover();
-    const buttonBox=await remove.boundingBox(),iconBox=await remove.locator('svg').boundingBox();
-    assert(Math.abs(buttonBox.x+buttonBox.width/2-iconBox.x-iconBox.width/2)<0.5,'project remove icon is not centered');
+    await heading.click({button:'right'});
+    assert.equal(await page.getByRole('menuitem',{name:'从侧栏移除（保留文件和会话）'}).isVisible(),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await heading.evaluate(el=>el===document.activeElement),true);
   }
   await page.mouse.move(width-1,height-1);
   for (const action of await actions.locator('button').all()) {

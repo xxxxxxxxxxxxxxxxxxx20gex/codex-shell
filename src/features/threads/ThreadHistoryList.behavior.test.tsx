@@ -57,6 +57,17 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("pins projects through the context menu and restores their order on unpin", () => {
+    const view = render(<ThreadHistoryList {...props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }] })} />);
+    const heading = view.container.querySelector('details[aria-label="other"] summary')!;
+    fireEvent.contextMenu(heading);
+    fireEvent.click(screen.getByRole("menuitem", { name: "置顶" }));
+    expect(view.container.querySelector("details")?.getAttribute("aria-label")).toBe("other");
+    fireEvent.contextMenu(heading);
+    fireEvent.click(screen.getByRole("menuitem", { name: "取消置顶" }));
+    expect(view.container.querySelector("details")?.getAttribute("aria-label")).toBe("work");
+    expect(view.container.querySelector('.history-project-remove')).toBeNull();
+  });
   it("moves projects with the keyboard, preserves disclosure and leaves member order unchanged", () => {
     const values = props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }, thread("c")] });
     const view = render(<ThreadHistoryList {...values} />);
@@ -76,7 +87,8 @@ describe("ThreadHistoryList behavior", () => {
   it("removes active and pinned sessions from the sidebar and re-adds after remount without changing Core", async () => {
     const values = props({ orderScope: "C:/CS", activeThreadId: "a", runningThreadIds: new Set(["a"]), threads: [thread("a"), { ...thread("p"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread] });
     const view = render(<ThreadHistoryList {...values} />);
-    fireEvent.click(screen.getByRole("button", { name: "移除项目 work" }));
+    fireEvent.contextMenu(view.container.querySelector('details[aria-label="work"] summary')!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "从侧栏移除（保留文件和会话）" }));
     expect(view.container.querySelectorAll("[data-history-thread]")).toHaveLength(0);
     expect(values.onDelete).not.toHaveBeenCalled();
     expect(values.onArchive).not.toHaveBeenCalled();
@@ -100,7 +112,8 @@ describe("ThreadHistoryList behavior", () => {
     view.unmount();
     render(<ThreadHistoryList {...props({ threads: [] })} />);
     expect(screen.getByText("new-project")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "移除项目 new-project" }));
+    fireEvent.contextMenu(document.querySelector('details[aria-label="new-project"] summary')!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "从侧栏移除（保留文件和会话）" }));
     expect(screen.queryByText("new-project")).toBeNull();
   });
 

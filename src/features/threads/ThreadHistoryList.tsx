@@ -76,6 +76,8 @@ export function ThreadHistoryList(props: Props) {
   const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, props.defaultProjectRoot);
   const orderedThreads = order.ordered;
   const groups = historyGroups(orderedThreads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd))), visibleThreads, props.defaultProjectRoot, props.archived ? [] : projects.added, projects.order);
+  const isPinnedProject = (path: string) => projects.pinned.includes(historyProjectKey(path));
+  groups.sort((a, b) => Number(b.key.startsWith("project:") && isPinnedProject(b.path)) - Number(a.key.startsWith("project:") && isPinnedProject(a.path)));
   const canReorder = !props.archived && !props.disabled && !props.loading && !props.actionThreadId;
   const dragScope = `${props.orderScope ?? "default"}:${props.archived}:${props.defaultProjectRoot ?? ""}`;
   const drag = useHistoryDrag(visibleThreads.map(thread => ({ id: thread.id, group: historyGroupKey(thread, props.defaultProjectRoot) })), canReorder, order.move, "data-history-thread", dragScope);
@@ -84,7 +86,9 @@ export function ThreadHistoryList(props: Props) {
     if (!canReorder) return;
     projects.move(source, target, after, projectGroups.map(group => historyProjectKey(group.path)));
   }
-  const projectDrag = useHistoryDrag(projectGroups.map(group => ({ id: historyProjectKey(group.path), group: "projects" })), canReorder, moveProject, "data-history-project", dragScope);
+  const projectDrag = useHistoryDrag(projectGroups.map(group => ({ id: historyProjectKey(group.path), group: isPinnedProject(group.path) ? "pinned-projects" : "projects" })), canReorder, moveProject, "data-history-project", dragScope);
+  const [projectMenu, setProjectMenu] = useState<{ path: string; scope: string; x: number; y: number; anchor: HTMLElement } | null>(null);
+  const closeProjectMenu = useCallback(() => setProjectMenu(null), []);
   const [copyFeedback, setCopyFeedback] = useState<{ threadId: string; label: string } | null>(null);
   const [menu, setMenu] = useState<ThreadMenuState | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Thread | null>(null);
@@ -123,6 +127,7 @@ export function ThreadHistoryList(props: Props) {
   }
 
   function openMenu(event: MouseEvent<HTMLDivElement>, threadId: string) {
+    setProjectMenu(null);
     event.preventDefault();
     const row = event.currentTarget;
     // The ContextMenu key and Shift+F10 can report 0,0; anchor those menus to the row instead.
@@ -223,6 +228,14 @@ export function ThreadHistoryList(props: Props) {
           <Fragment key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`}>{renderThreads(group)}</Fragment>
         ) : <details className={`history-project ${group.pinned ? "pinned" : "project"}`} key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label} data-history-project={group.pinned ? undefined : historyProjectKey(group.path)}>
           <summary className="history-project-heading" title={group.pinned ? "置顶会话" : `${group.path}\n拖动调整项目顺序，或按 Alt+↑ / Alt+↓`}
+            onContextMenu={event => {
+              if (group.pinned) return;
+              event.preventDefault();
+              setMenu(null);
+              const bounds = event.currentTarget.getBoundingClientRect();
+              const keyboard = event.clientX === 0 && event.clientY === 0;
+              setProjectMenu({ path: group.path, scope: dragScope, x: keyboard ? bounds.left : event.clientX, y: keyboard ? bounds.bottom : event.clientY, anchor: event.currentTarget });
+            }}
             aria-keyshortcuts={!group.pinned && canReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
             onPointerDown={event => {
               if (!group.pinned && !(event.target as Element).closest("button")) projectDrag.pointerDown(event, historyProjectKey(group.path));
@@ -236,14 +249,15 @@ export function ThreadHistoryList(props: Props) {
             onKeyDown={event => {
               if (event.target !== event.currentTarget || group.pinned || !canReorder || !event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
               event.preventDefault();
-              const target = projectGroups[projectGroups.indexOf(group) + (event.key === "ArrowUp" ? -1 : 1)];
+              const peers = projectGroups.filter(item => isPinnedProject(item.path) === isPinnedProject(group.path));
+              const target = peers[peers.indexOf(group) + (event.key === "ArrowUp" ? -1 : 1)];
               if (target) moveProject(group.path, target.path, event.key === "ArrowDown");
             }}
           >
             {group.pinned ? <Pin aria-hidden="true" /> : <><Folder className="history-folder-closed" aria-hidden="true" /><FolderOpen className="history-folder-open" aria-hidden="true" /></>}
             <span>{group.label}</span>
             {!group.pinned && projectDrag.target?.id === historyProjectKey(group.path) && <span aria-hidden="true" className={`project-drop-marker ${projectDrag.target.after ? "after" : "before"}`} />}
-            {!group.pinned && <CompactIconButton className="history-project-remove" label={`移除项目 ${group.label}`} title="移除项目（保留文件和会话，可重新添加）" icon={<X aria-hidden="true" />} onClick={(event) => { event.preventDefault(); event.stopPropagation(); removeProject(group.path); }} />}
+            {!group.pinned && isPinnedProject(group.path) && <Pin aria-label="已置顶项目" />}
           </summary>
           {group.threads.length === 0 && <p className="sidebar-empty">暂无会话</p>}
           {renderThreads(group)}
@@ -251,6 +265,10 @@ export function ThreadHistoryList(props: Props) {
         {props.hasMore && <button className="load-more" disabled={props.loading} onClick={props.onLoadMore}>{props.loading ? "加载中…" : "加载更多"}</button>}
       </nav>
       {menu && menuThread && <ContextMenu label="会话操作" x={menu.x} y={menu.y} anchor={menu.anchor} actions={menuActions(menuThread)} onClose={closeMenu} onError={() => setCopyFeedback({ threadId: menuThread.id, label: "操作失败" })} />}
+      {projectMenu && projectMenu.scope === dragScope && projectGroups.some(group => group.path === projectMenu.path) && <ContextMenu label="项目操作" x={projectMenu.x} y={projectMenu.y} anchor={projectMenu.anchor} onClose={closeProjectMenu} onError={closeProjectMenu} actions={[
+        { label: isPinnedProject(projectMenu.path) ? "取消置顶" : "置顶", icon: <Pin aria-hidden="true" />, disabled: !canReorder, run: () => projects.togglePin(projectMenu.path) },
+        { label: "从侧栏移除（保留文件和会话）", icon: <X aria-hidden="true" />, run: () => removeProject(projectMenu.path) },
+      ]} />}
       {pendingDelete && (
         <SessionActionConfirmDialog
           thread={pendingDelete}

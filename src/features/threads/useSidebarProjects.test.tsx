@@ -7,6 +7,22 @@ import { useSidebarProjects } from "./useSidebarProjects";
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.resetAllMocks(); });
 
+it("persists pins without altering manual order and rejects cross-pin moves", () => {
+  const { result, unmount } = renderHook(() => useSidebarProjects("pins"));
+  act(() => result.current.move("d:/b", "d:/a", false, ["d:/a", "d:/b"]));
+  act(() => result.current.togglePin("D:/A"));
+  act(() => result.current.move("d:/a", "d:/b", false, ["d:/a", "d:/b"]));
+  expect(result.current.order).toEqual(["d:/b", "d:/a"]);
+  act(() => { result.current.remove("d:/a"); result.current.enroll("d:/a"); });
+  expect(result.current.pinned).toEqual(["d:/a"]);
+  unmount();
+  const next = renderHook(() => useSidebarProjects("pins"));
+  expect(next.result.current.pinned).toEqual(["d:/a"]);
+  act(() => next.result.current.togglePin("d:/a"));
+  expect(next.result.current.pinned).toEqual([]);
+  expect(next.result.current.order).toEqual(["d:/b", "d:/a"]);
+});
+
 it("persists project order across scopes, membership changes and remount", () => {
   const { result, rerender, unmount } = renderHook(({ scope }) => useSidebarProjects(scope), { initialProps: { scope: "C:/CS" } });
   act(() => result.current.move("D:/b", "D:/a", false, ["D:/a", "D:/b"]));

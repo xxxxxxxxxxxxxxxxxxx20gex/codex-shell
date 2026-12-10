@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { historyProjectKey } from "./historyGroups";
 
 const LIMIT = 1_000;
-interface Projects { removed: string[]; added: string[]; order: string[] }
+interface Projects { removed: string[]; added: string[]; order: string[]; pinned: string[] }
 
 function paths(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > LIMIT || value.some(path => typeof path !== "string" || !path.trim() || path.length > 32768)) throw new Error("invalid project paths");
@@ -15,12 +15,12 @@ function readProjects(scope: string): Projects & { error: string } {
     const saved = localStorage.getItem(`codex-shell.sidebar-projects:${scope}`);
     if (saved !== null) {
       const value = JSON.parse(saved);
-      return { removed: paths(value.removed), added: paths(value.added), order: paths(value.order === undefined ? [] : value.order), error: "" };
+      return { removed: paths(value.removed), added: paths(value.added), order: paths(value.order === undefined ? [] : value.order), pinned: paths(value.pinned === undefined ? [] : value.pinned), error: "" };
     }
     // Preserve the previous display preference until the first successful write.
-    return { removed: paths(JSON.parse(localStorage.getItem(`codex-shell.hidden-projects:${scope}`) ?? "[]")), added: [], order: [], error: "" };
+    return { removed: paths(JSON.parse(localStorage.getItem(`codex-shell.hidden-projects:${scope}`) ?? "[]")), added: [], order: [], pinned: [], error: "" };
   } catch {
-    return { removed: [], added: [], order: [], error: "无法读取侧栏项目设置。" };
+    return { removed: [], added: [], order: [], pinned: [], error: "无法读取侧栏项目设置。" };
   }
 }
 
@@ -49,16 +49,17 @@ export function useSidebarProjects(home: string) {
     const removed = previous.removed.filter(item => item !== project);
     const added = previous.added.filter(item => item !== project);
     (remove ? removed : added).push(project);
-    return persist({ removed, added, order: previous.order }, previous);
+    return persist({ ...previous, removed, added }, previous);
   }
 
   function persist(next: Projects, previous: Projects) {
-    if (next.removed.length > LIMIT || next.added.length > LIMIT || next.order.length > LIMIT) {
+    if (next.removed.length > LIMIT || next.added.length > LIMIT || next.order.length > LIMIT || next.pinned.length > LIMIT) {
       setState({ scope, ...previous, error: "项目列表已达上限，无法保存此次更改。" });
       return false;
     }
     try {
-      localStorage.setItem(`codex-shell.sidebar-projects:${scope}`, JSON.stringify(next));
+      const { removed, added, order, pinned } = next;
+      localStorage.setItem(`codex-shell.sidebar-projects:${scope}`, JSON.stringify({ removed, added, order, pinned }));
       setState({ scope, ...next, error: "" });
       return true;
     } catch {
@@ -73,10 +74,19 @@ export function useSidebarProjects(home: string) {
     if (previous.error) { setState(last => ({ ...last, error: previous.error })); return; }
     const members = visible.map(historyProjectKey).filter(path => !previous.removed.includes(path));
     if (sourceKey === targetKey || !members.includes(sourceKey) || !members.includes(targetKey)) return;
+    if (previous.pinned.includes(sourceKey) !== previous.pinned.includes(targetKey)) return;
     // Retain missing/removed projects so pagination and re-enrollment keep their order.
     const order = [...new Set([...previous.order, ...members])].filter(path => path !== sourceKey);
     order.splice(order.indexOf(targetKey) + Number(after), 0, sourceKey);
-    persist({ removed: previous.removed, added: previous.added, order }, previous);
+    persist({ ...previous, order }, previous);
+  }
+
+  function togglePin(path: string) {
+    const project = historyProjectKey(path);
+    const previous = readProjects(scope);
+    if (previous.error) { setState(last => ({ ...last, error: previous.error })); return; }
+    const pinned = previous.pinned.includes(project) ? previous.pinned.filter(item => item !== project) : [...previous.pinned, project];
+    persist({ ...previous, pinned }, previous);
   }
 
   async function add() {
@@ -95,5 +105,5 @@ export function useSidebarProjects(home: string) {
     }
   }
 
-  return { removed: state.scope === scope ? state.removed : [], added: state.scope === scope ? state.added : [], order: state.scope === scope ? state.order : [], error: state.scope === scope ? state.error : "", choosing, add, move, enroll: (path: string) => save(path, false), remove: (path: string) => save(path, true) };
+  return { removed: state.scope === scope ? state.removed : [], added: state.scope === scope ? state.added : [], order: state.scope === scope ? state.order : [], pinned: state.scope === scope ? state.pinned : [], error: state.scope === scope ? state.error : "", choosing, add, move, togglePin, enroll: (path: string) => save(path, false), remove: (path: string) => save(path, true) };
 }
