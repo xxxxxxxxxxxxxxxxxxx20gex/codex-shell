@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Mous
 import {
   Archive,
   ArchiveRestore,
-  ArrowUp,
-  ArrowDown,
   ChevronDown,
   Copy,
   FilePenLine,
@@ -13,7 +11,6 @@ import {
   Folder,
   FolderOpen,
   Pin,
-  RotateCcw,
   Trash2,
 } from "lucide-react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
@@ -142,11 +139,6 @@ export function ThreadHistoryList(props: Props) {
       props.archived
         ? { label: "恢复 Session", icon: <ArchiveRestore aria-hidden="true" />, disabled: busy, run: () => props.onUnarchive(thread.id) }
         : { label: "重命名", icon: <FilePenLine aria-hidden="true" />, disabled: busy, run: () => rename(thread) },
-      ...(!props.archived ? [
-        { label: "上移", icon: <ArrowUp aria-hidden="true" />, disabled: !canReorder || !neighbor(thread, -1), run: () => { const target = neighbor(thread, -1); if (target) order.move(thread.id, target.id, false); } },
-        { label: "下移", icon: <ArrowDown aria-hidden="true" />, disabled: !canReorder || !neighbor(thread, 1), run: () => { const target = neighbor(thread, 1); if (target) order.move(thread.id, target.id, true); } },
-        ...(order.customized ? [{ label: "重置手动排序", icon: <RotateCcw aria-hidden="true" />, disabled: !canReorder, run: order.reset }] : []),
-      ] : []),
       { label: "永久删除", icon: <Trash2 aria-hidden="true" />, disabled: busy || running, run: () => setPendingDelete(thread) },
     ];
   }

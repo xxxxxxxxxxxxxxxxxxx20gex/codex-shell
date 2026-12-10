@@ -64,7 +64,11 @@ try {
     assert(await button('t2').evaluate(el => el === document.activeElement));
     await button('t2').click({button:'right'}); await page.mouse.click(500,200);
     assert.equal(await page.getByRole('menu', {name:'会话操作'}).count(),0);
-    await button('t2').click({button:'right'}); await page.getByRole('menuitem',{name:'重置手动排序'}).click();
+    await button('t2').click({button:'right'});
+    for(const name of ['上移','下移','重置手动排序']) assert.equal(await page.getByRole('menuitem',{name,exact:true}).count(),0);
+    await page.keyboard.press('Escape');
+    await dragTo('t1','t3');
+    await dragTo('t2','t3');
     assert.deepEqual((await order()).slice(0,4), ['t0','t1','t2','t3']);
     assert.equal(await button('t1').evaluate(el=>el.getBoundingClientRect().height),32);
     assert(await button('t1').locator('.thread-title-text').evaluate(el=>el.scrollWidth>el.clientWidth));

@@ -64,7 +64,7 @@ export function useHistoryOrder(threads: Thread[], scope: string, archived: bool
     let index = 0;
     const next = merged.map((id) => visible.has(id) ? ids[index++] : id);
     if (next.length > LIMIT) {
-      setError("保存的排序已达上限，请重置排序后再试。");
+      setError("保存的会话排序已达 10,000 条上限，无法记录更多会话；原有顺序保持不变。");
       return;
     }
     try {
@@ -76,15 +76,5 @@ export function useHistoryOrder(threads: Thread[], scope: string, archived: bool
     }
   }
 
-  function reset() {
-    try {
-      localStorage.removeItem(key);
-      setSaved({ key, ids: [] });
-      setError("");
-    } catch {
-      setError("无法重置会话顺序，请检查本地存储权限。");
-    }
-  }
-
-  return { ordered, move, reset, error, customized: saved.ids.length > 0 };
+  return { ordered, move, error };
 }

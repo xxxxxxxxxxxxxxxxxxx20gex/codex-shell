@@ -28,7 +28,6 @@ describe("history display order", () => {
     const threads = [thread("a"), { ...thread("b"), cwd: "D:/other" }];
     const { result } = renderHook(() => useHistoryOrder(threads, "cs", false));
     act(() => result.current.move("b", "a", false));
-    expect(result.current.customized).toBe(false);
     expect(localStorage.getItem("codex-shell.history-order:cs")).toBeNull();
   });
   it("persists moves across refresh, recency changes and remount, keeping new entries and pagination in normal slots", () => {
@@ -61,11 +60,8 @@ describe("history display order", () => {
     const child = { ...thread("child"), forkedFromId: "parent" };
     const { result } = renderHook(() => useHistoryOrder([parent, child, thread("pin", true)], "cs", false));
     act(() => { result.current.move("parent", "pin", false); result.current.move("missing", "child", false); result.current.move("child", "child", false); });
-    expect(result.current.customized).toBe(false);
     act(() => result.current.move("child", "parent", false));
     expect(ids(result.current.ordered)).toEqual(["pin", "child", "parent"]);
-    act(() => result.current.reset());
-    expect(ids(result.current.ordered)).toEqual(["pin", "parent", "child"]);
   });
 
   it("isolates homes and does not apply failed storage writes", () => {
@@ -82,7 +78,7 @@ describe("history display order", () => {
   it("recovers malformed storage and rejects growth beyond the bounded index", () => {
     localStorage.setItem("codex-shell.history-order:cs", "{");
     const first = renderHook(() => useHistoryOrder([thread("a"), thread("b")], "cs", false));
-    expect(first.result.current.customized).toBe(false);
+    expect(ids(first.result.current.ordered)).toEqual(["a", "b"]);
     first.unmount();
     localStorage.setItem("codex-shell.history-order:cs", JSON.stringify(Array.from({ length: 10_000 }, (_, i) => `old-${i}`)));
     const next = renderHook(() => useHistoryOrder([thread("a"), thread("b")], "cs", false));

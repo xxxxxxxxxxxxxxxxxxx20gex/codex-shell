@@ -127,7 +127,7 @@ describe("ThreadHistoryList behavior", () => {
     fireEvent.keyDown(main, { key: "ArrowDown", altKey: true });
     expect(rows()).toEqual(["c", "a", "b"]);
   });
-  it("supports keyboard ordering without opening a session and restores default order from the menu", () => {
+  it("keeps keyboard ordering without exposing redundant menu actions", () => {
     const values = props({ threads: [thread("a"), thread("b"), thread("c")] });
     const view = render(<ThreadHistoryList {...values} />);
     const rows = () => Array.from(view.container.querySelectorAll(".thread-title-text"), (node) => node.textContent);
@@ -135,11 +135,12 @@ describe("ThreadHistoryList behavior", () => {
     expect(rows()).toEqual(["a", "c", "b"]);
     expect(values.onOpen).not.toHaveBeenCalled();
     fireEvent.contextMenu(view.container.querySelector(".thread-row")!);
-    fireEvent.click(screen.getByRole("menuitem", { name: "重置手动排序" }));
-    expect(rows()).toEqual(["a", "b", "c"]);
+    for (const name of ["上移", "下移", "重置手动排序"]) expect(screen.queryByRole("menuitem", { name })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(rows()).toEqual(["a", "c", "b"]);
     view.rerender(<ThreadHistoryList {...values} disabled />);
     fireEvent.keyDown(view.container.querySelectorAll(".thread-main")[2], { key: "ArrowUp", altKey: true });
-    expect(rows()).toEqual(["a", "b", "c"]);
+    expect(rows()).toEqual(["a", "c", "b"]);
   });
   it("keeps full long names in the tooltip and rename input", () => {
     const name = "完整名称".repeat(30);
