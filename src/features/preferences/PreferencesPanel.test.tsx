@@ -44,11 +44,12 @@ function panelProps() {
 }
 
 describe("PreferencesPanel", () => {
-  it("shows About links and opens the author's GitHub using the native opener", async () => {
+  it("shows only the project repository link and opens it using the native opener", async () => {
     render(<PreferencesPanel {...panelProps()} initialSection="about" onSave={async () => undefined} />);
     expect(screen.getByRole("heading", { name: "关于栖舟" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "作者 GitHub" }));
-    await waitFor(() => expect(openUrl).toHaveBeenCalledWith("https://github.com/xxxxxxxxxxxxxxxxxxx20gex"));
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("link", { name: "项目仓库" }));
+    await waitFor(() => expect(openUrl).toHaveBeenCalledWith("https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell"));
     expect(screen.getByRole("link", { name: "项目仓库" }).getAttribute("href")).toBe("https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell");
   });
 

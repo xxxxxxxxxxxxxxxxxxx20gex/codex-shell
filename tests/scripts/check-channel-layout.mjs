@@ -132,7 +132,8 @@ try {
           assert.equal(await page.getByRole("button", { name: "关闭设置", exact: true }).evaluate(el => el === document.activeElement), true);
           await page.getByRole('button', {name:'关于', exact:true}).click();
           await page.getByRole('heading', {name:'关于栖舟'}).waitFor();
-          assert.equal(await page.getByRole('link', {name:'作者 GitHub'}).getAttribute('href'),'https://github.com/xxxxxxxxxxxxxxxxxxx20gex');
+          assert.equal(await page.getByRole('link').count(),1);
+          assert.equal(await page.getByRole('link', {name:'项目仓库'}).getAttribute('href'),'https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell');
           await page.getByRole('link', {name:'项目仓库'}).focus();
           assert(await page.getByRole('link', {name:'项目仓库'}).evaluate(el=>el===document.activeElement));
           await page.screenshot({path:join(output,`about-${theme}-${width}.png`)});
