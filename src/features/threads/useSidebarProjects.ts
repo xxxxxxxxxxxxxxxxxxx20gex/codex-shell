@@ -79,5 +79,5 @@ export function useSidebarProjects(home: string) {
     }
   }
 
-  return { removed: state.scope === scope ? state.removed : [], added: state.scope === scope ? state.added : [], error: state.scope === scope ? state.error : "", choosing, add, remove: (path: string) => save(path, true) };
+  return { removed: state.scope === scope ? state.removed : [], added: state.scope === scope ? state.added : [], error: state.scope === scope ? state.error : "", choosing, add, enroll: (path: string) => save(path, false), remove: (path: string) => save(path, true) };
 }

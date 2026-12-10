@@ -18,7 +18,9 @@ try {
     const {default:React}=await import('/node_modules/.vite/deps/react.js');
     const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
     await import('/src/styles/tokens.css'); await import('/src/App.css');
-    const {ThreadHistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
+ const {ThreadHistoryList:HistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
+ const {useSidebarProjects}=await import('/src/features/threads/useSidebarProjects.ts');
+ function ThreadHistoryList(props){const projects=useSidebarProjects(props.orderScope??'default');return React.createElement(HistoryList,{...props,projects});}
     const h=React.createElement, noop=()=>{};
     window.opened=[];
     const threads=Array.from({length:32},(_,i)=>({id:'t'+i,name:i===1?'用于验证历史会话长标题省略以及中英文混排的 Session 名称':'历史会话 '+i,preview:'',path:null,cwd:i<30?'C:/fixture':'D:/other',updatedAt:1786334400-i,section:i===0?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));

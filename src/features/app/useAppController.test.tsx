@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { ThreadHistoryList } from "../threads/ThreadHistoryList";
+import type { Thread } from "../../generated/app-server/v2/Thread";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ProviderSettings } from "../models/types";
 import { useAppController } from "./useAppController";
@@ -20,7 +22,8 @@ const channelSettings: ProviderSettings = {
 };
 
 const session = vi.hoisted(() => ({
-  thread: { id: "thread-1", cwd: "C:/work" },
+  thread: { id: "thread-1", cwd: "C:/work" } as { id: string; cwd: string } | null,
+  codexHome: "C:/CS",
   turns: [{ id: "t", status: "completed", items: [{ type: "userMessage", id: "u" }] }],
   revertLastMessage: vi.fn(async () => {}),
   send: vi.fn(async () => true),
@@ -33,7 +36,70 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock("../runtime/useAgentSession", () => ({ useAgentSession: () => session, sendOrQueue: vi.fn() }));
 vi.mock("../composer/useComposerDropPaths", () => ({ useComposerDropPaths: vi.fn() }));
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
+
+it("immediately enrolls a homepage selection and restores a previously removed project", () => {
+  session.thread = null;
+  localStorage.setItem("codex-shell.sidebar-projects:c:/cs", JSON.stringify({ removed: ["d:/okr"], added: [] }));
+  const { result, rerender } = renderHook(useAppController);
+  act(() => result.current.changeProject("D:/OKR"));
+  expect(result.current.pendingProjectPath).toBe("D:/OKR");
+  expect(result.current.sidebarProjects.removed).toEqual([]);
+  expect(result.current.sidebarProjects.added).toEqual(["d:/okr"]);
+  act(() => result.current.sidebarProjects.remove("D:/OKR"));
+  session.thread = { id: "created", cwd: "D:/OKR" };
+  rerender();
+  expect(result.current.sidebarProjects.removed).toEqual(["d:/okr"]);
+  act(() => result.current.changeProject("D:/other"));
+  expect(result.current.sidebarProjects.added).toEqual([]);
+});
+
+it("renders the selected project and its new session without waiting for a model reply", () => {
+  session.thread = null;
+  localStorage.setItem("codex-shell.sidebar-projects:c:/cs", JSON.stringify({ removed: ["d:/okr"], added: [] }));
+  const noop = () => {};
+  function Workbench() {
+    const app = useAppController();
+    const threads = session.thread ? [{ ...session.thread, name: "new session", preview: "", updatedAt: 1, section: null }] as Thread[] : [];
+    return <><button onClick={() => app.changeProject("D:/OKR")}>首页选择</button><ThreadHistoryList projects={app.sidebarProjects} threads={threads} archived={false} activeThreadId={session.thread?.id ?? null} loading={false} error="" disabled={false} actionThreadId={null} runningThreadIds={new Set()} hasMore={false} onOpen={noop} onRename={noop} onTogglePin={noop} onArchive={noop} onUnarchive={noop} onDelete={noop} onShowArchived={noop} onLoadMore={noop} /></>;
+  }
+  const view = render(<Workbench />);
+  fireEvent.click(screen.getByText("首页选择"));
+  expect(screen.getByText("okr")).toBeTruthy();
+  session.thread = { id: "new", cwd: "D:/OKR" };
+  view.rerender(<Workbench />);
+  expect(screen.getByRole("button", { name: "new session" })).toBeTruthy();
+});
+
+it("keeps project membership when clearing the composer selection", () => {
+  session.thread = null;
+  const { result } = renderHook(useAppController);
+  act(() => result.current.changeProject("D:/new"));
+  act(() => result.current.changeProject(null));
+  expect(result.current.pendingProjectPath).toBeNull();
+  expect(result.current.sidebarProjects.added).toEqual(["d:/new"]);
+});
+
+it("preserves the previous selection when project enrollment cannot be saved", () => {
+  session.thread = null;
+  const { result } = renderHook(useAppController);
+  act(() => result.current.changeProject("D:/old"));
+  const getItem = localStorage.getItem.bind(localStorage);
+  vi.stubGlobal("localStorage", { getItem, setItem: () => { throw new Error("quota"); } });
+  act(() => result.current.changeProject("D:/new"));
+  expect(result.current.pendingProjectPath).toBe("D:/old");
+  expect(result.current.sidebarProjects.error).toContain("无法保存");
+});
+
+it("does not save a project against an unknown runtime home", () => {
+  session.thread = null;
+  session.codexHome = "";
+  const { result } = renderHook(useAppController);
+  act(() => result.current.changeProject("D:/new"));
+  expect(result.current.pendingProjectPath).toBeNull();
+  expect(result.current.uiError).toContain("运行环境尚未准备好");
+  expect(result.current.sidebarProjects.added).toEqual([]);
+});
 
 it.each(["click", "Enter"])("preserves text, image annotations and attachments when selecting /skills via %s", async (method) => {
   const { result } = renderHook(useAppController);

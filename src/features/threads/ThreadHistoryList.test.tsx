@@ -2,7 +2,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import { SessionActionConfirmDialog } from "./SessionActionConfirmDialog";
-import { ThreadHistoryList } from "./ThreadHistoryList";
+import { ThreadHistoryList as HistoryList } from "./ThreadHistoryList";
+import type { ComponentProps } from "react";
+import { useSidebarProjects } from "./useSidebarProjects";
+
+function ThreadHistoryList(props: Omit<ComponentProps<typeof HistoryList>, "projects">) {
+  const projects = useSidebarProjects(props.orderScope ?? "default");
+  return <HistoryList {...props} projects={projects} />;
+}
 
 function thread(id: string, path: string | null) {
   return {

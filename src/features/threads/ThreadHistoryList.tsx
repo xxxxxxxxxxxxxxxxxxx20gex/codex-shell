@@ -24,7 +24,7 @@ import { SessionActionConfirmDialog } from "./SessionActionConfirmDialog";
 import { useHistoryOrder } from "./useHistoryOrder";
 import { useHistoryDrag } from "./useHistoryDrag";
 import { historyGroupKey, historyGroups, historyProjectKey } from "./historyGroups";
-import { useSidebarProjects } from "./useSidebarProjects";
+import type { useSidebarProjects } from "./useSidebarProjects";
 import {
   isThreadPinned,
   threadReference,
@@ -35,6 +35,7 @@ import {
 } from "./threadPresentation";
 
 interface Props {
+  projects: ReturnType<typeof useSidebarProjects>;
   orderScope?: string;
   defaultProjectRoot?: string;
   threads: Thread[];
@@ -72,7 +73,7 @@ interface ThreadMenuState {
 }
 
 export function ThreadHistoryList(props: Props) {
-  const projects = useSidebarProjects(props.orderScope ?? "default");
+  const projects = props.projects;
   const historyToggle = useRef<HTMLButtonElement>(null);
   const hiddenPaths = new Set(projects.removed);
   const visibleThreads = props.threads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd)));

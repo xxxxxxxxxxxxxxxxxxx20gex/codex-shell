@@ -5,12 +5,18 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
-import { ThreadHistoryList } from "./ThreadHistoryList";
+import { ThreadHistoryList as HistoryList } from "./ThreadHistoryList";
+import { useSidebarProjects } from "./useSidebarProjects";
 import { writeClipboardText } from "./clipboard";
 import { PINNED_THREAD_SECTION_ID } from "./threadPresentation";
 
 vi.mock("./clipboard", () => ({ writeClipboardText: vi.fn(async () => undefined) }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
+
+function ThreadHistoryList(props: Omit<ComponentProps<typeof HistoryList>, "projects">) {
+  const projects = useSidebarProjects(props.orderScope ?? "default");
+  return <HistoryList {...props} projects={projects} />;
+}
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

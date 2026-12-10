@@ -12,7 +12,9 @@ try {
  const {default:React}=await import('/node_modules/.vite/deps/react.js');
  const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
  await import('/src/styles/tokens.css');await import('/src/App.css');
- const {ThreadHistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
+ const {ThreadHistoryList:HistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
+ const {useSidebarProjects}=await import('/src/features/threads/useSidebarProjects.ts');
+ function ThreadHistoryList(props){const projects=useSidebarProjects(props.orderScope??'default');return React.createElement(HistoryList,{...props,projects});}
  const threads=[['a','C:/default/2026-12-10'],['b','C:/default/2026-12-09'],['custom','D:/OKR'],['pin','D:/OKR'],['date','D:/2026-12-10']].map(([id,cwd])=>({id,cwd,name:id,preview:'',path:null,updatedAt:1,section:id==='pin'?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
  window.calls=[]; const noop=()=>window.calls.push('mutation');
  window.__TAURI_INTERNALS__={invoke:async(command)=>{if(command==='plugin:dialog|open')return 'D:/OKR';throw new Error(command);}};

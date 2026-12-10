@@ -45,6 +45,7 @@ import {
   resolveFileSearchPath,
 } from "../workspaces/workspaceState";
 import { errorMessage } from "../../shared/errors";
+import { useSidebarProjects } from "../threads/useSidebarProjects";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import { userMessagePresentation } from "../runtime/userMessagePresentation";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
@@ -99,6 +100,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const newThreadCwd = pendingProjectPath ?? defaultProjectDirectory?.path ?? null;
   const conversation = activeConversation(settings);
   const session = useAgentSession(conversation, permissionMode, approvalReviewer, newThreadCwd, personalization, settingsReady);
+  const sidebarProjects = useSidebarProjects(session.codexHome ?? "");
   const listAvailableSkills = session.listSkills;
   useEffect(() => {
     if (!session.skillsRevision) return;
@@ -457,6 +459,10 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   function changeProject(path: string | null) {
     if (session.thread) return;
+    if (path) {
+      if (!session.codexHome) { setUiError("运行环境尚未准备好，请连接后再选择项目。"); return; }
+      if (!sidebarProjects.enroll(path)) return;
+    }
     setWorkspaceExplorerInitialPath(null);
     setMentions([]);
     setMentionResults([]);
@@ -637,6 +643,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     permissionMode,
     approvalReviewer,
     pendingProjectPath,
+    sidebarProjects,
     defaultProjectRoot: defaultProjectDirectory?.rootPath,
     workspaceExplorerInitialPath,
     mentions,

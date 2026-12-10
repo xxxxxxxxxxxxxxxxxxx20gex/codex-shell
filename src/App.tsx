@@ -99,6 +99,7 @@ function App() {
     permissionMode,
     approvalReviewer,
     pendingProjectPath,
+    sidebarProjects,
     defaultProjectRoot,
     workspaceExplorerInitialPath,
     mentions,
@@ -268,6 +269,7 @@ function App() {
             </button>
           </nav>
           <ThreadHistoryList
+            projects={sidebarProjects}
             key={session.codexHome}
             orderScope={session.codexHome}
             defaultProjectRoot={defaultProjectRoot}

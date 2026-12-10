@@ -17,7 +17,9 @@ try {
  const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
  await import('/src/styles/tokens.css'); await import('/src/App.css');
  await import('/src/features/threads/ConversationTimeline.css');
- const {ThreadHistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
+ const {ThreadHistoryList:HistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
+ const {useSidebarProjects}=await import('/src/features/threads/useSidebarProjects.ts');
+ function ThreadHistoryList(props){const projects=useSidebarProjects(props.orderScope??'default');return React.createElement(HistoryList,{...props,projects});}
  const {MarkdownContent}=await import('/src/features/threads/MarkdownContent.tsx');
  const {ComposerAddMenu}=await import('/src/features/composer/ComposerAddMenu.tsx');
  const {PermissionModeSelector}=await import('/src/features/approvals/PermissionModeSelector.tsx');
