@@ -57,15 +57,21 @@ try {
   const historyRow=page.locator('.thread-row').first();
   const project=page.locator('.history-project').first();
   const heading=project.locator('summary');
+  assert.equal(await heading.locator('.lucide-chevron-down').count(),0);
   for (const theme of ['light','dark']) {
     await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+    assert.equal(await heading.locator('.history-folder-open').isVisible(),true);
+    assert.equal(await heading.locator('.history-folder-closed').isVisible(),false);
     await heading.click();
     assert.equal(await project.evaluate(el=>el.open),false);
+    assert.equal(await heading.locator('.history-folder-closed').isVisible(),true);
+    assert.equal(await heading.locator('.history-folder-open').isVisible(),false);
     assert.equal(await historyRow.isVisible(),false);
     assert.equal(await page.locator('.history-project').nth(1).locator('.thread-row').first().isVisible(),true);
     await heading.focus();
     await page.keyboard.press('Enter');
     assert.equal(await historyRow.isVisible(),true);
+    assert.equal(await heading.locator('.history-folder-open').isVisible(),true);
     await page.keyboard.press('Space');
     assert.equal(await historyRow.isVisible(),false);
     await page.keyboard.press('Escape');

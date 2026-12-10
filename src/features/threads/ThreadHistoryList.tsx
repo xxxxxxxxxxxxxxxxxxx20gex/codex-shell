@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Copy,
   FilePenLine,
+  Folder,
   FolderOpen,
   Pin,
   RotateCcw,
@@ -155,9 +156,8 @@ export function ThreadHistoryList(props: Props) {
         )}
         {groups.map((group) => <details className="history-project" key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label}>
           <summary className="history-project-heading" title={group.pinned ? "置顶会话" : group.path}>
-            {group.pinned ? <Pin aria-hidden="true" /> : <FolderOpen aria-hidden="true" />}
+            {group.pinned ? <Pin aria-hidden="true" /> : <><Folder className="history-folder-closed" aria-hidden="true" /><FolderOpen className="history-folder-open" aria-hidden="true" /></>}
             <span>{group.label}</span>
-            <ChevronDown className="history-project-chevron" aria-hidden="true" />
           </summary>
           {group.threads.map((thread) => {
           const busy = props.disabled || props.actionThreadId === thread.id;

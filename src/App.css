@@ -320,8 +320,8 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .history-project-heading::-webkit-details-marker { display: none; }
 .history-project-heading:hover { color: var(--text-primary); background: var(--surface-raised); }
 .history-project-heading:focus-visible { outline: 2px solid var(--accent-info); outline-offset: -2px; }
-.history-project-chevron { margin-left: auto; }
-.history-project:not([open]) .history-project-chevron { transform: rotate(-90deg); }
+.history-project[open] > .history-project-heading > .history-folder-closed,
+.history-project:not([open]) > .history-project-heading > .history-folder-open { display: none; }
 .history-project-heading svg { width: var(--icon-size); height: var(--icon-size); flex: 0 0 var(--icon-size); stroke-width: 1.75; }
 .history-project-heading span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-row { position: relative; display: grid; min-height: var(--control-height); grid-template-columns: minmax(0, 1fr); align-items: stretch; margin-left: calc(var(--thread-depth, 0) * var(--space-3)); border-radius: var(--radius-panel); transition: background-color var(--motion-fast); }

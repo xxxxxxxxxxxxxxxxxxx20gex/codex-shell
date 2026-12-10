@@ -9,6 +9,8 @@
 
 ## 当前验证基线
 
+- 2026-12-10，历史项目移除箭头并切换开／合文件夹图标后，`pnpm test:quality` 通过（529 项前端、34 项高德离线、52 项 Rust，1 项忽略）。工作台四尺寸、浅深主题探针验证两种图标互斥显示，点击／Enter／空格切换、隐藏会话跳过 Tab、Escape 不误展开、菜单／焦点和行布局通过；浏览器使用真实组件与模拟数据，未做真实 WebView2 人工验收。
+
 - 2026-12-10，应反馈将纸船轮廓修整为有折面船帆、上扬船首、细船沿和错位水纹的 sailboat 标记，重新生成 Tauri 平台图标。`pnpm test:quality` 通过，81 文件／529 项前端、34 项高德离线、52 项 Rust（1 项忽略）；标题栏回归包含 5 项，确保五段矢量轮廓、雾蓝色、产品名称和技术安装标识。四尺寸深浅主题临时浏览器检查通过。Debug 已重建并比对 Runtime／companion，完整 native window/ICO 检查沿用上文 2026-12-10 原生流程；本轮未生成安装器或生产发布。
 
 - 2026-12-10，栖舟品牌更新后 `pnpm test:quality` 通过：81 文件／529 项前端、34 项高德离线、52 项 Rust（1 项交互测试忽略），以及 TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 门禁。标题栏 5 项测试约束纸舟母版、新名称、共用 ICO 和旧安装身份；临时真实前端探针在四尺寸深浅主题验证 SVG 解码、18px 显示、焦点和无溢出，`check-studio-workspace.mjs` 同尺寸通过模式、草稿、导航及设置关闭焦点。`cs-docs` 格式校验及两个 Debug 资源文件哈希通过；未覆盖已安装用户副本。`pnpm desktop:build` 与 Runtime／companion 哈希通过；真实窗口标题为「栖舟」，Windows PowerShell 原生探针确认 ICON_BIG、EXE 与新 ICO 像素一致。保留既有 Vite 大 chunk／链接器提示；未重新生成安装器、截取 Explorer 任务栏或发布生产包。下方旧 C/S 图标的安装器／截图证据不代表本次纸舟验收。
