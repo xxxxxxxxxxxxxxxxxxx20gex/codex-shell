@@ -47,6 +47,20 @@ it("does not change order for invalid/removed targets, failed writes, corrupt da
   expect(full.result.current.error).toContain("上限");
 });
 
+it("keeps loaded membership and order if storage becomes unreadable", () => {
+  const key = "codex-shell.sidebar-projects:cs";
+  const saved = { removed: ["d:/hidden"], added: ["d:/new"], order: ["d:/b", "d:/a"] };
+  localStorage.setItem(key, JSON.stringify(saved));
+  const { result } = renderHook(() => useSidebarProjects("cs"));
+  localStorage.setItem(key, "{");
+  act(() => result.current.move("d:/a", "d:/b", false, saved.order));
+  expect(result.current).toMatchObject(saved);
+  act(() => { expect(result.current.remove("d:/new")).toBe(false); });
+  expect(result.current).toMatchObject(saved);
+  expect(result.current.error).toContain("无法读取");
+  expect(localStorage.getItem(key)).toBe("{");
+});
+
 it("migrates hidden paths and restores membership only through explicit adding", async () => {
   localStorage.setItem("codex-shell.hidden-projects:c:/cs", '["D:/OKR"]');
   const { result, rerender } = renderHook(({ scope }) => useSidebarProjects(scope), { initialProps: { scope: "C:/CS" } });

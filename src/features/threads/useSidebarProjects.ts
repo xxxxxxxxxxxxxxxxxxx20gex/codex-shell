@@ -20,7 +20,7 @@ function readProjects(scope: string): Projects & { error: string } {
     // Preserve the previous display preference until the first successful write.
     return { removed: paths(JSON.parse(localStorage.getItem(`codex-shell.hidden-projects:${scope}`) ?? "[]")), added: [], order: [], error: "" };
   } catch {
-    return { removed: [], added: [], order: [], error: "无法读取项目列表，暂时显示全部历史项目。" };
+    return { removed: [], added: [], order: [], error: "无法读取侧栏项目设置。" };
   }
 }
 
@@ -45,7 +45,7 @@ export function useSidebarProjects(home: string) {
     const project = historyProjectKey(path);
     // Read latest persisted membership so an outstanding picker cannot restore stale state.
     const previous = readProjects(scope);
-    if (previous.error) { setState({ scope, ...previous }); return false; }
+    if (previous.error) { setState(last => ({ ...last, error: previous.error })); return false; }
     const removed = previous.removed.filter(item => item !== project);
     const added = previous.added.filter(item => item !== project);
     (remove ? removed : added).push(project);
@@ -70,7 +70,7 @@ export function useSidebarProjects(home: string) {
   function move(source: string, target: string, after: boolean, visible: string[]) {
     const sourceKey = historyProjectKey(source), targetKey = historyProjectKey(target);
     const previous = readProjects(scope);
-    if (previous.error) { setState({ scope, ...previous }); return; }
+    if (previous.error) { setState(last => ({ ...last, error: previous.error })); return; }
     const members = visible.map(historyProjectKey).filter(path => !previous.removed.includes(path));
     if (sourceKey === targetKey || !members.includes(sourceKey) || !members.includes(targetKey)) return;
     // Retain missing/removed projects so pagination and re-enrollment keep their order.
