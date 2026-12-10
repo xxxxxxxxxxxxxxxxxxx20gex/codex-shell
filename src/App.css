@@ -316,7 +316,12 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .composer-workspace-button svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.75; }
 .composer-workspace-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-project { flex: 0 0 auto; min-width: 0; margin-bottom: var(--space-2); }
-.history-project-heading { display: flex; height: var(--control-height-large); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); color: var(--text-secondary); font-size: var(--text-title); font-weight: 500; }
+.history-project-heading { display: flex; height: var(--control-height-large); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border-radius: var(--radius-control); color: var(--text-secondary); font-size: var(--text-title); font-weight: 500; cursor: pointer; list-style: none; }
+.history-project-heading::-webkit-details-marker { display: none; }
+.history-project-heading:hover { color: var(--text-primary); background: var(--surface-raised); }
+.history-project-heading:focus-visible { outline: 2px solid var(--accent-info); outline-offset: -2px; }
+.history-project-chevron { margin-left: auto; }
+.history-project:not([open]) .history-project-chevron { transform: rotate(-90deg); }
 .history-project-heading svg { width: var(--icon-size); height: var(--icon-size); flex: 0 0 var(--icon-size); stroke-width: 1.75; }
 .history-project-heading span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-row { position: relative; display: grid; min-height: var(--control-height); grid-template-columns: minmax(0, 1fr); align-items: stretch; margin-left: calc(var(--thread-depth, 0) * var(--space-3)); border-radius: var(--radius-panel); transition: background-color var(--motion-fast); }

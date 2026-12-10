@@ -55,6 +55,30 @@ try {
   await page.mouse.move(width-1,height-1);
   await userCopy.blur();
   const historyRow=page.locator('.thread-row').first();
+  const project=page.locator('.history-project').first();
+  const heading=project.locator('summary');
+  for (const theme of ['light','dark']) {
+    await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+    await heading.click();
+    assert.equal(await project.evaluate(el=>el.open),false);
+    assert.equal(await historyRow.isVisible(),false);
+    assert.equal(await page.locator('.history-project').nth(1).locator('.thread-row').first().isVisible(),true);
+    await heading.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await historyRow.isVisible(),true);
+    await page.keyboard.press('Space');
+    assert.equal(await historyRow.isVisible(),false);
+    await page.keyboard.press('Escape');
+    assert.equal(await project.evaluate(el=>el.open),false);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('.history-project').nth(1).locator('summary').evaluate(el=>el===document.activeElement),true);
+    await heading.focus();
+    assert.equal(await heading.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+    await page.keyboard.press('Space');
+    assert.equal(await historyRow.isVisible(),true);
+    await heading.blur();
+  }
+  await page.mouse.move(width-1,height-1);
   const actions=historyRow.locator('.thread-actions');
   const before=await title.boundingBox(); const rowBefore=await historyRow.boundingBox();
   assert.equal(await actions.evaluate(el=>getComputedStyle(el).opacity),'0');

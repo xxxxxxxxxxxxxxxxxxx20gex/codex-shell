@@ -48,6 +48,20 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("uses native project disclosures and preserves their state on list updates", () => {
+    const values = props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }] });
+    const view = render(<ThreadHistoryList {...values} />);
+    const group = view.container.querySelector<HTMLDetailsElement>("details.history-project")!;
+    expect(group.open).toBe(true);
+    expect(group.querySelector("summary.history-project-heading")).toBeTruthy();
+    group.open = false;
+    view.rerender(<ThreadHistoryList {...values} activeThreadId="a" threads={[{ ...thread("a"), name: "updated" }, values.threads[1]]} />);
+    expect(group.open).toBe(false);
+    expect(values.onOpen).not.toHaveBeenCalled();
+    expect(view.container.querySelectorAll<HTMLDetailsElement>("details")[1].open).toBe(true);
+    view.rerender(<ThreadHistoryList {...values} orderScope="other-home" />);
+    expect(view.container.querySelector<HTMLDetailsElement>("details")!.open).toBe(true);
+  });
   it("groups projects and limits keyboard moves to their visible siblings", () => {
     const a = thread("a"), b = { ...thread("b"), cwd: "D:/other" }, c = thread("c");
     const view = render(<ThreadHistoryList {...props({ threads: [a, b, c], activeThreadId: "a" })} />);

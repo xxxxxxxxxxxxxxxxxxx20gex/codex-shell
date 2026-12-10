@@ -153,11 +153,12 @@ export function ThreadHistoryList(props: Props) {
         {!props.error && !props.loading && props.threads.length === 0 && (
           <p className="sidebar-empty">{props.archived ? "当前没有已归档 Session。" : "本机还没有 Codex Shell 历史会话。"}</p>
         )}
-        {groups.map((group) => <section className="history-project" key={group.key} aria-label={group.label}>
-          <div className="history-project-heading" title={group.pinned ? "置顶会话" : group.path}>
+        {groups.map((group) => <details className="history-project" key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label}>
+          <summary className="history-project-heading" title={group.pinned ? "置顶会话" : group.path}>
             {group.pinned ? <Pin aria-hidden="true" /> : <FolderOpen aria-hidden="true" />}
             <span>{group.label}</span>
-          </div>
+            <ChevronDown className="history-project-chevron" aria-hidden="true" />
+          </summary>
           {group.threads.map((thread) => {
           const busy = props.disabled || props.actionThreadId === thread.id;
           const running = props.runningThreadIds.has(thread.id);
@@ -205,7 +206,7 @@ export function ThreadHistoryList(props: Props) {
               </div>
             </div>
           );
-        })}</section>)}
+        })}</details>)}
         {props.hasMore && <button className="load-more" disabled={props.loading} onClick={props.onLoadMore}>{props.loading ? "加载中…" : "加载更多"}</button>}
       </nav>
       {menu && menuThread && <ContextMenu label="会话操作" x={menu.x} y={menu.y} anchor={menu.anchor} actions={menuActions(menuThread)} onClose={closeMenu} onError={() => setCopyFeedback({ threadId: menuThread.id, label: "操作失败" })} />}
