@@ -42,6 +42,11 @@ try {
       const cards = await page.locator('.workspace-modes').boundingBox();
       const input = await draft.boundingBox();
       assert(cards.x >= 0 && cards.x+cards.width <= width && cards.y+cards.height <= input.y);
+      for (const label of await page.locator('.workspace-modes label').all()) {
+        const box = await label.boundingBox(), icon = await label.locator('svg').boundingBox(), text = await label.locator('strong').boundingBox();
+        assert(Math.abs((icon.x + text.x + text.width) / 2 - (box.x + box.width / 2)) < 1, 'mode icon and text must be centered as a group');
+        assert(Math.abs(text.y + text.height / 2 - (box.y + box.height / 2)) < 1, 'mode label must be vertically centered');
+      }
       await page.locator('.conversation-empty').screenshot({path:join(output,`${theme}-${width}.png`)});
       await page.getByRole('button',{name:'打开设置'}).click();
       const dialog = page.getByRole('dialog',{name:'设置'});

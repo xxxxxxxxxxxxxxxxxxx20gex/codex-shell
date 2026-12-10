@@ -21,7 +21,7 @@ The design direction is **Studio Notebook**:
 
 ## Workbench hierarchy
 
-Apply Apple desktop hierarchy to the Windows shell: opening Skills from the sidebar preserves the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), the original dog artwork, and compact icon-and-label radio cards for writing, planning and goals. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.
+Apply Apple desktop hierarchy to the Windows shell: opening Skills from the sidebar preserves the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), the original dog artwork, and compact icon-and-label radio cards for writing, planning and goals. Center each icon-and-label pair horizontally and vertically within its card. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.
 
 ## Source Of Truth
 

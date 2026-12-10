@@ -10,6 +10,8 @@
 
 ## 当前验证基线
 
+- 2026-12-10，任务模式卡片居中：Studio 工作台专项在四尺寸浅深主题通过图标／文字组合水平中心和文字垂直中心几何断言，并回归模式切换、草稿保留、导航、设置及键盘焦点。TypeScript、production build、Debug 构建及 Runtime 哈希、Cargo check、52 项 Rust 测试（1 项忽略）和 Clippy 通过；未做真实 WebView2 人工验收。
+
 - 2026-12-10，项目右键菜单与置顶：完整质量门禁通过（83 文件／560 项前端、34 项高德离线、52 项 Rust，1 项忽略）。新增组件和存储回归覆盖置顶、取消置顶、刷新及重新收录保留、跨置顶状态排序拒绝；项目列表和工作台浏览器专项在四尺寸浅深主题通过，检查菜单移除、置顶持久化、键盘焦点与原有拖拽。删除失去调用的行内移除按钮样式。未进行真实 WebView2 人工验收。
 
 - 2026-12-10，Debug 输出改名：`pnpm desktop:build` 通过，专用配置生成 `xizhou.exe`，Runtime 与 companion 哈希通过。实际启动进程路径为新文件名，窗口标题为“栖舟”，原生图标检查通过；TypeScript、Cargo check、52 项 Rust 测试（1 项忽略）及 Clippy 通过。构建同时包含 production frontend build。该配置仅由 Debug 打包脚本加载；`tauri dev`、`cargo run` 和正式发布沿用原有命名，用户数据与仓库目录未迁移。未验证生产安装升级。

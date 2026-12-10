@@ -1,5 +1,5 @@
 .workspace-modes { display: grid; width: min(100%, 32rem); grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--space-2); padding: 0; border: 0; margin: var(--space-6) 0 0; min-width: 0; }
-.workspace-modes label { position: relative; display: grid; grid-template-columns: var(--icon-size) minmax(0, 1fr); min-height: var(--control-height-large); column-gap: var(--space-2); align-items: center; align-content: center; padding: var(--space-3); border-radius: var(--radius-panel); background: var(--surface-panel); text-align: left; cursor: pointer; transition: background-color var(--motion-fast); }
+.workspace-modes label { position: relative; display: grid; grid-template-columns: var(--icon-size) auto; justify-content: center; min-height: var(--control-height-large); column-gap: var(--space-2); align-items: center; align-content: center; padding: var(--space-3); border-radius: var(--radius-panel); background: var(--surface-panel); text-align: center; cursor: pointer; transition: background-color var(--motion-fast); }
 .workspace-modes label:has(:checked) strong { font-weight: 600; }
 .workspace-modes label:hover { background: var(--surface-raised); }
 .workspace-modes label:has(:checked) { background: var(--surface-selected); }
