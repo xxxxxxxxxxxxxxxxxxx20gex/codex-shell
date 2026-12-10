@@ -44,6 +44,8 @@ AI 处理任务时从 `AGENTS.md` 开始，只继续读取与任务直接相关�
 
 ## 配套资料
 
+- [v0.3.0 更新说明](releases/v0.3.0.md)：本次待发布版本的用户可见变化、安装文件名及兼容边界；发布进度见测试与发布状态。
+
 - [测试脚本说明](../tests/scripts/README.md)：专项入口、调用条件和验证边界；通过记录由测试与发布状态维护。
 - [随包许可证说明](../licenses/README.md)：Runtime、companion 和 ripgrep 的许可归属。
 - [模型渠道后续目标](../design-plans/model-channels-v1.md)：尚未实施范围，不表示已完成能力。

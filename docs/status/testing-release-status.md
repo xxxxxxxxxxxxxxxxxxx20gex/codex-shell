@@ -10,6 +10,8 @@
 
 ## 当前验证基线
 
+- 2026-12-10，v0.3.0 发布准备：完整质量门禁通过（83 文件／561 项前端、34 项高德离线、52 项 Rust，1 项忽略）。Debug 重建、真实窗口标题／原生图标检查通过；生产打包及 `pnpm release:verify release-artifacts/v0.3.0` 通过，校验安装器 minisign、manifest、Core 0.160.1 和 companion 哈希。47 个随包 Skill 文件与源码哈希一致，资源目录未发现凭证文件。安装包 `xizhou_0.3.0_x64-setup.exe` 为 107154140 字节，SHA-256 为 `fca3e3afa1a8c32ab521db4d86a279466380d1f3a590b2af219d578b7abbf6b1`。仅按草稿交付，公开版本仍为 v0.2.0；未实测干净安装、旧版覆盖升级及线上自动更新，未重复四尺寸 UI 专项。
+
 - 2026-12-10，实际打包命名验收：通过关闭 updater artifacts 的配置执行未签名 Debug NSIS 打包，再运行安装器改名脚本，生成 `target/debug/bundle/nsis/xizhou_0.2.0_x64-setup.exe`。生成 NSIS 的 MAINBINARYNAME 为 xizhou，PRODUCTNAME／卸载键仍使用旧安装身份。仅验证生成，不执行安装、卸载、生产签名或上传；旧版本正式签名资产保留原名。
 
 - 2026-12-10，随包 Skill 品牌文案：扫描内置目录，修正 cs-docs 当前产品称呼及 Debug 命名边界，保留有效数据路径与迁移说明。Skill 格式校验、TypeScript、production build、Debug 构建和 Runtime 哈希、Cargo check／52 项 Rust 测试（1 项忽略）／Clippy 通过；Debug 中 cs-docs 正文与源码 SHA-256 一致。未覆盖用户已安装副本，未进行真实模型调用验收。

@@ -7,6 +7,8 @@
 
 ## 跨模块当前快照
 
+- v0.3.0 签名 Windows 安装包已准备并通过资产验签，按 GitHub 草稿 Release 交付，不启用自动更新；当前公开版本仍为 v0.2.0。更新说明见 [v0.3.0](../releases/v0.3.0.md)。
+
 - 源码品牌为栖舟（Qizhou，原名 Codex Shell），Cargo/npm 包名及开发、Debug、正式构建的主程序统一为 xizhou，打包输出使用 xizhou 前缀。旧安装识别名、数据目录、凭据与更新地址保留，仓库目录未迁移；公开 v0.2.0 仍是旧品牌。具体边界见 [README](../../README.md#运行已构建的桌面端)。
 
 - 源码／Debug 已采用 Studio Notebook：全局语义颜色、侧栏导航与新会话模式卡片见 [桌面 UI 壳](ui-shell-status.md)。公开 v0.2.0 仍使用 Soft Notebook。
