@@ -28,8 +28,13 @@ try {
         assert.equal(before.height, 123);
         assert.equal(await dogs.locator('.dog-body').first().evaluate(el => getComputedStyle(el).animationName), reducedMotion === 'reduce' ? 'none' : 'dog-breathe');
         const beige = dogs.getByRole('button', { name: '和米色小狗打招呼' });
-        await page.mouse.move(before.x + before.width - 2, before.y + 30);
+        await page.mouse.move(before.x + before.width + 20, before.y + 30);
         assert(parseFloat(await dogs.evaluate(el => el.style.getPropertyValue('--dog-look'))) > 0);
+        await page.waitForFunction(() => {
+          const pose = document.querySelector('.dog-pose');
+          const matrix = new DOMMatrix(getComputedStyle(pose).transform);
+          return Math.abs(matrix.b) > .06;
+        });
         await beige.focus();
         assert.equal(await beige.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
         await page.keyboard.press('Enter');
@@ -37,7 +42,15 @@ try {
         const pose = dogs.locator('.dog-pose').first();
         assert.equal(await pose.getAttribute('data-greeting'), 'true');
         assert.equal(await pose.evaluate(el => getComputedStyle(el).animationName), reducedMotion === 'reduce' ? 'none' : 'dog-greet');
-        if (reducedMotion === 'reduce') assert.equal(await pose.evaluate(el => getComputedStyle(el).transform), 'none');
+        if (reducedMotion === 'reduce') {
+          assert(await pose.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b < -.06));
+        } else {
+          await pose.evaluate(el => {
+            const animation = el.getAnimations().find(a => a.animationName === 'dog-greet');
+            animation.pause(); animation.currentTime = 315;
+          });
+          assert(await pose.evaluate(el => Math.abs(new DOMMatrix(getComputedStyle(el).transform).f) > 10));
+        }
         await page.keyboard.press('Escape');
         assert.equal(await beige.getAttribute('data-greeting'), null);
         await page.keyboard.press('Space');

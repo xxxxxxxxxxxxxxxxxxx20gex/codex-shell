@@ -65,8 +65,24 @@ describe("WorkspaceDogs", () => {
     fireEvent.pointerMove(root, { pointerType: "touch", clientX: 160 });
     expect(root.style.getPropertyValue("--dog-look")).toBe("");
     fireEvent.pointerMove(root, { pointerType: "mouse", clientX: 999 });
-    expect(root.style.getPropertyValue("--dog-look")).toBe("1.5deg");
+    expect(root.style.getPropertyValue("--dog-look")).toBe("4deg");
     fireEvent.pointerCancel(root);
     expect(root.style.getPropertyValue("--dog-look")).toBe("0deg");
+  });
+
+  it("restarts a repeated greeting with a single fresh timeout", () => {
+    vi.useFakeTimers();
+    const { container } = render(<WorkspaceDogs />);
+    const dog = screen.getAllByRole("button")[0];
+    fireEvent.click(dog);
+    const firstPose = container.querySelector(".dog-pose");
+    act(() => vi.advanceTimersByTime(600));
+    fireEvent.click(dog);
+    expect(container.querySelector(".dog-pose")).not.toBe(firstPose);
+    expect(vi.getTimerCount()).toBe(1);
+    act(() => vi.advanceTimersByTime(600));
+    expect(dog.dataset.greeting).toBe("true");
+    act(() => vi.advanceTimersByTime(300));
+    expect(dog.dataset.greeting).toBeUndefined();
   });
 });
