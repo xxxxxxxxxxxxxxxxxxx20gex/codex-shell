@@ -9,6 +9,8 @@
 
 ## 当前验证基线
 
+- 2026-12-10，历史行图标缩小后 `pnpm test:quality` 通过（529 项前端、34 项高德离线、52 项 Rust，1 项忽略）。工作台四尺寸浏览器专项确认图标 14×14px、点击区域仍为 28px，悬停不改变行高，焦点／折叠／菜单检查通过，并保存操作按钮局部截图；未做真实 WebView2 人工回归。
+
 - 2026-12-10，历史项目分组、紧凑样式和原生折叠更新后 `pnpm test:quality` 通过：81 个文件／529 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。工作台、历史排序两个浏览器专项覆盖四尺寸、浅深主题、项目标题／会话对齐、32px 行高、状态提示、菜单焦点与关闭、组内排序和跨项目拖放拒绝；折叠验证覆盖点击、Enter／空格、隐藏子项跳过 Tab、焦点及 Escape 不误展开，组件回归覆盖列表更新保留状态和切换数据目录重置。Debug 构建与 Runtime／companion 哈希通过；未发布生产包，未做真实 WebView2 人工回归。
 
 - 2026-12-10，使用关闭 updater artifacts 的临时配置执行 `tauri bundle --debug --bundles nsis --no-sign` 成功，生成本地 Debug 安装器；提取最终 EXE 图标确认雾蓝图形，生成的 NSIS 脚本中安装器与卸载程序均引用同一源 ICO。未执行安装／卸载，未签名、上传或替换线上 v0.2.0 资产。

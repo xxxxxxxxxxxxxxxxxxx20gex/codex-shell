@@ -80,6 +80,11 @@ try {
   }
   await page.mouse.move(width-1,height-1);
   const actions=historyRow.locator('.thread-actions');
+  for (const action of await actions.locator('button').all()) {
+    assert.equal(await action.evaluate(el=>el.getBoundingClientRect().width),28,'history action hit target shrank');
+    assert.equal(await action.locator('svg').evaluate(el=>el.getBoundingClientRect().width),14,'history action icon is not compact');
+    assert.equal(await action.locator('svg').evaluate(el=>el.getBoundingClientRect().height),14);
+  }
   const before=await title.boundingBox(); const rowBefore=await historyRow.boundingBox();
   assert.equal(await actions.evaluate(el=>getComputedStyle(el).opacity),'0');
   assert(rowBefore.x+rowBefore.width-before.x-before.width<=12,'hidden actions reserve a blank column');
@@ -91,6 +96,7 @@ try {
   assert(after.width<before.width,'visible actions need title space');
   assert(after.x+after.width<=(await actions.boundingBox()).x,'actions cover title');
   assert.equal((await historyRow.boundingBox()).height,rowBefore.height,'hover changes row height');
+  await historyRow.screenshot({path:join(output,'history-actions-'+width+'.png')});
   await page.mouse.move(width-1,height-1);
   assert.equal((await title.boundingBox()).width,before.width,'title width not restored');
   await actions.locator('button').first().focus();
