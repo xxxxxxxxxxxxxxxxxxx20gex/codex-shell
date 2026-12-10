@@ -106,13 +106,15 @@ Windows SmartScreen 可能在首次运行时显示提示；这是个人二开项
 
 ### 运行已构建的桌面端
 
-开发构建产物位于：
+通过 `pnpm desktop:build` 构建的 Debug 程序位于：
 
 ```text
-src-tauri/target/debug/codex-shell.exe
+src-tauri/target/debug/xizhou.exe
 ```
 
 双击即可启动，模型配置与安装包版本使用相同入口。
+
+此命令使用 `src-tauri/tauri.debug.conf.json` 将输出文件命名为 `xizhou.exe`。直接使用 `pnpm tauri dev`、`cargo run` 或未指定该配置的构建仍沿用 Cargo 的 `codex-shell` 名称；正式安装包名称与数据位置不变。
 
 ### 配置 GPT / DeepSeek
 
