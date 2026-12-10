@@ -36,12 +36,14 @@ try {
     const {PermissionModeSelector} = await import("/src/features/approvals/PermissionModeSelector.tsx");
     const {SendModeControl} = await import("/src/features/composer/SendModeControl.tsx");
     const {ComposerResizeHandle} = await import("/src/features/composer/ComposerResizeHandle.tsx");
+    const {WorkspaceSelector} = await import("/src/features/workspaces/WorkspaceSelector.tsx");
     const thumbnail = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#292d2e"/><path d="M4 23L12 11L19 19L24 13L29 23" fill="none" stroke="#b8d957"/></svg>');
     const queued = Array.from({length:6},(_,i)=>({id:String(i),text:i===0?"请参考这张图优化输入区域":"请检查最近的界面改动，统一按钮、提示和列表的大小比例，同时保留现有的消息和附件内容，并检查不同窗口尺寸下长消息截断和操作按钮的稳定布局",mentions:[],images:i===0?[{name:"参考图.svg",url:thumbnail}]:[]}));
     const store = new RuntimeNoticeStore();
     store.push({kind:"warning",destination:"runtime",title:"运行环境提示",message:"检查当前项目的运行环境和权限设置"});
     const goal = {threadId:"thread-1",objective:"检查文档记录，确认最新内容，并逐项处理需要修复的问题；随后检查所有相关项目，逐项记录和处理还需要修复的问题",status:"active",tokenBudget:null,tokensUsed:0,timeUsedSeconds:131,createdAt:1,updatedAt:1};
-    function Fixture() { const inputRef=React.useRef(null); return React.createElement("div",{className:"fixture-center"},React.createElement("div",{className:"composer-wrap"},
+    function Fixture() { const inputRef=React.useRef(null); const [path,setPath]=React.useState(null); window.setProjectPath=setPath; return React.createElement("div",{className:"fixture-center"},React.createElement("div",{className:"composer-wrap"},
+      React.createElement(WorkspaceSelector,{path,disabled:false,onChange:setPath,onError:()=>{}}),
       React.createElement(RuntimeNoticeBanner,{store,onShowStatus:()=>{}}),
       React.createElement(TransientNotice,{message:"已保存当前任务的设置",tone:"success",onDismiss:()=>{}}),
       React.createElement(QueuedMessageList,{items:queued,running:true,canSteer:true,readFile:async()=>"",onEdit:()=>{},onSteer:async()=>{},onRemove:()=>{},onResume:()=>{},onError:()=>{}}),
@@ -64,6 +66,27 @@ try {
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}/composer-layout-check`);
     const strip = page.locator(".composer-goal-status");
     await strip.waitFor();
+    const selector=page.locator('.composer-workspace-selector');
+    const projectButton=page.locator('.composer-workspace-button');
+    for (const theme of ['light','dark']) {
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      await page.evaluate(()=>window.setProjectPath(null));
+      await page.getByRole('button',{name:'选择项目',exact:true}).waitFor();
+      assert((await selector.boundingBox()).width<150,'empty project selector stretches across the composer');
+      const before=await projectButton.boundingBox();
+      await projectButton.hover();
+      assert.deepEqual(await projectButton.boundingBox(),before,'hover changes project button geometry');
+      await page.keyboard.press('Tab');
+      await projectButton.focus();
+      assert.equal(await projectButton.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+      await projectButton.blur();
+      await page.evaluate(()=>window.setProjectPath('D:/'+ '项目名称很长'.repeat(20)));
+      await page.getByRole('button',{name:'取消自定义项目'}).waitFor();
+      assert((await selector.boundingBox()).width<=380);
+      assert(await projectButton.locator('span').evaluate(el=>el.scrollWidth>el.clientWidth));
+      assert(await selector.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await page.getByRole('button',{name:'取消自定义项目'}).click();
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     assert.equal(await strip.evaluate((element) => element.scrollWidth <= element.clientWidth), true);
     assert.equal(await page.locator(".composer-wrap").evaluate((element) => element.scrollWidth <= element.clientWidth), true);
@@ -74,6 +97,7 @@ try {
     await strip.locator("strong").click();
     assert.equal(await page.evaluate(() => window.__cleared ?? false), false);
     const clear = page.getByRole("button", { name: /清除当前目标/ });
+    await page.keyboard.press('Tab');
     await clear.focus();
     assert.equal(await clear.evaluate((element) => getComputedStyle(element).outlineStyle), "solid");
     await page.emulateMedia({ reducedMotion: "reduce" });

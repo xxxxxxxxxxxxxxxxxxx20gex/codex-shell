@@ -307,9 +307,9 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .secondary-button { border: 0; border-radius: var(--radius-control); color: var(--text-secondary); background: transparent; cursor: pointer; }
 .secondary-button:hover { color: var(--text-primary); background: var(--surface-raised); }
 
-.composer-workspace-selector { position: relative; z-index: 0; display: flex; min-height: 32px; align-items: center; gap: 4px; margin: 0 0 var(--space-2); padding: 0; border: 0; background: transparent; }
+.composer-workspace-selector { position: relative; z-index: 0; display: flex; width: fit-content; max-width: min(100%, calc(var(--column-content-width) / 2)); min-height: 32px; align-items: center; gap: 4px; margin: 0 0 var(--space-2); padding: 0; border: 0; background: transparent; }
 .composer-workspace-selector.empty-project { min-height: 28px; }
-.composer-workspace-button { display: flex; min-width: 0; height: 28px; flex: 1; align-items: center; gap: 8px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-control); color: var(--text-muted); text-align: left; background: transparent; font-size: var(--text-label); cursor: pointer; }
+.composer-workspace-button { display: flex; min-width: 0; height: 28px; flex: 0 1 auto; align-items: center; gap: 8px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-control); color: var(--text-muted); text-align: left; background: transparent; font-size: var(--text-label); cursor: pointer; }
 .composer-workspace-button:hover { border-color: var(--border-default); color: var(--text-primary); background: var(--surface-raised); }
 .composer-workspace-button:focus-visible { border-color: var(--accent-info); }
 .composer-workspace-button:disabled { cursor: default; opacity: .5; }
