@@ -324,11 +324,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .history-project:not([open]) > .history-project-heading > .history-folder-open { display: none; }
 .history-project-heading svg { width: var(--icon-size); height: var(--icon-size); flex: 0 0 var(--icon-size); stroke-width: 1.75; }
 .history-project-heading span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.thread-list .history-project-hide { display: grid; place-items: center; margin-left: auto; flex: 0 0 var(--control-height-compact); width: var(--control-height-compact); min-height: var(--control-height-compact); height: var(--control-height-compact); padding: 0; }
-.history-hidden-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); font-size: var(--text-label); color: var(--text-secondary); }
-.history-hidden-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.thread-list .history-hidden-row > button { flex-shrink: 0; width: auto; min-height: var(--control-height-compact); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-control); color: var(--text-primary); background: transparent; }
-.history-hidden-row > button:hover { background: var(--surface-raised); }
+.thread-list .history-project-remove { display: grid; place-items: center; margin-left: auto; flex: 0 0 var(--control-height-compact); width: var(--control-height-compact); min-height: var(--control-height-compact); height: var(--control-height-compact); padding: 0; }
 .thread-row { position: relative; display: grid; min-height: var(--control-height); grid-template-columns: minmax(0, 1fr); align-items: stretch; margin-left: calc(var(--thread-depth, 0) * var(--space-3)); border-radius: var(--radius-panel); transition: background-color var(--motion-fast); }
 .thread-row.branched::before { position: absolute; top: 0; bottom: 0; left: -8px; width: 1px; background: var(--border-default); content: ""; }
 .thread-row.branched::after { position: absolute; top: 18px; left: -8px; width: 8px; height: 1px; background: var(--border-default); content: ""; }

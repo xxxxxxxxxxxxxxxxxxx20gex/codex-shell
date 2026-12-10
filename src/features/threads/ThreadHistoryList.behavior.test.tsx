@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { open } from "@tauri-apps/plugin-dialog";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Thread } from "../../generated/app-server/v2/Thread";
@@ -9,6 +10,7 @@ import { writeClipboardText } from "./clipboard";
 import { PINNED_THREAD_SECTION_ID } from "./threadPresentation";
 
 vi.mock("./clipboard", () => ({ writeClipboardText: vi.fn(async () => undefined) }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -49,10 +51,10 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
-  it("hides a project's active and pinned sessions without deleting or interrupting them, and restores after remount", () => {
+  it("removes active and pinned sessions from the sidebar and re-adds after remount without changing Core", async () => {
     const values = props({ orderScope: "C:/CS", activeThreadId: "a", runningThreadIds: new Set(["a"]), threads: [thread("a"), { ...thread("p"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread] });
     const view = render(<ThreadHistoryList {...values} />);
-    fireEvent.click(screen.getByRole("button", { name: "从侧栏隐藏 work" }));
+    fireEvent.click(screen.getByRole("button", { name: "移除项目 work" }));
     expect(view.container.querySelectorAll("[data-history-thread]")).toHaveLength(0);
     expect(values.onDelete).not.toHaveBeenCalled();
     expect(values.onArchive).not.toHaveBeenCalled();
@@ -61,9 +63,23 @@ describe("ThreadHistoryList behavior", () => {
     view.unmount();
     const next = render(<ThreadHistoryList {...values} archived />);
     expect(next.container.querySelectorAll("[data-history-thread]")).toHaveLength(0);
-    next.container.querySelector<HTMLDetailsElement>(".history-hidden-projects")!.open = true;
-    fireEvent.click(screen.getByRole("button", { name: "恢复项目 c:/work" }));
-    expect(next.container.querySelectorAll("[data-history-thread]")).toHaveLength(2);
+    expect(screen.queryByText(/已隐藏项目/)).toBeNull();
+    vi.mocked(open).mockResolvedValue("C:/work");
+    fireEvent.click(screen.getByRole("button", { name: "添加项目" }));
+    await waitFor(() => expect(next.container.querySelectorAll("[data-history-thread]")).toHaveLength(2));
+  });
+
+  it("persists an added project even without loaded sessions", async () => {
+    vi.mocked(open).mockResolvedValue("D:/new-project");
+    const view = render(<ThreadHistoryList {...props({ threads: [] })} />);
+    fireEvent.click(screen.getByRole("button", { name: "添加项目" }));
+    expect(await screen.findByText("new-project")).toBeTruthy();
+    expect(screen.getByText("暂无会话")).toBeTruthy();
+    view.unmount();
+    render(<ThreadHistoryList {...props({ threads: [] })} />);
+    expect(screen.getByText("new-project")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "移除项目 new-project" }));
+    expect(screen.queryByText("new-project")).toBeNull();
   });
 
   it("combines ordinary chats and allows keyboard ordering across their daily directories", () => {
@@ -72,7 +88,7 @@ describe("ThreadHistoryList behavior", () => {
     const view = render(<ThreadHistoryList {...values} />);
     expect(view.container.querySelectorAll("summary")).toHaveLength(1);
     expect(screen.getByText("普通对话")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /从侧栏隐藏/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /移除项目/ })).toBeNull();
     fireEvent.keyDown(view.container.querySelector('[data-history-thread="a"] .thread-main')!, { key: "ArrowDown", altKey: true });
     expect([...view.container.querySelectorAll(".thread-title-text")].map(el=>el.textContent)).toEqual(["b","a"]);
     expect(values.threads.map(t=>t.cwd)).toEqual([`${root}/2026-12-10`,`${root}/2026-12-09`]);

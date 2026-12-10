@@ -13,7 +13,11 @@ export function historyProjectKey(cwd: string) {
 
 export function historyGroupKey(thread: Thread, defaultRoot?: string) {
   if (isThreadPinned(thread)) return "pinned";
-  const path = historyProjectKey(thread.cwd);
+  return projectGroupKey(thread.cwd, defaultRoot);
+}
+
+function projectGroupKey(cwd: string, defaultRoot?: string) {
+  const path = historyProjectKey(cwd);
   if (defaultRoot) {
     const root = historyProjectKey(defaultRoot);
     if (path === root || (path.startsWith(`${root}/`) && /^\d{4}-\d{2}-\d{2}$/.test(path.slice(root.length + 1)))) return "ordinary";
@@ -22,7 +26,7 @@ export function historyGroupKey(thread: Thread, defaultRoot?: string) {
 }
 
 /** Group order follows Core's baseline; manual moves only reorder members. */
-export function historyGroups(ordered: Thread[], baseline: Thread[], defaultRoot?: string) {
+export function historyGroups(ordered: Thread[], baseline: Thread[], defaultRoot?: string, addedProjects: string[] = []) {
   const groups = new Map<string, { key: string; label: string; path: string; pinned: boolean; threads: Thread[] }>();
   for (const thread of orderThreadsByBranch(baseline)) {
     const key = historyGroupKey(thread, defaultRoot);
@@ -32,6 +36,10 @@ export function historyGroups(ordered: Thread[], baseline: Thread[], defaultRoot
     groups.set(key, { key, path, pinned, label: pinned ? "置顶" : key === "ordinary" ? "普通对话" : path.split("/").pop() || path, threads: [] });
   }
   for (const thread of ordered) groups.get(historyGroupKey(thread, defaultRoot))!.threads.push(thread);
+  for (const path of addedProjects) {
+    const key = projectGroupKey(path, defaultRoot);
+    if (!groups.has(key) && key !== "ordinary") groups.set(key, { key, path, pinned: false, label: path.split("/").pop() || path, threads: [] });
+  }
   const result = [...groups.values()];
   const names = new Map<string, number>();
   for (const group of result) if (!group.pinned) names.set(group.label, (names.get(group.label) ?? 0) + 1);
