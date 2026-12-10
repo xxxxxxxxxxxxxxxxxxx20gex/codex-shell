@@ -100,6 +100,9 @@ describe("ModelQuickPicker", () => {
     expect(screen.queryByRole("button", { name: "gpt-5.2-codex" })).toBeNull();
     expect(screen.getByRole("button", { name: "gpt-5.20-custom" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "gpt-6.2-sol" })).toBeTruthy();
+    for (const id of ["gpt-6-astra", "gpt-6-sol", "gpt-6.1-astra", "gpt-6.1-sol"]) {
+      expect(screen.getByRole("button", { name: id })).toBeTruthy();
+    }
     expect(screen.getByRole("button", { name: "gpt-current" })).toBeTruthy();
   });
 });

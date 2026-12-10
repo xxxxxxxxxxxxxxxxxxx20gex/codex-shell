@@ -63,23 +63,32 @@ function settings(activeChannelId: string | null, channels: Channel[]): Provider
 describe("channel bookkeeping", () => {
   it("puts the latest general-purpose models first without duplicates", () => {
     const models = appendOpenAiBuiltinModels([]);
-    expect(models.map((model) => model.model)).toEqual(["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]);
-    expect(appendOpenAiBuiltinModels(models)).toHaveLength(4);
+    expect(models.map((model) => model.model)).toEqual(["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-astra", "gpt-6-sol", "gpt-6-luna"]);
+    expect(appendOpenAiBuiltinModels(models)).toHaveLength(8);
   });
   it("preserves Core metadata including hidden flags and case-insensitive aliases", () => {
     const native = model({ id: "native-sol", model: "GPT-6.2-SOL", hidden: true, defaultReasoningEffort: "max" });
     const models = appendOpenAiBuiltinModels([native]);
-    expect(models).toHaveLength(4);
+    expect(models).toHaveLength(8);
     expect(models[1]).toBe(native);
   });
   it("hides known legacy suggestions without deleting their metadata or custom IDs", () => {
-    const legacy = ["gpt-4o", "gpt-5.2", "gpt-5.2-codex", "gpt-5.3-codex", "gpt-6-sol", "gpt-6.1-sol"];
+    const legacy = ["gpt-4o", "gpt-5.2", "gpt-5.2-codex", "gpt-5.3-codex"];
     const custom = model({ id: "gpt-5.20-custom", model: "gpt-5.20-custom" });
     const models = appendOpenAiBuiltinModels([...legacy.map((id) => model({ id, model: id })), custom]);
     for (const id of legacy) expect(models.find((item) => item.model === id)?.hidden).toBe(true);
     expect(models[models.length - 1]).toBe(custom);
-    expect(reconcileConversation({ ...openAi.conversation, modelId: "gpt-6.1-sol", reasoningEffort: null, serviceTier: "default" }, models)).toBeNull();
+    expect(reconcileConversation({ ...openAi.conversation, modelId: "gpt-5.2", reasoningEffort: null, serviceTier: "default" }, models)).toBeNull();
     expect(appendOpenAiBuiltinModels(models)).toEqual(models);
+  });
+  it("retains GPT-6 and 6.1 shortcuts and their native metadata", () => {
+    for (const id of ["gpt-6-astra", "gpt-6-sol", "gpt-6.1-astra", "gpt-6.1-sol"]) {
+      const native = model({ id: `native-${id}`, model: id.toUpperCase(), defaultReasoningEffort: "high" });
+      const result = appendOpenAiBuiltinModels([native]);
+      expect(result.find(item => item.model.toLowerCase() === id)).toBe(native);
+      expect(native.hidden).toBe(false);
+      expect(appendOpenAiBuiltinModels([]).find(item => item.model === id)?.hidden).toBe(false);
+    }
   });
   it("creates a vendor-shaped channel with an empty conversation", () => {
     const channel = createChannel("deepseek", []);

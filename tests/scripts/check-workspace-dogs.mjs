@@ -18,7 +18,8 @@ try {
     await dogs.waitFor();
     if (width === 1440) {
       const samples = await page.evaluate(async () => {
-        const { workspaceDogPaths } = await import('/src/features/layout/workspaceDogPaths.ts');
+        const moduleUrl = new URL('/src/features/layout/workspaceDogPaths.ts', location.origin).href;
+        const { workspaceDogPaths } = await import(moduleUrl);
         const results = [];
         for (const [index, paths] of workspaceDogPaths.entries()) {
           const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="570">${paths.map(p => `<path d="${p.d}" fill="${p.fill}" transform="${p.transform}"/>`).join('')}</svg>`;

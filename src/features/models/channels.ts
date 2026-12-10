@@ -21,10 +21,14 @@ export const VENDORS: VendorDescriptor[] = [
   },
 ];
 
-// Official general-purpose catalog, checked 2026-12-10. Core metadata wins when available.
-const OPENAI_BUILTIN_MODEL_IDS = ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"] as const;
+// Product shortcuts, not a claim of gateway availability. Core metadata wins when available.
+const OPENAI_BUILTIN_MODEL_IDS = [
+  "gpt-6.2-astra", "gpt-6.2-sol",
+  "gpt-6.1-astra", "gpt-6.1-sol", "gpt-6.1-terra",
+  "gpt-6-astra", "gpt-6-sol", "gpt-6-luna",
+] as const;
 // Exact known families only: do not suppress gateway IDs such as gpt-5.20-custom.
-const LEGACY_OPENAI_MODEL_ID = /^(?:gpt-(?:3\.5-turbo|4(?:o|\.1)?|4-turbo|5(?:\.[0-6])?)(?:-(?:codex|mini|nano|pro|chat-latest|sol|astra|codex-mini|codex-max))?(?:-\d{4}-\d{2}-\d{2})?|gpt-6(?:\.1)?-(?:sol|astra))$/i;
+const LEGACY_OPENAI_MODEL_ID = /^gpt-(?:3\.5-turbo|4(?:o|\.1)?|4-turbo|5(?:\.[0-6])?)(?:-(?:codex|mini|nano|pro|chat-latest|sol|astra|codex-mini|codex-max))?(?:-\d{4}-\d{2}-\d{2})?$/i;
 
 export function appendOpenAiBuiltinModels(models: Model[]): Model[] {
   const builtins: Model[] = OPENAI_BUILTIN_MODEL_IDS.map((id) => models.find((model) =>
