@@ -1,6 +1,6 @@
 [package]
 name = "xizhou"
-version = "0.3.1"
+version = "0.3.2"
 description = "A personal desktop shell for Codex app-server"
 authors = ["Xizhou Contributors"]
 edition = "2024"

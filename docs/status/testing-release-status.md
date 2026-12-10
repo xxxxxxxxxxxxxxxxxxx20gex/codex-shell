@@ -10,6 +10,8 @@
 
 ## 当前验证基线
 
+- 2026-12-11，v0.3.2 发布复审：未发现新的阻塞问题。完整质量门禁通过（84 文件／568 项前端、34 项高德离线、52 项 Rust，1 项忽略），Debug 构建与 Runtime／companion 哈希通过。正式 EXE 版本与产品名、NSIS 的拼音默认目录／旧安装注册键已核对，47 个随包 Skill 与源码哈希一致；实际 NSIS 快捷方式隔离测试和安装包改名专项通过。未实测完整旧版覆盖安装、卸载及旧任务栏固定缓存刷新。
+
 - 2026-12-10，默认安装目录改为拼音：品牌定向测试 5 项、TypeScript／production build、Cargo check、原生快捷方式迁移和安装器改名专项通过。生成的 NSIS 中当前用户／系统安装默认目录、目录选择器后缀均使用 MAINBINARYNAME（xizhou），原安装目录恢复仍读取兼容注册键。未执行真实安装迁移；线上包保持不变。
 
 - 2026-12-10，Windows 显示名统一：完整质量门禁通过（568 项前端、34 项高德、52 项 Rust，1 项忽略）；品牌定向测试、TypeScript 与 Knip 再验通过。实际生成未签名 Debug NSIS，EXE 与安装器 ProductName／FileDescription 为“栖舟”，EXE CompanyName 为“栖舟”，Runtime／companion 哈希通过。官方 Tauri CLI 2.11.4 模板仅两个注册键定义与上游不同。原生 NSIS 隔离测试覆盖新旧 EXE 快捷方式迁移、无关链接及名称冲突保护；Windows PowerShell 5 实际复现 UTF-8 中文配置被按 ANSI 读取导致改名失败，显式 UTF8 后真实安装包改名及配对专项通过。未执行真实覆盖安装、卸载或刷新已固定任务栏缓存；本次没有发布替换线上包。
