@@ -16,6 +16,25 @@ try {
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1441}`);
     const dogs = page.locator('.workspace-dogs');
     await dogs.waitFor();
+    if (width === 1440) {
+      const samples = await page.evaluate(async () => {
+        const { workspaceDogPaths } = await import('/src/features/layout/workspaceDogPaths.ts');
+        const results = [];
+        for (const [index, paths] of workspaceDogPaths.entries()) {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="570">${paths.map(p => `<path d="${p.d}" fill="${p.fill}" transform="${p.transform}"/>`).join('')}</svg>`;
+          const image = new Image();
+          image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+          await image.decode();
+          const canvas = document.createElement('canvas'); canvas.width = 420; canvas.height = 570;
+          const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+          const points = index === 0 ? [[184,75],[94,105],[204,501],[50,345]] : [[254,201],[33,306],[73,471],[190,520]];
+          results.push(points.map(([x,y]) => [...context.getImageData(x,y,1,1).data]));
+        }
+        return results;
+      });
+      const ink = [81,69,61,255];
+      assert.deepEqual(samples, [[ink,ink,ink,ink],[[0,0,0,0],ink,ink,ink]], 'fill cleanup preserves ink and exposes the forehead gap');
+    }
     for (const theme of ['light', 'dark']) {
       await page.evaluate(theme => {
         document.documentElement.dataset.theme = theme;

@@ -2,14 +2,22 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceDogs } from "./WorkspaceDogs";
+import { workspaceDogPaths } from "./workspaceDogPaths";
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("WorkspaceDogs", () => {
+  it("preserves all approved ink, eye and collar paths during fill cleanup", async () => {
+    const ink = workspaceDogPaths.map(paths => paths.filter(path => !["#E7D5B1", "#F9F6EF"].includes(path.fill)));
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(ink)));
+    expect(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""))
+      .toBe("e0bdafdf2a541807b4b4328529c593b506439cbd09c36dbe3576179a3dc06091");
+  });
+
   it("preserves the approved vector silhouettes and independent eyes", () => {
     const { container } = render(<WorkspaceDogs />);
     expect(container.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 820 610");
-    expect(container.querySelectorAll("path")).toHaveLength(35);
+    expect(container.querySelectorAll("path")).toHaveLength(22);
     expect(container.querySelectorAll(".dog-eye")).toHaveLength(4);
     expect(container.querySelectorAll("img, image, animateTransform")).toHaveLength(0);
   });
