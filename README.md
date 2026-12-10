@@ -116,6 +116,8 @@ src-tauri/target/debug/xizhou.exe
 
 此命令使用 `src-tauri/tauri.debug.conf.json` 将输出文件命名为 `xizhou.exe`。直接使用 `pnpm tauri dev`、`cargo run` 或未指定该配置的构建仍沿用 Cargo 的 `codex-shell` 名称；正式安装包名称与数据位置不变。
 
+构建脚本会停止当前仓库 `src-tauri/target` 下的运行进程以释放文件占用，执行前请结束 Debug 实例中正在进行的任务。已有快捷方式若指向旧文件名，需要改为上述新路径。
+
 ### 配置 GPT / DeepSeek
 
 准备好对应服务商的 API Key，打开 **设置 → 模型渠道**，无需手动修改 TOML 配置：

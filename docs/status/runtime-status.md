@@ -10,6 +10,7 @@
 - 认证边界：app-server 使用独立 `codex_shell_gateway` provider，`env_key=OPENAI_API_KEY` 且 `requires_openai_auth=false`，密钥来自当前激活渠道的凭据，只从当前进程注入的环境变量读取，不继承宿主 Codex 登录状态；同一时刻只有一个 provider，切换渠道等于重启进程。
 - 协议校正：兼容门禁统一使用实验导出并从源码检查调用面；生成基线与当前 Runtime 对齐。真实探针的分页及运行中换模限制见 [协议状态](protocol-status.md)，不修改历史发布资产或 Runtime 二进制。
 - 构建选源：首次源码构建必须先执行 `pnpm runtime:stage`，`desktop:build` 不会自动补齐缺失的 Runtime。暂存脚本依次检查 `CODEX_SHELL_RUNTIME`、官方本地安装候选、PATH 和已暂存文件；也可用 `runtime:stage -Source` 显式选择同源文件组。候选改变生成协议时先适配类型并完成回归，再通过暂存门禁。
+- Debug 构建入口：`desktop:build` 显式合并 `src-tauri/tauri.debug.conf.json`，仅覆盖主程序文件名为 `xizhou.exe`，并检查产物存在；Core 的 `codex.exe` 名称不变。正式打包脚本不加载此配置，开发启动和数据兼容边界见 [README](../../README.md#运行已构建的桌面端)。脚本按当前仓库 target 路径停止占用进程，不依赖主程序名；执行构建前应结束该 Debug 实例的工作任务。
 - 增量构建：`build.rs` 监听 binaries 目录变化，避免 Tauri 沿用旧 sidecar；`desktop:build` 在完成后逐项比较 Debug 目录中的主 Runtime 与三个 helper 的 SHA-256，输出与暂存 manifest 不一致即失败。
 - 已知问题：Runtime 二进制被 Git 忽略，跨机器发布需要安全复制同版本 Runtime 与无密码 signing key；兼容门禁覆盖现有生成文件、方法、通知和反向请求保留，但不替代真实 smoke；旧 CODEX_HOME 迁移仍依赖同卷 `rename`，跨卷用户目录需要单独的可恢复复制方案；进程崩溃后的自动恢复尚未实现。实时 stderr 仅保存在当前窗口的有界内存中，应用退出后仍以 Core 的 SQLite 日志为长期诊断来源。
 - 发布状态：公开版本、签名资产、Runtime 哈希与发布验收边界统一由 [测试与发布状态](testing-release-status.md#最近发布) 维护；本模块不另存发布版本或 UI 完成状态。

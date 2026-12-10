@@ -12,7 +12,7 @@
 
 - 2026-12-10，Debug 输出改名：`pnpm desktop:build` 通过，专用配置生成 `xizhou.exe`，Runtime 与 companion 哈希通过。实际启动进程路径为新文件名，窗口标题为“栖舟”，原生图标检查通过；TypeScript、Cargo check、52 项 Rust 测试（1 项忽略）及 Clippy 通过。构建同时包含 production frontend build。该配置仅由 Debug 打包脚本加载；`tauri dev`、`cargo run` 和正式发布沿用原有命名，用户数据与仓库目录未迁移。未验证生产安装升级。
 
-- 2026-12-10，`pnpm test:quality` 通过（83 文件／558 项前端、34 项高德离线、52 项 Rust，1 项忽略）。新增回归先复现读取损坏记录后当前项目列表被清空，再验证移动与移除均保留已加载的成员、顺序和原存储。
+- 2026-12-10，Debug 改名后复审重新运行 `pnpm test:quality` 通过（83 文件／558 项前端、34 项高德离线、52 项 Rust，1 项忽略），包含类型、ESLint、production build、Knip、Cargo check 和 Clippy。受影响文档的相对文件链接及构建脚本语法检查通过。既有存储回归覆盖读取损坏记录后移动与移除仍保留已加载的成员、顺序和原存储；本轮仅更新文档，未重复桌面启动或安装升级验收。
 - 2026-12-10，本次项目列表专项在四尺寸浅深主题通过，覆盖项目整体优先于置顶和普通对话、拖到已展开标题下半区后实际向下换位。此前专项：项目列表、会话排序与工作台四尺寸浏览器验证通过，覆盖真实拖拽、取消、键盘及刷新保序；未做真实 WebView2 人工验收。
 
 - 2026-12-10，GPT-6／6.1 快捷 ID 恢复：18 项模型定向测试、552 项全量前端、34 项高德离线、TypeScript、ESLint、production build 通过。首轮 Knip 发现上一轮小狗探针的浏览器绝对导入被当成本地缺失文件，改为基于 location.origin 的 URL 后 Knip 与 Rust check／单测／Clippy 通过；小狗探针四尺寸回归通过。Debug 构建与 Runtime／companion 哈希通过。未测试收费模型或实际网关支持。
