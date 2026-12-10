@@ -33,7 +33,7 @@ if (-not $Source -and (Test-Path -LiteralPath $target -PathType Leaf)) {
 $temporaryDirectory = $null
 try {
     if (-not $Source) {
-        $temporaryDirectory = Join-Path ([IO.Path]::GetTempPath()) ("codex-shell-ripgrep-" + [guid]::NewGuid().ToString("N"))
+        $temporaryDirectory = Join-Path ([IO.Path]::GetTempPath()) ("xizhou-ripgrep-" + [guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Path $temporaryDirectory | Out-Null
         $archive = Join-Path $temporaryDirectory "ripgrep.zip"
         $download = @{
@@ -63,7 +63,7 @@ finally {
         $resolvedTemporary = (Resolve-Path -LiteralPath $temporaryDirectory).Path
         $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
         if (-not $resolvedTemporary.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -or
-            (Split-Path -Leaf $resolvedTemporary) -notlike 'codex-shell-ripgrep-*') {
+            (Split-Path -Leaf $resolvedTemporary) -notlike 'xizhou-ripgrep-*') {
             throw "Refusing cleanup outside the ripgrep staging directory."
         }
         Remove-Item -LiteralPath $resolvedTemporary -Recurse -Force

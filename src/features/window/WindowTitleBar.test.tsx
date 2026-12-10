@@ -64,9 +64,10 @@ it("keeps minimize and close actions on the frameless shell", async () => {
 });
 
 it("uses the same native icon for the app, installer and uninstaller", () => {
-  const { bundle, productName, identifier, app } = JSON.parse(bundleConfigSource);
+  const { bundle, productName, mainBinaryName, identifier, app } = JSON.parse(bundleConfigSource);
   expect(app.windows[0].title).toBe("栖舟");
   expect(productName).toBe("codex-shell");
+  expect(mainBinaryName).toBe("xizhou");
   expect(identifier).toBe("com.codexshell.desktop");
   expect(bundle.windows.nsis.installerIcon).toBe("icons/icon.ico");
   expect(bundle.windows.nsis.uninstallerIcon).toBe(bundle.windows.nsis.installerIcon);

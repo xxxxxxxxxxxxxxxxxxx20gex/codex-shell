@@ -7,7 +7,7 @@ metadata:
 
 # 栖舟 Docs
 
-栖舟 (Qizhou) is the same application formerly named Codex Shell (CS). The dedicated `pnpm desktop:build` command produces `xizhou.exe`; this does not rename the installed product, data directories, repository or skill ID `cs-docs`. Follow the repository README for the current launch commands and paths rather than inferring them from the display name.
+栖舟 (Qizhou) is the same application formerly named Codex Shell (CS). Current Cargo/npm packages and the application binary use `xizhou`; packaging scripts publish installer filenames with that prefix. Legacy installer identity, data directories, repository and skill ID `cs-docs` remain unchanged for compatibility. Follow the repository README for launch commands and paths rather than inferring them from the display name.
 
 Use this skill when the user asks how 栖舟 currently works, whether CS supports a feature, how to configure or build CS, or how the CS code and documentation are organized.
 

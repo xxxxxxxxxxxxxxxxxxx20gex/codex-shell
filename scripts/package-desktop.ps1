@@ -21,6 +21,7 @@ try {
     }
 
     $bundleDirectory = Join-Path $projectRoot "src-tauri\target\release\bundle"
+    & (Join-Path $PSScriptRoot "rename-installer.ps1") -BundleDirectory (Join-Path $bundleDirectory "nsis")
     if (-not (Test-Path -LiteralPath $bundleDirectory -PathType Container)) {
         throw "Tauri completed without creating the release bundle directory"
     }

@@ -7,7 +7,7 @@ param(
     [string]$Tag,
     [Parameter(Mandatory = $true)]
     [string]$OutputPath,
-    [string]$Notes = "Signed Codex Shell update"
+    [string]$Notes = "Signed Xizhou update"
 )
 
 $ErrorActionPreference = "Stop"

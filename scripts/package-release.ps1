@@ -51,8 +51,8 @@ try {
 
     $bundleDirectory = Join-Path $projectRoot "src-tauri\target\release\bundle"
     $nsisDirectory = Join-Path $bundleDirectory "nsis"
-    $installer = @(Get-ChildItem -LiteralPath $nsisDirectory -Filter "*$($config.version)*-setup.exe" -File)
-    if ($installer.Count -ne 1) { throw "Expected exactly one NSIS installer for version $($config.version); found $($installer.Count)." }
+    $installerPath = & (Join-Path $PSScriptRoot "rename-installer.ps1") -BundleDirectory $nsisDirectory
+    $installer = @(Get-Item -LiteralPath $installerPath)
     $signature = "$($installer[0].FullName).sig"
     Write-Output "Signing the installer with the passwordless updater key..."
     pnpm tauri signer sign --private-key-path $resolvedSigningKeyPath --password= $installer[0].FullName

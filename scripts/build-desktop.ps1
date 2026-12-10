@@ -49,7 +49,7 @@ try {
     if ($runningProjectProcesses) {
         Start-Sleep -Milliseconds 250
     }
-    pnpm tauri build --debug --no-bundle --config src-tauri/tauri.debug.conf.json
+    pnpm tauri build --debug --no-bundle
     if ($LASTEXITCODE -ne 0) {
         throw "Tauri 桌面构建失败，退出码：$LASTEXITCODE"
     }
@@ -57,7 +57,7 @@ try {
     $debugDirectory = Join-Path $projectRoot "src-tauri/target/debug"
     $debugExecutable = Join-Path $debugDirectory "xizhou.exe"
     if (-not (Test-Path -LiteralPath $debugExecutable -PathType Leaf)) {
-        throw "Debug application missing: $debugExecutable. Check tauri.debug.conf.json."
+        throw "Debug application missing: $debugExecutable. Check tauri.conf.json."
     }
     foreach ($entry in @($manifest) + @($manifest.helpers)) {
         $name = $entry.fileName.Replace("-$($manifest.target)", "")

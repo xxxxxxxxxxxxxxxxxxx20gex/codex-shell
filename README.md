@@ -4,7 +4,7 @@
 
 栖舟（**Qizhou**，原名 Codex Shell，历史简称 **CS**）是面向个人开发者的 Windows 智能体工作台。通过图形界面配置 OpenAI / GPT、DeepSeek 或兼容网关，保存自己的模型渠道，让 AI 在项目中阅读代码、执行命令、修改文件；对话、执行过程和代码变更都能在同一个窗口查看。
 
-源码与 Debug 已采用「栖舟」名称和雾蓝纸舟图标；公开 v0.2.0 仍为旧品牌。为保留升级兼容，技术包名、安装器产品标识 `codex-shell`、应用标识、数据目录、凭据条目和更新地址保持不变；既有会话无需迁移。本文历史简称 CS 均指同一应用。
+源码采用「栖舟」名称和雾蓝纸舟图标，Cargo/npm 包名和程序文件名统一为 `xizhou`；打包脚本输出 `xizhou_<版本>_x64-setup.exe`。公开 v0.2.0 仍为旧品牌。为保留升级兼容，安装器内部产品标识 `codex-shell`、应用标识、数据目录、凭据条目和更新地址保持不变，安装界面仍可能显示旧名；既有会话无需迁移。本文历史简称 CS 均指同一应用。
 
 CS 复用原版 `codex app-server` 作为执行内核，提供独立的桌面界面和数据目录。模型渠道采用 API Key 配置，无需登录 OpenAI / ChatGPT 账户，也不会改动官方 Codex 的会话与设置。
 
@@ -116,7 +116,7 @@ src-tauri/target/debug/xizhou.exe
 
 双击即可启动，模型配置与安装包版本使用相同入口。
 
-此命令使用 `src-tauri/tauri.debug.conf.json` 将输出文件命名为 `xizhou.exe`。直接使用 `pnpm tauri dev`、`cargo run` 或未指定该配置的构建仍沿用 Cargo 的 `codex-shell` 名称；正式安装包名称与数据位置不变。
+Debug、`pnpm tauri dev`、`cargo run` 和正式构建统一使用 `xizhou` 主程序名，不再使用 Debug 专用改名配置。`desktop:package` 与 `release:package` 在 Tauri 打包后统一安装器文件名，签名和更新清单引用新文件名；直接运行 `tauri bundle` 的原始安装器名称仍由兼容产品标识决定。用户数据位置不变。
 
 构建脚本会停止当前仓库 `src-tauri/target` 下的运行进程以释放文件占用，执行前请结束 Debug 实例中正在进行的任务。已有快捷方式若指向旧文件名，需要改为上述新路径。
 

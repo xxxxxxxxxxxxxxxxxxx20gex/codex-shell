@@ -96,7 +96,7 @@ try {
     }
 
     $protocolNonce = [Guid]::NewGuid().ToString("N")
-    $protocolCheckDirectoryName = "codex-shell-protocol-check-" + $protocolNonce
+    $protocolCheckDirectoryName = "xizhou-protocol-check-" + $protocolNonce
     $protocolCheckDirectory = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath $protocolCheckDirectoryName
     & (Join-Path $projectRoot "scripts\check-runtime-compatibility.ps1") -Runtime $stagedTarget -ProtocolOutput $protocolCheckDirectory
     if ($LASTEXITCODE -ne 0) {

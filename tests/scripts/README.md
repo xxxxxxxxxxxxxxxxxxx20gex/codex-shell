@@ -4,6 +4,8 @@
 
 ## 脚本
 
+- `powershell -NoProfile -File tests/scripts/check-installer-name.ps1`：在临时目录验证安装器改名、签名配对、重复构建清除旧签名、缺少新产物时报错，以及 updater URL 使用新文件名；不读取真实私钥或执行安装。
+
 - `pnpm test:workspace-dogs <playwright/index.mjs绝对路径> <浏览器exe绝对路径> [Vite端口=1441]`：四尺寸深浅主题检查内联小狗的局部指针跟随、点击／键盘问候、自动复位、Escape、焦点、reduced-motion 和布局稳定；截图存入临时目录，不连接真实 Runtime。
 
 - `pnpm test:pdf-preview <playwright/index.mjs绝对路径> <浏览器exe绝对路径> <两页PDF绝对路径>`：Vite 端口 1436；真实 PDF.js／Worker 读取指定测试文件，四尺寸检查两页非白像素、翻页、键盘、损坏文件错误和卸载。文件只读，截图写入临时目录；开发服务器探针不代替打包后 WebView2 验证。
