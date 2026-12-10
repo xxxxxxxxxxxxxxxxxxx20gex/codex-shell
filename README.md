@@ -52,7 +52,7 @@ CS 将模型回答、执行过程、文件变更、回复文件和折叠过程�
 
 ## 核心工作方式
 
-`v0.3.0` 已正式发布并接入线上更新，更新内容与兼容说明见 [发布说明](docs/releases/v0.3.0.md)。已有客户端可在“设置 → 运行环境 → 检查并更新”升级。
+`v0.3.1` 已正式发布并接入线上更新，更新内容与兼容说明见 [发布说明](docs/releases/v0.3.1.md)。已有客户端可在“设置 → 运行环境 → 检查并更新”升级。
 
 右键点击侧栏项目标题可“置顶／取消置顶”或“从侧栏移除”。置顶项目优先显示并保留设置；移除只隐藏侧栏入口，保留文件和会话，可通过“添加项目”重新显示。
 
@@ -100,7 +100,7 @@ CS 不修改 Codex Core，也不在前端复制一套 Agent 执行循环。所�
 ### 下载 Windows 安装包
 
 当前版本为 [Codex Shell v0.2.0](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell/releases/tag/v0.2.0)：下载
-`xizhou_0.3.0_x64-setup.exe` 后按向导安装。当前版本已启用 Tauri Updater，但公开 Release 未进行 Windows Authenticode 代码签名，
+`xizhou_0.3.1_x64-setup.exe` 后按向导安装。当前版本已启用 Tauri Updater，但公开 Release 未进行 Windows Authenticode 代码签名，
 Windows SmartScreen 可能在首次运行时显示提示；这是个人二开项目，不代表 OpenAI
 官方产品或背书。
 
@@ -108,7 +108,7 @@ Windows SmartScreen 可能在首次运行时显示提示；这是个人二开项
 发现新版本后下载并启动安装器，安装完成后自动重启应用。更新过程不会把 API Key 或会话内容
 发送给 CS 自己的服务器；更新包来自项目配置的 GitHub Release 端点。
 
-源码／Debug 另已加入“设置 → 关于”（项目仓库链接），并提供每 24 小时最多一次的后台更新检查。有新版时设置入口显示小提示，不自动下载或安装；后台失败不弹窗，仍可手动检查。此能力尚未包含在公开 v0.3.0 安装包中。
+v0.3.1 已加入“设置 → 关于”（项目仓库链接），并提供每 24 小时最多一次的后台更新检查。有新版时设置入口显示小提示，不自动下载或安装；后台失败不弹窗，仍可手动检查。旧版需先手动升级到 v0.3.1，才能收到后续版本提醒。
 
 ### 运行已构建的桌面端
 
@@ -351,7 +351,7 @@ pnpm protocol:generate
 pnpm runtime:probe-protocol
 ```
 
-当前 v0.3.0 安装包及 main 发布基线使用 `codex-cli 0.160.1`。
+当前 v0.3.1 安装包及 main 发布基线使用 `codex-cli 0.160.1`。
 升级到改变协议的候选内核时，先保留同源旧 Runtime 文件组，再按以下顺序适配，不能跳过兼容门禁：
 
 ```powershell

@@ -1,7 +1,7 @@
 # 测试与发布状态
 
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
-- 当前状态：v0.3.0 已正式发布为 GitHub 最新版，使用 Core 0.160.1 和既有 Updater minisign 公钥，包含栖舟品牌、Studio Notebook、项目分组／排序／置顶。客户端检查更新后下载、验签并安装，不展示更新正文。Windows Authenticode 尚未配置，SmartScreen 仍可能提示未知发布者。
+- 当前状态：v0.3.1 已正式发布为 GitHub 最新版，使用 Core 0.160.1 和既有 Updater minisign 公钥，包含栖舟品牌、Studio Notebook、项目管理、关于页与低频后台更新提示。客户端检查更新后下载、验签并安装，不展示更新正文。Windows Authenticode 尚未配置，SmartScreen 仍可能提示未知发布者。
 - 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。专项入口见 [测试脚本说明](../../tests/scripts/README.md)。
 - 2026-12-10，历史层级及缩进修复：`pnpm test:quality` 通过（83 文件／553 项前端、34 项高德、52 项 Rust，1 项交互测试忽略）。项目列表、工作台与排序三个浏览器专项四尺寸通过；项目专项覆盖深浅主题、reduced-motion、文字实际位置（普通内容 12px、项目内容 36px）、完整选中行、hover／焦点、菜单 Escape／外部关闭、折叠及项目移除／重新添加。先前仅检查分组 DOM 的测试未发现通用按钮优先级覆盖缩进，本次新增几何断言。Debug 重建及 Runtime／companion 哈希通过；保留既有大 chunk／链接器提示，未做真实 WebView2 人工验收或生产发布。
 - 已知问题：缺少 CI、Windows Authenticode、超长活动虚拟化和三栏拖拽端到端覆盖。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。生图 `--mask` 未接通上传，不得据参数存在宣称遮罩编辑可用。
@@ -9,6 +9,8 @@
 - 最后更新：2026-12-10
 
 ## 当前验证基线
+
+- 2026-12-10，v0.3.1 正式发布：安装器、签名和 latest.json 已上传，GitHub 最新版为非草稿／非预发布 v0.3.1。`pnpm release:verify release-artifacts/v0.3.1` 验签及 Runtime 哈希通过；安装包为 107245395 字节，SHA-256 `5042f417b595b1eeb83bad77d4666eac7cf19f40bcf872920b521ab1d14f49ae`，与 GitHub 资产摘要一致。通过本机代理读取公开更新清单返回 0.3.1，签名与下载 URL 与本地一致，安装包 HEAD 返回 HTTP 200；未实测完整客户端覆盖升级。
 
 - 2026-12-10，v0.3.1 发布构建基线：完整质量门禁通过（84 文件／568 项前端、34 项高德离线、52 项 Rust，1 项忽略），设置专项四尺寸浅深主题通过；Debug 构建与 Runtime／companion 哈希通过，Debug 和正式 EXE 文件版本均为 0.3.1，47 个随包 Skill 与源码哈希一致。未实测干净机器安装及完整旧版覆盖升级流程。
 
