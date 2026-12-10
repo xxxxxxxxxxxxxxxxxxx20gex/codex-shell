@@ -3,11 +3,13 @@
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
 - 当前状态：发布版本为 v0.2.0，使用 Core 0.160.1 和既有 Updater minisign 公钥，包含 Soft Notebook、品牌／小狗动画、任务栏修复及文档／凭证 Skill。客户端检查更新后下载、验签并安装，不展示更新正文。Windows Authenticode 尚未配置，SmartScreen 仍可能提示未知发布者。
 - 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。专项入口见 [测试脚本说明](../../tests/scripts/README.md)。
-- 已知问题：缺少 CI、Windows Authenticode、超长活动虚拟化和三栏拖拽端到端覆盖；`test:extension-layout` 指向缺失文件，技能和 MCP 应分别使用 Soft Notebook、MCP 专项。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。生图 `--mask` 未接通上传，不得据参数存在宣称遮罩编辑可用。
+- 已知问题：缺少 CI、Windows Authenticode、超长活动虚拟化和三栏拖拽端到端覆盖。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。生图 `--mask` 未接通上传，不得据参数存在宣称遮罩编辑可用。
 - 下一步：真实系统凭据、多渠道对话、第三方 MCP OAuth、干净 Windows 安装升级、大型历史迁移，以及生图编辑／遮罩契约补齐后的专项验证。
 - 最后更新：2026-12-10
 
 ## 当前验证基线
+
+- 2026-12-10，跨项目排序修复：新增 Hook 回归在修复前失败、修复后通过，覆盖项目穿插、新会话、分页、组内移动和刷新保序。`pnpm test:quality` 通过（81 文件／530 项前端、34 项高德离线、52 项 Rust，1 项忽略）；Debug 构建与 Runtime／companion 哈希通过。历史排序浏览器专项四尺寸通过；首次误连脚本固定端口而超时，增加可选端口参数后复跑通过，不记为产品断言失败。删除指向缺失文件的扩展测试命令，技能／MCP 保留各自专项。未执行真实 WebView2 人工排序或生产发布。
 
 - 2026-12-10，历史项目移除箭头并切换开／合文件夹图标后，`pnpm test:quality` 通过（529 项前端、34 项高德离线、52 项 Rust，1 项忽略）。工作台四尺寸、浅深主题探针验证两种图标互斥显示，点击／Enter／空格切换、隐藏会话跳过 Tab、Escape 不误展开、菜单／焦点和行布局通过；浏览器使用真实组件与模拟数据，未做真实 WebView2 人工验收。
 

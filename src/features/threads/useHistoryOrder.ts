@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
-import { isThreadPinned, orderThreadsByBranch } from "./threadPresentation";
+import { orderThreadsByBranch } from "./threadPresentation";
 import { historyGroupKey } from "./historyGroups";
 
 const LIMIT = 10_000;
@@ -28,12 +28,19 @@ export function useHistoryOrder(threads: Thread[], scope: string, archived: bool
     const rank = new Map(saved.ids.map((id, index) => [id, index]));
     // Unknown entries keep their normal slots: new sessions stay at the top,
     // while older pages do not jump ahead of the already loaded history.
-    return [true, false].flatMap((pinned) => {
-      const group = baseline.filter((thread) => isThreadPinned(thread) === pinned);
-      const known = group.filter((thread) => rank.has(thread.id))
-        .sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
-      let index = 0;
-      return group.map((thread) => rank.has(thread.id) ? known[index++] : thread);
+    const groups = new Map<string, { known: Thread[]; index: number }>();
+    for (const thread of baseline) {
+      if (!rank.has(thread.id)) continue;
+      const groupKey = historyGroupKey(thread);
+      const group = groups.get(groupKey);
+      if (group) group.known.push(thread);
+      else groups.set(groupKey, { known: [thread], index: 0 });
+    }
+    for (const group of groups.values()) group.known.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    return baseline.map((thread) => {
+      if (!rank.has(thread.id)) return thread;
+      const group = groups.get(historyGroupKey(thread))!;
+      return group.known[group.index++];
     });
   }, [threads, archived, saved, key]);
 

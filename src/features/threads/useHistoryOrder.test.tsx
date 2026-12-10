@@ -10,6 +10,20 @@ const ids = (threads: Thread[]) => threads.map((item) => item.id);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.restoreAllMocks(); });
 
 describe("history display order", () => {
+  it("keeps new and paginated entries in their own project slots with interleaved projects", () => {
+    localStorage.setItem("codex-shell.history-order:cs", JSON.stringify(["a2", "a1", "b1"]));
+    const a = (id: string) => ({ ...thread(id), cwd: "C:/A" });
+    const b = (id: string) => ({ ...thread(id), cwd: "C:/B" });
+    const { result, rerender } = renderHook(({ threads }) => useHistoryOrder(threads, "cs", false), {
+      initialProps: { threads: [b("b1"), a("new"), a("a1"), a("a2"), b("older")] },
+    });
+    expect(ids(result.current.ordered)).toEqual(["b1", "new", "a2", "a1", "older"]);
+    act(() => result.current.move("a1", "a2", false));
+    expect(ids(result.current.ordered.filter(item => item.cwd === "C:/A"))).toEqual(["new", "a1", "a2"]);
+    rerender({ threads: [a("a2"), b("b1"), a("a1"), b("older"), a("new"), a("page")] });
+    expect(ids(result.current.ordered.filter(item => item.cwd === "C:/A"))).toEqual(["new", "a1", "a2", "page"]);
+    expect(ids(result.current.ordered.filter(item => item.cwd === "C:/B"))).toEqual(["b1", "older"]);
+  });
   it("rejects cross-project moves without changing stored order", () => {
     const threads = [thread("a"), { ...thread("b"), cwd: "D:/other" }];
     const { result } = renderHook(() => useHistoryOrder(threads, "cs", false));

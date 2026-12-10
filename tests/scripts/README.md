@@ -14,7 +14,7 @@
 
 - `pnpm test:composer-timeline-layout <playwright/index.mjs绝对路径> <浏览器exe绝对路径>`：Vite 端口 1436；挂载真实时间线和输入框拖动控件，按左右栏默认宽度扣除可用区域，四尺寸验证输入框向上展开、左右导航／滚动轨道／底部固定、最新回复避让、历史浏览锚点、键盘缩放和 Escape 恢复；320px 输入高度检查两侧导航点击命中并实际点击返回最新；覆盖 reduced-motion，使用模拟会话。
 
-- `pnpm test:history-order-layout <playwright/index.mjs绝对路径> <浏览器exe绝对路径>`：先启动端口 1436 的 Vite；真实历史列表与模拟会话验证四尺寸拖动、插入线、持久化、置顶边界、Escape、键盘排序及焦点、菜单重置／外部点击、长标题、边缘滚动和 reduced-motion。截图写入临时目录，不访问用户历史或 Core，不等价于真实 WebView2 人工验收。
+- `pnpm test:history-order-layout <playwright/index.mjs绝对路径> <浏览器exe绝对路径> [Vite端口=1436]`：先启动对应端口的 Vite；真实历史列表与模拟会话验证四尺寸拖动、插入线、持久化、置顶边界、Escape、键盘排序及焦点、菜单重置／外部点击、长标题、边缘滚动和 reduced-motion。截图写入临时目录，不访问用户历史或 Core，不等价于真实 WebView2 人工验收。
 
 - `pnpm release:verify [资产目录]`：独立校验安装器 minisign 签名、可信注释签名、Updater 版本／签名／下载文件名，以及 release 目录中 Core 与三个 companion 的 SHA-256；不读取私钥。
 - `pnpm runtime:probe-async-question [Runtime exe]`：隔离 CODEX_HOME 和本机模拟 Responses 网关，验证真实 Core 发出异步问题、回答封装回传、冷恢复及运行中 steer 接收，不使用真实凭据或用户数据。
@@ -74,4 +74,4 @@ pnpm test:soft-notebook-layout <playwright/index.mjs绝对路径> <浏览器可�
 
 设置共有五个分类；本探针覆盖个性化、外观、运行环境和诊断，模型渠道由 `test:channel-layout` 单独覆盖。空状态检查两种 motion 偏好下 SVG 小狗均播放且布局稳定，不等价于原视频逐帧动作或真实 WebView2 长期性能验收。
 
-`package.json` 中的 `test:extension-layout` 仍指向缺失文件，不能用作验证入口；技能使用上述 `test:soft-notebook-layout`，MCP 使用 `test:mcp-layout`。两者覆盖范围不同，均不证明真实在线扩展服务可用。
+技能使用上述 `test:soft-notebook-layout`，MCP 使用 `test:mcp-layout`。两者覆盖范围不同，均不证明真实在线扩展服务可用。

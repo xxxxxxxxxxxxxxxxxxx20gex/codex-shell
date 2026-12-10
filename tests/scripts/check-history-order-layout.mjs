@@ -42,7 +42,7 @@ try {
   };
   for (const [width, height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({ width, height });
-    await page.goto('http://localhost:1436/history-order-probe');
+    await page.goto(`http://localhost:${process.argv[4] ?? 1436}/history-order-probe`);
     await button('t1').waitFor();
     await page.evaluate(() => localStorage.clear()); await page.reload(); await button('t1').waitFor();
     await dragTo('t3', 't1');

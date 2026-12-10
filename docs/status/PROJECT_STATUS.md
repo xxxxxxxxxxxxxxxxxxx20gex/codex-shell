@@ -49,6 +49,8 @@
 
 ## 完整验证基线
 
+- 2026-12-10 审查修复：`pnpm test:quality` 通过，530 项前端、34 项高德离线、52 项 Rust（1 项忽略）；跨项目排序回归先失败后通过，四尺寸历史排序专项、Debug 构建及 Runtime 哈希通过。具体边界见 [测试与发布](testing-release-status.md)。
+
 - 2026-12-10 栖舟改名与 sailboat 图标：完整质量门禁通过（529 项前端、34 项高德离线、52 项 Rust，1 项忽略）；四尺寸深浅主题标题栏和完整前端导航回归通过。Debug 重建、原生窗口标题／图标及随包文档 Skill 哈希通过；技术安装身份未改，未发布生产包。详见 [测试与发布](testing-release-status.md)。
 
 - 2026-12-10 历史项目分组与折叠：`pnpm test:quality` 通过，529 项前端、34 项高德离线、52 项 Rust 测试（1 项忽略）及全部静态／构建门禁通过。工作台与历史排序四尺寸浏览器回归通过，Debug 已重建；分组与折叠仅改变展示及组内排序边界，不迁移 Core 会话数据。详见 [项目与线程](workspace-thread-status.md) 和 [测试与发布](testing-release-status.md)。
