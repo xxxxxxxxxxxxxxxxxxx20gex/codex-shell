@@ -57,6 +57,16 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("does not restore a stale project menu after leaving and returning to a data scope", () => {
+    const values = props({ orderScope: "first" });
+    const view = render(<ThreadHistoryList {...values} />);
+    fireEvent.contextMenu(view.container.querySelector('details summary')!);
+    expect(screen.getByRole("menu", { name: "项目操作" })).toBeTruthy();
+    view.rerender(<ThreadHistoryList {...values} orderScope="second" />);
+    expect(screen.queryByRole("menu")).toBeNull();
+    view.rerender(<ThreadHistoryList {...values} />);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
   it("pins projects through the context menu and restores their order on unpin", () => {
     const view = render(<ThreadHistoryList {...props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }] })} />);
     const heading = view.container.querySelector('details[aria-label="other"] summary')!;

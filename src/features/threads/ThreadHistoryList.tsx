@@ -88,6 +88,7 @@ export function ThreadHistoryList(props: Props) {
   }
   const projectDrag = useHistoryDrag(projectGroups.map(group => ({ id: historyProjectKey(group.path), group: isPinnedProject(group.path) ? "pinned-projects" : "projects" })), canReorder, moveProject, "data-history-project", dragScope);
   const [projectMenu, setProjectMenu] = useState<{ path: string; scope: string; x: number; y: number; anchor: HTMLElement } | null>(null);
+  if (projectMenu && (projectMenu.scope !== dragScope || !projectGroups.some(group => group.path === projectMenu.path))) setProjectMenu(null);
   const closeProjectMenu = useCallback(() => setProjectMenu(null), []);
   const [copyFeedback, setCopyFeedback] = useState<{ threadId: string; label: string } | null>(null);
   const [menu, setMenu] = useState<ThreadMenuState | null>(null);
