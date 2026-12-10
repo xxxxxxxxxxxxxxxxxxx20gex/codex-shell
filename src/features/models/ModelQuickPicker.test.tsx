@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Model } from "../../generated/app-server/v2/Model";
 import { ModelQuickPicker } from "./ModelQuickPicker";
+import { appendOpenAiBuiltinModels } from "./channels";
 
 afterEach(cleanup);
 
@@ -82,12 +83,12 @@ describe("ModelQuickPicker", () => {
   it("hides GPT-5.2 model variants from the desktop picker", async () => {
     render(<ModelQuickPicker
       settings={settings}
-      loadModels={vi.fn(async () => [
+      loadModels={vi.fn(async () => appendOpenAiBuiltinModels([
         model("gpt-current"),
         model("gpt-5.2"),
         model("gpt-5.2-codex"),
         model("gpt-5.20-custom"),
-      ])}
+      ]))}
       onChange={vi.fn()}
       onDisplayName={vi.fn()}
       onAdvanced={vi.fn()}
@@ -97,6 +98,8 @@ describe("ModelQuickPicker", () => {
     expect(await screen.findByRole("button", { name: "gpt-current" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "gpt-5.2" })).toBeNull();
     expect(screen.queryByRole("button", { name: "gpt-5.2-codex" })).toBeNull();
+    expect(screen.getByRole("button", { name: "gpt-5.20-custom" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "gpt-6.2-sol" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "gpt-current" })).toBeTruthy();
   });
 });

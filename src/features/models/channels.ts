@@ -21,7 +21,10 @@ export const VENDORS: VendorDescriptor[] = [
   },
 ];
 
-const OPENAI_BUILTIN_MODEL_IDS = ["gpt-6-sol", "gpt-6.1-sol"] as const;
+// Official general-purpose catalog, checked 2026-12-10. Core metadata wins when available.
+const OPENAI_BUILTIN_MODEL_IDS = ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"] as const;
+// Exact known families only: do not suppress gateway IDs such as gpt-5.20-custom.
+const LEGACY_OPENAI_MODEL_ID = /^(?:gpt-(?:3\.5-turbo|4(?:o|\.1)?|4-turbo|5(?:\.[0-6])?)(?:-(?:codex|mini|nano|pro|chat-latest|sol|astra|codex-mini|codex-max))?(?:-\d{4}-\d{2}-\d{2})?|gpt-6(?:\.1)?-(?:sol|astra))$/i;
 
 export function appendOpenAiBuiltinModels(models: Model[]): Model[] {
   const builtins: Model[] = OPENAI_BUILTIN_MODEL_IDS.map((id) => models.find((model) =>
@@ -29,12 +32,18 @@ export function appendOpenAiBuiltinModels(models: Model[]): Model[] {
   ) ?? ({
     id, model: id, upgrade: null, upgradeInfo: null, availabilityNux: null, availableAccessPrograms: null,
     displayName: id, description: "CS 内置 GPT 模型 ID", modelSpecialty: null,
-    hidden: false, supportedReasoningEfforts: ["low", "medium", "high"].map((reasoningEffort) => ({ reasoningEffort, description: reasoningEffort })),
+    hidden: false, supportedReasoningEfforts: (id === "gpt-6.1-terra" || id === "gpt-6-luna"
+      ? ["none", "low", "medium", "high", "xhigh", "max"]
+      : ["low", "medium", "high"]).map((reasoningEffort) => ({ reasoningEffort, description: reasoningEffort })),
     defaultReasoningEffort: "medium", inputModalities: ["text", "image"], supportsPersonality: false,
     multiAgentVersion: null, additionalSpeedTiers: [], serviceTiers: [], defaultServiceTier: null, isDefault: false,
   }));
   const builtinIds = new Set<string>(OPENAI_BUILTIN_MODEL_IDS);
-  return [...builtins, ...models.filter((model) => !builtinIds.has(model.id.toLowerCase()) && !builtinIds.has(model.model.toLowerCase()))];
+  return [...builtins, ...models
+    .filter((model) => !builtinIds.has(model.id.toLowerCase()) && !builtinIds.has(model.model.toLowerCase()))
+    .map((model) => LEGACY_OPENAI_MODEL_ID.test(model.model) || LEGACY_OPENAI_MODEL_ID.test(model.id)
+      ? { ...model, hidden: true }
+      : model)];
 }
 
 export function vendorDescriptor(vendor: VendorId): VendorDescriptor {

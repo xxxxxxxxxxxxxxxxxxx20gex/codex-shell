@@ -5,9 +5,13 @@
 - 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。专项入口见 [测试脚本说明](../../tests/scripts/README.md)。
 - 已知问题：缺少 CI、Windows Authenticode、超长活动虚拟化和三栏拖拽端到端覆盖；`test:extension-layout` 指向缺失文件，技能和 MCP 应分别使用 Soft Notebook、MCP 专项。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。生图 `--mask` 未接通上传，不得据参数存在宣称遮罩编辑可用。
 - 下一步：真实系统凭据、多渠道对话、第三方 MCP OAuth、干净 Windows 安装升级、大型历史迁移，以及生图编辑／遮罩契约补齐后的专项验证。
-- 最后更新：2026-12-03
+- 最后更新：2026-12-10
 
 ## 当前验证基线
+
+- 2026-12-10，`pnpm desktop:build` 通过，Debug Runtime 0.160.1 与全部 companion 哈希通过；未生成生产包。保留既有 Vite 大 chunk 与 Debug 链接器信息提示。
+
+- 2026-12-10，OpenAI 推荐目录更新后 `pnpm test:quality` 通过：80 个文件／521 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。真实快捷模型组件使用临时浏览器夹具在四个规定尺寸、浅深主题验证新版列表、参数切换、文字下限、边界、键盘焦点、Escape、外部点击和 reduced-motion。未连接收费模型，未验证第三方网关对新 ID 的支持。
 
 - 2026-12-03，Debug 实际进程核对：从注册模式宿主启动 CS，随包 Core 子进程不继承注册模式标志；四尺寸深浅主题覆盖设置页进行中、失败及重试状态。未执行管理员授权或验收本机沙箱安装。
 
