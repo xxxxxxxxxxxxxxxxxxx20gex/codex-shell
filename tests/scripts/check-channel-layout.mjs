@@ -26,7 +26,7 @@ const providerSettings = {schemaVersion:2,activeChannelId:"openai-1",channels:[
 ]};
 const models = [{id:"deepseek-flash",model:"deepseek-flash",upgrade:null,upgradeInfo:null,availabilityNux:null,displayName:"DeepSeek Flash",description:"",modelSpecialty:null,hidden:false,supportedReasoningEfforts:[{reasoningEffort:"low",description:""}],defaultReasoningEffort:"low",inputModalities:["text"],supportsPersonality:false,multiAgentVersion:null,additionalSpeedTiers:[],serviceTiers:[],defaultServiceTier:null,isDefault:true}];
 function SettingsHost() {
-  return React.createElement(PreferencesPanel,{settings:{customInstructions:"",theme:"dark"},providerSettings,onSaveProviderSettings:async()=>{},initialSection:"providers",codexHome:"C:/cs",codexHomeDisabled:false,windowsSandboxReadiness:"notConfigured",noticeStore:new RuntimeNoticeStore(),logStore:new RuntimeLogStore(),onSetupWindowsSandbox:async()=>true,onRestart:async()=>{},onClose:()=>{window.__closed=(window.__closed||0)+1;},onSave:async()=>{}});
+  return React.createElement(PreferencesPanel,{availableVersion:"0.4.0",settings:{customInstructions:"",theme:"dark"},providerSettings,onSaveProviderSettings:async()=>{},initialSection:"providers",codexHome:"C:/cs",codexHomeDisabled:false,windowsSandboxReadiness:"notConfigured",noticeStore:new RuntimeNoticeStore(),logStore:new RuntimeLogStore(),onSetupWindowsSandbox:async()=>true,onRestart:async()=>{},onClose:()=>{window.__closed=(window.__closed||0)+1;},onSave:async()=>{}});
 }
 window.show = (kind) => {
   const content = kind === "providers"
@@ -130,6 +130,18 @@ try {
           await page.getByRole("button", { name: "关闭", exact: true }).focus();
           await page.keyboard.press("Tab");
           assert.equal(await page.getByRole("button", { name: "关闭设置", exact: true }).evaluate(el => el === document.activeElement), true);
+          await page.getByRole('button', {name:'关于', exact:true}).click();
+          await page.getByRole('heading', {name:'关于栖舟'}).waitFor();
+          assert.equal(await page.getByRole('link', {name:'作者 GitHub'}).getAttribute('href'),'https://github.com/xxxxxxxxxxxxxxxxxxx20gex');
+          await page.getByRole('link', {name:'项目仓库'}).focus();
+          assert(await page.getByRole('link', {name:'项目仓库'}).evaluate(el=>el===document.activeElement));
+          await page.screenshot({path:join(output,`about-${theme}-${width}.png`)});
+          const runtime = page.getByRole('button',{name:'运行环境 新版'});
+          assert(await runtime.evaluate(el=>el.scrollWidth<=el.clientWidth));
+          await runtime.click();
+          await page.getByText('新版本 v0.4.0').waitFor();
+          await assertSurface(kind, viewport);
+          await page.screenshot({path:join(output,`update-${theme}-${width}.png`)});
           await page.mouse.click(2, 2);
           assert.equal(await page.evaluate(() => window.__closed ?? 0), before + 1);
         }

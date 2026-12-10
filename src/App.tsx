@@ -33,6 +33,7 @@ import { modelIdDisplayName } from "./features/models/modelPresentation";
 import { ModelQuickPicker } from "./features/models/ModelQuickPicker";
 import { ModelSettingsPanel } from "./features/models/ModelSettingsPanel";
 import { PreferencesPanel } from "./features/preferences/PreferencesPanel";
+import { useUpdateNotice } from "./features/preferences/useUpdateNotice";
 import { RuntimeNoticeBanner } from "./features/runtime/RuntimeNoticeBanner";
 import { useAppController } from "./features/app/useAppController";
 import { ServerInteractionDialog } from "./features/interactions/ServerInteractionDialog";
@@ -57,6 +58,7 @@ import { isPathWithinRoot, resolveLinkedProjectPath } from "./features/workspace
 import { defaultInspectorWidth, type InspectorView } from "./features/layout/panelLayout";
 
 function App() {
+  const updateNotice = useUpdateNotice();
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [sketchOpen, setSketchOpen] = useState(false);
   const [inspectorView, setInspectorView] = useState<InspectorView>("home");
@@ -291,9 +293,10 @@ function App() {
             onShowArchived={session.showArchivedHistory}
             onLoadMore={() => void session.loadMoreHistory()}
           />
-          <button className="sidebar-footer" onClick={() => openPreferences()} aria-label="打开设置" title="设置">
+          <button className="sidebar-footer" onClick={() => openPreferences()} aria-label={updateNotice.availableVersion ? "打开设置，有新版本" : "打开设置"} title="设置">
             <Settings aria-hidden="true" />
             <span><strong>{activeChannel(settings)?.name ?? "未配置渠道"}</strong></span>
+            {updateNotice.availableVersion && <small className="update-notice">新版</small>}
           </button>
         </aside>
 
@@ -472,6 +475,7 @@ function App() {
 
       {settingsOpen && <ModelSettingsPanel settings={conversation} providerSettings={settings} loadModels={loadModels} onManageChannels={() => { setSettingsOpen(false); openPreferences("providers"); }} switchDisabled={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting} onClose={() => setSettingsOpen(false)} onSave={saveAdvancedModelSettings} />}
       {preferencesOpen && <PreferencesPanel
+        {...updateNotice}
         settings={personalization}
         providerSettings={settings}
         onSaveProviderSettings={saveProviderSettings}

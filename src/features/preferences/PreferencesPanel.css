@@ -114,3 +114,7 @@
 .preferences-runtime :is(.sandbox-preferences-card,.update-preferences-card) > button { margin: 0; }
 .preferences-runtime :is(.sandbox-preferences-card,.update-preferences-card) > small { grid-column: 1/-1; }
 @media (max-width: 640px) { .settings-group-label { grid-column: 1/-1; } .channel-editor .preferences-field { grid-template-columns: minmax(0,1fr); } }
+.update-notice { flex: none; color: var(--accent-info); font-size: var(--text-meta); font-weight: 500; }
+.sidebar-footer > span { flex: 1; }
+.sidebar-footer strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preferences-about a { display: block; width: fit-content; margin-top: var(--space-3); color: var(--accent-info); font-size: var(--text-ui); overflow-wrap: anywhere; }

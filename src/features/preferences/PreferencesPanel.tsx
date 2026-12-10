@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSettingsDialog } from "../../shared/useSettingsDialog";
-import { Check, Activity, Palette, Save, ServerCog, UserRound, Waypoints, X } from "lucide-react";
+import { Check, Activity, Info, Palette, Save, ServerCog, UserRound, Waypoints, X } from "lucide-react";
+import { AboutPreferences } from "./AboutPreferences";
 import type { WindowsSandboxReadiness } from "../../generated/app-server/v2/WindowsSandboxReadiness";
 import type { WindowsSandboxSetupMode } from "../../generated/app-server/v2/WindowsSandboxSetupMode";
 import { ProviderChannelsPanel } from "../models/ProviderChannelsPanel";
@@ -12,6 +13,8 @@ import { RuntimePreferences } from "./RuntimePreferences";
 import "./PreferencesPanel.css";
 
 interface Props {
+  availableVersion?: string | null;
+  onUpdateChecked?: (version: string | null) => void;
   settings: PersonalizationSettings;
   providerSettings: ProviderSettings;
   onSaveProviderSettings: (settings: ProviderSettings, requiresRestart?: boolean, secretChange?: ChannelSecretChange) => Promise<void>;
@@ -29,7 +32,7 @@ interface Props {
   onSave: (settings: PersonalizationSettings) => Promise<void>;
 }
 
-export type PreferencesSection = "personalization" | "appearance" | "providers" | "runtime" | "diagnostics";
+export type PreferencesSection = "personalization" | "appearance" | "providers" | "runtime" | "diagnostics" | "about";
 
 const themeOptions: Array<{ value: ThemePreference; label: string }> = [
   { value: "light", label: "浅色" },
@@ -38,6 +41,8 @@ const themeOptions: Array<{ value: ThemePreference; label: string }> = [
 ];
 
 export function PreferencesPanel({
+  availableVersion,
+  onUpdateChecked,
   settings,
   providerSettings,
   onSaveProviderSettings,
@@ -88,8 +93,9 @@ export function PreferencesPanel({
             <button aria-current={section === "appearance" ? "page" : undefined} className={section === "appearance" ? "active" : ""} onClick={() => setSection("appearance")}><Palette aria-hidden="true" /><span>外观</span></button>
             <span className="settings-group-label">连接与系统</span>
             <button aria-current={section === "providers" ? "page" : undefined} className={section === "providers" ? "active" : ""} onClick={() => setSection("providers")}><Waypoints aria-hidden="true" /><span>模型渠道</span></button>
-            <button aria-current={section === "runtime" ? "page" : undefined} className={section === "runtime" ? "active" : ""} onClick={() => setSection("runtime")}><ServerCog aria-hidden="true" /><span>运行环境</span></button>
+            <button aria-current={section === "runtime" ? "page" : undefined} className={section === "runtime" ? "active" : ""} onClick={() => setSection("runtime")}><ServerCog aria-hidden="true" /><span>运行环境</span>{availableVersion && <small className="update-notice">新版</small>}</button>
             <button aria-current={section === "diagnostics" ? "page" : undefined} className={section === "diagnostics" ? "active" : ""} onClick={() => setSection("diagnostics")}><Activity aria-hidden="true" /><span>诊断</span></button>
+            <button aria-current={section === "about" ? "page" : undefined} className={section === "about" ? "active" : ""} onClick={() => setSection("about")}><Info aria-hidden="true" /><span>关于</span></button>
           </nav>
           <div className="preferences-content" key={section}>
             {section === "personalization" && (
@@ -108,7 +114,8 @@ export function PreferencesPanel({
               </div>
             )}
             {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={onSaveProviderSettings} switchDisabled={providerSwitchBlocked} />}
-            {section === "runtime" && <RuntimePreferences codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox} onRestart={onRestart} />}
+            {section === "runtime" && <RuntimePreferences availableVersion={availableVersion} onUpdateChecked={onUpdateChecked} codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox} onRestart={onRestart} />}
+            {section === "about" && <AboutPreferences />}
             {section === "diagnostics" && <DiagnosticsPreferences noticeStore={noticeStore} logStore={logStore} />}
             {draftPage && status && <div role="status" className="form-status">{status}</div>}
           </div>

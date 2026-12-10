@@ -3,12 +3,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { check } from "@tauri-apps/plugin-updater";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ProviderSettings } from "../models/types";
 import { RuntimeLogStore } from "../runtime/runtimeLogStore";
 import { RuntimeNoticeStore } from "../runtime/runtimeNoticeStore";
 import { PreferencesPanel } from "./PreferencesPanel";
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => undefined) }));
 
 afterEach(cleanup);
 
@@ -42,6 +44,23 @@ function panelProps() {
 }
 
 describe("PreferencesPanel", () => {
+  it("shows About links and opens the author's GitHub using the native opener", async () => {
+    render(<PreferencesPanel {...panelProps()} initialSection="about" onSave={async () => undefined} />);
+    expect(screen.getByRole("heading", { name: "关于栖舟" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "作者 GitHub" }));
+    await waitFor(() => expect(openUrl).toHaveBeenCalledWith("https://github.com/xxxxxxxxxxxxxxxxxxx20gex"));
+    expect(screen.getByRole("link", { name: "项目仓库" }).getAttribute("href")).toBe("https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell");
+  });
+
+  it("shows a quiet update notice and clears it when a manual check finds no update", async () => {
+    const onUpdateChecked = vi.fn();
+    vi.mocked(check).mockResolvedValueOnce(null);
+    render(<PreferencesPanel {...panelProps()} initialSection="runtime" availableVersion="0.4.0" onUpdateChecked={onUpdateChecked} onSave={async () => undefined} />);
+    expect(screen.getByText("新版本 v0.4.0")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "运行环境 新版" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
+    await waitFor(() => expect(onUpdateChecked).toHaveBeenCalledWith(null));
+  });
   it.each([
     ['error sending request for url (https://github.com/example/latest.json)', true],
     [new Error('operation timed out'), true],
@@ -64,11 +83,13 @@ describe("PreferencesPanel", () => {
 
   it("explains network failure during installer download", async () => {
     const downloadAndInstall = vi.fn().mockRejectedValue(new Error("error sending request for url (https://github.com/example/setup.exe)"));
-    vi.mocked(check).mockResolvedValueOnce({ downloadAndInstall } as unknown as Awaited<ReturnType<typeof check>>);
+    const close = vi.fn(async () => undefined);
+    vi.mocked(check).mockResolvedValueOnce({ downloadAndInstall, close } as unknown as Awaited<ReturnType<typeof check>>);
     render(<PreferencesPanel {...panelProps()} initialSection="runtime" onSave={async () => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
     expect((await screen.findByRole("alert")).textContent).toContain("代理/VPN");
     expect(downloadAndInstall).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
     expect((screen.getByRole("button", { name: "检查并更新" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it("keeps the default dialog with only a close control and supports channel editing", () => {

@@ -10,6 +10,8 @@
 
 ## 当前验证基线
 
+- 2026-12-10，关于／更新提示：完整质量门禁通过（84 文件／568 项前端、34 项高德离线、52 项 Rust，1 项忽略），覆盖启动延迟、跨挂载限频、失败限频、版本变化／非法时间戳、隐藏状态、卸载及原生资源释放、手动检查提示同步和 GitHub 打开。渠道设置／工作台浏览器专项四尺寸浅深主题通过关于链接、更新标记、字号、布局、焦点、外部关闭、Escape 和 reduced-motion；使用模拟更新状态，不下载或安装真实更新。Debug 重建及 Runtime／companion 哈希通过；本轮未发版。
+
 - 2026-12-10，v0.3.0 正式发布：完整质量门禁通过（83 文件／561 项前端、34 项高德离线、52 项 Rust，1 项忽略）。Debug 重建、真实窗口标题／原生图标检查通过；生产打包及 `pnpm release:verify release-artifacts/v0.3.0` 通过，校验安装器 minisign、manifest、Core 0.160.1 和 companion 哈希。47 个随包 Skill 文件与源码哈希一致，资源目录未发现凭证文件。安装包 `xizhou_0.3.0_x64-setup.exe` 为 107154140 字节，SHA-256 为 `fca3e3afa1a8c32ab521db4d86a279466380d1f3a590b2af219d578b7abbf6b1`。GitHub latest API 确认为非草稿、非预发布 v0.3.0；经本机代理请求公开更新地址返回 0.3.0，签名／下载 URL 与本地一致，安装包 HEAD 返回 HTTP 200。未实测干净安装、旧版覆盖升级及完整客户端更新流程，未重复四尺寸 UI 专项。
 
 - 2026-12-10，实际打包命名验收：通过关闭 updater artifacts 的配置执行未签名 Debug NSIS 打包，再运行安装器改名脚本，生成 `target/debug/bundle/nsis/xizhou_0.2.0_x64-setup.exe`。生成 NSIS 的 MAINBINARYNAME 为 xizhou，PRODUCTNAME／卸载键仍使用旧安装身份。仅验证生成，不执行安装、卸载、生产签名或上传；旧版本正式签名资产保留原名。

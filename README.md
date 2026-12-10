@@ -100,13 +100,15 @@ CS 不修改 Codex Core，也不在前端复制一套 Agent 执行循环。所�
 ### 下载 Windows 安装包
 
 当前版本为 [Codex Shell v0.2.0](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell/releases/tag/v0.2.0)：下载
-`codex-shell_0.2.0_x64-setup.exe` 后按向导安装。当前版本已启用 Tauri Updater，但公开 Release 未进行 Windows Authenticode 代码签名，
+`xizhou_0.3.0_x64-setup.exe` 后按向导安装。当前版本已启用 Tauri Updater，但公开 Release 未进行 Windows Authenticode 代码签名，
 Windows SmartScreen 可能在首次运行时显示提示；这是个人二开项目，不代表 OpenAI
 官方产品或背书。
 
 安装后也可以打开“设置 → 运行环境 → 检查并更新”。CS 会检查正式 Release 的签名更新，
 发现新版本后下载并启动安装器，安装完成后自动重启应用。更新过程不会把 API Key 或会话内容
 发送给 CS 自己的服务器；更新包来自项目配置的 GitHub Release 端点。
+
+源码／Debug 另已加入“设置 → 关于”（作者 GitHub 与项目仓库），并提供每 24 小时最多一次的后台更新检查。有新版时设置入口显示小提示，不自动下载或安装；后台失败不弹窗，仍可手动检查。此能力尚未包含在公开 v0.3.0 安装包中。
 
 ### 运行已构建的桌面端
 

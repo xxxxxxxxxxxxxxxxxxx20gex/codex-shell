@@ -13,6 +13,11 @@ try {
   for (const [width, height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({ width, height });
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}`);
+    await page.evaluate(async () => {
+      const { APP_VERSION } = await import(new URL('/src/appVersion.ts', location.origin).href);
+      localStorage.setItem('xizhou.update-check', JSON.stringify({appVersion:APP_VERSION,checkedAt:Date.now(),version:'0.4.0'}));
+    });
+    await page.reload();
     const nav = page.getByRole('navigation', { name: '主要操作' });
     const draft = page.getByRole('textbox', { name: '任务内容' });
     for (const theme of ['light','dark']) {
@@ -48,7 +53,10 @@ try {
         assert(Math.abs(text.y + text.height / 2 - (box.y + box.height / 2)) < 1, 'mode label must be vertically centered');
       }
       await page.locator('.conversation-empty').screenshot({path:join(output,`${theme}-${width}.png`)});
-      await page.getByRole('button',{name:'打开设置'}).click();
+      const settingsButton = page.getByRole('button',{name:'打开设置，有新版本'});
+      assert(await settingsButton.locator('.update-notice').isVisible());
+      assert(await settingsButton.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await settingsButton.click();
       const dialog = page.getByRole('dialog',{name:'设置'});
       await dialog.getByRole('button',{name:'外观'}).click();
       await dialog.getByRole('radio',{name:/浅色/}).check();
@@ -57,7 +65,7 @@ try {
       assert(await dialog.getByRole('radio',{name:/深色/}).isChecked());
       await page.keyboard.press('Escape');
       assert(!await dialog.count());
-      assert(await page.getByRole('button',{name:'打开设置'}).evaluate(e=>e===document.activeElement));
+      assert(await settingsButton.evaluate(e=>e===document.activeElement));
     }
     console.log(`${width}x${height}: mode, draft, navigation, appearance keyboard and focus passed`);
   }

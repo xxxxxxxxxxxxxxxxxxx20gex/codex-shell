@@ -8,6 +8,8 @@ import { CodexHomeCard } from "../runtime/CodexHomeCard";
 import { errorMessage } from "../../shared/errors";
 
 interface Props {
+  availableVersion?: string | null;
+  onUpdateChecked?: (version: string | null) => void;
   codexHome: string;
   codexHomeDisabled: boolean;
   windowsSandboxReadiness: WindowsSandboxReadiness | null;
@@ -23,6 +25,8 @@ const SANDBOX_LABELS: Record<WindowsSandboxReadiness, string> = {
 };
 
 export function RuntimePreferences({
+  availableVersion,
+  onUpdateChecked,
   codexHome,
   codexHomeDisabled,
   windowsSandboxReadiness,
@@ -38,12 +42,14 @@ export function RuntimePreferences({
     setUpdateState("checking");
     try {
       const update = await check();
+      onUpdateChecked?.(update?.version ?? null);
       if (!update) {
         setUpdateState("current");
         return;
       }
       setUpdateState("installing");
-      await update.downloadAndInstall();
+      try { await update.downloadAndInstall(); }
+      finally { await update.close(); }
     } catch (error) {
       const message = errorMessage(error);
       // Tauri serializes updater errors as strings, including reqwest failures.
@@ -75,6 +81,7 @@ export function RuntimePreferences({
           <i>v{APP_VERSION}</i>
         </header>
         <p>安装更新后，应用会重启。</p>
+        {availableVersion && <p className="update-notice">新版本 v{availableVersion}</p>}
         <button className="secondary-button" type="button" disabled={updateState === "checking" || updateState === "installing"} onClick={() => void installLatestUpdate()}>
           {updateState === "checking" ? "检查中…" : updateState === "installing" ? "下载并安装中…" : updateState === "current" ? "已是最新版本" : "检查并更新"}
         </button>
