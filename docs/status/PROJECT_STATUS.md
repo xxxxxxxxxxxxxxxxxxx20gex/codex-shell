@@ -49,6 +49,8 @@
 
 ## 完整验证基线
 
+- 2026-12-10，项目拖拽排序：完整质量门禁通过（557 项前端、34 项高德、52 项 Rust，1 项忽略），项目列表／会话排序／工作台四尺寸专项通过。功能边界和证据见 [项目与线程](workspace-thread-status.md) 与 [测试与发布](testing-release-status.md)。
+
 - 2026-12-10，历史列表层级及缩进修复：完整质量门禁通过（553 项前端、34 项高德、52 项 Rust，1 项忽略），项目列表／工作台／排序四尺寸浏览器回归通过。行为与验证边界见 [项目与线程](workspace-thread-status.md) 和 [测试与发布](testing-release-status.md)。
 
 - 2026-12-10，恢复 GPT-6／6.1 astra、sol：552 项前端及其余质量检查通过；Knip 的浏览器测试导入问题修正后单独复跑通过，Debug 重建与 Runtime 校验通过。具体范围见 [测试与发布](testing-release-status.md)，未验证网关模型调用。

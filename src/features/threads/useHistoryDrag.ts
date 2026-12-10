@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import type { Thread } from "../../generated/app-server/v2/Thread";
-import { historyGroupKey } from "./historyGroups";
 
 interface DropTarget { id: string; after: boolean }
 interface Drag {
   id: string; pointer: number; x: number; y: number; currentY: number;
-  active: boolean; button: HTMLButtonElement; target: DropTarget | null;
+  active: boolean; button: HTMLElement; target: DropTarget | null;
 }
 
-export function useHistoryDrag(threads: Thread[], enabled: boolean, move: (source: string, target: string, after: boolean) => void, defaultRoot?: string) {
+export function useHistoryDrag(items: { id: string; group: string }[], enabled: boolean, move: (source: string, target: string, after: boolean) => void, attribute: "data-history-thread" | "data-history-project", scope: string) {
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
   const [target, setTarget] = useState<DropTarget | null>(null);
@@ -22,18 +20,20 @@ export function useHistoryDrag(threads: Thread[], enabled: boolean, move: (sourc
   }, []);
 
   const locate = useCallback((current: Drag, x: number, y: number) => {
-    const row = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-history-thread]");
+    const row = document.elementFromPoint(x, y)?.closest<HTMLElement>(`[${attribute}]`);
     const list = current.button.closest(".thread-list");
-    const source = threads.find((thread) => thread.id === current.id);
-    const destination = threads.find((thread) => thread.id === row?.dataset.historyThread);
+    const source = items.find(item => item.id === current.id);
+    const destination = items.find(item => item.id === row?.getAttribute(attribute));
     let next: DropTarget | null = null;
-    if (row && list?.contains(row) && source && destination && source.id !== destination.id && historyGroupKey(source, defaultRoot) === historyGroupKey(destination, defaultRoot)) {
+    if (row && list?.contains(row) && source && destination && source.id !== destination.id && source.group === destination.group) {
       const bounds = row.getBoundingClientRect();
       next = { id: destination.id, after: y >= bounds.top + bounds.height / 2 };
     }
     current.target = next;
     setTarget(next);
-  }, [threads, defaultRoot]);
+  }, [items, attribute]);
+
+  useEffect(() => { cancel(); return cancel; }, [cancel, enabled, scope]);
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => { if (event.key === "Escape") cancel(); };
@@ -59,14 +59,14 @@ export function useHistoryDrag(threads: Thread[], enabled: boolean, move: (sourc
     return () => cancelAnimationFrame(frame);
   }, [active, enabled, locate]);
 
-  function pointerDown(event: PointerEvent<HTMLButtonElement>, id: string) {
+  function pointerDown(event: PointerEvent<HTMLElement>, id: string) {
     suppressClick.current = false;
     if (!enabled || event.button !== 0 || !event.isPrimary) return;
     drag.current = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY, currentY: event.clientY, active: false, button: event.currentTarget, target: null };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  function pointerMove(event: PointerEvent<HTMLButtonElement>) {
+  function pointerMove(event: PointerEvent<HTMLElement>) {
     const current = drag.current;
     if (!current || current.pointer !== event.pointerId) return;
     if (!enabled) { cancel(); return; }
@@ -79,7 +79,7 @@ export function useHistoryDrag(threads: Thread[], enabled: boolean, move: (sourc
     locate(current, event.clientX, event.clientY);
   }
 
-  function pointerUp(event: PointerEvent<HTMLButtonElement>) {
+  function pointerUp(event: PointerEvent<HTMLElement>) {
     const current = drag.current;
     if (!current || current.pointer !== event.pointerId) return;
     if (enabled && current.active) {

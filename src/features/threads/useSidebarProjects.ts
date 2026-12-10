@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { historyProjectKey } from "./historyGroups";
 
 const LIMIT = 1_000;
-interface Projects { removed: string[]; added: string[] }
+interface Projects { removed: string[]; added: string[]; order: string[] }
 
 function paths(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > LIMIT || value.some(path => typeof path !== "string" || !path.trim() || path.length > 32768)) throw new Error("invalid project paths");
@@ -15,16 +15,16 @@ function readProjects(scope: string): Projects & { error: string } {
     const saved = localStorage.getItem(`codex-shell.sidebar-projects:${scope}`);
     if (saved !== null) {
       const value = JSON.parse(saved);
-      return { removed: paths(value.removed), added: paths(value.added), error: "" };
+      return { removed: paths(value.removed), added: paths(value.added), order: paths(value.order === undefined ? [] : value.order), error: "" };
     }
     // Preserve the previous display preference until the first successful write.
-    return { removed: paths(JSON.parse(localStorage.getItem(`codex-shell.hidden-projects:${scope}`) ?? "[]")), added: [], error: "" };
+    return { removed: paths(JSON.parse(localStorage.getItem(`codex-shell.hidden-projects:${scope}`) ?? "[]")), added: [], order: [], error: "" };
   } catch {
-    return { removed: [], added: [], error: "无法读取项目列表，暂时显示全部历史项目。" };
+    return { removed: [], added: [], order: [], error: "无法读取项目列表，暂时显示全部历史项目。" };
   }
 }
 
-/** Sidebar membership only: never archive sessions or modify project files. */
+/** Sidebar membership and order only: never archive sessions or modify project files. */
 export function useSidebarProjects(home: string) {
   const scope = historyProjectKey(home);
   const [state, setState] = useState(() => ({ scope, ...readProjects(scope) }));
@@ -49,18 +49,34 @@ export function useSidebarProjects(home: string) {
     const removed = previous.removed.filter(item => item !== project);
     const added = previous.added.filter(item => item !== project);
     (remove ? removed : added).push(project);
-    if (removed.length > LIMIT || added.length > LIMIT) {
+    return persist({ removed, added, order: previous.order }, previous);
+  }
+
+  function persist(next: Projects, previous: Projects) {
+    if (next.removed.length > LIMIT || next.added.length > LIMIT || next.order.length > LIMIT) {
       setState({ scope, ...previous, error: "项目列表已达上限，无法保存此次更改。" });
       return false;
     }
     try {
-      localStorage.setItem(`codex-shell.sidebar-projects:${scope}`, JSON.stringify({ removed, added }));
-      setState({ scope, removed, added, error: "" });
+      localStorage.setItem(`codex-shell.sidebar-projects:${scope}`, JSON.stringify(next));
+      setState({ scope, ...next, error: "" });
       return true;
     } catch {
       setState({ scope, ...previous, error: "无法保存项目列表，请检查本地存储空间或权限。" });
       return false;
     }
+  }
+
+  function move(source: string, target: string, after: boolean, visible: string[]) {
+    const sourceKey = historyProjectKey(source), targetKey = historyProjectKey(target);
+    const previous = readProjects(scope);
+    if (previous.error) { setState({ scope, ...previous }); return; }
+    const members = visible.map(historyProjectKey).filter(path => !previous.removed.includes(path));
+    if (sourceKey === targetKey || !members.includes(sourceKey) || !members.includes(targetKey)) return;
+    // Retain missing/removed projects so pagination and re-enrollment keep their order.
+    const order = [...new Set([...previous.order, ...members])].filter(path => path !== sourceKey);
+    order.splice(order.indexOf(targetKey) + Number(after), 0, sourceKey);
+    persist({ removed: previous.removed, added: previous.added, order }, previous);
   }
 
   async function add() {
@@ -79,5 +95,5 @@ export function useSidebarProjects(home: string) {
     }
   }
 
-  return { removed: state.scope === scope ? state.removed : [], added: state.scope === scope ? state.added : [], error: state.scope === scope ? state.error : "", choosing, add, enroll: (path: string) => save(path, false), remove: (path: string) => save(path, true) };
+  return { removed: state.scope === scope ? state.removed : [], added: state.scope === scope ? state.added : [], order: state.scope === scope ? state.order : [], error: state.scope === scope ? state.error : "", choosing, add, move, enroll: (path: string) => save(path, false), remove: (path: string) => save(path, true) };
 }

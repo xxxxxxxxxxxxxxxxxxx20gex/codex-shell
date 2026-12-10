@@ -7,6 +7,46 @@ import { useSidebarProjects } from "./useSidebarProjects";
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.resetAllMocks(); });
 
+it("persists project order across scopes, membership changes and remount", () => {
+  const { result, rerender, unmount } = renderHook(({ scope }) => useSidebarProjects(scope), { initialProps: { scope: "C:/CS" } });
+  act(() => result.current.move("D:/b", "D:/a", false, ["D:/a", "D:/b"]));
+  expect(result.current.order).toEqual(["d:/b", "d:/a"]);
+  act(() => { result.current.remove("D:/b"); result.current.enroll("D:/b"); });
+  expect(result.current.order).toEqual(["d:/b", "d:/a"]);
+  act(() => result.current.move("D:/c", "D:/a", false, ["D:/a", "D:/c"]));
+  expect(result.current.order).toEqual(["d:/b", "d:/c", "d:/a"]);
+  rerender({ scope: "other" }); expect(result.current.order).toEqual([]);
+  rerender({ scope: "c:\\cs" }); expect(result.current.order).toEqual(["d:/b", "d:/c", "d:/a"]);
+  unmount();
+  expect(renderHook(() => useSidebarProjects("C:/CS")).result.current.order).toEqual(["d:/b", "d:/c", "d:/a"]);
+});
+
+it("does not change order for invalid/removed targets, failed writes, corrupt data or capacity", () => {
+  const { result, unmount } = renderHook(() => useSidebarProjects("cs"));
+  act(() => result.current.move("D:/a", "D:/missing", false, ["D:/a"]));
+  expect(localStorage.length).toBe(0);
+  act(() => result.current.remove("D:/b"));
+  act(() => result.current.move("D:/a", "D:/b", false, ["D:/a", "D:/b"]));
+  expect(result.current.order).toEqual([]);
+  act(() => result.current.enroll("D:/b"));
+  act(() => result.current.move("D:/b", "D:/a", false, ["D:/a", "D:/b"]));
+  const storage = localStorage;
+  vi.stubGlobal("localStorage", { getItem: (key: string) => storage.getItem(key), setItem: () => { throw new Error("quota"); } });
+  act(() => result.current.move("D:/a", "D:/b", false, ["D:/b", "D:/a"]));
+  expect(result.current.order).toEqual(["d:/b", "d:/a"]);
+  expect(result.current.error).toContain("无法保存"); vi.unstubAllGlobals(); unmount();
+  localStorage.setItem("codex-shell.sidebar-projects:cs", JSON.stringify({ removed: [], added: [], order: null }));
+  const corrupt = renderHook(() => useSidebarProjects("cs"));
+  act(() => corrupt.result.current.move("D:/a", "D:/b", false, ["D:/a", "D:/b"]));
+  expect(corrupt.result.current.error).toContain("无法读取"); corrupt.unmount();
+  const saved = Array.from({ length: 1000 }, (_, i) => `d:/p${i}`);
+  localStorage.setItem("codex-shell.sidebar-projects:cs", JSON.stringify({ removed: [], added: [], order: saved }));
+  const full = renderHook(() => useSidebarProjects("cs"));
+  act(() => full.result.current.move("D:/new", "D:/p0", false, ["D:/p0", "D:/new"]));
+  expect(full.result.current.order).toEqual(saved);
+  expect(full.result.current.error).toContain("上限");
+});
+
 it("migrates hidden paths and restores membership only through explicit adding", async () => {
   localStorage.setItem("codex-shell.hidden-projects:c:/cs", '["D:/OKR"]');
   const { result, rerender } = renderHook(({ scope }) => useSidebarProjects(scope), { initialProps: { scope: "C:/CS" } });
@@ -76,7 +116,9 @@ it("merges picker completion with intervening removals", async () => {
   let pending!: Promise<void>;
   act(() => { pending = result.current.add(); });
   act(() => { result.current.remove("D:/other"); });
+  act(() => result.current.move("D:/b", "D:/a", false, ["D:/a", "D:/b"]));
   await act(async () => { resolve("D:/new"); await pending; });
   expect(result.current.removed).toEqual(["d:/other"]);
   expect(result.current.added).toEqual(["d:/new"]);
+  expect(result.current.order).toEqual(["d:/b", "d:/a"]);
 });

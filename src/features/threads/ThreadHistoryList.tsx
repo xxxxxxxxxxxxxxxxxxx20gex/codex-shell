@@ -75,9 +75,16 @@ export function ThreadHistoryList(props: Props) {
   const visibleThreads = props.threads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd)));
   const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, props.defaultProjectRoot);
   const orderedThreads = order.ordered;
-  const groups = historyGroups(orderedThreads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd))), visibleThreads, props.defaultProjectRoot, props.archived ? [] : projects.added);
+  const groups = historyGroups(orderedThreads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd))), visibleThreads, props.defaultProjectRoot, props.archived ? [] : projects.added, projects.order);
   const canReorder = !props.archived && !props.disabled && !props.loading && !props.actionThreadId;
-  const drag = useHistoryDrag(visibleThreads, canReorder, order.move, props.defaultProjectRoot);
+  const dragScope = `${props.orderScope ?? "default"}:${props.archived}:${props.defaultProjectRoot ?? ""}`;
+  const drag = useHistoryDrag(visibleThreads.map(thread => ({ id: thread.id, group: historyGroupKey(thread, props.defaultProjectRoot) })), canReorder, order.move, "data-history-thread", dragScope);
+  const projectGroups = groups.filter(group => group.key.startsWith("project:"));
+  function moveProject(source: string, target: string, after: boolean) {
+    if (!canReorder) return;
+    projects.move(source, target, after, projectGroups.map(group => historyProjectKey(group.path)));
+  }
+  const projectDrag = useHistoryDrag(projectGroups.map(group => ({ id: historyProjectKey(group.path), group: "projects" })), canReorder, moveProject, "data-history-project", dragScope);
   const [copyFeedback, setCopyFeedback] = useState<{ threadId: string; label: string } | null>(null);
   const [menu, setMenu] = useState<ThreadMenuState | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Thread | null>(null);
@@ -214,10 +221,28 @@ export function ThreadHistoryList(props: Props) {
         )}
         {groups.map((group) => group.key === "ordinary" ? (
           <Fragment key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`}>{renderThreads(group)}</Fragment>
-        ) : <details className={`history-project ${group.pinned ? "pinned" : "project"}`} key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label}>
-          <summary className="history-project-heading" title={group.pinned ? "置顶会话" : group.path}>
+        ) : <details className={`history-project ${group.pinned ? "pinned" : "project"}`} key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`} open aria-label={group.label} data-history-project={group.pinned ? undefined : historyProjectKey(group.path)}>
+          <summary className="history-project-heading" title={group.pinned ? "置顶会话" : `${group.path}\n拖动调整项目顺序，或按 Alt+↑ / Alt+↓`}
+            aria-keyshortcuts={!group.pinned && canReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+            onPointerDown={event => {
+              if (!group.pinned && !(event.target as Element).closest("button")) projectDrag.pointerDown(event, historyProjectKey(group.path));
+            }}
+            onPointerMove={projectDrag.pointerMove}
+            onPointerUp={projectDrag.pointerUp}
+            onPointerCancel={projectDrag.cancel}
+            onLostPointerCapture={projectDrag.cancel}
+            onDragStart={event => event.preventDefault()}
+            onClick={event => { if (projectDrag.consumeClick()) event.preventDefault(); }}
+            onKeyDown={event => {
+              if (event.target !== event.currentTarget || group.pinned || !canReorder || !event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+              event.preventDefault();
+              const target = projectGroups[projectGroups.indexOf(group) + (event.key === "ArrowUp" ? -1 : 1)];
+              if (target) moveProject(group.path, target.path, event.key === "ArrowDown");
+            }}
+          >
             {group.pinned ? <Pin aria-hidden="true" /> : <><Folder className="history-folder-closed" aria-hidden="true" /><FolderOpen className="history-folder-open" aria-hidden="true" /></>}
             <span>{group.label}</span>
+            {!group.pinned && projectDrag.target?.id === historyProjectKey(group.path) && <span aria-hidden="true" className={`project-drop-marker ${projectDrag.target.after ? "after" : "before"}`} />}
             {!group.pinned && <CompactIconButton className="history-project-remove" label={`移除项目 ${group.label}`} title="移除项目（保留文件和会话，可重新添加）" icon={<X aria-hidden="true" />} onClick={(event) => { event.preventDefault(); event.stopPropagation(); removeProject(group.path); }} />}
           </summary>
           {group.threads.length === 0 && <p className="sidebar-empty">暂无会话</p>}

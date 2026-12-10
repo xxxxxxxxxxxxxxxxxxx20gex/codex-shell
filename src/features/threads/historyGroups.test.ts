@@ -5,6 +5,17 @@ import { PINNED_THREAD_SECTION_ID } from "./threadPresentation";
 
 const thread = (id: string, cwd: string) => ({ id, cwd, section: null } as Thread);
 
+it("orders project slots without moving pinned/ordinary groups or members", () => {
+  const a = thread("a", "D:/a"), b = thread("b", "D:/b"), c = thread("c", "D:/a");
+  const ordinary = thread("o", "C:/default/2026-12-10");
+  const pin = { ...thread("p", "D:/a"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread;
+  const baseline = [pin, a, ordinary, b, c];
+  const groups = historyGroups([pin, c, a, ordinary, b], baseline, "C:/default", ["D:/empty"], ["d:/b", "d:/empty", "d:/a"]);
+  expect(groups.map(g => g.key)).toEqual(["pinned", "project:d:/b", "ordinary", "project:d:/empty", "project:d:/a"]);
+  expect(groups[groups.length - 1].threads.map(t => t.id)).toEqual(["c", "a"]);
+  expect(historyGroups([b,a], [b,a], undefined, [], ["d:/a", "d:/b"]).map(g => g.path)).toEqual(["D:/a", "D:/b"]);
+});
+
 it("combines only default-root daily directories and keeps custom date-named projects", () => {
   const root = "C:/Users/Test/Documents/Codex-Shell";
   const a = thread("a", `${root}/2026-12-10`), b = thread("b", "c:\\users\\test\\documents\\codex-shell\\2026-12-09\\");

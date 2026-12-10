@@ -57,6 +57,22 @@ function props(overrides: Partial<ComponentProps<typeof ThreadHistoryList>> = {}
 }
 
 describe("ThreadHistoryList behavior", () => {
+  it("moves projects with the keyboard, preserves disclosure and leaves member order unchanged", () => {
+    const values = props({ threads: [thread("a"), { ...thread("b"), cwd: "D:/other" }, thread("c")] });
+    const view = render(<ThreadHistoryList {...values} />);
+    const group = view.container.querySelector<HTMLDetailsElement>('details[aria-label="work"]')!;
+    group.open = false;
+    const heading = group.querySelector("summary")!;
+    fireEvent.keyDown(heading, { key: "ArrowDown", altKey: true });
+    expect([...view.container.querySelectorAll("details")].map(el => el.getAttribute("aria-label"))).toEqual(["other", "work"]);
+    expect(group.open).toBe(false);
+    expect([...group.querySelectorAll("[data-history-thread]")].map(el => el.getAttribute("data-history-thread"))).toEqual(["a", "c"]);
+    expect(values.onOpen).not.toHaveBeenCalled();
+    view.rerender(<ThreadHistoryList {...values} archived />);
+    const archivedHeading = view.container.querySelector('details[aria-label="work"] summary')!;
+    fireEvent.keyDown(archivedHeading, { key: "ArrowUp", altKey: true });
+    expect([...view.container.querySelectorAll("details")].map(el => el.getAttribute("aria-label"))).toEqual(["other", "work"]);
+  });
   it("removes active and pinned sessions from the sidebar and re-adds after remount without changing Core", async () => {
     const values = props({ orderScope: "C:/CS", activeThreadId: "a", runningThreadIds: new Set(["a"]), threads: [thread("a"), { ...thread("p"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread] });
     const view = render(<ThreadHistoryList {...values} />);

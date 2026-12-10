@@ -314,7 +314,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .composer-workspace-button:disabled { cursor: default; opacity: .5; }
 .composer-workspace-button svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.75; }
 .composer-workspace-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.history-project { flex: 0 0 auto; min-width: 0; margin-bottom: var(--space-2); }
+.history-project { position: relative; flex: 0 0 auto; min-width: 0; margin-bottom: var(--space-2); }
 .history-project-heading { display: flex; height: var(--control-height-large); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border-radius: var(--radius-control); color: var(--text-secondary); font-size: var(--text-title); font-weight: 500; cursor: pointer; list-style: none; }
 .history-project-heading::-webkit-details-marker { display: none; }
 .history-project-heading:hover { color: var(--text-primary); background: var(--surface-raised); }
@@ -330,10 +330,10 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .thread-row.active { background: var(--surface-selected); }
 .thread-row:hover, .thread-row:focus-within { background: var(--surface-raised); }
 .thread-row.active:hover, .thread-row.active:focus-within, .thread-row.active.action-open { background: var(--surface-selected); }
-.thread-drop-marker { position: absolute; inset-inline: 0; height: 2px; background: var(--accent-info); pointer-events: none; z-index: 1; }
-.thread-drop-marker.before { top: 0; }
-.thread-drop-marker.after { bottom: 0; }
-.thread-main[aria-keyshortcuts] { touch-action: none; user-select: none; }
+.thread-drop-marker, .project-drop-marker { position: absolute; inset-inline: 0; height: 2px; background: var(--accent-info); pointer-events: none; z-index: 1; }
+.thread-drop-marker.before, .project-drop-marker.before { top: 0; }
+.thread-drop-marker.after, .project-drop-marker.after { bottom: 0; }
+.thread-main[aria-keyshortcuts], .history-project-heading[aria-keyshortcuts] { touch-action: none; user-select: none; }
 .thread-row.running .thread-main small { color: var(--accent-action); }
 .thread-row.running .thread-main small::before { display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-radius: 50%; background: var(--accent-action); content: ""; }
 .thread-list .thread-main { display: flex; width: 100%; min-width: 0; height: var(--control-height); min-height: var(--control-height); align-items: center; justify-content: flex-start; padding: 0 var(--space-3); border-radius: inherit; transition: color var(--motion-fast), background-color var(--motion-fast); }
