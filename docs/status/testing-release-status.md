@@ -9,7 +9,7 @@
 
 ## 当前验证基线
 
-- 2026-12-10，雾蓝图标版 `pnpm desktop:build` 通过，Debug Runtime 0.160.1 与全部 companion 哈希通过。窗口初始化后 `check-window-icon.ps1` 通过，任务栏图标与 EXE 资源逐像素一致；首次过早执行的检查曾报告 ICON_BIG 尚未存在，就绪后复测通过。未生成生产包，未验证已固定的旧快捷方式缓存。保留既有 Vite 大 chunk 与 Debug 链接器信息提示。
+- 2026-12-10，原生图标检查发现增量构建的 EXE 仍嵌入旧图标；窗口／EXE 一致不足以证明使用新资源，已增加源 ICO 对照和 `build.rs` 的 `icons` 目录依赖。修复后 `pnpm desktop:build` 与 Runtime／companion 哈希通过；Windows PowerShell 5／7 原生检查通过，实际任务栏、EXE 与源 ICO 像素一致。未生成生产包，未验证已固定的旧快捷方式缓存。保留既有 Vite 大 chunk 与 Debug 链接器信息提示。
 
 - 2026-12-10，OpenAI 推荐目录与雾蓝品牌图标更新后 `pnpm test:quality` 通过：80 个文件／522 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。真实快捷模型组件使用临时浏览器夹具在四个规定尺寸、浅深主题验证新版列表、参数切换、文字下限、边界、键盘焦点、Escape、外部点击和 reduced-motion。标题栏同尺寸／主题检查 SVG 加载、实际雾蓝像素、18px 几何、键盘焦点和无溢出；生成的 PNG 及 ICO 各尺寸完整解码、颜色和透明圆角通过。未连接收费模型，未验证第三方网关对新 ID 的支持。
 
