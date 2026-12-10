@@ -88,12 +88,31 @@ try {
   }
   await page.mouse.move(width-1,height-1);
   const actions=historyRow.locator('.thread-actions');
+  for (const theme of ['light','dark']) {
+    await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+    for (const action of await actions.locator('button').all()) {
+      await historyRow.hover();
+      await action.hover();
+      const buttonBox=await action.boundingBox(),iconBox=await action.locator('svg').boundingBox();
+      assert(Math.abs(buttonBox.x+buttonBox.width/2-iconBox.x-iconBox.width/2)<0.5,'history icon is not horizontally centered in its hover background');
+      assert(Math.abs(buttonBox.y+buttonBox.height/2-iconBox.y-iconBox.height/2)<0.5,'history icon is not vertically centered in its hover background');
+      await action.focus();
+      assert.equal(await action.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+      await action.blur();
+    }
+    const remove=heading.locator('.history-project-remove');
+    await remove.hover();
+    const buttonBox=await remove.boundingBox(),iconBox=await remove.locator('svg').boundingBox();
+    assert(Math.abs(buttonBox.x+buttonBox.width/2-iconBox.x-iconBox.width/2)<0.5,'project remove icon is not centered');
+  }
+  await page.mouse.move(width-1,height-1);
   for (const action of await actions.locator('button').all()) {
     assert.equal(await action.evaluate(el=>el.getBoundingClientRect().width),28,'history action hit target shrank');
     assert.equal(await action.locator('svg').evaluate(el=>el.getBoundingClientRect().width),14,'history action icon is not compact');
     assert.equal(await action.locator('svg').evaluate(el=>el.getBoundingClientRect().height),14);
   }
   const before=await title.boundingBox(); const rowBefore=await historyRow.boundingBox();
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.thread-actions')).opacity==='0');
   assert.equal(await actions.evaluate(el=>getComputedStyle(el).opacity),'0');
   assert(rowBefore.x+rowBefore.width-before.x-before.width<=12,'hidden actions reserve a blank column');
   assert.equal(rowBefore.height,32,'history is not compact');
