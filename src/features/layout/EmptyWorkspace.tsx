@@ -1,5 +1,5 @@
 import { ListChecks, PencilLine, Target } from "lucide-react";
-import animatedWorkspaceDogs from "../../../assets/illustrations/empty-workspace-dogs.svg";
+import { WorkspaceDogs } from "./WorkspaceDogs";
 import type { ComposerIntent } from "../composer/composerIntent";
 import "./EmptyWorkspace.css";
 
@@ -11,7 +11,7 @@ const modes = [
 
 export function EmptyWorkspace({ intent = "default", onSelect }: { intent?: ComposerIntent; onSelect?: (mode: ComposerIntent) => void }) {
   return <section className="conversation-empty" aria-labelledby="workspace-welcome">
-    <img className="conversation-empty-mark" src={animatedWorkspaceDogs} width={162} height={123} alt="" draggable={false} />
+    <WorkspaceDogs />
     <h2 id="workspace-welcome">有什么想一起完成的？</h2>
     {onSelect && <fieldset className="workspace-modes" aria-label="任务模式">
       {modes.map(({ id, label, icon: Icon }) => <label key={id}>

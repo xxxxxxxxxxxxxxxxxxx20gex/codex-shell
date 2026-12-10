@@ -32,6 +32,7 @@
     "test:terminal-layout": "node tests/scripts/check-terminal-interaction-layout.mjs",
     "test:workbench-layout": "node tests/scripts/check-workbench-layout.mjs",
     "test:studio-workspace": "node tests/scripts/check-studio-workspace.mjs",
+    "test:workspace-dogs": "node tests/scripts/check-workspace-dogs.mjs",
     "test:soft-notebook-layout": "node tests/scripts/check-soft-notebook-layout.mjs",
     "test:history-order-layout": "node tests/scripts/check-history-order-layout.mjs",
     "test:history-projects": "node tests/scripts/check-history-projects.mjs",

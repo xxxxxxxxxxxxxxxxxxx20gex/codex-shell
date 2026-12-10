@@ -95,14 +95,13 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
         }), `${view} ${width} bounds`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         if (view === "empty") {
-          const art = page.locator('.conversation-empty-mark');
+          const art = page.locator('.workspace-dogs');
           for (const reducedMotion of ['reduce', 'no-preference']) {
             await page.emulateMedia({ reducedMotion });
-            await page.waitForFunction(() => document.querySelector('.conversation-empty-mark')?.currentSrc.includes('.svg'));
+            await art.waitFor();
             const bounds = await art.boundingBox();
-            const moving = await art.screenshot();
-            await page.waitForTimeout(200);
-            assert(!moving.equals(await art.screenshot()), `dogs animate with ${reducedMotion}`);
+            const animation = await art.locator('.dog-body').first().evaluate(el => getComputedStyle(el).animationName);
+            assert.equal(animation, reducedMotion === 'reduce' ? 'none' : 'dog-breathe');
             assert.deepEqual(await art.boundingBox(), bounds, 'animation keeps layout stable');
           }
           await page.emulateMedia({ reducedMotion: 'reduce' });

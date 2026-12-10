@@ -1,0 +1,72 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { WorkspaceDogs } from "./WorkspaceDogs";
+
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+describe("WorkspaceDogs", () => {
+  it("preserves the approved vector silhouettes and independent eyes", () => {
+    const { container } = render(<WorkspaceDogs />);
+    expect(container.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 820 610");
+    expect(container.querySelectorAll("path")).toHaveLength(35);
+    expect(container.querySelectorAll(".dog-eye")).toHaveLength(4);
+    expect(container.querySelectorAll("img, image, animateTransform")).toHaveLength(0);
+  });
+
+  it("greets one dog at a time and returns to idle", () => {
+    vi.useFakeTimers();
+    render(<WorkspaceDogs />);
+    const [beige, white] = screen.getAllByRole("button");
+    fireEvent.click(beige);
+    expect(beige.dataset.greeting).toBe("true");
+    act(() => vi.advanceTimersByTime(200));
+    fireEvent.click(beige);
+    expect(vi.getTimerCount()).toBe(1);
+    fireEvent.click(white);
+    expect(beige.dataset.greeting).toBeUndefined();
+    expect(white.dataset.greeting).toBe("true");
+    act(() => vi.advanceTimersByTime(900));
+    expect(white.dataset.greeting).toBeUndefined();
+  });
+
+  it("cancels greeting on Escape and releases timers on unmount", () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<WorkspaceDogs />);
+    const dog = screen.getAllByRole("button")[0];
+    fireEvent.click(dog);
+    fireEvent.keyDown(dog, { key: "Escape" });
+    expect(dog.dataset.greeting).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+    fireEvent.click(dog);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("pauses when hidden and cleans up its visibility listener", () => {
+    const remove = vi.spyOn(document, "removeEventListener");
+    const { container, unmount } = render(<WorkspaceDogs />);
+    fireEvent.click(screen.getAllByRole("button")[0]);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(container.firstElementChild?.getAttribute("data-paused")).toBe("true");
+    expect(screen.getAllByRole("button")[0].dataset.greeting).toBeUndefined();
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(container.firstElementChild?.hasAttribute("data-paused")).toBe(false);
+    unmount();
+    expect(remove).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+  });
+
+  it("ignores touch tracking and resets on pointer cancellation", () => {
+    const { container } = render(<WorkspaceDogs />);
+    const root = container.firstElementChild as HTMLDivElement;
+    vi.spyOn(root, "getBoundingClientRect").mockReturnValue({ left: 0, width: 162 } as DOMRect);
+    fireEvent.pointerMove(root, { pointerType: "touch", clientX: 160 });
+    expect(root.style.getPropertyValue("--dog-look")).toBe("");
+    fireEvent.pointerMove(root, { pointerType: "mouse", clientX: 999 });
+    expect(root.style.getPropertyValue("--dog-look")).toBe("1.5deg");
+    fireEvent.pointerCancel(root);
+    expect(root.style.getPropertyValue("--dog-look")).toBe("0deg");
+  });
+});

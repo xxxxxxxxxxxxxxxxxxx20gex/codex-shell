@@ -1,0 +1,23 @@
+/* Illustration geometry, ink and timing belong to the artwork (DESIGN.md). */
+.workspace-dogs { position: relative; width: 162px; height: 123px; max-width: 100%; flex-shrink: 0; --dog-look: 0deg; }
+.workspace-dogs > svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.workspace-dogs .workspace-dog { position: absolute; top: 0; bottom: 0; width: 50%; min-height: 0; padding: 0; border: 0; background: transparent; border-radius: var(--radius-control); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.workspace-dog--beige { left: 0; }
+.workspace-dog--white { right: 0; }
+.workspace-dog:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
+.workspace-dogs .dog-shadow { fill: #81766a; opacity: .13; }
+.workspace-dogs .dog-body { transform-origin: 200px 540px; animation: dog-breathe 5.8s ease-in-out infinite; }
+.workspace-dogs .dog-pose--white .dog-body { animation-delay: -2.3s; }
+.workspace-dogs .dog-pose { transform-origin: 200px 540px; transform: rotate(var(--dog-look)); transition: transform var(--motion-popover) ease-out; }
+.workspace-dogs .dog-eye { transform-box: fill-box; transform-origin: center; animation: dog-blink 7s infinite; }
+.workspace-dogs .dog-pose--white .dog-eye { animation-delay: -3.2s; }
+.workspace-dogs .dog-pose[data-greeting] { animation: dog-greet .9s ease-in-out; }
+.workspace-dogs[data-paused] * { animation-play-state: paused !important; }
+@keyframes dog-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.006); } }
+@keyframes dog-blink { 0%, 43%, 47%, 100% { transform: scaleY(1); } 45% { transform: scaleY(.12); } }
+@keyframes dog-greet { 0%, 100% { transform: rotate(var(--dog-look)); } 40%, 65% { transform: rotate(-3deg) translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-dogs * { animation: none !important; transition: none !important; }
+  .workspace-dogs .dog-pose { transform: none; }
+  .workspace-dogs .dog-pose[data-greeting] .dog-eye { transform: scaleY(.3); }
+}
