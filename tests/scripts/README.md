@@ -10,7 +10,7 @@
 
 - `pnpm test:side-chat-layout <playwright/index.mjs绝对路径> <浏览器exe绝对路径> [Vite端口=1436]`：先启动 Vite，挂载真实侧聊 Hook／面板与模拟 IPC，四尺寸深浅主题验证切换保留、隐藏回复、独立草稿、返回／重开、关闭与 Runtime 重置、长回复内部滚动、错误提示显隐、顶部关闭按钮命中、输入框边界、字号及键盘焦点；截图存入临时目录，不挂载完整 App，不访问用户历史或真实模型。
 
-- `powershell -NoProfile -File tests/scripts/check-window-icon.ps1 -ProcessId <运行中的客户端PID>`：通过真实 Win32 窗口读取 `ICON_SMALL` / `ICON_BIG`，要求任务栏大图标存在，并同时与该进程 EXE 资源和源码 `src-tauri/icons/icon.ico` 逐像素一致，防止 EXE 与窗口一起使用旧缓存。导出窗口大小图标、EXE 图标和源 ICO 共四张 PNG 到临时目录；可用 `-SourceIconPath` 指定其他版本的 ICO。先启动待测 Debug 客户端并等待窗口初始化；脚本不启动或关闭进程，也不清理系统图标缓存。
+- `powershell -NoProfile -File tests/scripts/check-window-icon.ps1 -ProcessId <运行中的客户端PID>`：通过真实 Win32 窗口读取 `ICON_SMALL` / `ICON_BIG`，要求窗口大图标存在，并同时与该进程 EXE 资源和源码 `src-tauri/icons/icon.ico` 逐像素一致，防止 EXE 与窗口一起使用旧资源。导出窗口大小图标、EXE 图标和源 ICO 共四张 PNG 到临时目录；可用 `-SourceIconPath` 指定其他版本的 ICO。先启动待测 Debug 客户端并等待窗口初始化；脚本不启动或关闭进程，也不清理系统图标缓存。此检查不读取 Explorer 实际绘制的任务栏按钮，不能替代屏幕验收或固定快捷方式验证。
 
 - `pnpm test:composer-timeline-layout <playwright/index.mjs绝对路径> <浏览器exe绝对路径>`：Vite 端口 1436；挂载真实时间线和输入框拖动控件，按左右栏默认宽度扣除可用区域，四尺寸验证输入框向上展开、左右导航／滚动轨道／底部固定、最新回复避让、历史浏览锚点、键盘缩放和 Escape 恢复；320px 输入高度检查两侧导航点击命中并实际点击返回最新；覆盖 reduced-motion，使用模拟会话。
 

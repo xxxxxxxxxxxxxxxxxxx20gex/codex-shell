@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { WindowTitleBar } from "./WindowTitleBar";
 import productMarkUrl from "../../../assets/branding/cs-app-icon.svg";
 import productMarkSource from "../../../assets/branding/cs-app-icon.svg?raw";
+import bundleConfigSource from "../../../src-tauri/tauri.conf.json?raw";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn().mockResolvedValue(undefined),
@@ -59,4 +60,11 @@ it("keeps minimize and close actions on the frameless shell", async () => {
     expect(mocks.minimize).toHaveBeenCalledOnce();
     expect(mocks.close).toHaveBeenCalledOnce();
   });
+});
+
+it("uses the same native icon for the app, installer and uninstaller", () => {
+  const { bundle } = JSON.parse(bundleConfigSource);
+  expect(bundle.windows.nsis.installerIcon).toBe("icons/icon.ico");
+  expect(bundle.windows.nsis.uninstallerIcon).toBe(bundle.windows.nsis.installerIcon);
+  expect(bundle.icon).toContain(bundle.windows.nsis.installerIcon);
 });

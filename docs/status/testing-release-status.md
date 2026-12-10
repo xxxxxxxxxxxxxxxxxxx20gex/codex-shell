@@ -9,9 +9,11 @@
 
 ## 当前验证基线
 
-- 2026-12-10，原生图标检查发现增量构建的 EXE 仍嵌入旧图标；窗口／EXE 一致不足以证明使用新资源，已增加源 ICO 对照和 `build.rs` 的 `icons` 目录依赖。修复后 `pnpm desktop:build` 与 Runtime／companion 哈希通过；Windows PowerShell 5／7 原生检查通过，实际任务栏、EXE 与源 ICO 像素一致。未生成生产包，未验证已固定的旧快捷方式缓存。保留既有 Vite 大 chunk 与 Debug 链接器信息提示。
+- 2026-12-10，使用关闭 updater artifacts 的临时配置执行 `tauri bundle --debug --bundles nsis --no-sign` 成功，生成本地 Debug 安装器；提取最终 EXE 图标确认雾蓝图形，生成的 NSIS 脚本中安装器与卸载程序均引用同一源 ICO。未执行安装／卸载，未签名、上传或替换线上 v0.2.0 资产。
 
-- 2026-12-10，OpenAI 推荐目录与雾蓝品牌图标更新后 `pnpm test:quality` 通过：80 个文件／522 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。真实快捷模型组件使用临时浏览器夹具在四个规定尺寸、浅深主题验证新版列表、参数切换、文字下限、边界、键盘焦点、Escape、外部点击和 reduced-motion。标题栏同尺寸／主题检查 SVG 加载、实际雾蓝像素、18px 几何、键盘焦点和无溢出；生成的 PNG 及 ICO 各尺寸完整解码、颜色和透明圆角通过。未连接收费模型，未验证第三方网关对新 ID 的支持。
+- 2026-12-10，原生图标检查发现增量构建的 EXE 仍嵌入旧图标；窗口／EXE 一致不足以证明使用新资源，已增加源 ICO 对照和 `build.rs` 的 `icons` 目录依赖。修复后 `pnpm desktop:build` 与 Runtime／companion 哈希通过；Windows PowerShell 5／7 原生检查通过，窗口 ICON_BIG、EXE 与源 ICO 像素一致。另通过 UI Automation 定位 Explorer 任务栏按钮并截取屏幕，确认当前 Debug 显示雾蓝图标；不将图标句柄检查等同于 Explorer 屏幕验收。未生成生产包，未验证已固定的旧快捷方式缓存。保留既有 Vite 大 chunk 与 Debug 链接器信息提示。
+
+- 2026-12-10，OpenAI 推荐目录与雾蓝品牌图标更新、NSIS 安装器／卸载程序图标配置补齐后 `pnpm test:quality` 通过：80 个文件／523 项前端、34 项高德离线、52 项 Rust 测试通过，1 项交互测试忽略；TypeScript、ESLint、Knip、production build、Cargo check、严格 Clippy 和 diff 检查通过。真实快捷模型组件使用临时浏览器夹具在四个规定尺寸、浅深主题验证新版列表、参数切换、文字下限、边界、键盘焦点、Escape、外部点击和 reduced-motion。标题栏同尺寸／主题检查 SVG 加载、实际雾蓝像素、18px 几何、键盘焦点和无溢出；生成的 PNG 及 ICO 各尺寸完整解码、颜色和透明圆角通过。新增测试约束应用、安装器与卸载程序共用 ICO。未连接收费模型，未验证第三方网关对新 ID 的支持。
 
 - 2026-12-03，Debug 实际进程核对：从注册模式宿主启动 CS，随包 Core 子进程不继承注册模式标志；四尺寸深浅主题覆盖设置页进行中、失败及重试状态。未执行管理员授权或验收本机沙箱安装。
 

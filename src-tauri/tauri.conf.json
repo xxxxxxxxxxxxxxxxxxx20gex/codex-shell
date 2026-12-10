@@ -38,6 +38,12 @@
     "active": true,
     "createUpdaterArtifacts": true,
     "targets": ["nsis"],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    },
     "externalBin": [
       "binaries/codex",
       "binaries/codex-code-mode-host",
