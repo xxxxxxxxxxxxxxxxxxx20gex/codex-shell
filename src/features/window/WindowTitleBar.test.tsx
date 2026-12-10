@@ -79,4 +79,7 @@ it("uses the same native icon for the app, installer and uninstaller", () => {
   expect(installerSource).toContain('!define UNINSTKEY "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\codex-shell"');
   expect(installerSource).toContain('!define MANUPRODUCTKEY "Software\\codexshell\\codex-shell"');
   expect(installerSource).toContain('!define PRODUCTNAME "{{product_name}}"');
+  expect(installerSource).toContain('StrCpy $INSTDIR "$LOCALAPPDATA\\${MAINBINARYNAME}"');
+  expect(installerSource).toContain('!define MULTIUSER_INSTALLMODE_INSTDIR "${MAINBINARYNAME}"');
+  expect(installerSource).not.toMatch(/(?:StrCpy \$INSTDIR|!define (?:PLACEHOLDER_INSTALL_DIR|MULTIUSER_INSTALLMODE_INSTDIR)).*\$\{PRODUCTNAME\}/);
 });
