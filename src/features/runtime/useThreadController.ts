@@ -33,6 +33,7 @@ import { useTurnExecution } from "./useTurnExecution";
 type EnsureConnected = () => Promise<AppServerClient>;
 
 interface Props {
+  codexHome?: string;
   onThreadCreated?: (threadId: string) => void;
   onThreadDeleted?: (threadId: string) => void;
   onNewTask?: () => void;
@@ -93,7 +94,7 @@ export function useThreadController(props: Props) {
   const subscribedThreadIdsRef = useRef(new Set<string>());
   const [openingThreadId, setOpeningThreadId] = useState<string | null>(null);
   const { queuedTurns: queuedTurnsByThread, get: getQueued, clearThread: clearQueuedThread, clear: clearQueued, add: addQueued, remove: removeNativeQueued, start: startQueued, refresh: refreshNativeQueue } = useNativeQueue({
-    ensureConnected, setError, defaults: { settings, permissionMode, approvalReviewer },
+    codexHome: props.codexHome, ensureConnected, setError, defaults: { settings, permissionMode, approvalReviewer },
   });
 
   const currentThreadId = useCallback(() => threadIdRef.current, []);
@@ -362,7 +363,7 @@ export function useThreadController(props: Props) {
       if (completedError) {
         setError((current) => current === completedError ? "" : current);
       }
-    } else if (notification.turn.status !== "completed" || getQueued(notification.threadId).length === 0) {
+    } else if (notification.turn.status !== "completed" || !getQueued(notification.threadId).some(item => !item.addFailure)) {
       void unsubscribeIfIdle(notification.threadId);
     }
     void refreshHistory();
@@ -415,7 +416,7 @@ export function useThreadController(props: Props) {
   const onThreadClosed = useCallback((threadId: string) => {
     subscribedThreadIdsRef.current.delete(threadId);
     markThreadStopped(threadId);
-    clearQueuedThread(threadId);
+    clearQueuedThread(threadId, true);
     const status = { type: "notLoaded" } as const;
     updateHistoryStatus(threadId, status);
     dispatch({ type: "threadStatusChanged", threadId, status });
@@ -428,7 +429,7 @@ export function useThreadController(props: Props) {
     resetRevert();
     queueRemovalRef.current = null;
     threadOperationRef.current = false;
-    clearQueued();
+    clearQueued(true);
     setSubmitting(false);
     dispatch({ type: "clear" });
   }, [clearQueued, dispatch, invalidateActions, resetRevert, setSubmitting]);

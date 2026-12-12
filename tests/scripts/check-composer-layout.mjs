@@ -39,6 +39,8 @@ try {
     const {WorkspaceSelector} = await import("/src/features/workspaces/WorkspaceSelector.tsx");
     const thumbnail = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#292d2e"/><path d="M4 23L12 11L19 19L24 13L29 23" fill="none" stroke="#b8d957"/></svg>');
     const queued = Array.from({length:6},(_,i)=>({id:String(i),text:i===0?"请参考这张图优化输入区域":"请检查最近的界面改动，统一按钮、提示和列表的大小比例，同时保留现有的消息和附件内容，并检查不同窗口尺寸下长消息截断和操作按钮的稳定布局",mentions:[],images:i===0?[{name:"参考图.svg",url:thumbnail}]:[]}));
+    queued[2].addFailure = "unknown";
+    queued[3].addFailure = "rejected";
     const store = new RuntimeNoticeStore();
     store.push({kind:"warning",destination:"runtime",title:"运行环境提示",message:"检查当前项目的运行环境和权限设置"});
     const goal = {threadId:"thread-1",objective:"检查文档记录，确认最新内容，并逐项处理需要修复的问题；随后检查所有相关项目，逐项记录和处理还需要修复的问题",status:"active",tokenBudget:null,tokensUsed:0,timeUsedSeconds:131,createdAt:1,updatedAt:1};
@@ -104,6 +106,8 @@ try {
     assert.equal(await clear.evaluate((element) => getComputedStyle(element).transitionDuration), "1e-05s");
     await page.screenshot({ path: join(output, `composer-${width}.png`) });
     const list = page.locator(".queued-message-list");
+    assert.equal(await list.getByText("恢复编辑").count(), 2);
+    assert(await list.evaluate(el => el.scrollWidth <= el.clientWidth));
     assert.equal(await list.evaluate((el) => el.clientHeight), 160);
     assert.equal(await list.evaluate((el) => el.scrollHeight > el.clientHeight), true);
     assert.equal(await page.locator(".queued-message-row").first().evaluate((el) => el.getBoundingClientRect().height), 40);

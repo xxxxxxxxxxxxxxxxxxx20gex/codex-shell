@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { AppServerClient } from "./appServerClient";
+import { RpcResponseError, type AppServerClient } from "./appServerClient";
 import type { ThreadQueueListResponse } from "../../generated/app-server/v2/ThreadQueueListResponse";
 import { useNativeQueue } from "./useNativeQueue";
 
@@ -25,9 +25,23 @@ function setup() {
     startQueuedSubmission: vi.fn(async () => ({})),
   };
   const setError = vi.fn();
-  const hook = renderHook(() => useNativeQueue({ ensureConnected: async () => client as unknown as AppServerClient, defaults: input, setError }));
+  const hook = renderHook((codexHome: string) => useNativeQueue({ codexHome, ensureConnected: async () => client as unknown as AppServerClient, defaults: input, setError }), { initialProps: "home-a" });
   return { ...hook, client, setError, finishAdd: () => finishAdd() };
 }
+
+it("retains an unconfirmed add across snapshots without resending, then reconciles by client id", async () => {
+  const { result, client } = setup();
+  client.addQueuedSubmission.mockRejectedValueOnce(new Error("timeout"));
+  const message = { ...input, images: [{ name: "image", path: "C:/image.png" }] };
+  await act(async () => { result.current.add("t", message); });
+  const pending = result.current.get("t")[0];
+  expect(pending).toMatchObject({ ...message, addFailure: "unknown" });
+  await act(async () => { expect(await result.current.start("t")).toBe(false); });
+  expect(client.startQueuedSubmission).not.toHaveBeenCalled();
+  client.listQueuedSubmissions.mockResolvedValueOnce({ data: [{ id: "server", clientUserMessageId: pending.id, input: [] }], nextCursor: null });
+  await act(() => result.current.refresh("t"));
+  expect(result.current.get("t")).toEqual([{ ...message, id: pending.id, serverId: "server" }]);
+});
 
 it("waits for add acknowledgement before cancelling and keeps pending input across snapshots", async () => {
   const { result, client, finishAdd } = setup();
@@ -95,4 +109,26 @@ it("keeps a failed native start visible and prevents duplicate start requests", 
   await act(async () => { expect(await result.current.start("t")).toBe(false); fail(new Error("busy")); expect(await first).toBe(false); });
   expect(result.current.get("t")).toHaveLength(1);
   expect(setError).toHaveBeenCalledWith(expect.stringContaining("busy"));
+});
+it("allows local recovery after rejection without deleting anything on the server", async () => {
+  const { result, client } = setup();
+  client.addQueuedSubmission.mockRejectedValueOnce(new RpcResponseError("busy"));
+  await act(async () => { result.current.add("t", input); });
+  const failed = result.current.get("t")[0];
+  expect(failed).toMatchObject({ ...input, addFailure: "rejected" });
+  await act(() => result.current.remove("t", failed.id));
+  expect(client.deleteQueuedSubmission).not.toHaveBeenCalled();
+  expect(result.current.get("t")).toEqual([]);
+});
+it("keeps a pending local copy on disconnect but never carries it to another home", async () => {
+  const { result, rerender, finishAdd } = setup();
+  await act(async () => { result.current.add("t", input); });
+  act(() => result.current.clear(true));
+  rerender("");
+  await act(async () => { finishAdd(); });
+  rerender("home-a");
+  act(() => result.current.clearThread("t", true));
+  expect(result.current.get("t")[0]).toMatchObject({ ...input, addFailure: "unknown" });
+  rerender("home-b");
+  expect(result.current.get("t")).toEqual([]);
 });

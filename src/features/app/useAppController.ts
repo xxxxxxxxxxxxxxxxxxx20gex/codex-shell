@@ -25,6 +25,7 @@ import {
   type SelectableComposerIntent,
 } from "../composer/composerIntent";
 import { useComposerDropPaths } from "../composer/useComposerDropPaths";
+import { useComposerDraft } from "../composer/useComposerDraft";
 import { useResizablePanels } from "../layout/useResizablePanels";
 import { activeChannel, activeConversation, replaceChannel } from "../models/channels";
 import { useProviderSettingsSave } from "../models/useProviderSettingsSave";
@@ -32,8 +33,6 @@ import type { ModelSettings, PersonalizationSettings, ProviderSettings } from ".
 import type { PreferencesSection } from "../preferences/PreferencesPanel";
 import {
   sendOrQueue,
-  type FileMention,
-  type ImageAttachment,
   type SkillMention,
   useAgentSession,
 } from "../runtime/useAgentSession";
@@ -75,16 +74,13 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [settingsReady, setSettingsReady] = useState(false);
   const [personalization, setPersonalization] = useState(initialPersonalization);
   const [modelDisplayName, setModelDisplayName] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills, clearSubmitted, restoreQueued } = useComposerDraft();
   const [editingMessage, setEditingMessage] = useState<{ threadId: string; turnId: string } | null>(null);
   const [permissionMode, setPermissionMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
   const [approvalReviewer, setApprovalReviewer] = useState<ApprovalReviewerMode>(DEFAULT_APPROVAL_REVIEWER);
   const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null);
   const [defaultProjectDirectory, setDefaultProjectDirectory] = useState<DefaultProjectDirectory | null>(null);
   const [workspaceExplorerInitialPath, setWorkspaceExplorerInitialPath] = useState<string | null>(null);
-  const [mentions, setMentions] = useState<FileMention[]>([]);
-  const [images, setImages] = useState<ImageAttachment[]>([]);
-  const [skills, setSkills] = useState<SkillMention[]>([]);
   const [mentionResults, setMentionResults] = useState<FuzzyFileSearchResult[]>([]);
   const [mentionLoading, setMentionLoading] = useState(false);
   const [uiError, setUiError] = useState("");
@@ -109,7 +105,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       if (active) setSkills((selected) => selected.filter((skill) => items.some((item) => item.path === skill.path && item.enabled)));
     }).catch((error) => { if (active) setUiError(errorMessage(error)); });
     return () => { active = false; };
-  }, [session.skillsRevision, listAvailableSkills]);
+  }, [session.skillsRevision, listAvailableSkills, setSkills]);
   const searchFiles = session.searchFiles;
   const currentProjectPath = session.thread?.cwd ? String(session.thread.cwd) : newThreadCwd;
   const mentionQuery = activeFileMentionQuery(draft);
@@ -200,7 +196,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     setUiError("");
     setSkills([]);
     setEditingMessage(null);
-  }, [activeThreadId]);
+  }, [activeThreadId, setSkills]);
 
   useEffect(() => {
     if (!activeThreadId) return;
@@ -262,8 +258,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       const sent = await session.send(objective, [], [], "default");
       if (!sent) throw new Error("目标消息未能发送，请重试");
     }
-    setDraft("");
-    setSkills([]);
+    clearSubmitted();
     setMentionResults([]);
     setComposerIntent("default");
     setCommandNotice("");
@@ -281,7 +276,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   async function runSlashCommand(id: SlashCommandId, args = "", clearDraft = true) {
     setSlashMenuDismissed(true);
-    if (clearDraft) setDraft((current) => args ? "" : current.replace(/(^|\s)\/[^\s/]*$/, "$1"));
+    const submitsMessage = args && (id === "plan" || (id === "goal" && args.toLowerCase() !== "clear"));
+    if (clearDraft && !submitsMessage) setDraft((current) => args ? "" : current.replace(/(^|\s)\/[^\s/]*$/, "$1"));
     setUiError("");
     setCommandNotice("");
     try {
@@ -300,9 +296,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
         await selectComposerIntent("plan", !args);
         if (!args) return;
         if (await session.send(args, mentions, skills, "plan", images)) {
-          setMentions([]);
-          setSkills([]);
-          setImages([]);
+          clearSubmitted();
           setMentionResults([]);
           setCommandNotice("计划请求已发送，Codex 将先输出计划而不是直接实施。");
         }
@@ -343,7 +337,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
         await session.revertLastMessage(editingMessage.threadId, editingMessage.turnId);
         setEditingMessage(null);
         if (await session.send(message, mentions, skills, collaborationMode, images)) {
-          setDraft(""); setMentions([]); setImages([]); setSkills([]); setCommandNotice("");
+          clearSubmitted(); setCommandNotice("");
         }
       } catch (error) {
         if (error instanceof ThreadRevertHistoryError) setEditingMessage(null);
@@ -366,10 +360,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       return;
     }
     if (await sendOrQueue(session, message, mentions, skills, collaborationMode, images)) {
-      setDraft("");
-      setMentions([]);
-      setSkills([]);
-      setImages([]);
+      clearSubmitted();
       setMentionResults([]);
       setCommandNotice("");
     } else if (session.running) {
@@ -382,10 +373,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     if ((!message && mentions.length === 0 && images.length === 0) || !session.canSteer) return;
     setCommandNotice("正在发送引导消息…");
     if (await session.steer(message, mentions, skills, images)) {
-      setDraft("");
-      setMentions([]);
-      setSkills([]);
-      setImages([]);
+      clearSubmitted();
       setMentionResults([]);
       setCommandNotice("引导消息已发送，正在处理…");
     } else {
@@ -397,10 +385,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     if (!session.canSteer) return;
     await session.removeQueued(queued.id);
     if (!await session.steer(queued.text, queued.mentions, queued.skills, queued.images)) {
-      setDraft((current) => current ? `${current}\n\n${queued.text}` : queued.text);
-      setMentions((current) => [...current, ...queued.mentions]);
-      setImages((current) => [...current, ...(queued.images ?? [])]);
-      setSkills((current) => [...current, ...queued.skills]);
+      restoreQueued(queued);
       throw new Error("引导发送失败，消息已保留在输入框，请重新发送。");
     }
   }
@@ -587,7 +572,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   async function editQueuedTurn(turn: (typeof session.queuedTurns)[number]) {
     if (draft.trim() || mentions.length || images.length || skills.length) throw new Error("请先处理当前草稿，再编辑待发送消息。");
     await session.removeQueued(turn.id);
-    setDraft(turn.text); setMentions(turn.mentions); setImages(turn.images ?? []); setSkills(turn.skills);
+    restoreQueued(turn);
+    if (turn.addFailure) return;
     const channel = activeChannel(settings);
     if (channel) {
       const restored = replaceChannel(settings, { ...channel, conversation: turn.settings });

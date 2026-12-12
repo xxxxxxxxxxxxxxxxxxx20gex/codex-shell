@@ -9,8 +9,6 @@ $ErrorActionPreference = 'Stop'
 if (-not $SourceIconPath) { $SourceIconPath = Join-Path $PSScriptRoot '../../src-tauri/icons/icon.ico' }
 $SourceIconPath = (Resolve-Path -LiteralPath $SourceIconPath).Path
 $process = Get-Process -Id $ProcessId
-$window = $process.MainWindowHandle
-if ($window -eq [IntPtr]::Zero) { throw 'The process has no main window.' }
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 Add-Type -AssemblyName System.Drawing
 $drawingAssemblies = if ($PSVersionTable.PSEdition -eq 'Core') {
@@ -26,6 +24,30 @@ using System.IO;
 using System.Runtime.InteropServices;
 
 public static class WindowIconCheck {
+    delegate bool EnumCallback(IntPtr hwnd, IntPtr data);
+    [DllImport("user32.dll")]
+    static extern bool EnumWindows(EnumCallback callback, IntPtr data);
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")]
+    static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int length);
+
+    public static IntPtr FindMainWindow(uint pid) {
+        IntPtr main = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr hwnd, IntPtr data) {
+            uint owner;
+            GetWindowThreadProcessId(hwnd, out owner);
+            if (owner != pid || !IsWindowVisible(hwnd)) return true;
+            var name = new System.Text.StringBuilder(256);
+            GetClassName(hwnd, name, name.Capacity);
+            if (name.ToString() != "Tauri Window") return true;
+            main = hwnd;
+            return false;
+        }, IntPtr.Zero);
+        return main;
+    }
     [DllImport("user32.dll", SetLastError = true)]
     static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr w, IntPtr l,
         uint flags, uint timeout, out IntPtr result);
@@ -89,5 +111,13 @@ public static class WindowIconCheck {
     }
 }
 '@
+$timer = [Diagnostics.Stopwatch]::StartNew()
+do {
+    if ($process.HasExited) { throw 'Process exited before the Tauri window was ready.' }
+    $window = [WindowIconCheck]::FindMainWindow($ProcessId)
+    if ($window -ne [IntPtr]::Zero) { break }
+    Start-Sleep -Milliseconds 100
+} while ($timer.Elapsed.TotalSeconds -lt 10)
+if ($window -eq [IntPtr]::Zero) { throw 'No visible Tauri Window for this process after 10 seconds.' }
 [WindowIconCheck]::Verify($window, $process.Path, [IO.Path]::GetFullPath($OutputDirectory), $SourceIconPath)
 Write-Output "PASS: window small icon exists; taskbar large icon matches executable and source ICO pixels. Evidence: $OutputDirectory"

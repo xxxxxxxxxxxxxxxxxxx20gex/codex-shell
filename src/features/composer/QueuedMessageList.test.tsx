@@ -85,3 +85,13 @@ it("renders attachment-only previews and closes the menu when its item disappear
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   expect(callbacks.readFile).not.toHaveBeenCalled();
 });
+it("offers local recovery instead of resuming or steering an uncertain message", async () => {
+  const callbacks = props();
+  const failed = { ...item, addFailure: "unknown" as const };
+  const view = render(<QueuedMessageList {...callbacks} items={[failed]} running={false} />);
+  expect(screen.queryByText("继续发送")).toBeNull();
+  view.rerender(<QueuedMessageList {...callbacks} items={[failed]} />);
+  expect(screen.queryByText("引导")).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByText("恢复编辑")); });
+  expect(callbacks.onEdit).toHaveBeenCalledWith(failed);
+});

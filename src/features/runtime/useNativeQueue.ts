@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useRef } from "react";
-import type { AppServerClient } from "./appServerClient";
-import { useQueuedTurns, type QueuedTurnInput } from "./useQueuedTurns";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { RpcResponseError, type AppServerClient } from "./appServerClient";
+import { localCopies, useQueuedTurns, type QueuedTurnInput } from "./useQueuedTurns";
 import { buildUserInput } from "./sessionInput";
 import { errorMessage } from "../../shared/errors";
 
 interface Props {
+  codexHome?: string;
   ensureConnected: () => Promise<AppServerClient>;
   setError: (message: string) => void;
   defaults: Pick<QueuedTurnInput, "settings" | "permissionMode" | "approvalReviewer">;
 }
 
-export function useNativeQueue({ ensureConnected, setError, defaults }: Props) {
+export function useNativeQueue({ ensureConnected, setError, defaults, codexHome }: Props) {
   const { queuedTurns, get, enqueue, setServerId, remove: removeItem, replaceThread, clear: clearStored, clearThread } = useQueuedTurns();
   const { settings, permissionMode, approvalReviewer } = defaults;
   const pendingAdds = useRef(new Map<string, Promise<string>>());
@@ -20,10 +21,12 @@ export function useNativeQueue({ ensureConnected, setError, defaults }: Props) {
   const generation = useRef(0);
   const threadGenerations = useRef(new Map<string, number>());
   const threadGeneration = useCallback((threadId: string) => threadGenerations.current.get(threadId) ?? 0, []);
-  const invalidateThread = useCallback((threadId: string) => {
+  const invalidateThread = useCallback((threadId: string, retainLocal = false) => {
     threadGenerations.current.set(threadId, threadGeneration(threadId) + 1);
-    clearThread(threadId);
-  }, [clearThread, threadGeneration]);
+    refreshes.current.delete(threadId);
+    if (retainLocal) replaceThread(threadId, localCopies(get(threadId)));
+    else clearThread(threadId);
+  }, [clearThread, threadGeneration, get, replaceThread]);
   useEffect(() => () => {
     generation.current += 1;
     threadGenerations.current.clear();
@@ -48,7 +51,7 @@ export function useNativeQueue({ ensureConnected, setError, defaults }: Props) {
         const byId = new Map(existing.map((item) => [item.id, item]));
         const next: QueuedTurnInput[] = response.data.map((item) => {
           const preserved = byId.get(item.clientUserMessageId);
-          if (preserved) return { ...preserved, serverId: item.id };
+          if (preserved) return { ...preserved, addFailure: undefined, serverId: item.id };
           return {
             id: item.clientUserMessageId, serverId: item.id,
             text: item.input.filter((input) => input.type === "text").map((input) => input.text).join(""),
@@ -64,7 +67,7 @@ export function useNativeQueue({ ensureConnected, setError, defaults }: Props) {
         // A snapshot taken before add/delete acknowledgement cannot discard
         // the user's pending operation or report cancellation as complete.
         const ids = new Set(next.map((item) => item.id));
-        next.push(...existing.filter((item) => !ids.has(item.id) && (pendingAdds.current.has(item.id) || pendingDeletes.current.has(item.id))));
+        next.push(...existing.filter((item) => !ids.has(item.id) && (item.addFailure || pendingAdds.current.has(item.id) || pendingDeletes.current.has(item.id))));
         replaceThread(threadId, next);
       } while (operation.dirty);
     } finally {
@@ -77,8 +80,10 @@ export function useNativeQueue({ ensureConnected, setError, defaults }: Props) {
     if (!enqueue(threadId, input, id)) { setError("当前 Session 最多排队 10 条消息"); return false; }
     const epoch = generation.current;
     const threadEpoch = threadGeneration(threadId);
+    let attempted = false;
     const promise = ensureConnected().then(async (client) => {
-      if (epoch !== generation.current) throw new Error("Runtime 已重置");
+      if (epoch !== generation.current || threadEpoch !== threadGeneration(threadId)) throw new Error("会话已重置");
+      attempted = true;
       const response = await client.addQueuedSubmission({ threadId, clientUserMessageId: id, input: buildUserInput(input.text, input.mentions, input.skills, input.images ?? []) });
       if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) setServerId(threadId, id, response.queuedSubmission.id);
       return response.queuedSubmission.id;
@@ -86,8 +91,11 @@ export function useNativeQueue({ ensureConnected, setError, defaults }: Props) {
     pendingAdds.current.set(id, promise);
     void promise.catch((error) => {
       if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) {
-        removeItem(threadId, id);
-        setError(`消息未能加入 app-server 队列：${errorMessage(error)}`);
+        if (get(threadId).some(item => item.id === id && item.serverId)) return;
+        const rejected = !attempted || error instanceof RpcResponseError;
+        replaceThread(threadId, get(threadId).map(item => item.id === id
+          ? { ...item, addFailure: rejected ? "rejected" : "unknown" } : item));
+        setError(`${rejected ? "入队失败，可恢复编辑" : "入队未确认，请先核对会话，避免重复发送"}：${errorMessage(error)}`);
       }
     }).finally(() => {
       if (pendingAdds.current.get(id) === promise) {
@@ -98,13 +106,17 @@ export function useNativeQueue({ ensureConnected, setError, defaults }: Props) {
       }
     });
     return true;
-  }, [enqueue, ensureConnected, refresh, removeItem, setError, setServerId, threadGeneration]);
+  }, [enqueue, ensureConnected, get, refresh, replaceThread, setError, setServerId, threadGeneration]);
 
   const remove = useCallback((threadId: string, id: string): Promise<void> => {
     const previous = pendingDeletes.current.get(id);
     if (previous) return previous;
     const queued = get(threadId).find((item) => item.id === id);
     if (!queued) return Promise.reject(new Error("消息已离开待发送队列，请检查会话。"));
+    if (queued.addFailure) {
+      removeItem(threadId, id);
+      return Promise.resolve();
+    }
     const epoch = generation.current;
     const threadEpoch = threadGeneration(threadId);
     const promise = (async () => {
@@ -127,14 +139,16 @@ export function useNativeQueue({ ensureConnected, setError, defaults }: Props) {
     void promise.finally(() => {
       if (pendingDeletes.current.get(id) === promise) {
         pendingDeletes.current.delete(id);
-        void refresh(threadId).catch((error) => { if (epoch === generation.current) setError(errorMessage(error)); });
+        if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) {
+          void refresh(threadId).catch((error) => { if (epoch === generation.current && threadEpoch === threadGeneration(threadId)) setError(errorMessage(error)); });
+        }
       }
     }).catch(() => undefined);
     return promise;
   }, [ensureConnected, get, refresh, removeItem, setError, threadGeneration]);
 
   const start = useCallback(async (threadId: string) => {
-    const next = get(threadId)[0];
+    const next = get(threadId).find(item => !item.addFailure);
     if (!next || pendingDeletes.current.has(next.id) || pendingStarts.current.has(threadId)) return false;
     pendingStarts.current.add(threadId);
     const epoch = generation.current;
@@ -156,11 +170,17 @@ export function useNativeQueue({ ensureConnected, setError, defaults }: Props) {
     }
   }, [ensureConnected, get, refresh, setError, threadGeneration]);
 
-  const clear = useCallback(() => {
+  const clear = useCallback((retainLocal = false) => {
     generation.current += 1;
     threadGenerations.current.clear();
     pendingAdds.current.clear(); pendingDeletes.current.clear(); pendingStarts.current.clear(); refreshes.current.clear();
-    clearStored();
+    clearStored(retainLocal);
   }, [clearStored]);
+  const lastHome = useRef(codexHome);
+  useLayoutEffect(() => {
+    if (!codexHome) return;
+    if (lastHome.current && lastHome.current !== codexHome) clear();
+    lastHome.current = codexHome;
+  }, [codexHome, clear]);
   return { queuedTurns, get, clearThread: invalidateThread, clear, add, remove, start, refresh };
 }

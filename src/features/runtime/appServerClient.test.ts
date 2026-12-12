@@ -3,6 +3,22 @@ import { AppServerClient, REVERSE_REQUEST_DISMISSED } from "./appServerClient";
 import { FakeTransport } from "./appServerClientTestSupport";
 
 describe("AppServerClient", () => {
+  it("does not resurrect a process that exits during initialized", async () => {
+    class ExitingTransport extends FakeTransport {
+      override async send(line: string) {
+        await super.send(line);
+        if (this.startCount === 1 && JSON.parse(line).method === "initialized") this.emitStopped();
+      }
+    }
+    const transport = new ExitingTransport();
+    const client = new AppServerClient(transport);
+    await expect(client.start()).rejects.toThrow("初始化期间退出");
+    expect(client.connectionStatus).toBe("stopped");
+    expect(client.serverInfo).toBeNull();
+    await client.start();
+    expect(transport.startCount).toBe(2);
+    expect(client.connectionStatus).toBe("ready");
+  });
   it("blocks new execution and refuses switching with an execution request in flight", async () => {
     const transport = new FakeTransport();
     const client = new AppServerClient(transport);

@@ -31,6 +31,8 @@ try {
     }
     if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot "release-artifacts\$Tag" }
     $outputPath = [IO.Path]::GetFullPath($OutputDirectory)
+    $checkOutput = Join-Path $PSScriptRoot 'check-release-output.ps1'
+    & $checkOutput -Directory $outputPath -Version $config.version
 
     $resolvedSigningKeyPath = (Resolve-Path -LiteralPath $SigningKeyPath).Path
     # Build the installer without updater artifact generation. Tauri's bundler
@@ -59,7 +61,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Updater signing failed, exit code: $LASTEXITCODE" }
     if (-not (Test-Path -LiteralPath $signature -PathType Leaf)) { throw "Tauri did not create the updater signature: $signature" }
 
-    if (Test-Path -LiteralPath $outputPath) { Remove-Item -LiteralPath $outputPath -Recurse -Force }
+    & $checkOutput -Directory $outputPath -Version $config.version
     New-Item -ItemType Directory -Force -Path $outputPath | Out-Null
     Copy-Item -LiteralPath $installer[0].FullName -Destination $outputPath -Force
     Copy-Item -LiteralPath $signature -Destination $outputPath -Force

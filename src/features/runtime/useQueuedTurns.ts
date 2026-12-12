@@ -10,6 +10,7 @@ export interface QueuedTurnInput {
   id: string;
   /** app-server queue id; absent while the native add request is pending. */
   serverId?: string;
+  addFailure?: "rejected" | "unknown";
   text: string;
   mentions: FileMention[];
   skills: SkillMention[];
@@ -83,8 +84,16 @@ export function useQueuedTurns() {
     replace(next);
   }, [replace]);
 
-  const clear = useCallback(() => {
-    if (queuedTurnsRef.current.size) replace(new Map());
+  const clear = useCallback((retainLocal = false) => {
+    if (!queuedTurnsRef.current.size) return;
+    const next = new Map<string, QueuedTurnInput[]>();
+    if (retainLocal) {
+      for (const [threadId, items] of queuedTurnsRef.current) {
+        const copies = localCopies(items);
+        if (copies.length) next.set(threadId, copies);
+      }
+    }
+    replace(next);
   }, [replace]);
 
   const get = useCallback(
@@ -93,4 +102,8 @@ export function useQueuedTurns() {
   );
 
   return { queuedTurns, enqueue, setServerId, replaceThread, remove, clearThread, clear, get };
+}
+
+export function localCopies(items: QueuedTurnInput[]): QueuedTurnInput[] {
+  return items.filter(item => !item.serverId).map(item => ({ ...item, addFailure: item.addFailure ?? "unknown" }));
 }

@@ -103,6 +103,7 @@ import {
 } from "./appServerTransport";
 
 export type JsonRpcId = number | string;
+export class RpcResponseError extends Error {}
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export const REVERSE_REQUEST_DISMISSED = Symbol("reverse-request-dismissed");
 export type ReverseRequestResult = JsonValue | typeof REVERSE_REQUEST_DISMISSED;
@@ -455,7 +456,8 @@ export class AppServerClient {
     this.status = "starting";
     try {
       await this.attachTransportListeners();
-      this.activeProcess = await this.transport.start();
+      const process = await this.transport.start();
+      this.activeProcess = process;
       this.initializeResponse = await this.requestRaw<InitializeResponse>("initialize", {
         clientInfo: { name: "codex-shell", title: "栖舟", version: APP_VERSION },
         capabilities: {
@@ -466,6 +468,7 @@ export class AppServerClient {
       });
       if (this.connectionStatus === "stopped") throw new Error("app-server 在初始化期间退出");
       await this.send({ method: "initialized" });
+      if (this.activeProcess !== process || this.connectionStatus !== "starting") throw new Error("app-server 在初始化期间退出");
       this.status = "ready";
     } catch (error) {
       const connectionError = asError(error);
@@ -514,7 +517,7 @@ export class AppServerClient {
       }
       clearTimeout(pending.timeout);
       this.pending.delete(message.id);
-      if (message.error) pending.reject(new Error(`${message.error.code}: ${message.error.message}`));
+      if (message.error) pending.reject(new RpcResponseError(`${message.error.code}: ${message.error.message}`));
       else pending.resolve(message.result ?? null);
       return;
     }

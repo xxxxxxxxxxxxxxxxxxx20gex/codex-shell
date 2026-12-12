@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { DisposeWorkspaceWatch, WatchWorkspacePath } from "../runtime/useWorkspaceFiles";
 
 interface Options {
@@ -11,43 +11,50 @@ interface Options {
 const CHANGE_DEBOUNCE_MS = 180;
 
 export function useWorkspaceDirectoryWatches({ directories, watchPath, onChanged, onError }: Options) {
-  useEffect(() => {
+  const watches = useRef(new Map<string, () => void>());
+  const subscribe = useCallback((directory: string) => {
     let cancelled = false;
-    const disposers = new Set<DisposeWorkspaceWatch>();
-    const pendingPaths = new Map<string, Set<string>>();
-    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    let release: DisposeWorkspaceWatch | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const paths = new Set<string>();
 
-    function scheduleRefresh(directory: string, changedPaths: string[]) {
-      const paths = pendingPaths.get(directory) ?? new Set<string>();
+    void watchPath(directory, (changedPaths) => {
+      if (cancelled) return;
       changedPaths.forEach((path) => paths.add(path));
-      pendingPaths.set(directory, paths);
-      const currentTimer = timers.get(directory);
-      if (currentTimer) clearTimeout(currentTimer);
-      timers.set(directory, setTimeout(() => {
-        timers.delete(directory);
-        pendingPaths.delete(directory);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
         if (!cancelled) onChanged(directory, [...paths]);
-      }, CHANGE_DEBOUNCE_MS));
-    }
-
-    directories.forEach((directory) => {
-      void watchPath(directory, (changedPaths) => scheduleRefresh(directory, changedPaths))
-        .then((dispose) => {
-          if (cancelled) void dispose();
-          else disposers.add(dispose);
-        })
-        .catch((error) => {
-          if (!cancelled) onError(error);
-        });
-    });
+        paths.clear();
+      }, CHANGE_DEBOUNCE_MS);
+    }).then(dispose => {
+      if (cancelled) return dispose();
+      release = dispose;
+    }).catch(error => { if (!cancelled) onError(error); });
 
     return () => {
       cancelled = true;
-      timers.forEach(clearTimeout);
-      timers.clear();
-      pendingPaths.clear();
-      disposers.forEach((dispose) => void dispose());
-      disposers.clear();
+      clearTimeout(timer);
+      void release?.();
     };
-  }, [directories, onChanged, onError, watchPath]);
+  }, [onChanged, onError, watchPath]);
+
+  useEffect(() => {
+    const active = watches.current;
+    return () => {
+      active.forEach(stop => stop());
+      active.clear();
+    };
+  }, [subscribe]);
+
+  useEffect(() => {
+    const active = watches.current;
+    for (const [path, stop] of active) {
+      if (directories.has(path)) continue;
+      stop();
+      active.delete(path);
+    }
+    for (const path of directories) {
+      if (!active.has(path)) active.set(path, subscribe(path));
+    }
+  }, [directories, subscribe]);
 }

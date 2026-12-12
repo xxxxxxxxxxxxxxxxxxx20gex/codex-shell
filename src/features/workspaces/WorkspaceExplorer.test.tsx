@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FsReadDirectoryEntry } from "../../generated/app-server/v2/FsReadDirectoryEntry";
 import type { DisposeWorkspaceWatch } from "../runtime/useWorkspaceFiles";
@@ -8,6 +8,30 @@ import { WorkspaceExplorer } from "./WorkspaceExplorer";
 
 describe("WorkspaceExplorer", () => {
   afterEach(cleanup);
+  it("ignores a late folder read and releases a watch registered after collapse", async () => {
+    const folder = { fileName: "src", isDirectory: true, isFile: false };
+    const file = { fileName: "fresh.txt", isDirectory: false, isFile: true };
+    let resolveRead!: (entries: FsReadDirectoryEntry[]) => void;
+    let resolveWatch!: (dispose: DisposeWorkspaceWatch) => void;
+    const dispose = vi.fn();
+    const readDirectory = vi.fn<() => Promise<FsReadDirectoryEntry[]>>()
+      .mockResolvedValueOnce([folder]).mockImplementationOnce(() => new Promise(resolve => { resolveRead = resolve; }))
+      .mockResolvedValueOnce([file]);
+    const watchPath = vi.fn<() => Promise<DisposeWorkspaceWatch>>()
+      .mockResolvedValueOnce(vi.fn()).mockImplementationOnce(() => new Promise(resolve => { resolveWatch = resolve; }))
+      .mockResolvedValueOnce(vi.fn());
+    render(<WorkspaceExplorer rootPath="C:/work" maximized={false} onToggleMaximize={() => {}} onClose={() => {}}
+      readDirectory={readDirectory} readFile={async () => ""} watchPath={watchPath} />);
+    const row = await screen.findByRole("button", { name: "src" });
+    fireEvent.click(row);
+    fireEvent.click(row);
+    fireEvent.click(row);
+    await screen.findByText("fresh.txt");
+    await act(async () => { resolveRead([{ ...file, fileName: "stale.txt" }]); resolveWatch(dispose); });
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(screen.queryByText("stale.txt")).toBeNull();
+    expect(screen.getByText("fresh.txt")).toBeTruthy();
+  });
   it("previews a Markdown file outside the project without loading fictitious project folders", async () => {
     const readDirectory = vi.fn(async () => []);
     const readFile = vi.fn(async () => btoa("# External skill"));
@@ -138,6 +162,12 @@ describe("WorkspaceExplorer", () => {
     await waitFor(() => expect(watchPath).toHaveBeenCalledWith(rootPath, expect.any(Function)));
     fireEvent.click(await screen.findByRole("button", { name: /src/ }));
     await waitFor(() => expect(watchPath).toHaveBeenCalledWith(srcPath, expect.any(Function)));
+    expect(watchPath.mock.calls.filter(([path]) => path === rootPath)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /src/ }));
+    await waitFor(() => expect(disposers.get(srcPath)).toHaveBeenCalledOnce());
+    readDirectory.mockResolvedValueOnce([{ fileName: "new.txt", isFile: true, isDirectory: false }]);
+    fireEvent.click(screen.getByRole("button", { name: /src/ }));
+    expect(await screen.findByText("new.txt")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /README\.md/ }));
     await waitFor(() => expect(readFile).toHaveBeenCalledTimes(1));

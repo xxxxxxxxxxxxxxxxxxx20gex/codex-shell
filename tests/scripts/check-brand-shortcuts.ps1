@@ -19,8 +19,20 @@ SilentInstall silent
 !define PRODUCTNAME "栖舟"
 !define MAINBINARYNAME "xizhou"
 !define BUNDLEID "com.codexshell.desktop"
+!define STARTMENUFOLDER ""
+Var AppStartMenuFolder
+Var OldMainBinaryName
+Var WixMode
+Var UpdateMode
+Var NoShortcutMode
+@FUNCTIONS@
 OutFile "@OUTPUT@"
 Section
+  StrCpy $AppStartMenuFolder ""
+  StrCpy $WixMode 0
+  StrCpy $UpdateMode 0
+  StrCpy $NoShortcutMode 0
+  StrCpy $OldMainBinaryName "codex-shell.exe"
   StrCpy $INSTDIR "$EXEDIR\app"
   CreateDirectory "$INSTDIR"
   CreateDirectory "$EXEDIR\current"
@@ -32,6 +44,12 @@ Section
   CreateShortcut "$EXEDIR\foreign\codex-shell.lnk" "$EXEDIR\foreign.exe"
   CreateShortcut "$EXEDIR\collision\codex-shell.lnk" "$INSTDIR\xizhou.exe"
   CreateShortcut "$EXEDIR\collision\栖舟.lnk" "$EXEDIR\foreign.exe"
+  CreateDirectory "$EXEDIR\menu"
+  CreateDirectory "$EXEDIR\desktop"
+  CreateShortcut "$EXEDIR\menu\栖舟.lnk" "$EXEDIR\foreign.exe"
+  CreateShortcut "$EXEDIR\desktop\栖舟.lnk" "$EXEDIR\foreign.exe"
+  Call CreateOrUpdateStartMenuShortcut
+  Call CreateOrUpdateDesktopShortcut
   !insertmacro MigrateBrandShortcut "$EXEDIR\current"
   !insertmacro MigrateBrandShortcut "$EXEDIR\legacy"
   !insertmacro MigrateBrandShortcut "$EXEDIR\foreign"
@@ -39,6 +57,11 @@ Section
 SectionEnd
 '@
 $exe = Join-Path $fixture "probe.exe"
+$template = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'src-tauri/installer/installer.nsi')
+$functions = [regex]::Matches($template, '(?ms)^Function CreateOrUpdate(?:Desktop|StartMenu)Shortcut\b.*?^FunctionEnd')
+if ($functions.Count -ne 2) { throw 'Missing template shortcut functions' }
+$isolated = ($functions.Value -join "`n").Replace('$SMPROGRAMS','$EXEDIR\menu').Replace('$DESKTOP','$EXEDIR\desktop')
+$source = $source.Replace('@FUNCTIONS@', $isolated)
 $source = $source.Replace('@UTILS@', $utils).Replace('@HOOK@', $hook).Replace('@OUTPUT@', $exe)
 $script = Join-Path $fixture "probe.nsi"
 Set-Content -LiteralPath $script -Value $source -Encoding utf8
@@ -47,6 +70,9 @@ if ($LASTEXITCODE -ne 0) { throw "NSIS fixture compilation failed" }
 $process = Start-Process -FilePath $exe -PassThru -Wait -WindowStyle Hidden
 if ($process.ExitCode -ne 0) { throw "NSIS fixture execution failed" }
 $shell = New-Object -ComObject WScript.Shell
+foreach ($name in @('menu', 'desktop')) {
+    if ($shell.CreateShortcut((Join-Path $fixture "$name\栖舟.lnk")).TargetPath -ne (Join-Path $fixture 'foreign.exe')) { throw "Template overwrote $name link" }
+}
 foreach ($name in @('current', 'legacy')) {
     $directory = Join-Path $fixture $name
     if (Test-Path -LiteralPath (Join-Path $directory 'codex-shell.lnk')) { throw "Old owned shortcut remains: $name" }

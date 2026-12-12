@@ -32,7 +32,7 @@ AI 处理任务时从 `AGENTS.md` 开始，只继续读取与任务直接相关�
 - [审批](status/approvals-status.md)
 - [Diff 与文件变更](status/diff-status.md)
 - [桌面 UI 壳](status/ui-shell-status.md)
-- [测试与发布](status/testing-release-status.md)
+- [测试与发布](status/testing-release-status.md)：核查[开发验证基线](status/testing-release-status.md#当前验证基线)、专项覆盖与[已发布资产](status/testing-release-status.md#最近发布)，区分源码改动和线上版本。
 
 ## 重要决策
 

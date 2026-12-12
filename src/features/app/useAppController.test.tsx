@@ -5,6 +5,7 @@ import type { Thread } from "../../generated/app-server/v2/Thread";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ProviderSettings } from "../models/types";
 import { useAppController } from "./useAppController";
+import { sendOrQueue } from "../runtime/useAgentSession";
 import { ThreadRevertHistoryError } from "../runtime/useThreadRevert";
 import type { KeyboardEvent } from "react";
 
@@ -27,6 +28,8 @@ const session = vi.hoisted(() => ({
   turns: [{ id: "t", status: "completed", items: [{ type: "userMessage", id: "u" }] }],
   revertLastMessage: vi.fn(async () => {}),
   send: vi.fn(async () => true),
+  canSteer: true,
+  steer: vi.fn(async () => true),
   updateThreadSettings: vi.fn(async () => true),
   getThreadGoal: vi.fn(async () => null),
   acquireProviderSwitch: vi.fn(() => () => {}),
@@ -210,6 +213,34 @@ it("clears the edit target but keeps the draft when revert committed and hydrati
   expect(session.send).not.toHaveBeenCalled();
 });
 
+it.each(["queue", "steer"] as const)("preserves newer text and attachments after %s confirmation", async (mode) => {
+  const { result } = renderHook(useAppController);
+  act(() => { result.current.setDraft("A"); result.current.setImages([{ name: "old", path: "C:/old.png" }]); });
+  let finish!: (value: boolean) => void;
+  const response = new Promise<boolean>(resolve => { finish = resolve; });
+  if (mode === "queue") vi.mocked(sendOrQueue).mockReturnValueOnce(response);
+  else session.steer.mockReturnValueOnce(response);
+  let done!: Promise<void>;
+  act(() => { done = result.current.submitWithMode(mode); });
+  act(() => { result.current.setDraft("B"); result.current.setImages(current => [...current, { name: "new", path: "C:/new.png" }]); });
+  await act(async () => { finish(true); await done; });
+  expect(result.current.draft).toBe("B");
+  expect(result.current.images.map(image => image.name)).toEqual(["new"]);
+});
+
+it("keeps both messages if typing begins during withdrawal", async () => {
+  const { result } = renderHook(useAppController);
+  const queued = { id: "queued", text: "original", mentions: [], images: [], skills: [], collaborationMode: "default" as const,
+    settings: channelSettings.channels[0].conversation, permissionMode: "read" as const, approvalReviewer: "user" as const };
+  await act(async () => {
+    const done = result.current.editQueuedTurn(queued);
+    result.current.setDraft("new");
+    await done;
+  });
+  expect(result.current.draft).toContain("original");
+  expect(result.current.draft).toContain("new");
+});
+
 it("does not move a queued message into the draft when native cancellation fails", async () => {
   session.removeQueued.mockRejectedValueOnce(new Error("cannot cancel"));
   const { result } = renderHook(useAppController);
@@ -231,4 +262,16 @@ it.each(["full", "workspace", "read"] as const)("preserves %s permission when sw
     approvalPolicy: mode === "full" ? "never" : "on-request",
     sandboxPolicy: expect.objectContaining({ type: mode === "full" ? "dangerFullAccess" : mode === "workspace" ? "workspaceWrite" : "readOnly" }),
   }));
+});
+it("does not clear identical text retyped while the first send is pending", async () => {
+  const { result } = renderHook(useAppController);
+  vi.mocked(sendOrQueue).mockResolvedValueOnce(true);
+  act(() => result.current.setDraft("same"));
+  await act(async () => {
+    const sent = result.current.submitWithMode("queue");
+    result.current.setDraft("");
+    result.current.setDraft("same");
+    await sent;
+  });
+  expect(result.current.draft).toBe("same");
 });

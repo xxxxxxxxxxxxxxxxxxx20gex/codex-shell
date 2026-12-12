@@ -88,7 +88,7 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
       },
     };
   }
-  const loadingDirectoriesRef = useRef(new Set<string>());
+  const loadingDirectoriesRef = useRef(new Map<string, { dirty: boolean }>());
   const previewRequestRef = useRef(0);
   const selectedPathRef = useRef<string | null>(null);
   const revealedPathRef = useRef<string | null>(null);
@@ -103,31 +103,39 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
   const [watchError, setWatchError] = useState("");
   const treeScrollRef = useRef<HTMLDivElement>(null);
   const [treeWidth, setTreeWidth] = useState(220);
-  const treeWidthRef = useRef(220);
   const treeResizingRef = useRef(false);
   const treeResizeBoundsRef = useRef<DOMRect | null>(null);
   const pendingTreeWidthRef = useRef<number | null>(null);
   const treeResizeFrameRef = useRef<number | null>(null);
 
   const loadDirectory = useCallback(async (path: string) => {
-    if (loadingDirectoriesRef.current.has(path)) return;
-    loadingDirectoriesRef.current.add(path);
+    const requests = loadingDirectoriesRef.current;
+    const pending = requests.get(path);
+    if (pending) { pending.dirty = true; return; }
+    const request = { dirty: false };
+    requests.set(path, request);
     setDirectories((current) => ({
       ...current,
       [path]: { entries: current[path]?.entries ?? [], loading: true, error: "" },
     }));
     try {
-      const entries = await readDirectory(path);
+      let entries: FsReadDirectoryEntry[];
+      do {
+        request.dirty = false;
+        entries = await readDirectory(path);
+        if (requests.get(path) !== request) return;
+      } while (request.dirty);
       entries.sort((left, right) => Number(right.isDirectory) - Number(left.isDirectory)
         || left.fileName.localeCompare(right.fileName));
       setDirectories((current) => ({ ...current, [path]: { entries, loading: false, error: "" } }));
     } catch (error) {
+      if (requests.get(path) !== request) return;
       setDirectories((current) => ({
         ...current,
         [path]: { entries: current[path]?.entries ?? [], loading: false, error: errorMessage(error) },
       }));
     } finally {
-      loadingDirectoriesRef.current.delete(path);
+      if (requests.get(path) === request) requests.delete(path);
     }
   }, [readDirectory]);
 
@@ -176,6 +184,8 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
     setExpanded(new Set([rootPath, ...parentDirectories]));
     void Promise.all([rootPath, ...parentDirectories].map(loadDirectory));
     if (initialFilePath) selectFile(initialFilePath);
+    const requests = loadingDirectoriesRef.current;
+    return () => { requests.clear(); previewRequestRef.current += 1; };
   }, [initialFilePath, loadDirectory, rootPath, selectFile]);
 
   useEffect(() => {
@@ -198,13 +208,23 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
 
   function toggleDirectory(path: string) {
     const isExpanded = expanded.has(path);
-    setExpanded((current) => {
+    if (!isExpanded) {
+      setExpanded(current => new Set(current).add(path));
+      void loadDirectory(path);
+      return;
+    }
+    const closed = [...expanded].filter(entry => pathsAffectFile([path], entry));
+    closed.forEach(entry => loadingDirectoriesRef.current.delete(entry));
+    setExpanded(current => {
       const next = new Set(current);
-      if (isExpanded) next.delete(path);
-      else next.add(path);
+      closed.forEach(entry => next.delete(entry));
       return next;
     });
-    if (!isExpanded && !directories[path]) void loadDirectory(path);
+    setDirectories(current => {
+      const next = { ...current };
+      closed.forEach(entry => delete next[entry]);
+      return next;
+    });
   }
 
   function beginTreeResize(event: ReactPointerEvent<HTMLDivElement>) {
@@ -226,9 +246,7 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
         const width = pendingTreeWidthRef.current;
         pendingTreeWidthRef.current = null;
         if (width !== null) {
-          treeWidthRef.current = width;
-          const body = document.querySelector<HTMLElement>(".workspace-explorer-drawer .explorer-body");
-          body?.style.setProperty("--explorer-tree-width", `${width}px`);
+          setTreeWidth(width);
         }
       });
     }
@@ -240,7 +258,6 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
       treeResizeFrameRef.current = null;
     }
     if (pendingTreeWidthRef.current !== null) {
-      treeWidthRef.current = pendingTreeWidthRef.current;
       setTreeWidth(pendingTreeWidthRef.current);
       pendingTreeWidthRef.current = null;
     }

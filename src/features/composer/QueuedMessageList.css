@@ -15,3 +15,4 @@
 .queued-message-steer:disabled { color: var(--text-disabled); cursor: not-allowed; }
 .queued-message-delete:hover:not(:disabled) { color: var(--accent-danger); }
 .queued-message-heading { display: flex; align-items: center; justify-content: space-between; padding-left: var(--space-2); color: var(--text-muted); font-size: var(--text-label); }
+.queued-message-failure { font-size: var(--text-label); color: var(--accent-danger); }

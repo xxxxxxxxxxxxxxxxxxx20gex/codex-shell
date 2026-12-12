@@ -28,3 +28,13 @@
   !insertmacro MigrateBrandShortcut "$SMPROGRAMS"
   !insertmacro MigrateBrandShortcut "$DESKTOP"
 !macroend
+; Existing owned links are handled by the template's target migration first.
+!macro CreateMissingBrandShortcut DIRECTORY
+  ${IfNot} ${FileExists} "${DIRECTORY}\${PRODUCTNAME}.lnk"
+    ClearErrors
+    CreateShortcut "${DIRECTORY}\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    ${IfNot} ${Errors}
+      !insertmacro SetLnkAppUserModelId "${DIRECTORY}\${PRODUCTNAME}.lnk"
+    ${EndIf}
+  ${EndIf}
+!macroend
