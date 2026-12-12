@@ -55,7 +55,9 @@ try {
           const matrix = new DOMMatrix(getComputedStyle(pose).transform);
           return Math.abs(matrix.b) > .06;
         });
-        await beige.focus();
+        const white = dogs.locator('.workspace-dog--white');
+        await white.focus();
+        await page.keyboard.press('Shift+Tab');
         assert.equal(await beige.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
         await page.keyboard.press('Enter');
         assert.equal(await beige.getAttribute('data-greeting'), 'true');
@@ -73,6 +75,27 @@ try {
         }
         await page.keyboard.press('Escape');
         assert.equal(await beige.getAttribute('data-greeting'), null);
+        await white.hover();
+        await page.mouse.down();
+        await dogs.locator('.dog-heart').waitFor();
+        assert(await dogs.locator('[data-pet] .dog-eye').first().evaluate(el => new DOMMatrix(getComputedStyle(el).transform).d < .25));
+        if (width === 1440 && reducedMotion === 'no-preference') {
+          await page.waitForTimeout(500);
+          await dogs.screenshot({ path: join(output, `pet-${theme}.png`) });
+        }
+        await page.mouse.up();
+        assert.equal(await pose.getAttribute('data-motion'), 'nod');
+        assert.equal(await dogs.locator('.dog-pose--white').evaluate(el => getComputedStyle(el).animationName), reducedMotion === 'reduce' ? 'none' : 'dog-bounce');
+        if (reducedMotion !== 'reduce') {
+          assert(await pose.evaluate(el => {
+            const nod = el.getAnimations().find(a => a.animationName === 'dog-nod');
+            nod.pause(); nod.currentTime = 666;
+            return nod.effect.getTiming().delay > 0 && new DOMMatrix(getComputedStyle(el).transform).d < .95;
+          }));
+        }
+        await page.locator('#workspace-welcome').click();
+        assert.equal(await dogs.locator('[data-motion]').count(), 0);
+        await beige.focus();
         await page.keyboard.press('Space');
         await page.waitForFunction(() => !document.querySelector('[data-greeting]'));
         await page.mouse.move(0, 0);

@@ -81,6 +81,6 @@ pnpm test:soft-notebook-layout <playwright/index.mjs绝对路径> <浏览器可�
 
 使用真实组件和模拟数据，覆盖1440×900、1280×780、1024×720、900×700下的技能列表/详情、斜杠菜单、设置、空状态、Portal、深浅主题与系统实时切换；检查文字对比度、字号下限、图标、无框行、焦点、Escape及外部点击。截图输出在脚本报告的临时目录。不会读写真实渠道凭据或连接Runtime；主工作台/输入/渠道/MCP/草图另用对应专项探针。
 
-设置共有五个分类；本探针覆盖个性化、外观、运行环境和诊断，模型渠道由 `test:channel-layout` 单独覆盖。空状态检查两种 motion 偏好下 SVG 小狗均播放且布局稳定，不等价于原视频逐帧动作或真实 WebView2 长期性能验收。
+设置共有六个分类；本探针覆盖个性化、外观、运行环境和诊断，模型渠道由 `test:channel-layout` 单独覆盖。空状态双犬动作由 `test:workspace-dogs` 专项检查，减少动态效果时保留静态反馈，不等价于真实 WebView2 长期性能验收。
 
 技能使用上述 `test:soft-notebook-layout`，MCP 使用 `test:mcp-layout`。两者覆盖范围不同，均不证明真实在线扩展服务可用。

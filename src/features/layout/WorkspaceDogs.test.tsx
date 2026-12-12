@@ -34,8 +34,35 @@ describe("WorkspaceDogs", () => {
     fireEvent.click(white);
     expect(beige.dataset.greeting).toBeUndefined();
     expect(white.dataset.greeting).toBe("true");
-    act(() => vi.advanceTimersByTime(900));
+    act(() => vi.advanceTimersByTime(1050));
     expect(white.dataset.greeting).toBeUndefined();
+  });
+
+  it("pairs each greeting with the other dog's nod", () => {
+    const { container } = render(<WorkspaceDogs />);
+    const [beige, white] = screen.getAllByRole("button");
+    const motions = () => Array.from(container.querySelectorAll(".dog-pose"), el => el.getAttribute("data-motion"));
+    fireEvent.click(beige);
+    expect(motions()).toEqual(["hop", "nod"]);
+    fireEvent.click(white);
+    expect(motions()).toEqual(["nod", "bounce"]);
+  });
+
+  it("cancels a held pet without greeting on release and accepts the next press", () => {
+    const { container } = render(<WorkspaceDogs />);
+    const dog = screen.getAllByRole("button")[0];
+    fireEvent.pointerDown(dog, { button: 0, isPrimary: true });
+    expect(container.querySelector(".dog-heart")).toBeTruthy();
+    fireEvent.keyDown(dog, { key: "Escape" });
+    fireEvent.pointerUp(dog, { isPrimary: true });
+    fireEvent.click(dog);
+    expect(container.querySelector("[data-pet], .dog-heart, [data-motion]")).toBeNull();
+    fireEvent.pointerDown(dog, { button: 0, isPrimary: true });
+    fireEvent.pointerUp(dog, { isPrimary: true });
+    fireEvent.click(dog);
+    expect(dog.dataset.greeting).toBe("true");
+    fireEvent(window, new Event("blur"));
+    expect(dog.dataset.greeting).toBeUndefined();
   });
 
   it("cancels greeting on Escape and releases timers on unmount", () => {
@@ -46,7 +73,9 @@ describe("WorkspaceDogs", () => {
     fireEvent.keyDown(dog, { key: "Escape" });
     expect(dog.dataset.greeting).toBeUndefined();
     expect(vi.getTimerCount()).toBe(0);
+    fireEvent.keyDown(dog, { key: "Enter" });
     fireEvent.click(dog);
+    expect(vi.getTimerCount()).toBe(1);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });

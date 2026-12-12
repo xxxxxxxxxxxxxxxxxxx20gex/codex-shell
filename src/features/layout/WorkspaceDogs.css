@@ -9,17 +9,39 @@
 .workspace-dogs .dog-shadow { fill: #81766a; opacity: .13; }
 .workspace-dogs .dog-body { transform-origin: 200px 540px; animation: dog-breathe 5.8s ease-in-out infinite; }
 .workspace-dogs .dog-pose--white .dog-body { animation-delay: -2.3s; }
-.workspace-dogs .dog-pose { transform-origin: 200px 540px; transform: rotate(var(--dog-look)); transition: transform var(--motion-popover) ease-out; }
+.workspace-dogs .dog-pose { --lean: 4deg; transform-origin: 200px 540px; transform: rotate(var(--dog-look)); transition: transform var(--motion-popover); }
+.workspace-dogs .dog-pose--white { --lean: -4deg; }
 .workspace-dogs .dog-eye { transform-box: fill-box; transform-origin: center; animation: dog-blink 7s infinite; }
 .workspace-dogs .dog-pose--white .dog-eye { animation-delay: -3.2s; }
-.workspace-dogs .dog-pose[data-greeting] { animation: dog-greet .9s ease-in-out; }
+.workspace-dogs [data-motion="hop"] { animation: dog-greet var(--greet) ease-in-out; }
+.workspace-dogs [data-motion="bounce"] { animation: dog-bounce var(--greet) ease-in-out; }
+.workspace-dogs [data-motion="nod"] { animation: dog-nod calc(var(--greet) - var(--reply)) ease-in-out var(--reply); }
+.workspace-dogs .dog-pose[data-pet] { transform: rotate(var(--lean)) scaleY(.93); }
+.workspace-dogs [data-pet] .dog-eye { animation: none; transform: scaleY(.18); }
+.workspace-dogs .dog-heart { fill: #ce7773; animation: dog-heart 320ms ease-out 150ms backwards; }
 .workspace-dogs[data-paused] * { animation-play-state: paused !important; }
 @keyframes dog-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.006); } }
 @keyframes dog-blink { 0%, 43%, 47%, 100% { transform: scaleY(1); } 45% { transform: scaleY(.12); } }
-@keyframes dog-greet { 0%, 100% { transform: rotate(var(--dog-look)); } 35% { transform: translateY(-24px) rotate(-5deg); } 65% { transform: translateY(-8px) rotate(2deg); } }
+@keyframes dog-heart { from { opacity: 0; translate: 0 35px; } to { opacity: 1; translate: 0 0; } }
+@keyframes dog-greet {
+  12% { transform: scaleY(.94); }
+  35% { transform: translateY(-50px) rotate(-8deg); }
+  60% { transform: rotate(3deg) scaleY(.95); }
+  80% { transform: rotate(-3deg); }
+}
+@keyframes dog-bounce {
+  10%, 44%, 76% { transform: scaleY(.94); }
+  27% { transform: translateY(-62px) rotate(6deg); }
+  60% { transform: translateY(-33px) rotate(-3deg); }
+}
+@keyframes dog-nod {
+  40% { transform: rotate(var(--lean)) scaleY(.92); }
+  75% { transform: rotate(var(--lean)) translateY(-12px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .workspace-dogs * { animation: none !important; transition: none !important; }
   .workspace-dogs .dog-pose { transform: rotate(var(--dog-look)); }
   .workspace-dogs .dog-pose[data-greeting] { transform: rotate(-4deg); }
   .workspace-dogs .dog-pose[data-greeting] .dog-eye { transform: scaleY(.3); }
+  .workspace-dogs [data-motion="nod"] { transform: rotate(var(--lean)); }
 }

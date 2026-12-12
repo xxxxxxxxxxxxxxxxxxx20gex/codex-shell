@@ -1,7 +1,7 @@
 # 栖舟 · Qizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-10.
+> Last updated: 2026-12-12.
 
 ## Product Character
 
@@ -14,7 +14,7 @@ The design direction is **Studio Notebook**:
 - lavender accent for active text and selection in light appearance, with a separate soft violet primary fill and dark ink; blue, amber, and red retain semantic meaning in both appearances;
 - dark appearance keeps neutral black and gray layers;
 - small 16px icons without decorative tiles; borderless actions and lists with stable 28px hit targets;
-- subtle rounded writing surfaces; the two-dog illustration belongs only in the empty state. Preserve the approved hand-drawn silhouettes, embracing paws, beige floppy ears, red collar, white fluffy companion and intentional outline gaps. Render the vector paths inline from `workspaceDogPaths.ts` in a stable 162×123px area with an 820×610 viewBox. Use softened brown ink, muted fills and subtle ground shadows; no grass scrolling or theme filters. Quiet breathing and independent blinking are idle motions; pointer sensing extends 24px above and 32px to either side without changing layout or covering the heading. Pointer movement tilts each silhouette by at most 4 degrees; clicking or Enter/Space triggers a 900ms greeting with a roughly 5px rise. Repeated activation restarts one greeting and one timeout. Do not split heads or ears with visible seams. Escape cancels greetings. Illustration geometry, colors and timing belong to the artwork rather than UI tokens. Reduced motion disables looping and transitions, retaining immediate pointer-directed tilt and a static greeting pose with eye feedback; hidden documents pause animation. No sound or additional animation runtime.
+- subtle rounded writing surfaces; the two-dog illustration belongs only in the empty state. Preserve the approved hand-drawn silhouettes, embracing paws, beige floppy ears, red collar, white fluffy companion and intentional outline gaps. Render the vector paths inline from `workspaceDogPaths.ts` in a stable 162×123px area with an 820×610 viewBox. Use softened brown ink, muted fills and subtle ground shadows; no grass scrolling or theme filters. Quiet breathing and independent blinking are idle motions; pointer sensing extends 24px above and 32px to either side without changing layout or covering the heading. Pointer movement tilts each silhouette by at most 4 degrees. Click or Enter/Space plays a tilted hop (beige) or double bounce (white) with a delayed nod from the companion. Holding gives a closed-eye nuzzle and a small hand-drawn heart. Repeated activation replaces the previous sequence. Do not split heads or ears with visible seams. Escape cancels interaction. Illustration geometry, colors and timing belong to the artwork rather than UI tokens. Reduced motion disables looping and transitions, retaining immediate pointer-directed tilt and static feedback; hidden documents pause animation. No sound or additional animation runtime.
 - assistant output integrated into the timeline instead of boxed into repeated cards.
 - assistant responses use one 2px action marker at the first answer line; completed responses do not carry a full-height gray rail, and continuation blocks do not repeat the marker.
 - elapsed durations use compact `s`/`m s` units, and transient reconnect notices stay inside the active process status instead of occupying the Composer error slot.
