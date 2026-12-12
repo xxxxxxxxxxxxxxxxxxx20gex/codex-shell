@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceDogs } from "./WorkspaceDogs";
 import { workspaceDogPaths } from "./workspaceDogPaths";
+import { createDogDeck } from "./workspaceDogActions";
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -34,18 +35,31 @@ describe("WorkspaceDogs", () => {
     fireEvent.click(white);
     expect(beige.dataset.greeting).toBeUndefined();
     expect(white.dataset.greeting).toBe("true");
-    act(() => vi.advanceTimersByTime(1050));
+    act(() => vi.advanceTimersByTime(1900));
     expect(white.dataset.greeting).toBeUndefined();
   });
 
-  it("pairs each greeting with the other dog's nod", () => {
+  it("pairs a greeting with a nod and the next send with a catch", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
     const { container } = render(<WorkspaceDogs />);
     const [beige, white] = screen.getAllByRole("button");
     const motions = () => Array.from(container.querySelectorAll(".dog-pose"), el => el.getAttribute("data-motion"));
     fireEvent.click(beige);
     expect(motions()).toEqual(["hop", "nod"]);
     fireEvent.click(white);
-    expect(motions()).toEqual(["nod", "bounce"]);
+    expect(motions()).toEqual(["catch", "send"]);
+  });
+
+  it("draws every added scene without repeats in a round", () => {
+    const draw = createDogDeck();
+    const scenes = Array.from({ length: 12 }, (_, i) => draw(i % 2).motion);
+    expect(new Set(scenes.slice(0, 6)).size).toBe(6);
+    for (let i = 1; i < scenes.length; i++) expect(scenes[i]).not.toBe(scenes[i - 1]);
+    expect(scenes).toContain("send");
+    expect(scenes).toContain("cuddle");
+    expect(scenes).toContain("puzzle");
+    expect(scenes).toContain("dance");
+    expect(scenes).toContain("doze");
   });
 
   it("cancels a held pet without greeting on release and accepts the next press", () => {
@@ -119,7 +133,7 @@ describe("WorkspaceDogs", () => {
     expect(vi.getTimerCount()).toBe(1);
     act(() => vi.advanceTimersByTime(600));
     expect(dog.dataset.greeting).toBe("true");
-    act(() => vi.advanceTimersByTime(300));
+    act(() => vi.advanceTimersByTime(1300));
     expect(dog.dataset.greeting).toBeUndefined();
   });
 });

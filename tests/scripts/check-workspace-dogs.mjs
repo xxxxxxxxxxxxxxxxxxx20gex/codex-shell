@@ -56,6 +56,7 @@ try {
           return Math.abs(matrix.b) > .06;
         });
         const white = dogs.locator('.workspace-dog--white');
+        await page.evaluate(() => { Math.random = () => 0; });
         await white.focus();
         await page.keyboard.press('Shift+Tab');
         assert.equal(await beige.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
@@ -84,20 +85,40 @@ try {
           await dogs.screenshot({ path: join(output, `pet-${theme}.png`) });
         }
         await page.mouse.up();
-        assert.equal(await pose.getAttribute('data-motion'), 'nod');
-        assert.equal(await dogs.locator('.dog-pose--white').evaluate(el => getComputedStyle(el).animationName), reducedMotion === 'reduce' ? 'none' : 'dog-bounce');
+        assert.equal(await pose.getAttribute('data-motion'), 'catch');
+        assert.equal(await dogs.locator('.dog-pose--white').getAttribute('data-motion'), 'send');
+        assert.equal(await dogs.evaluate(el => el.querySelector('.dog-accent')?.getAttribute('data-accent')), 'heart');
         if (reducedMotion !== 'reduce') {
           assert(await pose.evaluate(el => {
-            const nod = el.getAnimations().find(a => a.animationName === 'dog-nod');
-            nod.pause(); nod.currentTime = 666;
-            return nod.effect.getTiming().delay > 0 && new DOMMatrix(getComputedStyle(el).transform).d < .95;
+            const reply = el.getAnimations().find(a => a.animationName === 'dog-catch');
+            reply.pause(); reply.currentTime = 1200;
+            return reply.effect.getTiming().delay > 0 && new DOMMatrix(getComputedStyle(el).transform).f < -20;
           }));
         }
         await page.locator('#workspace-welcome').click();
         assert.equal(await dogs.locator('[data-motion]').count(), 0);
         await beige.focus();
         await page.keyboard.press('Space');
+        assert.equal(await pose.getAttribute('data-motion'), 'cuddle');
+        for (const motion of ['cuddle','puzzle','dance','doze']) {
+          if (motion !== 'cuddle') await beige.click();
+          assert.equal(await pose.getAttribute('data-motion'), motion);
+          if (reducedMotion === 'no-preference' && width === 1440) {
+            await dogs.evaluate(el => el.getAnimations({subtree:true}).forEach(a => { a.pause(); a.currentTime = 720; }));
+            await page.screenshot({clip:before, path: join(output, `${motion}-${theme}.png`)});
+          }
+        }
         await page.waitForFunction(() => !document.querySelector('[data-greeting]'));
+        await white.click();
+        assert.equal(await dogs.locator('.dog-pose--white').getAttribute('data-motion'), 'bounce');
+        await beige.click();
+        assert.equal(await pose.getAttribute('data-motion'), 'send');
+        assert.equal(await dogs.locator('.dog-accent').getAttribute('data-reverse'), null);
+        for (const motion of ['cuddle','puzzle','dance','doze']) {
+          await white.click();
+          assert.equal(await dogs.locator('.dog-pose--white').getAttribute('data-motion'), motion);
+        }
+        await page.keyboard.press('Escape');
         await page.mouse.move(0, 0);
         assert.equal(await dogs.evaluate(el => el.style.getPropertyValue('--dog-look')), '0deg');
         assert.deepEqual(await dogs.boundingBox(), before);

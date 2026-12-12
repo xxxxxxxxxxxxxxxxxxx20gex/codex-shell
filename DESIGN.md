@@ -19,6 +19,10 @@ The design direction is **Studio Notebook**:
 - assistant responses use one 2px action marker at the first answer line; completed responses do not carry a full-height gray rail, and continuation blocks do not repeat the marker.
 - elapsed durations use compact `s`/`m s` units, and transient reconnect notices stay inside the active process status instead of occupying the Composer error slot.
 
+### Empty-state reactions
+
+On activation, randomly draw without replacement from the greeting above, passing a heart, cuddling, puzzlement, dancing and dozing. Avoid immediate repeats across rounds. Keep the same silhouettes and centered footprint. Hand-drawn accents exist only during the reaction. Under reduced motion keep them still.
+
 ## Workbench hierarchy
 
 Apply Apple desktop hierarchy to the Windows shell: opening Skills from the sidebar preserves the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), the original dog artwork, and compact icon-and-label radio cards for writing, planning and goals. Center each icon-and-label pair horizontally and vertically within its card. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.
