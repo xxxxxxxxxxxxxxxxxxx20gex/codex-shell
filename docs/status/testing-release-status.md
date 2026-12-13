@@ -5,11 +5,11 @@
 - 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。专项入口见 [测试脚本说明](../../tests/scripts/README.md)。
 - 已知问题：缺少 CI、Windows Authenticode、超长活动虚拟化和三栏拖拽端到端覆盖。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。生图 `--mask` 未接通上传，不得据参数存在宣称遮罩编辑可用。
 - 下一步：真实系统凭据、多渠道对话、第三方 MCP OAuth、干净 Windows 安装升级、大型历史迁移，以及生图编辑／遮罩契约补齐后的专项验证。
-- 最后更新：2026-12-12
+- 最后更新：2026-12-13
 
 ## 当前验证基线
 
-- 2026-12-12，`pnpm test:quality` 通过：84 个文件／581 项前端、34 项高德离线、52 项 Rust（1 项忽略）。回归覆盖握手退出、草稿版本与附件、撤回竞态、队列拒绝／未确认及同目录重连、目录缓存与迟到的监听注册。
+- 2026-12-13，`pnpm test:quality` 通过：84 个文件／575 项前端、34 项高德离线、53 项 Rust（1 项忽略）。移除 10 项旧绘制测试，新增 4 项桌宠组件测试和 1 项本地包边界测试。
 - `pnpm desktop:build` 通过，Debug Runtime 和 companion 与 0.160.1 manifest 一致。
 - `pnpm test:protocol-surface` 通过。`check-brand-shortcuts.ps1` 在临时目录编译模板创建函数及迁移宏，验证桌面、开始菜单的冲突保护；`check-release-output.ps1` 覆盖缺失、空、同版本、残缺、版本不匹配和混合目录。未执行生产打包。
 - `test:composer-layout`、`test:explorer-menu-layout` 通过 1440×900、1280×780、1024×720、900×700。文件菜单夹具已对齐“回复附件”。浏览器使用模拟数据。
@@ -25,7 +25,7 @@
 | 侧聊跨会话保留 | 2026-11-03，`test:side-chat-layout`、`runtime:probe-upgrade` | 真实 Hook／面板的四尺寸深浅主题检查切回消息／草稿、后台回复、返回重开、独立关闭和重置、字号／图标／焦点；Core 隔离探针确认父 Thread 退订后两个临时侧聊仍可续聊、上下文独立。定向测试覆盖迟到响应、容量边界、新对话归属迁移和删除清理；浏览器为模拟 IPC，不覆盖完整 App／WebView2 或收费模型。 |
 | Windows 任务栏图标 | 2026-12-12，`check-window-icon.ps1` | PowerShell 5 和 7 在真实 Debug 上通过。按 PID 和可见 Tauri Window 定位，排除 Tao 辅助窗口。验证小图标存在、大图标与 EXE 和源 ICO 逐像素一致，不代表 Explorer 固定项缓存已刷新。 |
 | 主题与共用界面 | 2026-10-23，`test:soft-notebook-layout` | 四尺寸技能、详情、斜杠菜单、个性化／外观／运行环境／诊断、空状态和 Portal；深浅对比度、系统实时切换、焦点、Escape／外部点击、文字下限通过。使用真实子组件与模拟数据，不挂载完整 App 或 Runtime；模型渠道由专用探针覆盖。 |
-| 双犬 Canvas | 2026-12-13，`test:workspace-dogs`、`test:soft-notebook-layout` | 四尺寸深浅主题通过；检查画布像素变化、局部跟随、按住、左右六组动作、焦点、外点／Escape、超时与区域稳定。reduced-motion 静置像素不变。未做真实 WebView2 手势与长期性能验收。 |
+| 桌宠 | 2026-12-13，`test:workspace-dogs`、`test:soft-notebook-layout`、Debug UI Automation | 21 个 GIF 浏览器解码、四尺寸深浅主题、切换与静态显示通过；真实 Debug 确认 21 项、悬浮窗创建及切回窗口内。未验收多屏拖动、长期性能。 |
 | 工作台与侧栏 | 2026-10-23，`test:workbench-layout` 与定向配色检查 | 四尺寸标题 hover、截断、列边缘、菜单焦点／关闭；新建对话浅色、深色及系统暗色的静止／hover 计算颜色、尺寸和键盘焦点通过。工作台探针为真实子组件加布局夹具；其 reduced-motion 覆盖为截图，不代表所有菜单交互都完整。 |
 | Composer 与导航 | 2026-10-23 Composer；2026-10-20 timeline 联合探针 | 四尺寸拖拽增高、范围、键盘与 Escape、提示、队列、输入边界和 reduced-motion；联合探针扣除左右栏宽度，320px 输入下导航可点击、滚动轨道固定、最新回复避让且历史阅读锚点保留。未覆盖完整 WebView2。 |
 | 提问、代码与资源 | 2026-10-23 提问／代码探针；2026-10-20 附件／链接 | 四尺寸深浅主题、自由输入、只读／锁定、焦点、代码长行／换行／复制、蓝色链接及附件布局通过；问答 ID 关联、历史确认和乐观输入排除有单测。文件／剪贴板回调为模拟，未验收 Excel 粘贴或完整桌面文件打开。 |

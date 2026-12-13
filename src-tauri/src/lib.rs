@@ -6,6 +6,7 @@ mod channel_probe;
 mod codex_home;
 mod config;
 mod credentials;
+mod desktop_pet;
 mod mcp_credentials;
 mod skill_files;
 mod runtime;
@@ -30,12 +31,15 @@ pub fn run() {
             window_icon::set_taskbar_icon(&window)?;
             window_layout::restore_to_monitor(&window).map_err(std::io::Error::other)?;
             window_layout::watch_monitor_changes(&window).map_err(std::io::Error::other)?;
+            desktop_pet::close_with_main(&window);
             window.maximize()?;
             window.show()?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             window_layout::toggle_window_maximized,
+            desktop_pet::desktop_pet_clips,
+            desktop_pet::set_desktop_pet,
             app_server::app_server_send,
             app_server::app_server_start,
             app_server::app_server_stop,

@@ -9,7 +9,7 @@
 
 - `powershell -NoProfile -File tests/scripts/check-installer-name.ps1`：在临时目录验证安装器改名、签名配对、重复构建清除旧签名、缺少新产物时报错，以及 updater URL 使用新文件名；不读取真实私钥或执行安装。
 
-- `pnpm test:workspace-dogs <playwright/index.mjs绝对路径> <浏览器exe绝对路径> [Vite端口=1441]`：四尺寸深浅主题检查内联小狗的局部指针跟随、点击／键盘问候、自动复位、Escape、焦点、reduced-motion 和布局稳定；截图存入临时目录，不连接真实 Runtime。
+- `pnpm test:workspace-dogs <playwright/index.mjs绝对路径> <浏览器exe绝对路径> [Vite端口=1441] [GIF目录]`：四尺寸深浅主题检查桌宠 GIF 解码、点击切换、静态帧及位置切换。默认使用两个微型样本，模拟原生窗口接口。
 
 - `pnpm test:pdf-preview <playwright/index.mjs绝对路径> <浏览器exe绝对路径> <两页PDF绝对路径>`：Vite 端口 1436；真实 PDF.js／Worker 读取指定测试文件，四尺寸检查两页非白像素、翻页、键盘、损坏文件错误和卸载。文件只读，截图写入临时目录；开发服务器探针不代替打包后 WebView2 验证。
 
@@ -81,6 +81,6 @@ pnpm test:soft-notebook-layout <playwright/index.mjs绝对路径> <浏览器可�
 
 使用真实组件和模拟数据，覆盖1440×900、1280×780、1024×720、900×700下的技能列表/详情、斜杠菜单、设置、空状态、Portal、深浅主题与系统实时切换；检查文字对比度、字号下限、图标、无框行、焦点、Escape及外部点击。截图输出在脚本报告的临时目录。不会读写真实渠道凭据或连接Runtime；主工作台/输入/渠道/MCP/草图另用对应专项探针。
 
-设置共有六个分类；本探针覆盖个性化、外观、运行环境和诊断，模型渠道由 `test:channel-layout` 单独覆盖。空状态双犬动作由 `test:workspace-dogs` 专项检查，减少动态效果时保留静态反馈，不等价于真实 WebView2 长期性能验收。
+设置共有七个分类；本探针覆盖个性化、外观、运行环境、诊断及无素材空状态。模型渠道和桌宠分别由 `test:channel-layout`、`test:workspace-dogs` 检查。
 
 技能使用上述 `test:soft-notebook-layout`，MCP 使用 `test:mcp-layout`。两者覆盖范围不同，均不证明真实在线扩展服务可用。

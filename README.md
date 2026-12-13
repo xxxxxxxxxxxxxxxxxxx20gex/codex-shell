@@ -95,6 +95,12 @@ CS 桌面壳（Tauri + React）
 
 CS 不修改 Codex Core，也不在前端复制一套 Agent 执行循环。所有智能体执行、工具调用、审批、Session 持久化和协议事件仍由 `codex app-server` 负责，CS 只做可靠的桌面呈现和交互编排。
 
+### 可选桌宠（开发版）
+
+将有权使用的 GIF 放入 `%LOCALAPPDATA%\com.codexshell.desktop\plugins\desktop-pets\源码\assets`，重启栖舟。支持 [desktop-pets](https://github.com/remake1026/desktop-pets) 的素材目录结构，不执行其中的代码。素材不随安装包分发。最多加载 32 个文件，每个不超过 256 KiB，宽高各不超过 1024 像素。
+
+在 **设置 → 桌宠** 选择窗口内、桌面悬浮或关闭。单击切换动作，悬浮时按住拖动；关闭主程序时桌宠随之退出。关闭插件不删除本地素材。
+
 ## 快速开始
 
 ### 下载 Windows 安装包

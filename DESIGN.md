@@ -14,18 +14,18 @@ The design direction is **Studio Notebook**:
 - lavender accent for active text and selection in light appearance, with a separate soft violet primary fill and dark ink; blue, amber, and red retain semantic meaning in both appearances;
 - dark appearance keeps neutral black and gray layers;
 - small 16px icons without decorative tiles; borderless actions and lists with stable 28px hit targets;
-- Keep the two pups in the empty state in a centered 162×123px footprint. Use warm brown ink, sandy fur, a red collar, and a smaller fluffy ivory companion. Draw local Canvas clips with independently posed ears, paws, steps and expressions. Keep idle breathing, blinking and tail motion quiet. Pointer sensing extends 24px above and 32px to either side. Holding shows a heart, Enter/Space or click plays one reaction, Escape cancels. Pause in hidden windows. Artwork colors, timing and geometry are local. No sound, desktop monitoring or remote assets.
+- An optional local pet uses original GIFs without recoloring or redrawing. Reserve 162×123px only in inline mode with an installed pack. Floating mode uses a separate transparent, draggable, always-on-top window with an accessible close action.
 - assistant output integrated into the timeline instead of boxed into repeated cards.
 - assistant responses use one 2px action marker at the first answer line; completed responses do not carry a full-height gray rail, and continuation blocks do not repeat the marker.
 - elapsed durations use compact `s`/`m s` units, and transient reconnect notices stay inside the active process status instead of occupying the Composer error slot.
 
-### Empty-state reactions
+### Desktop pet
 
-On activation, randomly draw without replacement from a hop with a returning nod, passing a heart, cuddling, puzzlement, dancing and dozing. Avoid immediate repeats across rounds. Keep the centered footprint. Hand-drawn accents exist only during the reaction. Under reduced motion show one static pose.
+Click or Enter/Space switches clips at random, skipping the current clip when possible. Under reduced motion or while hidden, render a static frame. Do not monitor system input or load remote scripts.
 
 ## Workbench hierarchy
 
-Apply Apple desktop hierarchy to the Windows shell: opening Skills from the sidebar preserves the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), the original dog artwork, and compact icon-and-label radio cards for writing, planning and goals. Center each icon-and-label pair horizontally and vertically within its card. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.
+Opening Skills preserves the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), optional inline pet and compact icon-and-label radio cards for writing, planning and goals. Center each icon-and-label pair horizontally and vertically within its card. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.
 
 ## Source Of Truth
 

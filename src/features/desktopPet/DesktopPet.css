@@ -1,0 +1,9 @@
+.pet-player { display: grid; place-items: center; width: 162px; height: 123px; padding: 0; background: transparent; border: 0; cursor: pointer; border-radius: var(--radius-control); }
+.pet-player :is(img,canvas) { width: 123px; height: 123px; object-fit: contain; pointer-events: none; }
+html:has(.pet-overlay) { background: transparent; }
+.pet-overlay { position: relative; display: grid; align-items: end; height: 100%; user-select: none; }
+.pet-overlay .pet-player { cursor: grab; }
+.pet-overlay .pet-player:active { cursor: grabbing; }
+.pet-close { position: absolute; right: var(--space-1); top: var(--space-1); width: var(--control-height); height: var(--control-height); background: var(--surface-panel); border: 0; border-radius: var(--radius-control); display: grid; place-items: center; cursor: pointer; opacity: 0; }
+.pet-close svg { width: var(--icon-size); height: var(--icon-size); stroke-width: 1.75; }
+.pet-overlay:hover .pet-close, .pet-close:focus-visible { opacity: 1; }

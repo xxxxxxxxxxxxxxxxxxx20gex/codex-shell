@@ -95,15 +95,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
         }), `${view} ${width} bounds`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         if (view === "empty") {
-          const art = page.locator('.workspace-dogs');
-          for (const reducedMotion of ['reduce', 'no-preference']) {
-            await page.emulateMedia({ reducedMotion });
-            await art.waitFor();
-            const bounds = await art.boundingBox();
-            await page.locator(`.workspace-dogs[data-reduced="${reducedMotion === 'reduce'}"] canvas`).waitFor();
-            assert.deepEqual(await art.boundingBox(), bounds, 'animation keeps layout stable');
-          }
-          await page.emulateMedia({ reducedMotion: 'reduce' });
+          assert.equal(await page.locator('.pet-player').count(), 0, 'no placeholder without local assets');
         }
         if (view === "skills") {
           await page.getByText("兔子生图", { exact: true }).waitFor();
