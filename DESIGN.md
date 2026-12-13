@@ -1,7 +1,7 @@
 # 栖舟 · Qizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-12.
+> Last updated: 2026-12-13.
 
 ## Product Character
 
@@ -14,14 +14,14 @@ The design direction is **Studio Notebook**:
 - lavender accent for active text and selection in light appearance, with a separate soft violet primary fill and dark ink; blue, amber, and red retain semantic meaning in both appearances;
 - dark appearance keeps neutral black and gray layers;
 - small 16px icons without decorative tiles; borderless actions and lists with stable 28px hit targets;
-- subtle rounded writing surfaces; the two-dog illustration belongs only in the empty state. Preserve the approved hand-drawn silhouettes, embracing paws, beige floppy ears, red collar, white fluffy companion and intentional outline gaps. Render the vector paths inline from `workspaceDogPaths.ts` in a stable 162×123px area with an 820×610 viewBox. Use softened brown ink, muted fills and subtle ground shadows; no grass scrolling or theme filters. Quiet breathing and independent blinking are idle motions; pointer sensing extends 24px above and 32px to either side without changing layout or covering the heading. Pointer movement tilts each silhouette by at most 4 degrees. Click or Enter/Space plays a tilted hop (beige) or double bounce (white) with a delayed nod from the companion. Holding gives a closed-eye nuzzle and a small hand-drawn heart. Repeated activation replaces the previous sequence. Do not split heads or ears with visible seams. Escape cancels interaction. Illustration geometry, colors and timing belong to the artwork rather than UI tokens. Reduced motion disables looping and transitions, retaining immediate pointer-directed tilt and static feedback; hidden documents pause animation. No sound or additional animation runtime.
+- Keep the two pups in the empty state in a centered 162×123px footprint. Use warm brown ink, sandy fur, a red collar, and a smaller fluffy ivory companion. Draw local Canvas clips with independently posed ears, paws, steps and expressions. Keep idle breathing, blinking and tail motion quiet. Pointer sensing extends 24px above and 32px to either side. Holding shows a heart, Enter/Space or click plays one reaction, Escape cancels. Pause in hidden windows. Artwork colors, timing and geometry are local. No sound, desktop monitoring or remote assets.
 - assistant output integrated into the timeline instead of boxed into repeated cards.
 - assistant responses use one 2px action marker at the first answer line; completed responses do not carry a full-height gray rail, and continuation blocks do not repeat the marker.
 - elapsed durations use compact `s`/`m s` units, and transient reconnect notices stay inside the active process status instead of occupying the Composer error slot.
 
 ### Empty-state reactions
 
-On activation, randomly draw without replacement from the greeting above, passing a heart, cuddling, puzzlement, dancing and dozing. Avoid immediate repeats across rounds. Keep the same silhouettes and centered footprint. Hand-drawn accents exist only during the reaction. Under reduced motion keep them still.
+On activation, randomly draw without replacement from a hop with a returning nod, passing a heart, cuddling, puzzlement, dancing and dozing. Avoid immediate repeats across rounds. Keep the centered footprint. Hand-drawn accents exist only during the reaction. Under reduced motion show one static pose.
 
 ## Workbench hierarchy
 

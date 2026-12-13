@@ -1,6 +1,6 @@
 // One shared timeline per interaction; the companion starts later and finishes with the lead.
-type Motion = "hop" | "bounce" | "nod" | "send" | "catch" | "cuddle" | "puzzle" | "dance" | "doze";
-type Reaction = {
+export type Motion = "hop" | "bounce" | "nod" | "send" | "catch" | "cuddle" | "puzzle" | "dance" | "doze";
+export type Reaction = {
   motion: Motion;
   reply: Motion;
   duration: number;

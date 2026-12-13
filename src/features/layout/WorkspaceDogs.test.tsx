@@ -2,25 +2,24 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceDogs } from "./WorkspaceDogs";
-import { workspaceDogPaths } from "./workspaceDogPaths";
+import { poseAt } from "./dogFrames";
 import { createDogDeck } from "./workspaceDogActions";
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("WorkspaceDogs", () => {
-  it("preserves all approved ink, eye and collar paths during fill cleanup", async () => {
-    const ink = workspaceDogPaths.map(paths => paths.filter(path => !["#E7D5B1", "#F9F6EF"].includes(path.fill)));
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(ink)));
-    expect(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""))
-      .toBe("e0bdafdf2a541807b4b4328529c593b506439cbd09c36dbe3576179a3dc06091");
+  it("draws independent paw, ear and head poses with a neutral resting frame", () => {
+    expect(poseAt("hop", .5).ear).toBeGreaterThan(0);
+    expect(poseAt("send", .35).paw).toBeGreaterThan(1);
+    expect(poseAt("doze", .5).eyes).toBe(true);
+    expect(poseAt("doze", .5).head).toBeGreaterThan(5);
+    expect(poseAt("dance", 0).step).toBe(0);
   });
 
-  it("preserves the approved vector silhouettes and independent eyes", () => {
+  it("uses one high resolution canvas for both pets", () => {
     const { container } = render(<WorkspaceDogs />);
-    expect(container.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 820 610");
-    expect(container.querySelectorAll("path")).toHaveLength(22);
-    expect(container.querySelectorAll(".dog-eye")).toHaveLength(4);
-    expect(container.querySelectorAll("img, image, animateTransform")).toHaveLength(0);
+    expect(container.querySelector("canvas")?.width).toBe(486);
+    expect(container.querySelectorAll("img, svg")).toHaveLength(0);
   });
 
   it("greets one dog at a time and returns to idle", () => {
@@ -43,7 +42,7 @@ describe("WorkspaceDogs", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const { container } = render(<WorkspaceDogs />);
     const [beige, white] = screen.getAllByRole("button");
-    const motions = () => Array.from(container.querySelectorAll(".dog-pose"), el => el.getAttribute("data-motion"));
+    const motions = () => Array.from(container.querySelectorAll("button"), el => el.getAttribute("data-motion"));
     fireEvent.click(beige);
     expect(motions()).toEqual(["hop", "nod"]);
     fireEvent.click(white);
@@ -66,11 +65,11 @@ describe("WorkspaceDogs", () => {
     const { container } = render(<WorkspaceDogs />);
     const dog = screen.getAllByRole("button")[0];
     fireEvent.pointerDown(dog, { button: 0, isPrimary: true });
-    expect(container.querySelector(".dog-heart")).toBeTruthy();
+    expect(container.querySelector("[data-pet]")).toBeTruthy();
     fireEvent.keyDown(dog, { key: "Escape" });
     fireEvent.pointerUp(dog, { isPrimary: true });
     fireEvent.click(dog);
-    expect(container.querySelector("[data-pet], .dog-heart, [data-motion]")).toBeNull();
+    expect(container.querySelector("[data-pet], [data-motion]")).toBeNull();
     fireEvent.pointerDown(dog, { button: 0, isPrimary: true });
     fireEvent.pointerUp(dog, { isPrimary: true });
     fireEvent.click(dog);
@@ -109,16 +108,16 @@ describe("WorkspaceDogs", () => {
     expect(remove).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
   });
 
-  it("ignores touch tracking and resets on pointer cancellation", () => {
+  it("ignores secondary presses and resets on pointer cancellation", () => {
     const { container } = render(<WorkspaceDogs />);
     const root = container.firstElementChild as HTMLDivElement;
-    vi.spyOn(root, "getBoundingClientRect").mockReturnValue({ left: 0, width: 162 } as DOMRect);
-    fireEvent.pointerMove(root, { pointerType: "touch", clientX: 160 });
-    expect(root.style.getPropertyValue("--dog-look")).toBe("");
-    fireEvent.pointerMove(root, { pointerType: "mouse", clientX: 999 });
-    expect(root.style.getPropertyValue("--dog-look")).toBe("4deg");
+    const dog = screen.getAllByRole("button")[0];
+    fireEvent.pointerDown(dog, { button: 2, isPrimary: true });
+    expect(dog.dataset.pet).toBeUndefined();
+    fireEvent.pointerDown(dog, { button: 0, isPrimary: true });
+    expect(dog.dataset.pet).toBe("true");
     fireEvent.pointerCancel(root);
-    expect(root.style.getPropertyValue("--dog-look")).toBe("0deg");
+    expect(dog.dataset.pet).toBeUndefined();
   });
 
   it("restarts a repeated greeting with a single fresh timeout", () => {
@@ -126,10 +125,11 @@ describe("WorkspaceDogs", () => {
     const { container } = render(<WorkspaceDogs />);
     const dog = screen.getAllByRole("button")[0];
     fireEvent.click(dog);
-    const firstPose = container.querySelector(".dog-pose");
+    const firstPose = dog.dataset.motion;
     act(() => vi.advanceTimersByTime(600));
     fireEvent.click(dog);
-    expect(container.querySelector(".dog-pose")).not.toBe(firstPose);
+    expect(dog.dataset.motion).not.toBe(firstPose);
+    expect(container.querySelectorAll("canvas")).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(1);
     act(() => vi.advanceTimersByTime(600));
     expect(dog.dataset.greeting).toBe("true");

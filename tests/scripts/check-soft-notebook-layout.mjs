@@ -100,8 +100,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
             await page.emulateMedia({ reducedMotion });
             await art.waitFor();
             const bounds = await art.boundingBox();
-            const animation = await art.locator('.dog-body').first().evaluate(el => getComputedStyle(el).animationName);
-            assert.equal(animation, reducedMotion === 'reduce' ? 'none' : 'dog-breathe');
+            await page.locator(`.workspace-dogs[data-reduced="${reducedMotion === 'reduce'}"] canvas`).waitFor();
             assert.deepEqual(await art.boundingBox(), bounds, 'animation keeps layout stable');
           }
           await page.emulateMedia({ reducedMotion: 'reduce' });
