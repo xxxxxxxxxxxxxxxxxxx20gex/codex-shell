@@ -2,8 +2,12 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, TauriEvent, type UnlistenFn } from "@tauri-apps/api/event";
 
 export const petWindowLabel = "desktop-pet";
-export const options = { inline: "窗口内", floating: "桌面悬浮", off: "关闭" };
-type Mode = keyof typeof options;
+export const petModes = [
+  { value: "inline", label: "窗口内" },
+  { value: "floating", label: "桌面悬浮" },
+  { value: "off", label: "关闭" },
+] as const;
+type Mode = typeof petModes[number]["value"];
 const key = "xizhou.desktop-pet";
 
 export type PetState = {
@@ -17,7 +21,7 @@ export type PetState = {
 };
 
 // One controller per main-window mount. Only this window owns the preference.
-export function mountPetController(publish: (state: PetState) => void) {
+export function mountPetController(publish: (state: PetState) => void): () => void {
   let active = true;
   let state: PetState = { mode: "off", clips: [], count: null, busy: false, error: "", inspectPack, selectMode };
   let stopWatching: UnlistenFn | undefined;
@@ -35,32 +39,37 @@ export function mountPetController(publish: (state: PetState) => void) {
     finally { update({ busy: false }); }
   }
 
-  function commit(mode: Mode, clips: string[], count: number | null, persist: boolean) {
+  function commit(mode: Mode, { clips = [], restore = false }: { clips?: string[]; restore?: boolean } = {}) {
     if (!active) return;
+    const count = mode === "inline" ? clips.length : state.count;
     update({ mode, clips, count, error: "" });
-    if (persist) {
-      try { localStorage.setItem(key, mode); }
-      catch (error) { update({ error: `桌宠偏好保存失败：${String(error)}` }); }
-    }
+    if (restore) return;
+    try { localStorage.setItem(key, mode); }
+    catch (error) { update({ error: `桌宠偏好保存失败：${String(error)}` }); }
+  }
+
+  function releaseWatcher() {
+    const stop = stopWatching;
+    stopWatching = undefined;
+    stop?.();
   }
 
   async function openOverlay() {
-    // Register before creating the window so an immediate close cannot be lost.
-    const stop = await listen(TauriEvent.WINDOW_DESTROYED, () => {
-      if (!active || stopWatching !== stop) return;
-      stopWatching = undefined;
-      stop();
-      if (!state.busy) commit("off", [], state.count, true);
-    }, { target: { kind: "Window", label: petWindowLabel } });
-    if (!active) { stop(); return; }
-    stopWatching = stop;
+    const reopening = !!stopWatching;
+    if (!reopening) {
+      // Register before creating the window so an immediate close cannot be lost.
+      const stop = await listen(TauriEvent.WINDOW_DESTROYED, () => {
+        if (!active || stopWatching !== stop) return;
+        releaseWatcher();
+        if (!state.busy) commit("off");
+      }, { target: { kind: "Window", label: petWindowLabel } });
+      if (!active) { stop(); return; }
+      stopWatching = stop;
+    }
     try {
       await invoke("set_desktop_pet", { visible: true });
     } catch (error) {
-      if (stopWatching === stop) {
-        stopWatching = undefined;
-        stop();
-      }
+      if (!reopening) releaseWatcher();
       throw error;
     }
   }
@@ -75,33 +84,31 @@ export function mountPetController(publish: (state: PetState) => void) {
         if (!active) return;
         if (state.count === null) update({ count });
         if (!count) return;
-        if (!stopWatching) await openOverlay();
-        else await invoke("set_desktop_pet", { visible: true });
+        await openOverlay();
         // A native close may arrive before the command resolves.
-        if (stopWatching) commit("floating", [], count, !restore);
-        else commit("off", [], count, true);
+        if (stopWatching) commit("floating", { restore });
+        else commit("off");
       } else {
         const clips = mode === "inline" ? await invoke<string[]>("desktop_pet_clips") : [];
         if (!active) return;
         if (stopWatching) {
           await invoke("set_desktop_pet", { visible: false });
-          stopWatching?.();
-          stopWatching = undefined;
+          releaseWatcher();
         }
-        commit(mode, clips, mode === "inline" ? clips.length : state.count, !restore);
+        commit(mode, { clips, restore });
       }
     } catch (error) {
       if (!active) return;
       if (restore && mode === "floating" && state.count) {
         try {
           const clips = await invoke<string[]>("desktop_pet_clips");
-          commit("inline", clips, clips.length, false);
+          commit("inline", { clips, restore });
         } catch (fallbackError) {
           update({ error: `${String(error)}；${String(fallbackError)}` });
           return;
         }
       }
-      if (state.mode === "floating" && !stopWatching) commit("off", [], state.count, true);
+      if (state.mode === "floating" && !stopWatching) commit("off");
       update({ error: String(error) });
     } finally {
       update({ busy: false });
@@ -119,7 +126,6 @@ export function mountPetController(publish: (state: PetState) => void) {
   });
   return () => {
     active = false;
-    stopWatching?.();
-    stopWatching = undefined;
+    releaseWatcher();
   };
 }

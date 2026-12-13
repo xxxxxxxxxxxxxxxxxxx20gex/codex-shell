@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { pathToFileURL } from 'node:url';
 import { mkdtemp, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
 const output = await mkdtemp(join(tmpdir(), 'xizhou-pet-'));

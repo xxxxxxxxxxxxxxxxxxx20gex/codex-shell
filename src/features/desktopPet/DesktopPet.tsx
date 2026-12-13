@@ -1,44 +1,45 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, PawPrint, X } from "lucide-react";
-import { createContext, useContext, useEffect, useState, type PropsWithChildren } from "react";
-import { mountPetController, options, petWindowLabel, type PetState } from "./petController";
+import { createContext, useContext, useEffect, useState, type PropsWithChildren, type ReactElement } from "react";
+import { mountPetController, petModes, petWindowLabel, type PetState } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 
 const PetContext = createContext<PetState | null>(null);
 
-function PetProvider({ children }: PropsWithChildren) {
+function PetProvider({ children }: PropsWithChildren): ReactElement {
   const [state, setState] = useState<PetState | null>(null);
   useEffect(() => mountPetController(setState), []);
   return <PetContext.Provider value={state}>{children}</PetContext.Provider>;
 }
 
-function PetSettings() {
+function PetSettings(): ReactElement {
   const pet = useContext(PetContext);
   const inspect = pet?.inspectPack;
   useEffect(() => { inspect?.(); }, [inspect]);
   return <div className="preferences-section">
     <h3>桌宠</h3>
-    {pet && pet.count !== null && (pet.count > 0 ? <>
+    {pet?.count === 0 && <p className="preferences-hint">将 GIF 放入 %LOCALAPPDATA%\com.codexshell.desktop\plugins\desktop-pets\源码\assets 后重启栖舟。</p>}
+    {pet && pet.count !== null && pet.count > 0 && <>
       <div className="theme-options" role="group" aria-label="桌宠位置">
-        {(Object.keys(options) as (keyof typeof options)[]).map(value => <button type="button" key={value}
+        {petModes.map(({ value, label }) => <button type="button" key={value}
           className={`theme-option ${pet.mode === value ? "active" : ""}`} aria-pressed={pet.mode === value}
           disabled={pet.busy} onClick={() => pet.selectMode(value)}>
-          <strong>{options[value]}{pet.mode === value && <Check aria-hidden="true" />}</strong>
+          <strong>{label}{pet.mode === value && <Check aria-hidden="true" />}</strong>
         </button>)}
       </div>
       <small className="preferences-hint">{pet.count} 个动作 · 点击切换，悬浮时可拖动</small>
-    </> : <p className="preferences-hint">将 GIF 放入 %LOCALAPPDATA%\com.codexshell.desktop\plugins\desktop-pets\源码\assets 后重启栖舟。</p>)}
+    </>}
     {pet?.error && <p role="alert">{pet.error}</p>}
   </div>;
 }
 
-function InlinePet() {
+function InlinePet(): ReactElement | null {
   const pet = useContext(PetContext);
   return pet?.mode === "inline" && pet.clips.length ? <PetPlayer clips={pet.clips} /> : null;
 }
 
-function FloatingPet() {
+function FloatingPet(): ReactElement {
   const [clips, setClips] = useState<string[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -57,7 +58,7 @@ function FloatingPet() {
   const report = (reason: unknown) => setError(String(reason));
   const close = () => void getCurrentWindow().close().catch(report);
   return <div className="pet-overlay" onContextMenu={event => event.preventDefault()} onKeyDown={event => { if (event.key === "Escape") close(); }}>
-    <PetPlayer clips={clips} onDrag={() => void getCurrentWindow().startDragging().catch(report)} />
+    {clips.length > 0 && <PetPlayer clips={clips} onDrag={() => void getCurrentWindow().startDragging().catch(report)} />}
     <button className="pet-close" title="关闭桌宠" aria-label="关闭桌宠" onClick={close}><X /></button>
     {error && <span role="alert">{error}</span>}
   </div>;

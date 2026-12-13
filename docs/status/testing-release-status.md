@@ -9,7 +9,7 @@
 
 ## 当前验证基线
 
-- 2026-12-13，`pnpm test:quality` 通过：84 个文件／590 项前端、34 项高德离线、53 项 Rust（1 项忽略）。桌宠与设置定向 37 项通过，覆盖关闭时零素材请求、按需计数、原生销毁、关闭失败、启动回退和卸载后的迟到响应。
+- 2026-12-13，`pnpm test:quality` 通过：84 个文件／591 项前端、34 项高德离线、53 项 Rust（1 项忽略）。桌宠与设置定向 38 项通过，覆盖关闭时零素材请求、按需计数、原生销毁、重复显示失败后保留关窗监听、关闭失败、启动回退和卸载后的迟到响应。Rust 素材测试覆盖数量上限和 `sleep.gif` 优先排序。
 - `pnpm desktop:build` 通过，Debug Runtime 和 companion 与 0.160.1 manifest 一致。
 - `pnpm test:protocol-surface` 通过。`check-brand-shortcuts.ps1` 在临时目录编译模板创建函数及迁移宏，验证桌面、开始菜单的冲突保护；`check-release-output.ps1` 覆盖缺失、空、同版本、残缺、版本不匹配和混合目录。未执行生产打包。
 - `test:composer-layout`、`test:explorer-menu-layout` 通过 1440×900、1280×780、1024×720、900×700。文件菜单夹具已对齐“回复附件”。浏览器使用模拟数据。

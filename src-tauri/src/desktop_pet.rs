@@ -5,21 +5,21 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder}
 const LIMIT: u64 = 256 * 1024;
 const PET: &str = "desktop-pet";
 
-fn scan_pack<T>(
+fn scan_pack(
     root: &Path,
-    mut collect: impl FnMut([u8; 10], fs::File) -> io::Result<Option<T>>,
-) -> Result<Vec<T>, String> {
+    mut accept: impl FnMut(&fs::DirEntry, [u8; 10], fs::File) -> io::Result<bool>,
+) -> Result<usize, String> {
     let mut dir = root.to_path_buf();
     for part in ["plugins", "desktop-pets", "源码", "assets"] {
         dir.push(part);
         if !dir.try_exists().map_err(|e| e.to_string())? {
-            return Ok(Vec::new());
+            return Ok(0);
         }
         if dir.is_symlink() || !dir.is_dir() {
             return Err("桌宠素材目录无效".into());
         }
     }
-    let mut clips = Vec::new();
+    let mut count = 0;
     for entry in fs::read_dir(dir).map_err(|e| e.to_string())?.take(128) {
         let entry = entry.map_err(|e| e.to_string())?;
         let path = entry.path();
@@ -42,31 +42,36 @@ fn scan_pack<T>(
         {
             continue;
         }
-        let Some(clip) = collect(header, file).map_err(|e| e.to_string())? else {
+        if !accept(&entry, header, file).map_err(|e| e.to_string())? {
             continue;
-        };
-        clips.push((entry.file_name(), clip));
-        if clips.len() == 32 {
+        }
+        count += 1;
+        if count == 32 {
             break;
         }
     }
-    clips.sort_by_key(|(name, _)| (name != "sleep.gif", name.clone()));
-    Ok(clips.into_iter().map(|(_, clip)| clip).collect())
-}
-
-fn read_pack(root: &Path) -> Result<Vec<String>, String> {
-    scan_pack(root, |header, file| {
-        let mut bytes = header.to_vec();
-        file.take(LIMIT + 1 - header.len() as u64)
-            .read_to_end(&mut bytes)?;
-        Ok((14..=LIMIT as usize)
-            .contains(&bytes.len())
-            .then(|| format!("data:image/gif;base64,{}", STANDARD.encode(bytes))))
-    })
+    Ok(count)
 }
 
 fn count_pack(root: &Path) -> Result<usize, String> {
-    scan_pack(root, |_, _| Ok(Some(()))).map(|entries| entries.len())
+    scan_pack(root, |_, _, _| Ok(true))
+}
+
+fn read_pack(root: &Path) -> Result<Vec<String>, String> {
+    let mut clips = Vec::new();
+    scan_pack(root, |entry, header, file| {
+        let mut bytes = header.to_vec();
+        file.take(LIMIT + 1 - header.len() as u64)
+            .read_to_end(&mut bytes)?;
+        if !(14..=LIMIT as usize).contains(&bytes.len()) {
+            return Ok(false);
+        }
+        let clip = format!("data:image/gif;base64,{}", STANDARD.encode(bytes));
+        clips.push((entry.file_name(), clip));
+        Ok(true)
+    })?;
+    clips.sort_by(|(a, _), (b, _)| (a != "sleep.gif", a).cmp(&(b != "sleep.gif", b)));
+    Ok(clips.into_iter().map(|(_, clip)| clip).collect())
 }
 
 #[tauri::command]
@@ -157,10 +162,16 @@ mod tests {
         assert!(read_pack(root).unwrap().is_empty());
         assert_eq!(count_pack(root).unwrap(), 0);
         fs::write(assets.join("sleep.gif"), &gif).unwrap();
-        assert_eq!(count_pack(root).unwrap(), 1);
+        let mut other = gif.clone();
+        other[13] = 255;
+        fs::write(assets.join("a.GIF"), &other).unwrap();
+        assert_eq!(count_pack(root).unwrap(), 2);
         assert_eq!(
             read_pack(root).unwrap(),
-            [format!("data:image/gif;base64,{}", STANDARD.encode(&gif))]
+            [
+                format!("data:image/gif;base64,{}", STANDARD.encode(&gif)),
+                format!("data:image/gif;base64,{}", STANDARD.encode(&other))
+            ]
         );
         for i in 0..34 {
             fs::write(assets.join(format!("{i}.gif")), &gif).unwrap();

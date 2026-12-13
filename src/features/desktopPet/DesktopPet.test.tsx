@@ -143,6 +143,20 @@ it("restores floating with metadata only, syncs native destruction and reopens",
   expect(invoke).toHaveBeenCalledTimes(3);
 });
 
+it("keeps the existing close listener when showing the floating window again fails", async () => {
+  localStorage.setItem(key, "floating");
+  vi.mocked(invoke).mockResolvedValueOnce(2).mockResolvedValueOnce(null).mockRejectedValueOnce("无法显示");
+  mountMain();
+  fireEvent.click(await screen.findByRole("button", { name: "桌面悬浮", pressed: true }));
+  expect((await screen.findByRole("alert")).textContent).toBe("无法显示");
+  expect(listen).toHaveBeenCalledOnce();
+  expect(stop).not.toHaveBeenCalled();
+  expect(localStorage.getItem(key)).toBe("floating");
+  destroyed();
+  expect(stop).toHaveBeenCalledOnce();
+  expect(localStorage.getItem(key)).toBe("off");
+});
+
 it("does not read any assets while off until the settings page asks for the count", async () => {
   localStorage.setItem(key, "off");
   const view = render(<PluginHost label="main"><WorkspacePlugins /></PluginHost>);
