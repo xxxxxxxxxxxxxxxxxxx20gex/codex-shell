@@ -5,6 +5,8 @@ import {
   ChevronDown,
   Copy,
   FilePenLine,
+  Mail,
+  MailOpen,
   X,
   FolderPlus,
   Folder,
@@ -13,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
+import type { ThreadReadState } from "../../generated/app-server/v2/ThreadReadState";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { ContextMenu, type ContextMenuAction } from "../../shared/ContextMenu";
 import { writeClipboardText } from "./clipboard";
@@ -35,6 +38,8 @@ interface Props {
   orderScope?: string;
   defaultProjectRoot?: string;
   threads: Thread[];
+  readStates?: ReadonlyMap<string, ThreadReadState>;
+  onMarkRead?: (threadId: string, receipt: ThreadReadState, read: boolean) => Promise<void>;
   archived: boolean;
   activeThreadId: string | null;
   loading: boolean;
@@ -146,8 +151,16 @@ export function ThreadHistoryList(props: Props) {
   function menuActions(thread: Thread): ContextMenuAction[] {
     const busy = props.disabled || props.actionThreadId === thread.id;
     const running = props.runningThreadIds.has(thread.id);
+    const receipt = props.readStates?.get(thread.id);
+    const markRead = props.onMarkRead;
     return [
       { label: threadReferenceKind(thread) === "路径" ? "复制 Session 路径" : "复制 Session ID", icon: <Copy aria-hidden="true" />, run: () => copyReference(thread) },
+      ...(!props.archived && receipt && markRead ? [{
+        label: receipt.firstUnread ? "标为已读" : "标为未读",
+        icon: receipt.firstUnread ? <MailOpen aria-hidden="true" /> : <Mail aria-hidden="true" />,
+        disabled: busy,
+        run: () => markRead(thread.id, receipt, !!receipt.firstUnread),
+      }] : []),
       props.archived
         ? { label: "恢复 Session", icon: <ArchiveRestore aria-hidden="true" />, disabled: busy, run: () => props.onUnarchive(thread.id) }
         : { label: "重命名", icon: <FilePenLine aria-hidden="true" />, disabled: busy, run: () => rename(thread) },
@@ -196,6 +209,7 @@ export function ThreadHistoryList(props: Props) {
           >
             <span className="thread-copy">
               <span className="thread-title">{isThreadPinned(thread) && <Pin className="thread-pin-indicator" aria-hidden="true" fill="currentColor" />}<span className="thread-title-text">{threadTitle(thread)}</span></span>
+              {!running && !props.archived && props.readStates?.get(thread.id)?.firstUnread && <span className="thread-unread" role="img" aria-label="未读" />}
               {(feedback || running) && <small role="status" className={feedback ? "thread-feedback" : undefined}>{feedback ?? "运行中"}</small>}
             </span>
           </button>

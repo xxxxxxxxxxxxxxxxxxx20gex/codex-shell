@@ -19,6 +19,9 @@ import type { FsWatchParams } from "../../generated/app-server/v2/FsWatchParams"
 import type { FsWatchResponse } from "../../generated/app-server/v2/FsWatchResponse";
 import type { ModelListParams } from "../../generated/app-server/v2/ModelListParams";
 import type { ModelListResponse } from "../../generated/app-server/v2/ModelListResponse";
+import type { ModelProviderListResponse } from "../../generated/app-server/v2/ModelProviderListResponse";
+import type { ThreadReadStateUpdateParams } from "../../generated/app-server/v2/ThreadReadStateUpdateParams";
+import type { ThreadReadStateUpdateResponse } from "../../generated/app-server/v2/ThreadReadStateUpdateResponse";
 import type { ModelProviderCapabilitiesReadResponse } from "../../generated/app-server/v2/ModelProviderCapabilitiesReadResponse";
 import type { ListMcpServerStatusParams } from "../../generated/app-server/v2/ListMcpServerStatusParams";
 import type { ListMcpServerStatusResponse } from "../../generated/app-server/v2/ListMcpServerStatusResponse";
@@ -391,6 +394,14 @@ export class AppServerClient {
 
   readMcpResource(params: McpResourceReadParams) {
     return this.request<McpResourceReadResponse>("mcpServer/resource/read", params);
+  }
+
+  updateReadState(params: ThreadReadStateUpdateParams) {
+    return this.request<ThreadReadStateUpdateResponse>("thread/readState/update", params);
+  }
+
+  listModelProviders() {
+    return this.request<ModelProviderListResponse>("modelProvider/list", {});
   }
 
   listModels(params: ModelListParams = {}) {

@@ -7,6 +7,18 @@ import { FakeTransport } from "./appServerClientTestSupport";
 import { useWorkspaceFiles } from "./useWorkspaceFiles";
 
 describe("useWorkspaceFiles", () => {
+  it("checks the binary preview limit before transfer without restricting text", async () => {
+    const getMetadata = vi.fn().mockResolvedValueOnce({ sizeBytes: 20 * 1024 * 1024 + 1 })
+      .mockResolvedValueOnce({ sizeBytes: 20 * 1024 * 1024 }).mockResolvedValueOnce({ sizeBytes: null });
+    const readFile = vi.fn(async () => ({ dataBase64: "data" }));
+    const client = { getMetadata, readFile } as unknown as AppServerClient;
+    const { result } = renderHook(() => useWorkspaceFiles(async () => client, null));
+    await expect(result.current.readWorkspaceFile("large.PDF")).rejects.toThrow("20 MiB");
+    expect(readFile).not.toHaveBeenCalled();
+    for (const path of ["limit.png", "unknown.jpg", "notes.md"]) await expect(result.current.readWorkspaceFile(path)).resolves.toBe("data");
+    expect(getMetadata).toHaveBeenCalledTimes(3);
+  });
+
   it("filters fs/changed by watch id and unregisters both sides", async () => {
     const transport = new FakeTransport();
     const client = new AppServerClient(transport);

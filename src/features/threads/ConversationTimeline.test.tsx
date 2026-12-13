@@ -18,13 +18,13 @@ function completedTurn(): Turn {
     id: "agent-1",
     text: "回答",
     phase: null,
-    memoryCitation: null,
+    moderation: null, memoryCitation: null,
     questions: null, delivery: null,
   };
   return {
     id: "turn-1",
     items: [user, agent],
-    itemsView: "full",
+    clientTurnId: null, rootTurnId: null, itemsView: "full",
     status: "completed",
     error: null,
     startedAt: new Date(2026, 7, 7, 10, 20, 30).getTime() / 1000,
@@ -49,6 +49,22 @@ function renderTurn(turn: Turn, active = false) {
 }
 
 describe("conversation timing", () => {
+  it.each(["hide", "block"] as const)("honors %s before rendering answers, links and questions", mode => {
+    const turn = completedTurn();
+    const item = turn.items[1];
+    if (item.type !== "agentMessage") throw new Error("expected answer");
+    item.text = "[private](hidden-file.md)";
+    item.questions = [{ title: "hidden question", options: null }];
+    item.moderation = { moderated: true, promptWellbeingResults: null, display: mode === "hide"
+      ? { version: 1, mode, replacement: { kind: "wellbeingPromptHelpline" } }
+      : { version: 1, mode, reason: { kind: "protection", protectionType: "test" } } };
+    for (const active of [true, false]) {
+      const html = renderTurn(turn, active);
+      expect(html).not.toMatch(/private|hidden-file|hidden question/);
+      expect(html).toContain(mode === "hide" ? "回复已隐藏" : "回复无法显示");
+    }
+  });
+
   it("renders pending steering immediately without claiming model receipt", () => {
     const turn = completedTurn();
     turn.items.push({ type: "userMessage", id: "local-user:steer:test", clientId: "test", content: [{ type: "text", text: "follow up now", text_elements: [] }] });
@@ -138,7 +154,7 @@ describe("conversation timing", () => {
       id: "agent-empty",
       text: "",
       phase: null,
-      memoryCitation: null,
+      moderation: null, memoryCitation: null,
       questions: null, delivery: null,
     };
     const turn = { ...completedTurn(), items: [completedTurn().items[0], emptyAgent], status: "inProgress", completedAt: null, durationMs: null } as Turn;
@@ -242,7 +258,7 @@ describe("conversation timing", () => {
 
   it("collapses completed intermediate activity after the final answer", () => {
     const reasoning: ThreadItem = { type: "reasoning", id: "reasoning-complete", summary: ["检查完成"], content: [] };
-    const answer: ThreadItem = { type: "agentMessage", id: "answer-complete", text: "最终回答", phase: "final_answer", memoryCitation: null, questions: null, delivery: null };
+    const answer: ThreadItem = { type: "agentMessage", id: "answer-complete", text: "最终回答", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
     const markup = renderTurn({ ...completedTurn(), items: [reasoning, answer] });
 
     expect(markup).toContain('class="turn-process-disclosure"');
@@ -261,7 +277,7 @@ describe("conversation timing", () => {
       status: "completed",
       arguments: { query: "app-server" },
       appContext: null,
-      mcpAppUi: null,
+      environmentId: null, mcpAppUi: null,
       pluginId: null,
       readOnlyHint: true,
       result: { content: [], structuredContent: null, _meta: null },
@@ -298,7 +314,7 @@ describe("conversation timing", () => {
       id: "answer-after-work",
       text: "完成。",
       phase: "final_answer",
-      memoryCitation: null,
+      moderation: null, memoryCitation: null,
       questions: null,
       delivery: null,
     };
@@ -322,7 +338,7 @@ describe("conversation timing", () => {
       id: "answer-after-compaction",
       text: "当前使用 GPT 模型。",
       phase: "final_answer",
-      memoryCitation: null,
+      moderation: null, memoryCitation: null,
       questions: null, delivery: null,
     };
     const markup = renderTurn({ ...completedTurn(), items: [compaction, user, answer] });
@@ -419,9 +435,9 @@ describe("conversation timing", () => {
   });
 
   it("groups commentary and reasoning outside the final answer", () => {
-    const commentary: ThreadItem = { type: "agentMessage", id: "commentary-1", text: "我先检查项目结构。", phase: "commentary", memoryCitation: null, questions: null, delivery: null };
+    const commentary: ThreadItem = { type: "agentMessage", id: "commentary-1", text: "我先检查项目结构。", phase: "commentary", moderation: null, memoryCitation: null, questions: null, delivery: null };
     const reasoning: ThreadItem = { type: "reasoning", id: "reasoning-1", summary: ["定位核心模块"], content: [] };
-    const answer: ThreadItem = { type: "agentMessage", id: "answer-1", text: "检查完成。", phase: "final_answer", memoryCitation: null, questions: null, delivery: null };
+    const answer: ThreadItem = { type: "agentMessage", id: "answer-1", text: "检查完成。", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
     const markup = renderTurn({ ...completedTurn(), items: [commentary, reasoning, answer] });
 
     expect(markup).toContain("已处理 · 8s");
@@ -446,7 +462,7 @@ describe("conversation timing", () => {
       id: "commentary-visible",
       text: "正在核对实现。",
       phase: "commentary",
-      memoryCitation: null,
+      moderation: null, memoryCitation: null,
       questions: null, delivery: null,
     };
     const markup = renderTurn({ ...completedTurn(), items: [emptyReasoning, commentary] });
@@ -500,7 +516,7 @@ describe("conversation timing", () => {
       content: [{ type: "text", text: "优先检查测试", text_elements: [] }],
     };
     const secondReasoning: ThreadItem = { type: "reasoning", id: "reasoning-after", summary: ["调整检查顺序"], content: [] };
-    const answer: ThreadItem = { type: "agentMessage", id: "answer-steered", text: "检查完成", phase: "final_answer", memoryCitation: null, questions: null, delivery: null };
+    const answer: ThreadItem = { type: "agentMessage", id: "answer-steered", text: "检查完成", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
     const markup = renderTurn({ ...completedTurn(), items: [firstUser, firstReasoning, steeredUser, secondReasoning, answer] });
 
     expect(markup.indexOf("先检查项目")).toBeLessThan(markup.indexOf("正在检查"));
@@ -517,7 +533,7 @@ describe("conversation timing", () => {
       id: "answer-markdown",
       text: "## 结果\n\n```powershell\ncodex --version\n```\n\n<script>alert(1)</script>",
       phase: "final_answer",
-      memoryCitation: null,
+      moderation: null, memoryCitation: null,
       questions: null, delivery: null,
     };
     const markup = renderTurn({ ...completedTurn(), items: [answer] });
@@ -529,8 +545,8 @@ describe("conversation timing", () => {
   });
 
   it("uses a minimal assistant accent and summarizes file changes at the end", () => {
-    const firstAgent: ThreadItem = { type: "agentMessage", id: "agent-1", text: "第一段", phase: null, memoryCitation: null, questions: null, delivery: null };
-    const secondAgent: ThreadItem = { type: "agentMessage", id: "agent-2", text: "第二段", phase: null, memoryCitation: null, questions: null, delivery: null };
+    const firstAgent: ThreadItem = { type: "agentMessage", id: "agent-1", text: "第一段", phase: null, moderation: null, memoryCitation: null, questions: null, delivery: null };
+    const secondAgent: ThreadItem = { type: "agentMessage", id: "agent-2", text: "第二段", phase: null, moderation: null, memoryCitation: null, questions: null, delivery: null };
     const fileChange: ThreadItem = {
       type: "fileChange",
       id: "file-1",
@@ -562,7 +578,7 @@ describe("conversation timing", () => {
       status: "inProgress",
       arguments: { query: "app-server" },
       appContext: null,
-      mcpAppUi: null,
+      environmentId: null, mcpAppUi: null,
       pluginId: null,
       readOnlyHint: null,
       result: null,

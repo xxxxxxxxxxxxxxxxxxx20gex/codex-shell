@@ -15,7 +15,7 @@ export function fakeThread(): Thread {
     id: "side-thread",
     environments: null,
     sessionId: "session",
-    forkedFromId: null,
+    attachedToThreadId: null, daybreakProgramPropagationEnrolled: null, forkedFromId: null,
     parentThreadId: null,
     preview: "",
     ephemeral: true,
@@ -51,7 +51,7 @@ export function fakeTurn(status: Turn["status"]): Turn {
   return {
     id: "turn-1",
     items: [],
-    itemsView: "full",
+    clientTurnId: null, rootTurnId: null, itemsView: "full",
     status,
     error: null,
     startedAt: 1,

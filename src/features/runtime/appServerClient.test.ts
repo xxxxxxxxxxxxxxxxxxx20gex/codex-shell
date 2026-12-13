@@ -392,9 +392,23 @@ describe("AppServerClient", () => {
     transport.emit({ id: request.id, result: { data: [], nextCursor: null } });
     await models;
 
-    const review = client.startReview({ threadId: "thread-1", target: { type: "uncommittedChanges" }, delivery: "inline" });
+    const providers = client.listModelProviders();
+    request = transport.sent[transport.sent.length - 1];
+    expect(request).toMatchObject({ method: "modelProvider/list", params: {} });
+    transport.emit({ id: request.id, result: { defaultProviderId: "test", data: [{ id: "test" }] } });
+    await providers;
+
+    const mark = client.updateReadState({ threadId: "thread-1", operation: { type: "read" }, expectedRevision: "r1" });
+    request = transport.sent[transport.sent.length - 1];
+    expect(request.method).toBe("thread/readState/update");
+    expect(request.params).toEqual({ threadId: "thread-1", operation: { type: "read" }, expectedRevision: "r1" });
+    transport.emit({ id: request.id, result: { readState: { firstUnread: null, revision: "r2" } } });
+    await mark;
+
+    const review = client.startReview({ threadId: "thread-1", target: { type: "uncommittedChanges" } });
     request = transport.sent[transport.sent.length - 1];
     expect(request).toMatchObject({ method: "review/start" });
+    expect(request.params).toEqual({ threadId: "thread-1", target: { type: "uncommittedChanges" } });
     transport.emit({ id: request.id, result: { turn: { id: "turn-review" }, reviewThreadId: "thread-1" } });
     await review;
 

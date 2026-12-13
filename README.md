@@ -10,7 +10,7 @@ CS 复用原版 `codex app-server` 作为执行内核，提供独立的桌面界
 
 [下载 Windows 版](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell/releases/latest) · [配置 GPT / DeepSeek](#配置-gpt--deepseek) · [从源码运行](#从源码运行)
 
-当前版本 `v0.3.2` 使用 Codex Core `0.160.1`，提供 Studio Notebook、项目管理、关于页和低频更新提示；也可[从源码构建 Debug 桌面端](#从源码运行)。从旧版升级前，请关闭栖舟并备份 `%USERPROFILE%\.codex-shell`（自定义 CODEX_HOME 请备份对应目录）；Core 会迁移旧历史，降级安装器不能还原数据。
+已发布版本 `v0.3.2` 使用 Codex Core `0.160.1`，提供 Studio Notebook、项目管理、关于页和低频更新提示；也可[从源码构建 Debug 桌面端](#从源码运行)。从旧版升级前，请关闭栖舟并备份 `%USERPROFILE%\.codex-shell`（自定义 CODEX_HOME 请备份对应目录）；Core 会迁移旧历史，降级安装器不能还原数据。
 
 源码开发版使用 Studio Notebook：左栏「新建对话」下方可打开「技能」，点击「返回会话」继续当前对话，新对话可选择直接开始、制定计划或设定目标；切换时保留草稿。浅色使用珍珠灰底和淡紫主动作，深色使用中性黑灰。新配置默认浅色；已有主题选择会保留，可在“设置 → 外观”切换浅色、深色或跟随系统。公开安装器版本以 Releases 为准。
 
@@ -198,6 +198,7 @@ SmartScreen 提示。Tauri 更新签名与 Windows 代码签名是两套独立�
 - 在右侧“项目文件”浏览目录与预览文件；文件树菜单可将文件加入当前草稿、复制路径，或在资源管理器中定位。
 - 在右侧“侧边聊天”临时讨论当前对话的已完成内容。侧聊使用只读权限，关闭后不会出现在历史列表中。
 - 在输入区设置 Goal、发起 Plan 或 Review；这些操作走 Codex Core 接口。执行中的下一条消息可选择排队，或直接引导当前任务。
+- 开发版中，代码审查只在当前会话运行。历史列表的蓝点表示未读；打开会话或在前台看到最新完成的回复后标为已读，也可以右键手动更改。
 
 ## 模型、权限与工作区
 
@@ -357,7 +358,7 @@ pnpm protocol:generate
 pnpm runtime:probe-protocol
 ```
 
-当前 v0.3.2 安装包及 main 发布基线使用 `codex-cli 0.160.1`。
+已发布的 v0.3.2 使用 `codex-cli 0.160.1`，当前源码对应 `codex-cli 0.177.4`。首次运行新内核前，请关闭栖舟并备份完整的独立 CODEX_HOME。
 升级到改变协议的候选内核时，先保留同源旧 Runtime 文件组，再按以下顺序适配，不能跳过兼容门禁：
 
 ```powershell

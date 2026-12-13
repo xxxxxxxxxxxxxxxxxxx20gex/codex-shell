@@ -34,8 +34,9 @@ function Resolve-RuntimeCandidate([string]$Candidate) {
     if (Test-Path -LiteralPath $resolved -PathType Leaf) {
         $resolved = (Resolve-Path -LiteralPath $resolved).Path
         try {
-            $probeVersion = (& $resolved --version 2>$null | Out-String).Trim()
-            if ($probeVersion -and $probeVersion.StartsWith("codex-cli ")) { return $resolved }
+            # PowerShell 5 treats redirected native stderr warnings as terminating errors under Stop.
+            $probeVersion = (& $resolved --version | Out-String).Trim()
+            if ($LASTEXITCODE -eq 0 -and $probeVersion.StartsWith("codex-cli ")) { return $resolved }
         }
         catch {
             return $null
@@ -91,7 +92,7 @@ try {
     }
 
     $version = (& $stagedTarget --version | Out-String).Trim()
-    if (-not $version) {
+    if ($LASTEXITCODE -ne 0 -or -not $version.StartsWith("codex-cli ")) {
         throw "Unable to read Runtime version; refusing unknown binary."
     }
 

@@ -89,6 +89,7 @@ export function useThreadController(props: Props) {
     submitting,
   } = props;
   const threadIdRef = useRef<string | null>(null);
+  const completedTurnIdRef = useRef<string | null>(null);
   const threadOperationRef = useRef(false);
   const queueRemovalRef = useRef<symbol | null>(null);
   const subscribedThreadIdsRef = useRef(new Set<string>());
@@ -113,10 +114,10 @@ export function useThreadController(props: Props) {
     refresh: refreshHistory,
     remove: removeFromHistory,
     rename: renameInHistory,
-    replace: replaceInHistory,
     showActiveWith,
     showArchived: showArchivedHistory,
     threads: history,
+    clearReceipts,
     updateStatus: updateHistoryStatus,
     upsert: upsertHistory,
   } = threadHistory;
@@ -157,6 +158,7 @@ export function useThreadController(props: Props) {
   }, [applyThreadRuntimeState, dispatch, ensureConnected]);
 
   const { send, steer, interrupt } = useTurnExecution({
+    completedTurnIdRef,
     onThreadCreated,
     clientRef: clientRef,
     threadIdRef,
@@ -264,7 +266,6 @@ export function useThreadController(props: Props) {
     clearQueuedThread,
     removeFromHistory,
     renameInHistory,
-    replaceInHistory,
     showActiveWith,
     unsubscribeIfIdle,
   });
@@ -326,15 +327,13 @@ export function useThreadController(props: Props) {
   }, [clearActiveThread, isActionInProgress]);
 
   const startReview = useThreadReview({
-    threadOperationRef,
     threadIdRef,
-    subscribedThreadIdsRef,
+    completedTurnIdRef,
+    threadOperationRef,
     ensureActiveThread,
-    unsubscribeIfIdle,
-    dispatch: dispatch,
-    markThreadRunning: markThreadRunning,
-    setError: setError,
-    upsertHistory,
+    dispatch,
+    markThreadRunning,
+    setError,
   });
 
   const onTurnStarted = useCallback((notification: TurnStartedNotification) => {
@@ -353,6 +352,7 @@ export function useThreadController(props: Props) {
   const onTurnCompleted = useCallback((notification: TurnCompletedNotification) => {
     markThreadStopped(notification.threadId);
     if (notification.threadId === threadIdRef.current) {
+      completedTurnIdRef.current = notification.turn.id;
       setSubmitting(false);
       dispatch({
         type: "turnCompleted",
@@ -423,6 +423,8 @@ export function useThreadController(props: Props) {
   }, [dispatch, markThreadStopped, clearQueuedThread, updateHistoryStatus]);
 
   const reset = useCallback(() => {
+    completedTurnIdRef.current = null;
+    clearReceipts();
     invalidateActions();
     threadIdRef.current = null;
     subscribedThreadIdsRef.current.clear();
@@ -432,7 +434,7 @@ export function useThreadController(props: Props) {
     clearQueued(true);
     setSubmitting(false);
     dispatch({ type: "clear" });
-  }, [clearQueued, dispatch, invalidateActions, resetRevert, setSubmitting]);
+  }, [clearQueued, clearReceipts, dispatch, invalidateActions, resetRevert, setSubmitting]);
 
   const removeQueued = useCallback(async (queuedTurnId: string) => {
     const threadId = threadIdRef.current;
@@ -467,6 +469,10 @@ export function useThreadController(props: Props) {
     historyLoading,
     historyError,
     historyHasMore,
+    historyReadStates: threadHistory.readStates,
+    markThreadRead: threadHistory.markRead,
+    onReadStateChanged: threadHistory.onReadStateChanged,
+    onSectionChanged: threadHistory.onSectionChanged,
     openingThreadId,
     threadActionId,
     refreshHistory,

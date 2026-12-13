@@ -37,21 +37,23 @@ export function useAgentCommands(
   }, [ensureConnected]);
 
   const listMcpServers = useCallback(async (): Promise<McpServerStatus[]> => {
+    const threadId = currentThreadId();
     const client = await ensureConnected();
     const servers: McpServerStatus[] = [];
     let cursor: string | null = null;
-    do {
-      const response = await client.listMcpServers({ threadId: currentThreadId(), detail: "full", limit: 100, cursor });
+    for (let page = 0; page < 10; page++) {
+      const response = await client.listMcpServers({ threadId, detail: "full", limit: 100, cursor });
       servers.push(...response.data);
       cursor = response.nextCursor;
-      if (servers.length >= 1000 && cursor) throw new Error("MCP 状态超过 1000 项，请减少配置后重试。");
-    } while (cursor);
-    return servers;
+      if (!cursor) return servers;
+    }
+    throw new Error("MCP 状态超过 10 页，请减少配置后重试。");
   }, [currentThreadId, ensureConnected]);
 
-  const loginMcpServer = useCallback(async (name: string) => {
+  const loginMcpServer = useCallback(async (name: string, environmentId?: string | null) => {
+    const threadId = currentThreadId();
     const client = await ensureConnected();
-    return (await client.loginMcpServer({ name, threadId: currentThreadId() })).authorizationUrl;
+    return (await client.loginMcpServer({ name, threadId, environmentId })).authorizationUrl;
   }, [currentThreadId, ensureConnected]);
 
   const reloadMcpServers = useCallback(async () => {
@@ -59,9 +61,10 @@ export function useAgentCommands(
     await client.reloadMcpServers();
   }, [ensureConnected]);
 
-  const readMcpResource = useCallback(async (server: string, uri: string): Promise<ResourceContent[]> => {
+  const readMcpResource = useCallback(async (server: string, uri: string, environmentId?: string | null): Promise<ResourceContent[]> => {
+    const threadId = currentThreadId();
     const client = await ensureConnected();
-    return (await client.readMcpResource({ server, uri, threadId: currentThreadId() })).contents;
+    return (await client.readMcpResource({ server, uri, threadId, environmentId })).contents;
   }, [currentThreadId, ensureConnected]);
 
   const compactThread = useCallback(async () => {
@@ -93,10 +96,14 @@ export function useAgentCommands(
 
   const listModels = useCallback(async (): Promise<Model[]> => {
     const client = await ensureConnected();
+    const { data, defaultProviderId } = await client.listModelProviders();
+    if (!data.some(provider => provider.id === defaultProviderId)) {
+      throw new Error("内核未返回当前渠道的模型提供方，请重新连接渠道。");
+    }
     const models: Model[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < 10; page += 1) {
-      const response = await client.listModels({ cursor, limit: 100 });
+      const response = await client.listModels({ modelProvider: defaultProviderId, cursor, limit: 100 });
       models.push(...response.data);
       cursor = response.nextCursor;
       if (!cursor) break;

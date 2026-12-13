@@ -2,10 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 import { RuntimeNoticeStore } from "./runtimeNoticeStore";
 
 describe("RuntimeNoticeStore", () => {
+  it("keeps same-name MCP failures independent across registration environments", () => {
+    const store = new RuntimeNoticeStore();
+    const event = { name: "demo", threadId: "t", status: "failed" as const, error: "offline", failureReason: null };
+    store.updateMcpStartup({ ...event, environmentId: "local" });
+    store.updateMcpStartup({ ...event, environmentId: "remote" });
+    store.updateMcpStartup({ ...event, environmentId: "remote", status: "ready", error: null });
+    expect(store.getSnapshot().map(entry => entry.environmentId)).toEqual(["local"]);
+    store.dispose();
+  });
+
   it("keeps routine MCP startup events silent even when repeated", () => {
     const store = new RuntimeNoticeStore();
     for (const status of ["starting", "ready", "ready", "cancelled"] as const) {
-      store.updateMcpStartup({ name: "demo", threadId: "a", status, error: null, failureReason: null });
+      store.updateMcpStartup({ name: "demo", threadId: "a", status, error: null, environmentId: null, failureReason: null });
     }
     expect(store.getSnapshot()).toEqual([]);
     store.dispose();
@@ -13,9 +23,9 @@ describe("RuntimeNoticeStore", () => {
 
   it("scopes MCP failures and clears only the recovered server and thread", () => {
     const store = new RuntimeNoticeStore();
-    for (const threadId of ["a", "b", null]) store.updateMcpStartup({ name: "demo", threadId, status: "failed", error: "offline", failureReason: null });
-    store.updateMcpStartup({ name: "other", threadId: "a", status: "failed", error: null, failureReason: null });
-    store.updateMcpStartup({ name: "demo", threadId: "a", status: "ready", error: null, failureReason: null });
+    for (const threadId of ["a", "b", null]) store.updateMcpStartup({ name: "demo", threadId, status: "failed", error: "offline", environmentId: null, failureReason: null });
+    store.updateMcpStartup({ name: "other", threadId: "a", status: "failed", error: null, environmentId: null, failureReason: null });
+    store.updateMcpStartup({ name: "demo", threadId: "a", status: "ready", error: null, environmentId: null, failureReason: null });
     expect(store.getSnapshot().map(n => [n.serverName, n.threadId])).toEqual([["demo", "b"], ["demo", undefined], ["other", "a"]]);
     store.dispose();
   });
@@ -23,7 +33,7 @@ describe("RuntimeNoticeStore", () => {
   it("does not extend a visible MCP warning on identical failure events", () => {
     vi.useFakeTimers();
     const store = new RuntimeNoticeStore();
-    const failure = { name: "demo", threadId: null, status: "failed" as const, error: "offline", failureReason: null };
+    const failure = { name: "demo", threadId: null, status: "failed" as const, error: "offline", environmentId: null, failureReason: null };
     store.updateMcpStartup(failure);
     vi.advanceTimersByTime(7000);
     store.updateMcpStartup(failure);

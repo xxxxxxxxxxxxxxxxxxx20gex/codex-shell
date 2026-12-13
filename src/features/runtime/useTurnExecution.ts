@@ -2,7 +2,6 @@ import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction 
 import type { ModeKind } from "../../generated/app-server/ModeKind";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
-import type { Turn } from "../../generated/app-server/v2/Turn";
 import { errorMessage } from "../../shared/errors";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 import {
@@ -20,6 +19,7 @@ import type { AgentSessionAction } from "./sessionState";
 import { canSteerRunningTurn, type RunningTurn, type RunningTurnKind } from "./useRunningTurns";
 
 interface Props {
+  completedTurnIdRef: MutableRefObject<string | null>;
   clientRef: MutableRefObject<AppServerClient | null>;
   threadIdRef: MutableRefObject<string | null>;
   threadOperationRef: MutableRefObject<boolean>;
@@ -47,6 +47,7 @@ function startTurn(
   client: AppServerClient,
   threadId: string,
   input: UserInput[],
+  clientUserMessageId: string,
   collaborationMode: ModeKind,
   settings: ModelSettings,
   permissionMode: PermissionMode,
@@ -63,6 +64,7 @@ function startTurn(
   } : undefined;
   return client.startTurn({
     threadId,
+    clientUserMessageId,
     input,
     model: settings.modelId,
     effort: settings.reasoningEffort,
@@ -101,6 +103,7 @@ export function useTurnExecution(props: Props) {
     if ((!message && mentions.length === 0 && images.length === 0) || props.submitting || props.threadOperationRef.current
       || (activeThreadId !== null && props.isThreadRunning(activeThreadId))) return false;
 
+    const clientId = crypto.randomUUID();
     props.threadOperationRef.current = true;
     props.setSubmitting(true);
     props.setError("");
@@ -144,21 +147,25 @@ export function useTurnExecution(props: Props) {
       }
 
       const submittedAt = Date.now() / 1_000;
-      const optimisticTurn: Turn = { id: `local-turn:${submittedAt}`, items: [], itemsView: "full", status: "inProgress", error: null, startedAt: submittedAt, completedAt: null, durationMs: null };
-      props.dispatch({ type: "optimisticTurnSubmitted", turn: optimisticTurn, userInput: input, submittedAt });
+      props.dispatch({ type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
       const response = await startTurn(
         client,
         threadId,
         input,
+        clientId,
         collaborationMode,
         props.settings,
         props.permissionMode,
         props.approvalReviewer,
       );
-      props.markThreadRunning(threadId, response.turn.id, "regular");
-      props.dispatch({ type: "turnSubmitted", turn: response.turn, userInput: input, submittedAt });
+      if (props.threadIdRef.current !== threadId || props.clientRef.current !== client) return true;
+      if (props.completedTurnIdRef.current !== response.turn.id && response.turn.status === "inProgress") {
+        props.markThreadRunning(threadId, response.turn.id, "regular");
+      }
+      props.dispatch({ type: "turnSubmitted", turn: response.turn, clientId, userInput: input, submittedAt });
       return true;
     } catch (sendError) {
+      props.dispatch({ type: "turnSubmissionFailed", clientId });
       props.setError(errorMessage(sendError));
       return false;
     } finally {

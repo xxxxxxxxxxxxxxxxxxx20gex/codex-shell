@@ -61,6 +61,8 @@ describe("useSideChat", () => {
     let sending!: Promise<boolean>;
     act(() => { sending = result.current.sendDraft(); });
     await act(async () => {});
+    expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({ clientUserMessageId: expect.any(String) }));
+    expect(result.current.turns[0].items[0]).toMatchObject({ type: "userMessage", clientId: expect.any(String) });
     if (scenario === "edited" || scenario === "restored") act(() => result.current.setDraft("next"));
     if (scenario === "restored") act(() => result.current.setDraft("first"));
     await act(async () => {
@@ -69,6 +71,7 @@ describe("useSideChat", () => {
       await sending;
     });
     expect(result.current.draft).toBe(scenario === "unchanged" ? "" : scenario === "edited" ? "next" : "first");
+    expect(result.current.turns).toHaveLength(scenario === "failed" ? 0 : 1);
   });
 
   it.each(["completed", "failed", "interrupted"] as const)("preserves %s when completion precedes the start response in the same batch", async (status) => {

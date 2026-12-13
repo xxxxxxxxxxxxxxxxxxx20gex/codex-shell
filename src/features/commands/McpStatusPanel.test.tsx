@@ -11,6 +11,22 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) })
 afterEach(cleanup);
 
 describe("McpStatusPanel", () => {
+  it("routes same-name registrations to their own environment", async () => {
+    const login = vi.fn(async () => "https://example.com/authorize");
+    const read = vi.fn(async () => []);
+    const servers = ["one", "two"].map(environmentId => ({
+      name: "docs", environmentId, authStatus: "notLoggedIn" as const, runtimeStatus: null,
+      pluginId: null, serverInfo: null, httpOrigin: null, serverCapabilities: null,
+      tools: {}, toolListMeta: null, toolsError: null, resourceTemplates: [],
+      resources: [{ name: environmentId, uri: "docs://same" }],
+    }));
+    render(<McpStatusPanel loadServers={async () => servers} loginServer={login} reloadServers={vi.fn()} readResource={read} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByText("two"));
+    await waitFor(() => expect(read).toHaveBeenCalledWith("docs", "docs://same", "two"));
+    fireEvent.click(screen.getAllByRole("button", { name: "OAuth 登录" })[0]);
+    await waitFor(() => expect(login).toHaveBeenCalledWith("docs", "one"));
+  });
+
   it("starts with one server row, edits on demand, and preserves config on toggle", async () => {
     const write = vi.fn(async () => undefined);
     const read = vi.fn(async () => ({ version: "v1", servers: { browser: { command: "npx", args: ["browser"], enabled: false } } }));
@@ -55,12 +71,13 @@ describe("McpStatusPanel", () => {
         <McpStatusPanel
         loadServers={vi.fn(async () => [{
           name: "docs",
-          runtimeStatus: null,
+          environmentId: null, runtimeStatus: null,
           pluginId: null,
           serverInfo: null,
           httpOrigin: null,
           serverCapabilities: null,
           tools: {},
+          toolListMeta: null,
           toolsError: null,
           resources: [{ name: "large", title: "Large docs", uri: "docs://large" }],
           resourceTemplates: [],
@@ -74,7 +91,7 @@ describe("McpStatusPanel", () => {
     );
 
     fireEvent.click(await screen.findByText("Large docs"));
-    await waitFor(() => expect(readResource).toHaveBeenCalledWith("docs", "docs://large"));
+    await waitFor(() => expect(readResource).toHaveBeenCalledWith("docs", "docs://large", null));
     const preview = screen.getByText((_, element) => (
       element?.tagName === "PRE" && Boolean(element.textContent?.includes("[预览已截断]"))
     ));
@@ -86,12 +103,13 @@ describe("McpStatusPanel", () => {
       <McpStatusPanel
         loadServers={vi.fn(async () => [{
           name: "unsafe",
-          runtimeStatus: null,
+          environmentId: null, runtimeStatus: null,
           pluginId: null,
           serverInfo: null,
           httpOrigin: null,
           serverCapabilities: null,
           tools: {},
+          toolListMeta: null,
           toolsError: null,
           resources: [],
           resourceTemplates: [],
@@ -113,12 +131,13 @@ describe("McpStatusPanel", () => {
       <McpStatusPanel
         loadServers={vi.fn(async () => [{
           name: "safe",
-          runtimeStatus: null,
+          environmentId: null, runtimeStatus: null,
           pluginId: null,
           serverInfo: null,
           httpOrigin: null,
           serverCapabilities: null,
           tools: {},
+          toolListMeta: null,
           toolsError: null,
           resources: [],
           resourceTemplates: [],

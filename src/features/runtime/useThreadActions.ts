@@ -19,7 +19,6 @@ interface Props {
   clearQueuedThread: (threadId: string) => void;
   removeFromHistory: (threadId: string) => void;
   renameInHistory: (threadId: string, name: string | null) => void;
-  replaceInHistory: (thread: Thread) => void;
   showActiveWith: (thread: Thread) => void;
   unsubscribeIfIdle: (threadId: string | null) => Promise<void>;
 }
@@ -38,7 +37,6 @@ export function useThreadActions({
   clearQueuedThread,
   removeFromHistory,
   renameInHistory,
-  replaceInHistory,
   showActiveWith,
   unsubscribeIfIdle,
 }: Props) {
@@ -105,26 +103,15 @@ export function useThreadActions({
         threadId: thread.id,
         sectionId: pinned ? PINNED_THREAD_SECTION_ID : null,
       });
-      if (!isCurrent(token)) return false;
-      const updatedThread: Thread = {
-        ...thread,
-        section: pinned ? {
-          id: PINNED_THREAD_SECTION_ID,
-          name: "Pinned",
-          appearance: null,
-        } : null,
-        sectionEnteredAt: pinned ? Math.floor(Date.now() / 1000) : null,
-      };
-      replaceInHistory(updatedThread);
-      dispatch({ type: "updateThread", thread: updatedThread });
-      return true;
+      // The section change notification supplies the authoritative update path.
+      return isCurrent(token);
     } catch (pinError) {
       if (isCurrent(token)) setError(errorMessage(pinError));
       return false;
     } finally {
       finishAction(token);
     }
-  }, [beginAction, dispatch, ensureConnected, finishAction, isCurrent, replaceInHistory, setError]);
+  }, [beginAction, ensureConnected, finishAction, isCurrent, setError]);
 
   const removeThreadFromServer = useCallback(async (
     threadId: string,

@@ -340,6 +340,7 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .thread-list .thread-copy { display: flex; align-items: center; min-width: 0; width: 100%; gap: var(--space-2); overflow: hidden; }
 .thread-list .thread-title { display: flex; flex: 1; min-width: 0; align-items: center; overflow: hidden; color: var(--text-secondary); font-size: var(--text-title); font-weight: 400; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .thread-row.active .thread-title { color: var(--text-primary); }
+.thread-unread { flex: none; width: var(--space-2); height: var(--space-2); border-radius: 50%; background: var(--accent-info); }
 .thread-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-row:hover .thread-main, .thread-row:focus-within .thread-main, .thread-row.action-open .thread-main { padding-right: 60px; }
 .thread-list .thread-main small { display: block; flex: 0 1 auto; max-width: 55%; min-width: 0; overflow: hidden; color: var(--text-muted); font: var(--text-meta)/16px var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ArrowDown, ArrowDownToLine, ArrowUp } from "lucide-react";
 import type { McpToolCallProgressNotification } from "../../generated/app-server/v2/McpToolCallProgressNotification";
 import type { Turn } from "../../generated/app-server/v2/Turn";
+import type { ThreadReadState } from "../../generated/app-server/v2/ThreadReadState";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
 import { userMessageText, type ThreadProcessEvent } from "../runtime/sessionState";
@@ -16,6 +17,8 @@ interface Props {
   onAnswerQuestions?: (text: string) => Promise<boolean> | boolean;
   retryingMessage?: string | null;
   threadId?: string | null;
+  readState?: ThreadReadState;
+  onMarkRead?: (threadId: string, receipt: ThreadReadState, read: boolean) => Promise<void>;
   forkDisabled?: boolean;
   onFork?: (threadId: string, lastTurnId: string) => void;
   plansByTurnId?: Record<string, TurnPlanUpdatedNotification>;
@@ -61,6 +64,8 @@ export function ConversationTimeline({
   onAnswerQuestions,
   retryingMessage = null,
   threadId = null,
+  readState,
+  onMarkRead,
   forkDisabled = false,
   onFork,
   plansByTurnId = EMPTY_PLANS,
@@ -83,6 +88,26 @@ export function ConversationTimeline({
   const anchorRef = useRef<{ index: number; offset: number } | null>(null);
   const previousThreadIdRef = useRef(threadId);
   const [atBottom, setAtBottom] = useState(true);
+  const attemptedReceipt = useRef<string | null>(null);
+  const latest = turns[turns.length - 1];
+  useEffect(() => {
+    // A manual mark points to threadStart. Only acknowledge a visible, finished reply.
+    if (!atBottom || running || !threadId || !onMarkRead || readState?.firstUnread?.type !== "turn"
+      || latest?.status !== "completed" || latest.id !== readState.firstUnread.turnId) return;
+    const acknowledge = () => {
+      if (document.visibilityState !== "visible" || !document.hasFocus() || !scrollerRef.current
+        || !isAtBottom(scrollerRef.current) || attemptedReceipt.current === readState.revision) return;
+      attemptedReceipt.current = readState.revision;
+      void onMarkRead(threadId, readState, true);
+    };
+    acknowledge();
+    window.addEventListener("focus", acknowledge);
+    document.addEventListener("visibilitychange", acknowledge);
+    return () => {
+      window.removeEventListener("focus", acknowledge);
+      document.removeEventListener("visibilitychange", acknowledge);
+    };
+  }, [atBottom, latest, onMarkRead, readState, running, threadId]);
   const [hasNewActivity, setHasNewActivity] = useState(false);
   const [visibleStartIndex, setVisibleStartIndex] = useState(Math.max(0, turns.length - 1));
   const previousActivityRef = useRef({ running, turns, processEventsByTurnId });

@@ -68,9 +68,9 @@ describe("async question submission", () => {
 
   it("restores only confirmed replies on history reload and keeps other questions editable", () => {
     const reply = buildQuestionReply("item", questions, ["A"]);
-    const turn: Turn = { id: "turn", status: "completed", itemsView: "full", error: null, startedAt: null, completedAt: null, durationMs: null, items: [
-      { type: "agentMessage", id: "item", text: "选择方向", phase: "final_answer", delivery: "async", questions, memoryCitation: null },
-      { type: "agentMessage", id: "other", text: "选择方向", phase: "final_answer", delivery: "async", questions, memoryCitation: null },
+    const turn: Turn = { id: "turn", status: "completed", clientTurnId: null, rootTurnId: null, itemsView: "full", error: null, startedAt: null, completedAt: null, durationMs: null, items: [
+      { type: "agentMessage", id: "item", text: "选择方向", phase: "final_answer", delivery: "async", questions, moderation: null, memoryCitation: null },
+      { type: "agentMessage", id: "other", text: "选择方向", phase: "final_answer", delivery: "async", questions, moderation: null, memoryCitation: null },
       { type: "userMessage", id: "local-user:turn", clientId: null, content: [{ type: "text", text: reply, text_elements: [] }] },
     ] };
     const view = render(<ConversationTimeline threadId="thread" turns={[turn]} running={false} onAnswerQuestions={vi.fn()} />);

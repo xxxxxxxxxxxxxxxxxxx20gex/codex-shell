@@ -19,9 +19,13 @@ try {
     const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
     await import('/src/styles/tokens.css'); await import('/src/App.css'); await import('/src/features/threads/ConversationTimeline.css');
     const {AsyncQuestionCard}=await import('/src/features/threads/AsyncQuestionCard.tsx');
+    const {ReviewPanel}=await import('/src/features/commands/ReviewPanel.tsx');
+    await import('/src/features/commands/CommandPanels.css');
     window.sent=[];
     const h=React.createElement;
-    ReactDOM.createRoot(document.getElementById('root')).render(h('main',{className:'conversation-turn-frame'},h(AsyncQuestionCard,{
+    const root=ReactDOM.createRoot(document.getElementById('root'));
+    window.review=()=>root.render(h('div',{className:'composer',style:{position:'absolute',bottom:80,width:'50vw',left:'25vw'}},h(ReviewPanel,{startReview:async target=>{window.target=target;return true},onStarted:()=>root.render(null),onClose:()=>root.render(null)})));
+    root.render(h('main',{className:'conversation-turn-frame'},h(AsyncQuestionCard,{
       itemId:'probe-question', questions:[{title:'需要哪种项目？请选择或填写自己的需求。',options:['成品工具','可部署或二次开发的开源项目，包含中文说明和本地运行方式']},{title:'补充说明',options:null}],
       onSubmit:text=>{window.sent.push(text); return new Promise(resolve=>{window.finish=resolve;});}
     })));
@@ -53,6 +57,15 @@ try {
       assert(wire.includes('questionItemId'));
       await page.evaluate(()=>window.finish(true));
       await page.getByRole('button',{name:'已发送回答',exact:true}).waitFor();
+      await page.evaluate(()=>window.review());
+      const target=page.getByRole('combobox',{name:'审查目标'});
+      await target.waitFor();
+      assert.equal(await page.getByRole('combobox').count(),1);
+      await target.selectOption('custom');
+      await page.getByRole('textbox',{name:'审查要求'}).fill('check');
+      assert(await page.locator('.review-panel').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth;}));
+      await page.getByRole('button',{name:'开始审查'}).click();
+      assert.deepEqual(await page.evaluate(()=>window.target),{type:'custom',instructions:'check'});
     }
     console.log(`${width}x${height} passed (dark/light)`);
   }

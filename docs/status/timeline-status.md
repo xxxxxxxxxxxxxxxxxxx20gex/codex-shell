@@ -15,11 +15,12 @@
 - 代码块：Markdown 围栏代码铺满回复列，无外描边，正文使用 `--surface-panel`、标题使用 `--surface-input`，保留 12px 圆角、代码图标和语言标题；头部为 32px，语言标签 12px，复制/换行按钮仍为 28px。默认长行内部滚动，换行只影响显示，不改变复制文本；2026-10-23 四尺寸探针通过。
 - 提问外观：提问区域为无框提示，选中行使用 `--surface-selected`，提交使用 `--surface-action`；自由输入使用轻填充面。失败、锁定和回答恢复语义不变。2026-10-23 四尺寸提问深浅主题与代码块长行、换行、复制、键盘焦点探针通过。
 - 版面：主会话内容列与 Composer 共用 760px 内容上限，左右留白取全局 gutter 与紧凑按钮高度加 `--space-3` 的较大值（当前至少 40px），保证两侧导航可见可点击；输入区外层透明且不截获空白边缘点击，仅实际子内容接收事件。回合列与输入框左右对齐，回复保留 16px 标记缩进。命令输出、过程事件与终端交互使用 13px/20px，时间线滚动按钮为 28px、16px／1.75 图标。侧聊维持原 gutter。
-- 最近变更：2026-10-10，异步问答卡片独立为 `AsyncQuestionCard`，选项题也始终允许自由输入；提交时冻结答案、防止重复调用，失败保留草稿并允许重试。回答沿现有 send／steer 发送官方 `send_user_message_question_reply` 文本封装，`questionItemId` 使用工具名、消息 Item ID 和问题索引。加载历史时仅从 Core 确认的用户消息按 ID 恢复已答状态，忽略乐观输入；用户气泡显示问答正文，不展示协议标签。旧纯文本答案及未加载的历史不推断关联。
+- 最近变更：2026-12-13，主会话与侧聊在分组、渲染、复制、提问和附件提取前统一应用 `agentMessage.moderation.display`。`show` 保留正文并按需附帮助，`hide`、`block` 或已标记但无展示指令时只显示替代文案。针对收到结构化标记后的展示；不代表流式增量提前审查。
+- 异步问答：异步问答卡片独立为 `AsyncQuestionCard`，选项题也始终允许自由输入；提交时冻结答案、防止重复调用，失败保留草稿并允许重试。回答沿现有 send／steer 发送官方 `send_user_message_question_reply` 文本封装，`questionItemId` 使用工具名、消息 Item ID 和问题索引。加载历史时仅从 Core 确认的用户消息按 ID 恢复已答状态，忽略乐观输入；用户气泡显示问答正文，不展示协议标签。旧纯文本答案及未加载的历史不推断关联。
 - 输入框与时间线布局：主会话滚动区覆盖标题下方的完整高度，输入区底部叠放，增高时不压缩左右导航及滚动轨道。ResizeObserver 测量完整输入区（含通知、附件与队列），通过末尾占位防止最新回复被遮挡；占位无过渡，减少动态效果模式也即时更新。原本停在底部时继续贴底，浏览旧消息时不主动改变滚动位置；观察器随组件卸载释放。侧聊沿用原布局。
 - 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
 - 已知问题：MCP/动态工具结构化结果仍以安全截断 JSON 展示；自动审批通知只依赖稳定摘要字段；尚未提供活动类型过滤和单个超长命令日志虚拟化。回退替换已有真实 Runtime＋本机模拟网关验证，真实模型和完整 WebView2 操作尚未验收。
 - 下一步：增加活动筛选和超长活动局部截断/虚拟化，补真实模型与 WebView2 编辑链路验收。
 - 验证证据：2026-10-03；失败 Turn 的同文案顶部提示清理回归通过，独立错误保留；相关 28 项 Vitest、TypeScript、ESLint、production build、Knip、Cargo check 与 Debug 构建通过，尚未做真实 WebView2 失败回合人工验收。此前 Core `file://` 图片 URL 过程资源与活动预览回归、0.159.2 回退替换及新旧历史恢复验证通过；大型项目 watch 长列表仍未覆盖。完整质量结果见 [测试与发布](testing-release-status.md)。
 - 提问面板验证：2026-10-10，34 项时间线测试、TypeScript 和 ESLint 通过；Edge 四尺寸深浅主题检查覆盖选择、键盘焦点、Escape／外部点击保持答案、发送后只读、28px 按钮、页面边界及 reduced-motion，已复核窄窗口截图。未进行真实 WebView2 人工验收。
-- 最后更新：2026-11-05
+- 最后更新：2026-12-13

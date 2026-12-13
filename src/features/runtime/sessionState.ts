@@ -65,10 +65,12 @@ export type AgentSessionAction =
   | { type: "clearLiveProgress" }
   | { type: "loadThread"; thread: Thread }
   | { type: "updateThread"; thread: Thread }
+  | { type: "threadSectionChanged"; threadId: string; section: Thread["section"]; sectionEnteredAt: Thread["sectionEnteredAt"] }
   | { type: "renameThread"; threadId: string; name: string | null }
   | { type: "threadStatusChanged"; threadId: string; status: ThreadStatus }
-  | { type: "turnSubmitted"; turn: Turn; userInput: UserInput[]; submittedAt: number }
-  | { type: "optimisticTurnSubmitted"; turn: Turn; userInput: UserInput[]; submittedAt: number }
+  | { type: "turnSubmitted"; turn: Turn; clientId?: string; userInput: UserInput[]; submittedAt: number }
+  | { type: "optimisticTurnSubmitted"; clientId: string; userInput: UserInput[]; submittedAt: number }
+  | { type: "turnSubmissionFailed"; clientId: string }
   | { type: "optimisticSteer"; threadId: string; turnId: string; clientId: string; userInput: UserInput[] }
   | { type: "steerFailed"; threadId: string; clientId: string }
   | { type: "turnStarted"; turn: Turn; startedAt: number }
@@ -220,6 +222,8 @@ function upsertTurn(turns: Turn[], turn: Turn) {
 function pendingTurn(turnId: string): Turn {
   return {
     id: turnId,
+    clientTurnId: null,
+    rootTurnId: null,
     items: [],
     itemsView: "full",
     status: "inProgress",
@@ -243,20 +247,27 @@ function ensureTurnStartedAt(turns: Turn[], turnId: string, startedAt: number) {
     : turn);
 }
 
+function withoutConfirmedPlaceholders(turns: Turn[], items: ThreadItem[]) {
+  return turns.filter(turn => !turn.id.startsWith("local-turn:") || !turn.items.some(item => confirmedUser(item, items)));
+}
+
 function mergeSubmittedTurn(turns: Turn[], turn: Turn) {
+  turns = withoutConfirmedPlaceholders(turns, turn.items);
   const existing = turns.find((item) => item.id === turn.id);
   if (!existing) return upsertTurn(turns, turn);
+  if (existing.status !== "inProgress") return turns;
   const incomingIds = new Set(turn.items.map((item) => item.id));
   return upsertTurn(turns, {
     ...turn,
     startedAt: turn.startedAt ?? existing.startedAt,
     completedAt: turn.completedAt ?? existing.completedAt,
     durationMs: turn.durationMs ?? existing.durationMs,
-    items: [...turn.items, ...existing.items.filter((item) => !incomingIds.has(item.id) && !confirmedSteer(item, turn.items))],
+    items: [...turn.items, ...existing.items.filter((item) => !incomingIds.has(item.id) && !confirmedUser(item, turn.items))],
   });
 }
 
 function mergeCompletedTurn(turns: Turn[], turn: Turn, completedAt: number) {
+  turns = withoutConfirmedPlaceholders(turns, turn.items);
   const existing = turns.find((item) => item.id === turn.id);
   const completedTurn = {
     ...turn,
@@ -266,7 +277,7 @@ function mergeCompletedTurn(turns: Turn[], turn: Turn, completedAt: number) {
   if (!existing) return upsertTurn(turns, completedTurn);
   const includesPersistedUser = completedTurn.items.some((item) => item.type === "userMessage");
   const existingItems = existing.items.filter((item) => {
-    return !confirmedSteer(item, completedTurn.items) && !(includesPersistedUser && item.id.startsWith(LOCAL_USER_PREFIX) && !isPendingSteer(item));
+    return !confirmedUser(item, completedTurn.items);
   });
   if (completedTurn.itemsView === "full") {
     const optimisticUser = includesPersistedUser
@@ -281,23 +292,15 @@ function mergeCompletedTurn(turns: Turn[], turn: Turn, completedAt: number) {
   return upsertTurn(turns, { ...completedTurn, items: mergedItems });
 }
 
-function optimisticUserItem(turnId: string, content: UserInput[]): ThreadItem {
-  return {
-    type: "userMessage",
-    id: `${LOCAL_USER_PREFIX}${turnId}`,
-    clientId: null,
-    content,
-  };
-}
-
-function withOptimisticUser(turn: Turn, content: UserInput[]): Turn {
+function withOptimisticUser(turn: Turn, content: UserInput[], clientId: string | null = null): Turn {
   if (turn.items.some((item) => item.type === "userMessage")) return turn;
-  return { ...turn, items: [optimisticUserItem(turn.id, content), ...turn.items] };
+  const user: ThreadItem = { type: "userMessage", id: `${LOCAL_USER_PREFIX}${turn.id}`, clientId, content };
+  return { ...turn, items: [user, ...turn.items] };
 }
 
 function upsertItem(turn: Turn, item: ThreadItem) {
   const withoutOptimisticUser = item.type === "userMessage"
-    ? turn.items.filter((current) => isPendingSteer(current) ? !confirmedSteer(current, [item]) : !current.id.startsWith(LOCAL_USER_PREFIX))
+    ? turn.items.filter((current) => !confirmedUser(current, [item]))
     : turn.items;
   const existingIndex = withoutOptimisticUser.findIndex((current) => current.id === item.id);
   if (existingIndex < 0) return { ...turn, items: [...withoutOptimisticUser, item] };
@@ -310,12 +313,13 @@ function isPendingSteer(item: ThreadItem) {
   return item.type === "userMessage" && item.id.startsWith("local-user:steer:");
 }
 
-function confirmedSteer(item: ThreadItem, incoming: ThreadItem[]) {
-  return isPendingSteer(item) && item.type === "userMessage" && incoming.some((candidate) =>
-    candidate.type === "userMessage" && !isPendingSteer(candidate) && candidate.clientId === item.clientId);
+function confirmedUser(item: ThreadItem, incoming: ThreadItem[]) {
+  return item.type === "userMessage" && item.id.startsWith(LOCAL_USER_PREFIX) && incoming.some((candidate) =>
+    candidate.type === "userMessage" && !candidate.id.startsWith(LOCAL_USER_PREFIX) && (item.clientId === null || candidate.clientId === item.clientId));
 }
 
 function updateTurnItem(turns: Turn[], turnId: string, item: ThreadItem) {
+  if (item.type === "userMessage" && item.clientId) turns = withoutConfirmedPlaceholders(turns, [item]);
   if (!turns.some((turn) => turn.id === turnId)) {
     return [...turns, upsertItem(pendingTurn(turnId), item)];
   }
@@ -365,6 +369,7 @@ function applyAgentDelta(turns: Turn[], notification: AgentMessageDeltaNotificat
       ? { ...existing, text: existing.text + notification.delta }
       : {
           type: "agentMessage",
+          moderation: null,
           id: notification.itemId,
           text: notification.delta,
           phase: null,
@@ -418,6 +423,10 @@ export function agentSessionReducer(
       return state.thread?.id === action.thread.id
         ? { ...state, thread: { ...action.thread, turns: [] } }
         : state;
+    case "threadSectionChanged":
+      return state.thread?.id === action.threadId
+        ? { ...state, thread: { ...state.thread, section: action.section, sectionEnteredAt: action.sectionEnteredAt } }
+        : state;
     case "threadSettingsUpdated":
       return state.thread?.id === action.notification.threadId
         ? {
@@ -440,27 +449,19 @@ export function agentSessionReducer(
       return state.thread?.id === action.threadId
         ? { ...state, thread: { ...state.thread, status: action.status } }
         : state;
-    case "turnSubmitted":
-      if (state.turns.some((turn) => turn.id.startsWith("local-turn:"))) {
-        const local = state.turns.find((turn) => turn.id.startsWith("local-turn:"));
-        return withTurns(state, state.turns.map((turn) => turn.id === local?.id ? withFallbackStartedAt(withOptimisticUser(action.turn, action.userInput), action.submittedAt) : turn));
-      }
-      return withTurns(
-        state,
-        mergeSubmittedTurn(
-          state.turns,
-          withOptimisticUser(
-            withFallbackStartedAt(
-              action.turn,
-              state.turns.find((turn) => turn.id === action.turn.id)?.startedAt
-                ?? action.submittedAt,
-            ),
-            action.userInput,
-          ),
-        ),
-      );
-    case "optimisticTurnSubmitted":
-      return withTurns(state, [...state.turns, withFallbackStartedAt(withOptimisticUser(action.turn, action.userInput), action.submittedAt)]);
+    case "turnSubmitted": {
+      const turns = action.clientId ? state.turns.filter(turn => turn.id !== `local-turn:${action.clientId}`) : state.turns;
+      const existing = turns.find(turn => turn.id === action.turn.id);
+      const incoming = withFallbackStartedAt(action.turn, existing?.startedAt ?? action.submittedAt);
+      const confirmed = existing?.items.some(item => item.type === "userMessage" && !item.id.startsWith(LOCAL_USER_PREFIX));
+      return withTurns(state, mergeSubmittedTurn(turns, confirmed ? incoming : withOptimisticUser(incoming, action.userInput, action.clientId)));
+    }
+    case "optimisticTurnSubmitted": {
+      const turn = { ...pendingTurn(`local-turn:${action.clientId}`), startedAt: action.submittedAt };
+      return withTurns(state, [...state.turns, withOptimisticUser(turn, action.userInput, action.clientId)]);
+    }
+    case "turnSubmissionFailed":
+      return withTurns(state, state.turns.filter(turn => turn.id !== `local-turn:${action.clientId}`));
     case "optimisticSteer": {
       if (state.thread?.id !== action.threadId) return state;
       const pending: ThreadItem = { type: "userMessage", id: `local-user:steer:${action.clientId}`, clientId: action.clientId, content: action.userInput };

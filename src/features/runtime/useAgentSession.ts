@@ -193,6 +193,8 @@ export function useAgentSession(
     onTurnStarted,
     onTurnCompleted,
     onThreadName,
+    onReadStateChanged,
+    onSectionChanged,
     onThreadStarted,
     onThreadStatus,
     removeThread,
@@ -217,7 +219,8 @@ export function useAgentSession(
       onTurnCompleted: (notification) => {
         runtimeNoticeStore.dismissWhere((notice) => notice.category === "modelBuffering"
           && notice.threadId === notification.threadId && notice.turnId === notification.turn.id);
-        onTurnCompleted(notification);
+        // The side-chat handler owns its ephemeral turn; it has no history row to refresh.
+        if (!sideChatSubscriptionHandlers.ownsThread(notification.threadId)) onTurnCompleted(notification);
         dispatchRetryingError({ type: "settled", threadId: notification.threadId });
       },
       onError: (notification) => {
@@ -241,6 +244,8 @@ export function useAgentSession(
         }
       },
       onThreadName,
+      onReadStateChanged,
+      onSectionChanged,
       onThreadSettings: (notification) => dispatch({ type: "threadSettingsUpdated", notification }),
       onThreadGoalUpdated: (notification) => dispatch({ type: "threadGoalUpdated", notification }),
       onThreadGoalCleared: (notification) => dispatch({ type: "threadGoalCleared", threadId: notification.threadId }),
@@ -392,6 +397,8 @@ export function useAgentSession(
     onThreadQueueChanged,
     onThreadReverted,
     onThreadName,
+    onReadStateChanged,
+    onSectionChanged,
     onThreadStarted,
     onThreadStatus,
     onThreadUnarchived,

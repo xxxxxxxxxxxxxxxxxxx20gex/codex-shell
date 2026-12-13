@@ -36,7 +36,7 @@ function fakeChat(overrides: Partial<SideChat> = {}) {
 describe("SideChatPanel", () => {
   it("wires model questions to the side-chat answer handler", async () => {
     const answerQuestions = vi.fn(async () => true);
-    const chat = fakeChat({ answerQuestions, turns: [{ id: "turn", itemsView: "full", status: "completed", error: null, startedAt: 1, completedAt: 2, durationMs: 1000, items: [{ type: "agentMessage", id: "question", text: "请选择", phase: "final_answer", memoryCitation: null, delivery: null, questions: [{ title: "方向", options: ["方案 A", "方案 B"] }] }] }] });
+    const chat = fakeChat({ answerQuestions, turns: [{ id: "turn", clientTurnId: null, rootTurnId: null, itemsView: "full", status: "completed", error: null, startedAt: 1, completedAt: 2, durationMs: 1000, items: [{ type: "agentMessage", id: "question", text: "请选择", phase: "final_answer", moderation: null, memoryCitation: null, delivery: null, questions: [{ title: "方向", options: ["方案 A", "方案 B"] }] }] }] });
     render(<SideChatPanel chat={chat} maximized={false} onToggleMaximize={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "方案 A" }));
     fireEvent.click(screen.getByRole("button", { name: "发送回答" }));

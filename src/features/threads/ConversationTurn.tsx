@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronDown, Copy, FilePenLine, Pencil, Terminal, Wrench } from "lucide-react";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { McpToolCallProgressNotification } from "../../generated/app-server/v2/McpToolCallProgressNotification";
@@ -42,6 +42,21 @@ type TurnBlock =
   | { type: "user"; item: UserMessageItem }
   | { type: "answer"; item: AgentMessageItem }
   | { type: "activity"; items: ThreadItem[] };
+
+// Apply Core's display decision before grouping, copying or extracting links.
+function presentedItem(item: ThreadItem): ThreadItem {
+  if (item.type !== "agentMessage" || !item.moderation) return item;
+  const { display, moderated } = item.moderation;
+  if (display?.mode === "show") {
+    if (!display.annotation) return item;
+    return { ...item, text: `${item.text}\n\n如需帮助，可以联系信任的人或当地心理援助热线。` };
+  }
+  if (!display && !moderated) return item;
+  const text = display?.mode === "hide"
+    ? "这条回复已隐藏。如需帮助，可以联系信任的人或当地心理援助热线。"
+    : "这条回复无法显示。";
+  return { ...item, text, questions: null, memoryCitation: null };
+}
 
 function hasVisibleContent(item: ThreadItem) {
   if (item.type === "reasoning") {
@@ -133,7 +148,7 @@ export function ConversationTurn({
   onOpenInExplorer,
   onOpenError,
 }: Props) {
-  const items = turn.items;
+  const items = useMemo(() => turn.items.map(presentedItem), [turn.items]);
   const blocks = orderedTurnBlocks(items);
   const firstUserMessageId = items.find((item) => item.type === "userMessage")?.id;
   const answerItems = items.filter((item): item is Extract<ThreadItem, { type: "agentMessage" }> => item.type === "agentMessage" && item.phase !== "commentary" && hasVisibleContent(item));

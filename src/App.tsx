@@ -274,6 +274,8 @@ function App() {
             orderScope={session.codexHome}
             defaultProjectRoot={defaultProjectRoot}
             threads={session.history}
+            readStates={session.historyReadStates}
+            onMarkRead={session.markThreadRead}
             archived={session.historyArchived}
             activeThreadId={session.thread?.id ?? null}
             loading={session.historyLoading}
@@ -282,7 +284,12 @@ function App() {
             actionThreadId={session.threadActionId}
             runningThreadIds={session.runningThreadIds}
             hasMore={session.historyHasMore}
-            onOpen={(threadId) => { setMainView("conversation"); setComposerIntent("default"); void session.openThread(threadId); }}
+            onOpen={async (threadId) => {
+              setMainView("conversation");
+              setComposerIntent("default");
+              const receipt = session.historyReadStates.get(threadId);
+              if (await session.openThread(threadId) && receipt?.firstUnread) void session.markThreadRead(threadId, receipt, true);
+            }}
             onRename={(threadId, name) => void session.renameThread(threadId, name)}
             onTogglePin={(thread) => void session.toggleThreadPin(thread)}
             onArchive={(threadId) => void session.archiveThread(threadId)}
@@ -324,6 +331,9 @@ function App() {
               running={session.running}
               retryingMessage={session.retryingMessage}
               threadId={session.thread?.id}
+              readState={session.thread && !settingsOpen && !preferencesOpen && !sideChatMaximized && !session.historyArchived
+                ? session.historyReadStates.get(session.thread.id) : undefined}
+              onMarkRead={session.markThreadRead}
               forkDisabled={session.submitting || session.openingThreadId !== null || session.threadActionId !== null}
               onFork={(threadId, lastTurnId) => void session.forkThread(threadId, lastTurnId)}
               onEditMessage={editLastMessage}
@@ -376,8 +386,8 @@ function App() {
               {currentProjectPath && mentionQuery !== null && <FileMentionMenu query={mentionQuery} results={mentionResults} loading={mentionLoading} onSelect={selectMention} />}
               {slashMenuVisible && <SlashCommandMenu query={slashQuery ?? ""} selectedIndex={slashSelectedIndex} hasThread={Boolean(session.thread)} running={session.running} onSelect={(id) => void runSlashCommand(id)} />}
               {commandPanel === "skills" && <SkillPicker selected={skills} revision={session.skillsRevision} loadSkills={session.listSkills} onToggle={toggleSkill} onClose={() => setCommandPanel(null)} />}
-              {commandPanel === "mcp" && <McpStatusPanel loadServers={session.listMcpServers} loginServer={session.loginMcpServer} reloadServers={session.reloadMcpServers} readResource={session.readMcpResource} readConfig={session.extensions.readMcpConfig} writeConfig={session.extensions.writeMcpConfig} revision={session.skillsRevision} onChanged={session.extensionsChanged} onClose={() => setCommandPanel(null)} />}
-              {commandPanel === "review" && <ReviewPanel startReview={session.startReview} onStarted={(delivery) => { setCommandPanel(null); setCommandNotice(delivery === "detached" ? "已打开独立 Review Session。" : "原生代码审查已在当前 Session 启动。"); }} onClose={() => setCommandPanel(null)} />}
+              {commandPanel === "mcp" && <McpStatusPanel key={session.thread?.id} loadServers={session.listMcpServers} loginServer={session.loginMcpServer} reloadServers={session.reloadMcpServers} readResource={session.readMcpResource} readConfig={session.extensions.readMcpConfig} writeConfig={session.extensions.writeMcpConfig} revision={session.skillsRevision} onChanged={session.extensionsChanged} onClose={() => setCommandPanel(null)} />}
+              {commandPanel === "review" && <ReviewPanel startReview={session.startReview} onStarted={() => { setCommandPanel(null); setCommandNotice("已在当前会话启动代码审查。"); }} onClose={() => setCommandPanel(null)} />}
               <div className="composer-toolbar">
                 <div className="composer-tools">
                   <ComposerAddMenu

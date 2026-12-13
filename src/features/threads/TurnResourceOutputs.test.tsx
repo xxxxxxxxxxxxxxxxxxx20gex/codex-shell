@@ -8,7 +8,7 @@ afterEach(cleanup);
 it("keeps distinct previews as compact process entries and preserves document-only process files", () => {
   const onOpenPath = vi.fn();
   const items: ThreadItem[] = [
-    { type: "agentMessage", id: "a", text: "[成图](C:/work/image-1.png) [报告](C:/work/report.pdf)", phase: "final_answer", memoryCitation: null, questions: null, delivery: null },
+    { type: "agentMessage", id: "a", text: "[成图](C:/work/image-1.png) [报告](C:/work/report.pdf)", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null },
     { type: "imageView", id: "p", path: "C:/work/preview.jpg" },
     { type: "imageView", id: "duplicate", path: "C:\\work\\image-1.png" },
     { type: "fileChange", id: "f", changes: [{ path: "C:/work/notes.md", kind: { type: "add" }, diff: "notes" }], status: "completed" },
@@ -28,7 +28,7 @@ it("keeps distinct previews as compact process entries and preserves document-on
 it("extracts reply references, ignores code and web links, and lazily retains process images", () => {
   const readFile = vi.fn(async () => "AA==");
   const items: ThreadItem[] = [
-    { type: "agentMessage", id: "a", text: '[result][r]\n\n[r]: </C:/work/final.png>\n\n`[fake](fake.png)` [web](https://example.com/a.png)', phase: "final_answer", memoryCitation: null, questions: null, delivery: null },
+    { type: "agentMessage", id: "a", text: '[result][r]\n\n[r]: </C:/work/final.png>\n\n`[fake](fake.png)` [web](https://example.com/a.png)', phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null },
     { type: "imageView", id: "v", path: "C:\\work\\final.png" },
     { type: "imageView", id: "p", path: "C:/work/mask.png" },
   ];
@@ -44,7 +44,7 @@ it("extracts reply references, ignores code and web links, and lazily retains pr
 });
 
 it("lists Markdown documents from reply links and opens them through the file viewer", () => {
-  const message: ThreadItem = { type: "agentMessage", id: "a", text: "[skill](C:/skills/SKILL.md) [notes](notes.markdown) [pdf](report.pdf) [sheet](data.xlsx) [image](image.png)", phase: "final_answer", memoryCitation: null, questions: null, delivery: null };
+  const message: ThreadItem = { type: "agentMessage", id: "a", text: "[skill](C:/skills/SKILL.md) [notes](notes.markdown) [pdf](report.pdf) [sheet](data.xlsx) [image](image.png)", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
   const view = render(<TurnResourceOutputs items={[message]} />);
   expect(view.getByText("image.png")).toBeTruthy();
   expect(view.getByText("SKILL.md")).toBeTruthy();
@@ -57,7 +57,7 @@ it("lists Markdown documents from reply links and opens them through the file vi
 });
 
 it("keeps file actions together when both actions are available", () => {
-  const message: ThreadItem = { type: "agentMessage", id: "a", text: "[notes](notes.md)", phase: "final_answer", memoryCitation: null, questions: null, delivery: null };
+  const message: ThreadItem = { type: "agentMessage", id: "a", text: "[notes](notes.md)", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
   const view = render(<TurnResourceOutputs items={[message]} onOpenPath={vi.fn()} onOpenInExplorer={vi.fn()} />);
   const actions = view.container.querySelector(".turn-resource-file-actions");
   expect(actions?.querySelectorAll("button")).toHaveLength(2);
@@ -65,7 +65,7 @@ it("keeps file actions together when both actions are available", () => {
 });
 
 it("does not present a reply link as a resource when the file is missing", async () => {
-  const message: ThreadItem = { type: "agentMessage", id: "a", text: "[路线图](travel-map.png)", phase: "final_answer", memoryCitation: null, questions: null, delivery: null };
+  const message: ThreadItem = { type: "agentMessage", id: "a", text: "[路线图](travel-map.png)", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
   const view = render(<TurnResourceOutputs items={[message]} pathExists={vi.fn().mockResolvedValue(false)} onOpenPath={vi.fn()} />);
   await waitFor(() => expect(view.queryByText("travel-map.png")).toBeNull());
   expect(view.container.querySelector(".turn-resource-outputs")).toBeNull();
@@ -95,7 +95,7 @@ it("does not read or list an invalid Core file URL", () => {
 });
 
 it("discovers citation outputs and deduplicates Markdown and process references", () => {
-  const message: ThreadItem = { type: "agentMessage", id: "a", text: ':codex-file-citation{path="C:/work/report.pdf" purpose="output"}\n[报告](C:/work/report.pdf)', phase: "final_answer", memoryCitation: null, questions: null, delivery: null };
+  const message: ThreadItem = { type: "agentMessage", id: "a", text: ':codex-file-citation{path="C:/work/report.pdf" purpose="output"}\n[报告](C:/work/report.pdf)', phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
   const view = render(<TurnResourceOutputs items={[message, { type: "fileChange", id: "f", changes: [{ path: "C:/work/report.pdf", kind: { type: "add" }, diff: "" }], status: "completed" }]} onOpenPath={vi.fn()} />);
   expect(view.getAllByRole("button", { name: "打开 C:/work/report.pdf" })).toHaveLength(1);
   expect(view.queryByText(/过程资源/)).toBeNull();

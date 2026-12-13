@@ -1,4 +1,6 @@
 import type { AgentMessageDeltaNotification } from "../../generated/app-server/v2/AgentMessageDeltaNotification";
+import type { ThreadReadStateChangedNotification } from "../../generated/app-server/v2/ThreadReadStateChangedNotification";
+import type { ThreadSectionChangedNotification } from "../../generated/app-server/v2/ThreadSectionChangedNotification";
 import type { CommandExecutionOutputDeltaNotification } from "../../generated/app-server/v2/CommandExecutionOutputDeltaNotification";
 import type { CommandExecutionRequestApprovalParams } from "../../generated/app-server/v2/CommandExecutionRequestApprovalParams";
 import type { ConfigWarningNotification } from "../../generated/app-server/v2/ConfigWarningNotification";
@@ -57,6 +59,8 @@ interface Handlers {
   onTurnCompleted: (notification: TurnCompletedNotification) => void;
   onError: (notification: ErrorNotification) => void;
   onThreadName: (notification: ThreadNameUpdatedNotification) => void;
+  onReadStateChanged: (notification: ThreadReadStateChangedNotification) => void;
+  onSectionChanged: (notification: ThreadSectionChangedNotification) => void;
   onThreadSettings: (notification: ThreadSettingsUpdatedNotification) => void;
   onThreadGoalUpdated: (notification: ThreadGoalUpdatedNotification) => void;
   onThreadGoalCleared: (notification: ThreadGoalClearedNotification) => void;
@@ -141,6 +145,8 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
       if (handlers.sideChat?.ownsThread(notification.threadId)) handlers.sideChat.onError(notification);
     }),
     client.onNotification("thread/name/updated", (params) => handlers.onThreadName(params as ThreadNameUpdatedNotification)),
+    client.onNotification("thread/readState/changed", (params) => handlers.onReadStateChanged(params as ThreadReadStateChangedNotification)),
+    client.onNotification("thread/section/changed", (params) => handlers.onSectionChanged(params as ThreadSectionChangedNotification)),
     client.onNotification("thread/settings/updated", (params) => handlers.onThreadSettings(params as ThreadSettingsUpdatedNotification)),
     client.onNotification("thread/goal/updated", (params) => handlers.onThreadGoalUpdated(params as ThreadGoalUpdatedNotification)),
     client.onNotification("thread/goal/cleared", (params) => handlers.onThreadGoalCleared(params as ThreadGoalClearedNotification)),

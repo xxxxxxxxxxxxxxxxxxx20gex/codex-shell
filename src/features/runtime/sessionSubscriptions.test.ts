@@ -15,6 +15,8 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
     onTurnCompleted: () => undefined,
     onError: () => undefined,
     onThreadName: () => undefined,
+    onReadStateChanged: () => undefined,
+    onSectionChanged: () => undefined,
     onThreadSettings: () => undefined,
     onThreadGoalUpdated: () => undefined,
     onThreadGoalCleared: () => undefined,
@@ -46,6 +48,24 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
 }
 
 describe("session subscriptions", () => {
+  it("receives background read receipts only while subscribed", async () => {
+    const transport = new FakeTransport();
+    const client = new AppServerClient(transport);
+    await client.start();
+    const onReadStateChanged = vi.fn();
+    const onSectionChanged = vi.fn();
+    const dispose = subscribeToSessionEvents(client, handlers({ onReadStateChanged, onSectionChanged }));
+    const section = { threadId: "other", sectionId: null };
+    transport.emit({ method: "thread/section/changed", params: section });
+    const params = { threadId: "other", readState: { firstUnread: null, revision: "v2" } };
+    transport.emit({ method: "thread/readState/changed", params });
+    dispose();
+    transport.emit({ method: "thread/section/changed", params: section });
+    expect(onSectionChanged).toHaveBeenCalledExactlyOnceWith(section);
+    transport.emit({ method: "thread/readState/changed", params });
+    expect(onReadStateChanged).toHaveBeenCalledExactlyOnceWith(params);
+  });
+
   it("consumes canonical compaction items without the deprecated notification", async () => {
     const transport = new FakeTransport();
     const client = new AppServerClient(transport);

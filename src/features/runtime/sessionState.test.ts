@@ -9,7 +9,7 @@ function turn(id: string, items: ThreadItem[] = []): Turn {
   return {
     id,
     items,
-    itemsView: "full",
+    clientTurnId: null, rootTurnId: null, itemsView: "full",
     status: "inProgress",
     error: null,
     startedAt: 1,
@@ -23,7 +23,7 @@ function thread(turns: Turn[] = []): Thread {
     id: "thread-1",
     environments: null,
     sessionId: "thread-1",
-    forkedFromId: null,
+    attachedToThreadId: null, daybreakProgramPropagationEnrolled: null, forkedFromId: null,
     parentThreadId: null,
     preview: "历史任务",
     ephemeral: false,
@@ -102,6 +102,20 @@ describe("optimistic steering", () => {
 });
 
 describe("agentSessionReducer", () => {
+  it("reconciles identical submissions by ID even when completion precedes the RPC", () => {
+    const userInput = buildUserInput("same", [], [], []);
+    const pending = { type: "optimisticTurnSubmitted" as const, submittedAt: 2, userInput, clientId: "a" };
+    let state = agentSessionReducer(initialAgentSessionState, pending);
+    state = agentSessionReducer(state, { ...pending, clientId: "b" });
+    const confirmed = { ...userMessage("persisted", "same"), clientId: "a" };
+    const completed = { ...turn("real", [confirmed]), status: "completed" as const };
+    state = agentSessionReducer(state, { type: "turnCompleted", completedAt: 5, notification: { threadId: "thread-1", turn: completed } });
+    expect(state.turns.map(t => t.id)).toEqual(["local-turn:b", "real"]);
+    state = agentSessionReducer(state, { ...pending, type: "turnSubmitted", turn: turn("real") });
+    state = agentSessionReducer(state, { type: "turnSubmissionFailed", clientId: "b" });
+    expect(state.turns).toMatchObject([{ id: "real", status: "completed", items: [confirmed] }]);
+  });
+
   it("loads persisted multi-turn history", () => {
     const first = { ...turn("turn-1", [userMessage("user-1", "第一问")]), status: "completed" } as Turn;
     const second = { ...turn("turn-2", [userMessage("user-2", "第二问")]), status: "completed" } as Turn;
@@ -239,7 +253,7 @@ describe("agentSessionReducer", () => {
     const completed = {
       ...turn("turn-1", [
         userMessage("user-1", "问题"),
-        { type: "agentMessage", id: "agent-1", text: "答案", phase: null, memoryCitation: null, questions: null, delivery: null },
+        { type: "agentMessage", id: "agent-1", text: "答案", phase: null, moderation: null, memoryCitation: null, questions: null, delivery: null },
       ]),
       status: "completed",
       startedAt: 1,
@@ -264,7 +278,7 @@ describe("agentSessionReducer", () => {
     });
     const completed = {
       ...turn("turn-1", [
-        { type: "agentMessage", id: "agent-1", text: "答案", phase: null, memoryCitation: null, questions: null, delivery: null },
+        { type: "agentMessage", id: "agent-1", text: "答案", phase: null, moderation: null, memoryCitation: null, questions: null, delivery: null },
       ]),
       status: "completed",
       completedAt: 2,
@@ -301,7 +315,7 @@ describe("agentSessionReducer", () => {
     });
     const completed = {
       ...turn("turn-1", [
-        { type: "agentMessage", id: "agent-1", text: "答案", phase: "final_answer", memoryCitation: null, questions: null, delivery: null },
+        { type: "agentMessage", id: "agent-1", text: "答案", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null },
       ]),
       status: "completed",
       completedAt: 2,
@@ -475,7 +489,7 @@ describe("agentSessionReducer", () => {
       id: "agent-200",
       text: "新回复",
       phase: null,
-      memoryCitation: null,
+      moderation: null, memoryCitation: null,
       questions: null, delivery: null,
     }]);
   });
@@ -540,7 +554,7 @@ describe("agentSessionReducer", () => {
       status: "inProgress",
       arguments: { query: "Codex" },
       appContext: null,
-      mcpAppUi: null,
+      environmentId: null, mcpAppUi: null,
       pluginId: null,
       readOnlyHint: null,
       result: null,
@@ -608,7 +622,7 @@ describe("agentSessionReducer", () => {
       thread: thread(),
     });
     const threadSettings = {
-      disabledPluginIds: [] as string[],
+      environments: null, disabledPluginIds: [] as string[],
       cwd: "C:\\work",
       approvalPolicy: "never",
       approvalsReviewer: "user",

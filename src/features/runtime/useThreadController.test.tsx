@@ -13,7 +13,7 @@ function turn(id: string, status: Turn["status"] = "inProgress"): Turn {
   return {
     id,
     items: [],
-    itemsView: "full",
+    clientTurnId: null, rootTurnId: null, itemsView: "full",
     status,
     error: null,
     startedAt: 1,
@@ -27,7 +27,7 @@ function thread(id: string, overrides: Partial<Thread> = {}): Thread {
     id,
     environments: null,
     sessionId: id,
-    forkedFromId: null,
+    attachedToThreadId: null, daybreakProgramPropagationEnrolled: null, forkedFromId: null,
     parentThreadId: null,
     preview: id,
     ephemeral: false,
@@ -61,11 +61,9 @@ function thread(id: string, overrides: Partial<Thread> = {}): Thread {
 }
 
 function setup() {
-  const reviewThread = thread("review-thread");
   const threads = new Map([
     ["thread-a", thread("thread-a")],
     ["thread-b", thread("thread-b")],
-    ["review-thread", reviewThread],
   ]);
   const running = new Set<string>();
   threads.set("thread-fork", thread("thread-fork", { forkedFromId: "thread-a", turns: [turn("turn-previous", "completed")] }));
@@ -74,7 +72,7 @@ function setup() {
     deleteThread: vi.fn(async () => ({})),
     listQueuedSubmissions: vi.fn(async ({ threadId }: { threadId: string }): Promise<ThreadQueueListResponse> => ({ data: nativeQueues.get(threadId) ?? [], nextCursor: null })),
     addQueuedSubmission: vi.fn(async (params: import("../../generated/app-server/v2/ThreadQueueAddParams").ThreadQueueAddParams) => {
-      const queuedSubmission = { id: "server-" + params.clientUserMessageId, clientUserMessageId: params.clientUserMessageId, input: params.input };
+      const queuedSubmission = { id: "server-" + params.clientUserMessageId, responsesapiClientMetadata: null, clientUserMessageId: params.clientUserMessageId, input: params.input };
       nativeQueues.set(params.threadId, [...(nativeQueues.get(params.threadId) ?? []), queuedSubmission]);
       return { queuedSubmission };
     }),
@@ -104,8 +102,8 @@ function setup() {
       return { turn: turn("turn-a") };
     }),
     steerTurn: vi.fn(async () => ({ turnId: "turn-a" })),
-    startReview: vi.fn(async ({ delivery }: { delivery: "inline" | "detached" }) => ({
-      reviewThreadId: delivery === "inline" ? "thread-a" : "review-thread",
+    startReview: vi.fn(async ({ threadId }: { threadId: string }) => ({
+      reviewThreadId: threadId,
       turn: {
         ...turn("review-turn"),
         items: [{
@@ -167,6 +165,28 @@ function setup() {
 }
 
 describe("useThreadController", () => {
+  it("does not revive a completed turn when turn/start returns late", async () => {
+    const { client, props, running } = setup();
+    const { result } = renderHook(() => useThreadController(props));
+    client.startTurn.mockImplementationOnce(async () => {
+      result.current.onTurnCompleted({ threadId: "thread-new", turn: turn("fast", "completed") });
+      return { turn: turn("fast") };
+    });
+    await act(async () => { expect(await result.current.send("fast")).toBe(true); });
+    expect(running.has("thread-new")).toBe(false);
+  });
+
+  it("rolls back exactly the failed optimistic submission", async () => {
+    const { client, props, dispatch } = setup();
+    const { result } = renderHook(() => useThreadController(props));
+    client.startTurn.mockRejectedValueOnce(new Error("rejected"));
+    await act(async () => { expect(await result.current.send("failed")).toBe(false); });
+    const { clientUserMessageId } = client.startTurn.mock.calls[0][0] as { clientUserMessageId: string };
+    expect(clientUserMessageId).toEqual(expect.any(String));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "optimisticTurnSubmitted", clientId: clientUserMessageId }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "turnSubmissionFailed", clientId: clientUserMessageId });
+  });
+
   it("shows steering before the RPC resolves and removes the placeholder on rejection", async () => {
     const { client, props, dispatch } = setup();
     const { result } = renderHook(() => useThreadController(props));
@@ -255,7 +275,7 @@ describe("useThreadController", () => {
     client.listQueuedSubmissions.mockClear();
     let resolveFirst!: (response: ThreadQueueListResponse) => void;
     client.listQueuedSubmissions.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
-    client.listQueuedSubmissions.mockResolvedValueOnce({ data: [{ id: "server-new", clientUserMessageId: "client-new", input: [{ type: "text", text: "latest", text_elements: [] }] }], nextCursor: null });
+    client.listQueuedSubmissions.mockResolvedValueOnce({ data: [{ id: "server-new", responsesapiClientMetadata: null, clientUserMessageId: "client-new", input: [{ type: "text", text: "latest", text_elements: [] }] }], nextCursor: null });
     act(() => result.current.onThreadQueueChanged({ threadId: "thread-a" }));
     await waitFor(() => expect(client.listQueuedSubmissions).toHaveBeenCalledTimes(1));
     act(() => {
@@ -281,7 +301,7 @@ describe("useThreadController", () => {
     act(() => result.current.reset());
     await act(async () => {
       await result.current.openThread("thread-a");
-      resolvePending({ data: [{ id: "stale", clientUserMessageId: "stale", input: [] }], nextCursor: null });
+      resolvePending({ data: [{ id: "stale", responsesapiClientMetadata: null, clientUserMessageId: "stale", input: [] }], nextCursor: null });
     });
     expect(result.current.queuedTurns).toEqual([]);
   });
@@ -723,13 +743,28 @@ describe("useThreadController", () => {
     expect(result.current.historyArchived).toBe(false);
   });
 
-  it("keeps inline Review context and releases the parent for detached Review", async () => {
+  it("does not restart a fast inline review after its completion event", async () => {
+    const { client, props, running } = setup();
+    const { result } = renderHook(() => useThreadController(props));
+    const response = await client.startReview({ threadId: "thread-a" });
+    client.startReview.mockImplementationOnce(async () => {
+      result.current.onTurnCompleted({ threadId: "thread-a", turn: turn("review-turn", "completed") });
+      return response;
+    });
+    await act(async () => {
+      await result.current.openThread("thread-a");
+      await result.current.startReview({ type: "uncommittedChanges" });
+    });
+    expect(running.has("thread-a")).toBe(false);
+  });
+
+  it("reviews the active thread without switching subscriptions", async () => {
     const { client, props, dispatch } = setup();
     const { result } = renderHook(() => useThreadController(props));
     await waitFor(() => expect(client.listThreads).toHaveBeenCalled());
     await act(async () => {
       await result.current.openThread("thread-a");
-      await result.current.startReview({ type: "uncommittedChanges" }, "inline");
+      await result.current.startReview({ type: "uncommittedChanges" });
     });
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       type: "turnStarted",
@@ -737,16 +772,8 @@ describe("useThreadController", () => {
     }));
     expect(props.markThreadRunning).toHaveBeenCalledWith("thread-a", "review-turn", "review");
 
-    props.markThreadStopped("thread-a");
-    await act(async () => {
-      await result.current.startReview({ type: "uncommittedChanges" }, "detached");
-    });
-    expect(client.unsubscribeThread).toHaveBeenCalledWith({ threadId: "thread-a" });
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
-      type: "loadThread",
-      thread: expect.objectContaining({ id: "review-thread" }),
-    }));
-    expect(props.markThreadRunning).toHaveBeenCalledWith("review-thread", "review-turn", "review");
+    expect(client.startReview).toHaveBeenCalledWith({ threadId: "thread-a", target: { type: "uncommittedChanges" } });
+    expect(client.unsubscribeThread).not.toHaveBeenCalled();
   });
 
   it("restores an active Session as unknown instead of promising steering", async () => {

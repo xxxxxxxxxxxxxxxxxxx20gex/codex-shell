@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -44,9 +44,9 @@ const providerArgs = [
 ];
 const env = { ...process.env, CODEX_HOME: home, OPENAI_API_KEY: "local-probe-only" };
 let client;
-async function connect(binary) {
+async function connect(binary, overrides = []) {
   const migrationArgs = binary === runtime ? ["-c", "features.background_paginated_rollout_migration=true"] : [];
-  const child = spawn(binary, ["app-server", "--stdio", ...providerArgs, ...migrationArgs], { cwd: home, env, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
+  const child = spawn(binary, ["app-server", "--stdio", ...providerArgs, ...migrationArgs, ...overrides], { cwd: home, env, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
   const pending = new Map();
   const events = [];
   let nextId = 0;
@@ -164,7 +164,39 @@ try {
   }
   const { thread } = await client.rpc("thread/start", { cwd: home, approvalPolicy: "never", sandbox: "read-only", historyMode: "paginated" });
   assert.equal(thread.historyMode, "paginated");
-  const first = await turn(thread.id, "First input");
+  const providers = await client.rpc("modelProvider/list", {});
+  const metadata = await client.rpc("fs/getMetadata", { path: runtime });
+  assert.equal(metadata.sizeBytes, (await stat(runtime)).size);
+  assert.equal(providers.defaultProviderId, "upgrade_probe");
+  assert.equal(providers.data.find(provider => provider.id === providers.defaultProviderId)?.canEdit, false);
+  const catalog = await client.rpc("model/list", { modelProvider: providers.defaultProviderId, limit: 100 });
+  assert(catalog.data.length > 0);
+  const { turn: started } = await client.rpc("turn/start", { threadId: thread.id, clientUserMessageId: "first-message", input: input("First input") });
+  const first = started.id;
+  await waitEvent("turn/completed", p => p.threadId === thread.id && p.turn.id === first);
+  const saved = (await history(thread.id))[0];
+  assert.equal(saved.rootTurnId, first);
+  assert(saved.items.some(item => item.type === "userMessage" && item.clientId === "first-message"));
+  const receipt = (await client.rpc("thread/read", { threadId: thread.id, includeTurns: false })).readState;
+  assert.deepEqual(receipt?.firstUnread, { type: "turn", turnId: first });
+  const mark = (type, expectedRevision) => client.rpc("thread/readState/update", { threadId: thread.id, operation: { type }, expectedRevision });
+  const read = await mark("read", receipt.revision);
+  assert.equal(read.readState.firstUnread, null);
+  await waitEvent("thread/readState/changed", p => p.threadId === thread.id && p.readState.revision === read.readState.revision);
+  await assert.rejects(mark("unread", receipt.revision));
+  const unread = await mark("unread", read.readState.revision);
+  assert.deepEqual(unread.readState.firstUnread, { type: "threadStart" });
+  const listed = await client.rpc("thread/list", { limit: 20 });
+  assert.deepEqual(listed.readStates[thread.id], unread.readState);
+  for (const sectionId of ["01984de2-8f74-7c91-a3b2-5c5e937cf318", null]) {
+    await client.rpc("thread/section/move", { threadId: thread.id, sectionId });
+    await waitEvent("thread/section/changed", p => p.threadId === thread.id && p.sectionId === sectionId);
+    const page = await client.rpc("thread/list", { includedThreadIds: [thread.id], limit: 1 });
+    assert.equal(page.data[0].id, thread.id);
+    assert.equal(page.data[0].section?.id ?? null, sectionId);
+  }
+  console.log("PASS pin/unpin notifications and indexed thread lookup");
+  console.log("PASS scoped model catalog, user message ID, root turn, read receipts, revision conflict and notification");
   const last = await turn(thread.id, "Second input");
   assert.deepEqual((await history(thread.id)).map((entry) => entry.id), [last, first]);
   await client.rpc("thread/settings/update", { threadId: thread.id, effort: "high" });
@@ -207,11 +239,24 @@ try {
   assert(client.events.some((event) => event.method === "thread/reverted"));
   assert(client.events.some((event) => event.method === "thread/settings/updated"));
   assert(client.events.some((event) => event.method === "thread/queue/changed"));
+  hold = false;
   await client.stop();
   await connect(runtime);
   await client.rpc("thread/resume", { threadId: thread.id, excludeTurns: true });
   assert.equal((await history(thread.id)).length, 3);
+  const review = await client.rpc("review/start", { threadId: thread.id, target: { type: "custom", instructions: "Review only the input text." } });
+  assert.equal(review.reviewThreadId, thread.id);
+  await waitEvent("turn/completed", p => p.threadId === thread.id && p.turn.id === review.turn.id && p.turn.status === "completed");
+  console.log("PASS inline review and file metadata size");
   console.log("PASS new history, revert, replacement, fork, archive, settings, queue, notifications and cold resume");
+  await client.stop();
+  const catalogPath = join(root, "assets/catalogs/deepseek-models.json");
+  const ids = JSON.parse(await readFile(catalogPath, "utf8")).models.map(model => model.slug);
+  await connect(runtime, ["-c", `model=${JSON.stringify(ids[0])}`, "-c", `model_catalog_json=${JSON.stringify(catalogPath)}`, "-c", 'web_search="disabled"']);
+  const provider = await client.rpc("modelProvider/list", {});
+  const deepseek = await client.rpc("model/list", { modelProvider: provider.defaultProviderId, limit: 100 });
+  assert.deepEqual(deepseek.data.map(model => model.id).sort(), ids.sort());
+  console.log("PASS bundled DeepSeek catalog after switching runtime configuration");
   console.log(`Local mock Responses requests: ${requests.length}; no real model credentials or user sessions used.`);
 } catch (error) {
   console.error(error);

@@ -37,9 +37,10 @@ async function releaseSideThread(client: AppServerClient | null, threadId: strin
   catch { /* Cleanup must not restart Runtime or affect the main conversation. */ }
 }
 
-function sideTurnStart(client: AppServerClient, threadId: string, input: UserInput[], settings: ModelSettings) {
+function sideTurnStart(client: AppServerClient, threadId: string, input: UserInput[], settings: ModelSettings, clientUserMessageId: string) {
   return client.startTurn({
     threadId,
+    clientUserMessageId,
     input,
     model: settings.modelId,
     effort: settings.reasoningEffort,
@@ -187,27 +188,32 @@ export function useSideChat({
     const threadId = entry?.state.thread?.id;
     const message = text.trim();
     if (!entry || !threadId || (!message && mentions.length === 0 && images.length === 0) || entry.submitting || entry.running) return false;
+    const clientId = crypto.randomUUID();
     entry.submitting = true;
     entry.error = "";
-    refresh();
     try {
       const input = buildUserInput(message, mentions, skills, images);
+      const submittedAt = Date.now() / 1_000;
+      apply(entry, { type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
       const client = await ensureConnected();
       if (!isRetained(entry)) return false;
-      const response = await sideTurnStart(client, threadId, input, settings);
+      const response = await sideTurnStart(client, threadId, input, settings, clientId);
       if (!isRetained(entry)) {
         await releaseSideThread(client, threadId, response.turn.id);
         return false;
       }
       // Completion can arrive before the start response, even in one batch.
-      if (entry.completedTurnId !== response.turn.id) {
+      if (entry.completedTurnId !== response.turn.id && response.turn.status === "inProgress") {
         markThreadRunning(threadId, response.turn.id, "regular");
         entry.running = true;
-        apply(entry, { type: "turnSubmitted", turn: response.turn, userInput: input, submittedAt: Date.now() / 1_000 });
       }
+      apply(entry, { type: "turnSubmitted", turn: response.turn, clientId, userInput: input, submittedAt });
       return true;
     } catch (error) {
-      if (isRetained(entry)) entry.error = errorMessage(error);
+      if (isRetained(entry)) {
+        entry.error = errorMessage(error);
+        apply(entry, { type: "turnSubmissionFailed", clientId });
+      }
       return false;
     } finally {
       if (isRetained(entry)) { entry.submitting = false; refresh(); }

@@ -16,8 +16,8 @@ function turn(id: string, text: string, answered = false): Turn {
     content: [{ type: "text", text, text_elements: [] }],
   };
   const items: ThreadItem[] = [message];
-  if (answered) items.push({ type: "agentMessage", id: `answer-${id}`, text: `回答 ${text}`, phase: null, memoryCitation: null, questions: null, delivery: null });
-  return { id, items, itemsView: "full", status: "completed", error: null, startedAt: null, completedAt: null, durationMs: null };
+  if (answered) items.push({ type: "agentMessage", id: `answer-${id}`, text: `回答 ${text}`, phase: null, moderation: null, memoryCitation: null, questions: null, delivery: null });
+  return { id, items, clientTurnId: null, rootTurnId: null, itemsView: "full", status: "completed", error: null, startedAt: null, completedAt: null, durationMs: null };
 }
 
 function sizeScroller() {
@@ -34,9 +34,28 @@ function sizeScroller() {
 describe("ConversationTimeline native scroll controller", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
     cleanup();
+  });
+
+  it("acknowledges a visible finished reply once, never a manual mark or a background window", () => {
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const onMarkRead = vi.fn(async () => {});
+    const receipt = { firstUnread: { type: "turn" as const, turnId: "1" }, revision: "r" };
+    const props = { turns: [turn("1", "test")], running: false, threadId: "t", onMarkRead };
+    const { rerender } = render(<ConversationTimeline {...props} readState={receipt} />);
+    sizeScroller();
+    expect(onMarkRead).not.toHaveBeenCalled();
+    focus.mockReturnValue(true);
+    fireEvent.focus(window);
+    fireEvent.focus(window);
+    expect(onMarkRead).toHaveBeenCalledWith("t", receipt, true);
+    rerender(<ConversationTimeline {...props} readState={{ firstUnread: { type: "threadStart" }, revision: "manual" }} />);
+    fireEvent.focus(window);
+    expect(onMarkRead).toHaveBeenCalledTimes(1);
   });
 
   it("uses one native scroll container and starts at the bottom", () => {
@@ -195,11 +214,11 @@ describe("async model questions", () => {
       items: [
         { type: "userMessage", id: "question-user", clientId: null, content: [{ type: "text", text: "搜索项目", text_elements: [] }] },
         {
-          type: "agentMessage", id: "question-agent", text: "我需要一点方向。", phase: "final_answer", memoryCitation: null, delivery: "async",
+          type: "agentMessage", id: "question-agent", text: "我需要一点方向。", phase: "final_answer", moderation: null, memoryCitation: null, delivery: "async",
           questions: [{ title: "查哪类项目？", options: ["成品工具", "开源项目"] }, { title: "补充说明", options: null }],
         },
       ],
-      itemsView: "full", status: "completed", error: null, startedAt: null, completedAt: null, durationMs: null,
+      clientTurnId: null, rootTurnId: null, itemsView: "full", status: "completed", error: null, startedAt: null, completedAt: null, durationMs: null,
     };
     render(<ConversationTurn turn={turn} active={false} canFork={false} activeItemTurnIds={{}} mcpProgressByItemId={{}} onAnswerQuestions={onAnswerQuestions} />);
 

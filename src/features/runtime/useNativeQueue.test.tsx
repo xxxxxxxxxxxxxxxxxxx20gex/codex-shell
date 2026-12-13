@@ -17,7 +17,7 @@ function setup() {
     listQueuedSubmissions: vi.fn(async () => ({ data, nextCursor: null })),
     addQueuedSubmission: vi.fn((params: { clientUserMessageId: string }) => new Promise((resolve) => {
       finishAdd = () => {
-        const item = { id: "native", clientUserMessageId: params.clientUserMessageId, input: [{ type: "text" as const, text: input.text, text_elements: [] }] };
+        const item = { id: "native", responsesapiClientMetadata: null, clientUserMessageId: params.clientUserMessageId, input: [{ type: "text" as const, text: input.text, text_elements: [] }] };
         data = [item]; resolve({ queuedSubmission: item });
       };
     })),
@@ -38,7 +38,7 @@ it("retains an unconfirmed add across snapshots without resending, then reconcil
   expect(pending).toMatchObject({ ...message, addFailure: "unknown" });
   await act(async () => { expect(await result.current.start("t")).toBe(false); });
   expect(client.startQueuedSubmission).not.toHaveBeenCalled();
-  client.listQueuedSubmissions.mockResolvedValueOnce({ data: [{ id: "server", clientUserMessageId: pending.id, input: [] }], nextCursor: null });
+  client.listQueuedSubmissions.mockResolvedValueOnce({ data: [{ id: "server", responsesapiClientMetadata: null, clientUserMessageId: pending.id, input: [] }], nextCursor: null });
   await act(() => result.current.refresh("t"));
   expect(result.current.get("t")).toEqual([{ ...message, id: pending.id, serverId: "server" }]);
 });

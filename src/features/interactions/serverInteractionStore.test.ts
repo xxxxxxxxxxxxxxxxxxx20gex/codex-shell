@@ -80,7 +80,7 @@ describe("ServerInteractionStore", () => {
         mode: "url",
         threadId: "thread-1",
         turnId: "turn-1",
-        serverName: "github",
+        environmentId: null, serverName: "github",
         message: "Authorize access",
         url: "https://example.com",
         elicitationId: "elicitation-1",

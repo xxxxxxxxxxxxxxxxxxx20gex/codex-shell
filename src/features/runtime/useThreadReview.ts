@@ -1,7 +1,5 @@
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import type { ReviewDelivery } from "../../generated/app-server/v2/ReviewDelivery";
 import type { ReviewTarget } from "../../generated/app-server/v2/ReviewTarget";
-import type { Thread } from "../../generated/app-server/v2/Thread";
 import { errorMessage } from "../../shared/errors";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 import type { AppServerClient } from "./appServerClient";
@@ -9,29 +7,25 @@ import type { AgentSessionAction } from "./sessionState";
 import type { RunningTurnKind } from "./useRunningTurns";
 
 interface Props {
-  threadOperationRef: MutableRefObject<boolean>;
   threadIdRef: MutableRefObject<string | null>;
-  subscribedThreadIdsRef: MutableRefObject<Set<string>>;
+  completedTurnIdRef: MutableRefObject<string | null>;
+  threadOperationRef: MutableRefObject<boolean>;
   ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
-  unsubscribeIfIdle: (threadId: string | null) => Promise<void>;
   dispatch: Dispatch<AgentSessionAction>;
   markThreadRunning: (threadId: string, turnId: string | null, kind: RunningTurnKind) => void;
   setError: Dispatch<SetStateAction<string>>;
-  upsertHistory: (thread: Thread) => void;
 }
 
 export function useThreadReview({
-  threadOperationRef,
   threadIdRef,
-  subscribedThreadIdsRef,
+  completedTurnIdRef,
+  threadOperationRef,
   ensureActiveThread,
-  unsubscribeIfIdle,
   dispatch,
   markThreadRunning,
   setError,
-  upsertHistory,
 }: Props) {
-  return useCallback(async (target: ReviewTarget, delivery: ReviewDelivery) => {
+  return useCallback(async (target: ReviewTarget) => {
     if (threadOperationRef.current) return false;
     threadOperationRef.current = true;
     setError("");
@@ -44,18 +38,11 @@ export function useThreadReview({
       }
       const { client, threadId } = await ensureActiveThread();
       const startedAt = Date.now() / 1_000;
-      const response = await client.startReview({ threadId, target, delivery });
-      markThreadRunning(response.reviewThreadId, response.turn.id, "review");
-      if (delivery === "inline") {
-        dispatch({ type: "turnStarted", turn: response.turn, startedAt });
-      } else {
-        await unsubscribeIfIdle(threadId);
-        subscribedThreadIdsRef.current.add(response.reviewThreadId);
-        const review = await client.readThreadWithHistory(response.reviewThreadId);
-        threadIdRef.current = response.reviewThreadId;
-        dispatch({ type: "loadThread", thread: review.thread });
-        upsertHistory(review.thread);
-      }
+      const response = await client.startReview({ threadId, target });
+      if (threadIdRef.current !== threadId) return false;
+      if (completedTurnIdRef.current === response.turn.id) return true;
+      if (response.turn.status === "inProgress") markThreadRunning(threadId, response.turn.id, "review");
+      dispatch({ type: "turnStarted", turn: response.turn, startedAt });
       return true;
     } catch (reviewError) {
       setError(errorMessage(reviewError));
@@ -64,14 +51,12 @@ export function useThreadReview({
       threadOperationRef.current = false;
     }
   }, [
+    threadIdRef,
+    completedTurnIdRef,
     dispatch,
     ensureActiveThread,
     markThreadRunning,
     setError,
-    subscribedThreadIdsRef,
-    threadIdRef,
     threadOperationRef,
-    unsubscribeIfIdle,
-    upsertHistory,
   ]);
 }

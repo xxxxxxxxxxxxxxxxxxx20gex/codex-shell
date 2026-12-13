@@ -45,7 +45,7 @@ it("clears buffering on completion, terminal errors, closure and runtime stop", 
   buffer("main", "one");
   buffer("side", "two");
   act(() => handlers().onTurnCompleted({ threadId: "main", turn: {
-    id: "one", status: "completed", items: [], itemsView: "full", error: null,
+    id: "one", status: "completed", items: [], clientTurnId: null, rootTurnId: null, itemsView: "full", error: null,
     startedAt: null, completedAt: null, durationMs: null,
   } }));
   expect(store.getSnapshot().map((notice) => notice.threadId)).toEqual(["side"]);

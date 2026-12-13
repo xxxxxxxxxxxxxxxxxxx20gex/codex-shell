@@ -287,8 +287,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       if (id === "review") {
         if (session.running) throw new Error("当前任务完成后才能启动代码审查");
         if (!args) { setCommandPanel("review"); return; }
-        if (await session.startReview({ type: "custom", instructions: args }, "inline")) {
-          setCommandNotice("原生代码审查已在当前 Session 启动。");
+        if (await session.startReview({ type: "custom", instructions: args })) {
+          setCommandNotice("已在当前会话启动代码审查。");
         }
         return;
       }

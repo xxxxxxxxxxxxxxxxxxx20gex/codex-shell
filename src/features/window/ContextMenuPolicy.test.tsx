@@ -16,7 +16,7 @@ it("copies resolved paths from reply links, resource thumbnails and file changes
   render(<><ContextMenuPolicy projectPath="C:/work" />
     <MarkdownContent>{"[文档](docs/guide.md:12) [网络](https://example.com) [共享](file://server/share/test.pdf)"}</MarkdownContent>
     <ImageAttachmentPreview path="D:/images/地图.png" readFile={async () => "AA=="} />
-    <TurnResourceOutputs items={[{ type: "agentMessage", id: "a", text: "[图](result.png)", phase: "final_answer", memoryCitation: null, delivery: null, questions: null }]} onOpenPath={vi.fn()} />
+    <TurnResourceOutputs items={[{ type: "agentMessage", id: "a", text: "[图](result.png)", phase: "final_answer", moderation: null, memoryCitation: null, delivery: null, questions: null }]} onOpenPath={vi.fn()} />
     <TurnFileChanges items={[{ type: "fileChange", id: "f", status: "completed", changes: [{path: "src/main.ts", kind: {type: "update", move_path: null}, diff: ""}] }]} onOpenPath={vi.fn()} />
   </>);
   for (const [label, path] of [["文档", "C:/work/docs/guide.md"], ["共享", "\\\\server\\share\\test.pdf"], ["result.png", "C:/work/result.png"], ["地图.png", "D:/images/地图.png"], ["src/main.ts", "C:/work/src/main.ts"]]) {

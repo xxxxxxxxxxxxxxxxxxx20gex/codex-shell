@@ -6,6 +6,18 @@ import type { AppServerClient } from "./appServerClient";
 import { useAgentCommands } from "./useAgentCommands";
 
 describe("useAgentCommands", () => {
+  it("scopes every model page to the active provider and refuses an unknown default", async () => {
+    const listModelProviders = vi.fn().mockResolvedValueOnce({ defaultProviderId: "p", data: [{ id: "p" }] })
+      .mockResolvedValueOnce({ defaultProviderId: "missing", data: [] });
+    const listModels = vi.fn().mockResolvedValueOnce({ data: [1], nextCursor: "next" })
+      .mockResolvedValueOnce({ data: [2], nextCursor: null });
+    const client = { listModelProviders, listModels } as unknown as AppServerClient;
+    const { result } = renderHook(() => useAgentCommands(async () => client, vi.fn(), () => null, null, vi.fn(), vi.fn()));
+    await expect(result.current.listModels()).resolves.toEqual([1, 2]);
+    await expect(result.current.listModels()).rejects.toThrow("当前渠道");
+    expect(listModels.mock.calls).toEqual([[{ modelProvider: "p", cursor: null, limit: 100 }], [{ modelProvider: "p", cursor: "next", limit: 100 }]]);
+  });
+
   it("marks manual compaction as a non-steerable active operation", async () => {
     const client = {
       compactThread: vi.fn(async () => ({})),
