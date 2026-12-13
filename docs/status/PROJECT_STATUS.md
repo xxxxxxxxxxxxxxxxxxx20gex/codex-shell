@@ -16,7 +16,7 @@
 - 产品使用 Tauri 2、React、TypeScript 与 Rust 构建，以原版 `codex app-server` 为唯一执行核心，通过 stdio JSON-RPC 通信；`v0.3.2` 分发安装器、minisign 签名和 updater manifest，沿用 Core 0.160.1 和既有签名公钥。具体能力和限制见 [协议状态](protocol-status.md)。升级遵循 [ADR-003](../decisions/ADR-003-compatible-runtime-updates.md)，历史迁移使用 [ADR-005](../decisions/ADR-005-native-history-migration.md) 的原生方案。
 - 核心工作流已形成闭环：用户可以选择项目、创建和恢复多个 Session、发送文本/文件/图片、查看结构化执行时间线、处理审批、审查实时与历史 Diff，并按完成 Turn 分叉会话。
 - Composer 已统一模型、推理强度、权限、Goal、Plan、Review、Skills、MCP 和压缩入口；Thread 的模型、权限、审批者和 Goal 状态以 Core 权威通知及查询结果为准，不在 Shell 维护第二套执行状态。
-- Windows 工作台采用 Studio Notebook，设置包含个性化、外观、模型渠道、运行环境、诊断和关于。详见[桌面 UI 壳](ui-shell-status.md)。
+- Windows 工作台采用 Studio Notebook；开发版桌宠由内置 UI 插件注册，独立于智能体扩展。设置分类和窗口边界见[桌面 UI 壳](ui-shell-status.md)。
 - 多渠道按厂商分组，单一激活渠道驱动共享 Core。配置和切换约束见[模型配置](model-config-status.md)。
 - Codex Shell 的配置、凭据、Session、SQLite、Skills、日志和缓存与官方 Codex 隔离；对话渠道 API Key 只保存在 Windows Credential Manager。可选凭证 Skill 使用独立明文文件，边界见 [凭据安全](credentials-status.md)。默认项目按日期创建于系统文档目录。参见 [ADR-002](../decisions/ADR-002-isolated-runtime-data.md)。
 - 选择项目后，右侧 inspector 的“项目文件”入口复用 app-server 文件读取与 watch 能力打开右侧 WorkspaceExplorer 抽屉；“侧边聊天”入口复用同一 app-server 连接，以 `ephemeral` fork 和独立事件 reducer 提供旁聊；目录根始终来自待创建 Thread 的项目路径或当前 Thread 的服务端 `cwd`。文件变更仍在会话时间线内查看。
@@ -34,7 +34,7 @@
 - Runtime 二进制不进入 Git；个人发布通过本机脚本暂存同源 Runtime、运行兼容门禁并生成安装器、minisign 签名和 updater manifest，再手动上传 Release。Windows Authenticode 代码签名仍未完成。MSI 不是默认发布目标。
 - 模型路由同一时刻只能有一个 provider：并行多厂商会话需要按 provider 启动第二个 app-server 并重构前端单连接假设，尚未排期。内置的第三方模型目录需要跟随上游维护。
 - 渠道切换依赖重启共享 app-server；运行或提交中拒绝切换，切换事务期间拒绝新的执行 RPC。失败时保留已保存配置并提供重试，不实现自动故障转移或并行 Provider。
-- Skills 独立安装/启停/可恢复卸载、MCP 用户配置与安全 Token 输入、CS 内置目录已接入。CS 不提供插件市场或插件生命周期管理；Core 插件协议仅作为运行时兼容面保留。内置目录与依赖边界见 [扩展能力](agent-capabilities-status.md)；扩展变化刷新状态，不自动中断任务。
+- Skills 独立安装/启停/可恢复卸载、MCP 用户配置与安全 Token 输入、CS 内置目录已接入。栖舟不提供 Codex 插件市场或 Core 插件生命周期管理；Core 插件协议仅作为运行时兼容面保留。内置目录与依赖边界见 [扩展能力](agent-capabilities-status.md)；扩展变化刷新状态，不自动中断任务。
 - 文件预览仍会先经 IPC 读取完整文件；超大 Diff、单个超长活动和二进制 Diff 缺少源端预算或专用视图。
 - 侧边聊天当前固定只读沙箱、`approvalPolicy: never`，不会替代主会话执行写入或审批流程；侧聊状态暂不持久化，也不会出现在历史列表；关闭时在连接可用的情况下先中断活动 Turn，再退订临时 Thread，Runtime 已停止时不触发重连；切换主 Session 后恢复对应的内存侧聊，最多保留 10 个；Runtime 重置后清理全部并返回右侧功能入口。
 
@@ -49,5 +49,5 @@
 
 ## 完整验证基线
 
-- 2026-12-13，`pnpm test:quality` 通过：84 个前端测试文件共 575 项、34 项高德离线、53 项 Rust（另 1 项交互测试忽略），以及类型、静态分析和生产前端构建检查。
+- 2026-12-13，`pnpm test:quality` 通过：84 个前端测试文件共 583 项、34 项高德离线、53 项 Rust（另 1 项交互测试忽略），以及类型、静态分析和生产前端构建检查。
 - v0.3.2 发布基线、四尺寸浏览器专项、桌面验证边界及签名发布资产见 [测试与发布状态](testing-release-status.md)。

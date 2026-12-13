@@ -21,7 +21,7 @@ The design direction is **Studio Notebook**:
 
 ### Desktop pet
 
-Click or Enter/Space switches clips at random, skipping the current clip when possible. Under reduced motion or while hidden, render a static frame. Do not monitor system input or load remote scripts.
+Click or Enter/Space switches clips at random, skipping the current clip when possible. Enabled pets play local GIFs as media, including under reduced motion. Unmount the image while the document is hidden and restore the same clip on return. Keep Off available in settings. Do not monitor system input or load remote scripts.
 
 ## Workbench hierarchy
 
@@ -201,7 +201,7 @@ Radii:
 - Keyboard focus uses a 2px `--accent-info` ring with 2px offset.
 - Hover feedback: `120ms` (`--motion-fast`); popover entry: `160ms` (`--motion-popover`); no interaction exceeds `200ms`.
 - Animate only opacity and transform for transient overlays. Panel width changes (sidebar/inspector open, close, and resize) apply immediately; do not transition grid columns or other layout properties.
-- Respect `prefers-reduced-motion`, including the empty-state dogs. The active Turn indicator is exempt: its fixed 5px dot may continue a slow opacity-only status pulse because it has no movement, scaling, or layout effect.
+- Respect `prefers-reduced-motion` for interface transitions. This does not freeze optional desktop pet media. The active Turn indicator is exempt: its fixed 5px dot may continue a slow opacity-only status pulse because it has no movement, scaling, or layout effect.
 - Hover must not move, resize, or reflow controls.
 
 ## Lists And Navigation

@@ -72,13 +72,13 @@ MCP 的 reload、OAuth 和已配置服务器可能主动连接各自服务端；
 栖舟内置目录也提供“高德地图” `amap`，支持地点、路线、距离和天气查询；驾车可设置有序途经点及避收费等路线偏好，地点搜索可分页（同一查询最多 200 条）。地址路线遇到多个候选时会停止并要求确认，不默认选第一个。安装后默认关闭，安装和卸载前后都留在内置组。它依赖系统 PATH 中的 Bun，以及 Windows 用户环境变量 `AMAP_MAPS_API_KEY` 中的高德 Web 服务 API Key；设置后重启 CS。CS 不内置 Bun、不复用对话渠道密钥。已有安装不会被覆盖；更新内置 Skill 请先备份自定义内容，再卸载重装。命令示例见 [高德地图](bundled/skills/amap/references/examples.md)。
 
 高德 Skill 还提供[真实地图行程图模板](bundled/skills/amap/references/travel-map.md)，可生成带时间表的 PNG、图片型 PDF、预览和数据记录；出图另需 Python 3、Pillow 和中文字体，CS 不捆绑这些依赖。支持地铁、公交、步行、骑行与明确标注的示意段；底图缓存校验中心和缩放等参数。旧地图缓存没有参数记录时需要换新缓存路径重新下载。模板不自动核实班次、门票或住宿，不使用生图替代真实地图。
-办公能力应作为独立 Skill 安装和使用；CS 不负责插件市场或插件生命周期。办公 Skill 可自行声明 PDF、DOCX、XLSX、XLSM、CSV、TSV、PPTX 等格式及本地 Python 依赖。
+办公能力应作为独立 Skill 安装和使用；栖舟不管理 Codex Core 插件或插件市场。办公 Skill 可自行声明 PDF、DOCX、XLSX、XLSM、CSV、TSV、PPTX 等格式及本地 Python 依赖。
 
 “项目文档管理” `project-management-docs` 提供文档治理、索引维护和代码／文档对齐，不需要额外脚本、依赖或密钥。它沿用用户项目既有文档入口，不创建明文凭证文件，并保留必要的发布验证证据；随 v0.1.13 安装包提供，安装后默认关闭，需自主启用，不提供后台自动同步。
 
 Skill 所需 Python、LibreOffice 等依赖由 Skill 自己声明和检查；CS 只负责展示 Skill 的安装、启停和错误信息。
 
-已安装的插件不会再由 CS 管理；如需继续使用，请将能力迁移为独立 Skill 并按 Skill 目录安装。
+如需继续使用原有 Codex 插件中的技能，请将其迁移为独立 Skill 并按 Skill 目录安装。
 v0.2.0 起内置目录提供“凭证管理” `local-credential-memory`，安装后默认关闭。它按授权使用 `%USERPROFILE%\.codex-shell-credentials\credentials.toml` 明文文件，可用 `CS_CREDENTIAL_MEMORY_PATH` 指定位置；不会自动读取 Codex 凭证，也不会导出 CS 渠道的 Windows Credential Manager 密钥。请限制该文件的访问权限。
 
 更新应用不会覆盖已安装的用户 Skill；已有安装请备份自定义修改后，在 栖舟内置目录卸载并重新安装新版，再按需启用。
@@ -99,7 +99,7 @@ CS 不修改 Codex Core，也不在前端复制一套 Agent 执行循环。所�
 
 将有权使用的 GIF 放入 `%LOCALAPPDATA%\com.codexshell.desktop\plugins\desktop-pets\源码\assets`，重启栖舟。支持 [desktop-pets](https://github.com/remake1026/desktop-pets) 的素材目录结构，不执行其中的代码。素材不随安装包分发。最多加载 32 个文件，每个不超过 256 KiB，宽高各不超过 1024 像素。
 
-在 **设置 → 桌宠** 选择窗口内、桌面悬浮或关闭。单击切换动作，悬浮时按住拖动；关闭主程序时桌宠随之退出。关闭插件不删除本地素材。
+在 **设置 → 桌宠** 选择窗口内、桌面悬浮或关闭。桌宠按 GIF 原有节奏播放，不受 Windows 动画开关影响。单击或按 Enter／空格随机切换动作，悬浮时可拖动。关闭主程序时桌宠随之退出。关闭桌宠不会删除本地素材。
 
 ## 快速开始
 
@@ -420,4 +420,4 @@ Rust/Node 构建环境并重新执行该命令；用户端不需要任何额外�
 - [docs/README.md](docs/README.md)：状态文档、ADR 和文档地图；
 - [docs/status/PROJECT_STATUS.md](docs/status/PROJECT_STATUS.md)：项目当前快照、风险和验证基线。
 
-当前项目仍处于持续开发阶段。Skills 与 MCP 管理已接入，自动断线恢复仍待完善，多渠道仍需真实系统凭据与对话人工验收；官方远程目录、插件、OpenAI 账户与 Connector 登录不在当前个人 API Key 产品范围内。
+当前项目仍处于持续开发阶段。Skills 与 MCP 管理已接入，自动断线恢复仍待完善，多渠道仍需真实系统凭据与对话人工验收；官方远程目录、Codex 插件管理、OpenAI 账户与 Connector 登录不在当前个人 API Key 产品范围内。

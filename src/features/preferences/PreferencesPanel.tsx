@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { PawPrint } from "lucide-react";
-import { PetSettings } from "../desktopPet/DesktopPet";
+import { pluginSettings } from "../../plugins/registry";
 import { useSettingsDialog } from "../../shared/useSettingsDialog";
 import { Check, Activity, Info, Palette, Save, ServerCog, UserRound, Waypoints, X } from "lucide-react";
 import { AboutPreferences } from "./AboutPreferences";
@@ -34,7 +33,8 @@ interface Props {
   onSave: (settings: PersonalizationSettings) => Promise<void>;
 }
 
-export type PreferencesSection = "personalization" | "appearance" | "pet" | "providers" | "runtime" | "diagnostics" | "about";
+export type PreferencesSection = "personalization" | "appearance" | "providers" | "runtime" | "diagnostics" | "about"
+  | typeof pluginSettings[number]["id"];
 
 const themeOptions: Array<{ value: ThemePreference; label: string }> = [
   { value: "light", label: "浅色" },
@@ -67,6 +67,7 @@ export function PreferencesPanel({
   const [status, setStatus] = useState("");
   const dialogRef = useSettingsDialog(onClose);
   const draftPage = section === "personalization" || section === "appearance";
+  const PluginPanel = pluginSettings.find(plugin => plugin.id === section)?.Panel;
 
   async function save() {
     setSaving(true);
@@ -93,7 +94,11 @@ export function PreferencesPanel({
             <span className="settings-group-label">偏好</span>
             <button aria-current={section === "personalization" ? "page" : undefined} className={section === "personalization" ? "active" : ""} onClick={() => setSection("personalization")}><UserRound aria-hidden="true" /><span>个性化提示词</span></button>
             <button aria-current={section === "appearance" ? "page" : undefined} className={section === "appearance" ? "active" : ""} onClick={() => setSection("appearance")}><Palette aria-hidden="true" /><span>外观</span></button>
-            <button aria-current={section === "pet" ? "page" : undefined} className={section === "pet" ? "active" : ""} onClick={() => setSection("pet")}><PawPrint aria-hidden="true" /><span>桌宠</span></button>
+            {pluginSettings.map(({ id, label, Icon }) => (
+              <button key={id} aria-current={section === id ? "page" : undefined} className={section === id ? "active" : ""} onClick={() => setSection(id)}>
+                <Icon aria-hidden="true" /><span>{label}</span>
+              </button>
+            ))}
             <span className="settings-group-label">连接与系统</span>
             <button aria-current={section === "providers" ? "page" : undefined} className={section === "providers" ? "active" : ""} onClick={() => setSection("providers")}><Waypoints aria-hidden="true" /><span>模型渠道</span></button>
             <button aria-current={section === "runtime" ? "page" : undefined} className={section === "runtime" ? "active" : ""} onClick={() => setSection("runtime")}><ServerCog aria-hidden="true" /><span>运行环境</span>{availableVersion && <small className="update-notice">新版</small>}</button>
@@ -108,7 +113,7 @@ export function PreferencesPanel({
                 <small className="preferences-hint">保存后仅对新对话生效。</small>
               </div>
             )}
-            {section === "pet" && <PetSettings />}
+            {PluginPanel && <PluginPanel />}
             {section === "appearance" && (
               <div className="preferences-section">
                 <h3>外观</h3>

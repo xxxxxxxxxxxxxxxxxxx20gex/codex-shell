@@ -1,5 +1,5 @@
 .pet-player { display: grid; place-items: center; width: 162px; height: 123px; padding: 0; background: transparent; border: 0; cursor: pointer; border-radius: var(--radius-control); }
-.pet-player :is(img,canvas) { width: 123px; height: 123px; object-fit: contain; pointer-events: none; }
+.pet-player img { width: 123px; height: 123px; object-fit: contain; pointer-events: none; }
 html:has(.pet-overlay) { background: transparent; }
 .pet-overlay { position: relative; display: grid; align-items: end; height: 100%; user-select: none; }
 .pet-overlay .pet-player { cursor: grab; }
