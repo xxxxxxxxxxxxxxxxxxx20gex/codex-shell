@@ -1,11 +1,14 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
-use std::{fs, io::Read, path::Path};
+use std::{fs, io, io::Read, path::Path};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const LIMIT: u64 = 256 * 1024;
 const PET: &str = "desktop-pet";
 
-fn read_pack(root: &Path) -> Result<Vec<String>, String> {
+fn scan_pack<T>(
+    root: &Path,
+    mut collect: impl FnMut([u8; 10], fs::File) -> io::Result<Option<T>>,
+) -> Result<Vec<T>, String> {
     let mut dir = root.to_path_buf();
     for part in ["plugins", "desktop-pets", "源码", "assets"] {
         dir.push(part);
@@ -27,28 +30,51 @@ fn read_pack(root: &Path) -> Result<Vec<String>, String> {
         {
             continue;
         }
-        let mut bytes = Vec::new();
-        fs::File::open(&path)
-            .and_then(|file| file.take(LIMIT + 1).read_to_end(&mut bytes))
-            .map_err(|e| e.to_string())?;
-        if bytes.len() < 14
-            || bytes.len() as u64 > LIMIT
-            || !matches!(&bytes[..6], b"GIF87a" | b"GIF89a")
-            || !(1..=1024).contains(&u16::from_le_bytes([bytes[6], bytes[7]]))
-            || !(1..=1024).contains(&u16::from_le_bytes([bytes[8], bytes[9]]))
+        let mut file = fs::File::open(&path).map_err(|e| e.to_string())?;
+        if !(14..=LIMIT).contains(&file.metadata().map_err(|e| e.to_string())?.len()) {
+            continue;
+        }
+        let mut header = [0; 10];
+        file.read_exact(&mut header).map_err(|e| e.to_string())?;
+        if !matches!(&header[..6], b"GIF87a" | b"GIF89a")
+            || !(1..=1024).contains(&u16::from_le_bytes([header[6], header[7]]))
+            || !(1..=1024).contains(&u16::from_le_bytes([header[8], header[9]]))
         {
             continue;
         }
-        clips.push((
-            entry.file_name(),
-            format!("data:image/gif;base64,{}", STANDARD.encode(bytes)),
-        ));
+        let Some(clip) = collect(header, file).map_err(|e| e.to_string())? else {
+            continue;
+        };
+        clips.push((entry.file_name(), clip));
         if clips.len() == 32 {
             break;
         }
     }
     clips.sort_by_key(|(name, _)| (name != "sleep.gif", name.clone()));
-    Ok(clips.into_iter().map(|(_, url)| url).collect())
+    Ok(clips.into_iter().map(|(_, clip)| clip).collect())
+}
+
+fn read_pack(root: &Path) -> Result<Vec<String>, String> {
+    scan_pack(root, |header, file| {
+        let mut bytes = header.to_vec();
+        file.take(LIMIT + 1 - header.len() as u64)
+            .read_to_end(&mut bytes)?;
+        Ok((14..=LIMIT as usize)
+            .contains(&bytes.len())
+            .then(|| format!("data:image/gif;base64,{}", STANDARD.encode(bytes))))
+    })
+}
+
+fn count_pack(root: &Path) -> Result<usize, String> {
+    scan_pack(root, |_, _| Ok(Some(()))).map(|entries| entries.len())
+}
+
+#[tauri::command]
+pub async fn desktop_pet_count(app: AppHandle) -> Result<usize, String> {
+    let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || count_pack(&root))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -114,6 +140,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
         assert!(read_pack(root).unwrap().is_empty());
+        assert_eq!(count_pack(root).unwrap(), 0);
         let assets = root.join("plugins/desktop-pets/源码/assets");
         fs::create_dir_all(&assets).unwrap();
         let gif = STANDARD
@@ -124,10 +151,21 @@ mod tests {
         let mut large = gif.clone();
         large.resize(LIMIT as usize + 1, 0);
         fs::write(assets.join("large.gif"), large).unwrap();
+        let mut invalid = gif.clone();
+        invalid[6..8].copy_from_slice(&1025u16.to_le_bytes());
+        fs::write(assets.join("invalid.gif"), invalid).unwrap();
         assert!(read_pack(root).unwrap().is_empty());
+        assert_eq!(count_pack(root).unwrap(), 0);
+        fs::write(assets.join("sleep.gif"), &gif).unwrap();
+        assert_eq!(count_pack(root).unwrap(), 1);
+        assert_eq!(
+            read_pack(root).unwrap(),
+            [format!("data:image/gif;base64,{}", STANDARD.encode(&gif))]
+        );
         for i in 0..34 {
             fs::write(assets.join(format!("{i}.gif")), &gif).unwrap();
         }
         assert_eq!(read_pack(root).unwrap().len(), 32);
+        assert_eq!(count_pack(root).unwrap(), 32);
     }
 }

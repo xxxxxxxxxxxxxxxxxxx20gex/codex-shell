@@ -30,7 +30,18 @@ try {
     const {EmptyWorkspace}=await import('/src/features/layout/EmptyWorkspace.tsx');
     const {PluginHost,pluginSettings}=await import('/src/plugins/registry.tsx');
     const PetSettings=pluginSettings.find(p=>p.id==='pet').Panel;
-    window.isTauri=true; window.__TAURI_INTERNALS__={invoke:async cmd=>cmd==='desktop_pet_clips'?window.clips:null};
+    window.isTauri=true;
+    window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{window.destroyed=null;}};
+    window.__TAURI_INTERNALS__={
+      transformCallback:fn=>{window.destroyed=fn;return 1;},
+      invoke:async (cmd,args)=>{
+        if(cmd==='desktop_pet_clips') return window.clips;
+        if(cmd==='desktop_pet_count') return window.clips.length;
+        if(cmd==='plugin:event|listen') return 1;
+        if(cmd==='set_desktop_pet' && !args.visible) window.destroyed?.();
+        return null;
+      },
+    };
     const root=ReactDOM.createRoot(document.getElementById('root')), h=React.createElement;
     window.mount=label=>root.render(h(React.StrictMode,null,h(PluginHost,{label},
       h('div',{className:'app-shell',style:{display:'block'}},h(EmptyWorkspace),
@@ -82,6 +93,13 @@ try {
       await pet.waitFor();
     }
   }
+  await page.getByText('桌面悬浮').click();
+  await pet.waitFor({state:'detached'});
+  await page.evaluate(()=>window.destroyed());
+  await page.getByRole('button',{name:'关闭',pressed:true}).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('xizhou.desktop-pet')),'off');
+  await page.getByText('桌面悬浮').click();
+  await page.getByRole('button',{name:'桌面悬浮',pressed:true}).waitFor();
   await page.evaluate(() => window.mount('desktop-pet'));
   await page.locator('.pet-overlay img').waitFor();
   assert.equal(await page.locator('.app-shell').count(),0);

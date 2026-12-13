@@ -1,12 +1,25 @@
 // @vitest-environment happy-dom
 import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
+import { listen, TauriEvent } from "@tauri-apps/api/event";
 import { PluginHost, WorkspacePlugins, pluginSettings } from "../../plugins/registry";
 import { PetPlayer } from "./PetPlayer";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(), TauriEvent: { WINDOW_DESTROYED: "tauri://destroyed" } }));
+const close = vi.hoisted(() => vi.fn());
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ close }) }));
+const stop = vi.fn();
+beforeEach(() => {
+  stop.mockReset();
+  close.mockReset();
+  vi.mocked(listen).mockReset().mockResolvedValue(stop);
+});
+function destroyed() {
+  act(() => vi.mocked(listen).mock.calls[0][1]({ event: TauriEvent.WINDOW_DESTROYED, id: 1, payload: null }));
+}
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.mocked(invoke).mockReset(); });
 
 const key = "xizhou.desktop-pet";
@@ -86,17 +99,87 @@ it("keeps the inline player if the overlay cannot open", async () => {
   fireEvent.click(await screen.findByText("桌面悬浮"));
   expect((await screen.findByRole("alert")).textContent).toBe("无法打开");
   expect(screen.getByLabelText("切换桌宠动作")).toBeTruthy();
+  expect(stop).toHaveBeenCalledOnce();
 });
 
-it("restores floating mode once and follows a close from the other window", async () => {
+it("falls back to inline playback only if restoring a saved overlay fails", async () => {
   localStorage.setItem(key, "floating");
-  vi.mocked(invoke).mockResolvedValueOnce(["one.gif"]);
+  vi.mocked(invoke).mockResolvedValueOnce(1).mockRejectedValueOnce("恢复失败").mockResolvedValueOnce(["one.gif"]);
   mountMain();
-  await screen.findByText("桌面悬浮");
+  expect((await screen.findByRole("alert")).textContent).toBe("恢复失败");
+  expect(screen.getByLabelText("切换桌宠动作")).toBeTruthy();
+  expect(localStorage.getItem(key)).toBe("floating");
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it("keeps a native close that arrives before the open command completes", async () => {
+  localStorage.setItem(key, "floating");
+  let finish!: () => void;
+  vi.mocked(invoke).mockResolvedValueOnce(1).mockReturnValueOnce(new Promise<void>(done => { finish = done; }));
+  mountMain();
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("set_desktop_pet", { visible: true }));
+  destroyed();
+  await act(async () => finish());
+  expect(localStorage.getItem(key)).toBe("off");
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it("restores floating with metadata only, syncs native destruction and reopens", async () => {
+  localStorage.setItem(key, "floating");
+  vi.mocked(invoke).mockResolvedValueOnce(2);
+  mountMain();
+  await screen.findByRole("button", { name: "桌面悬浮", pressed: true });
+  expect(listen).toHaveBeenCalledWith(TauriEvent.WINDOW_DESTROYED, expect.any(Function),
+    { target: { kind: "Window", label: "desktop-pet" } });
   expect(invoke).toHaveBeenCalledTimes(2);
+  expect(invoke).not.toHaveBeenCalledWith("desktop_pet_clips");
   expect(screen.queryByLabelText("切换桌宠动作")).toBeNull();
-  fireEvent(window, new StorageEvent("storage", { key, newValue: "off" }));
+  destroyed();
+  expect(stop).toHaveBeenCalledOnce();
+  expect(localStorage.getItem(key)).toBe("off");
   expect(screen.getByRole("button", { name: "关闭" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByText("桌面悬浮"));
+  await waitFor(() => expect(localStorage.getItem(key)).toBe("floating"));
+  expect(invoke).toHaveBeenCalledTimes(3);
+});
+
+it("does not read any assets while off until the settings page asks for the count", async () => {
+  localStorage.setItem(key, "off");
+  const view = render(<PluginHost label="main"><WorkspacePlugins /></PluginHost>);
+  await act(async () => {});
+  expect(invoke).not.toHaveBeenCalled();
+  expect(listen).not.toHaveBeenCalled();
+  const { Panel } = pluginSettings.find(plugin => plugin.id === "pet")!;
+  vi.mocked(invoke).mockResolvedValueOnce(3).mockResolvedValueOnce(["one.gif"]);
+  view.rerender(<PluginHost label="main"><WorkspacePlugins /><Panel /></PluginHost>);
+  await screen.findByText(/3 个动作/);
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_count");
+  fireEvent.click(screen.getByText("窗口内"));
+  await screen.findByLabelText("切换桌宠动作");
+  expect(invoke).toHaveBeenLastCalledWith("desktop_pet_clips");
+});
+
+it("does not change the saved preference when native close fails", async () => {
+  localStorage.setItem(key, "floating");
+  close.mockRejectedValueOnce(new Error("无法关闭"));
+  vi.mocked(invoke).mockResolvedValueOnce(["one.gif"]);
+  render(<PluginHost label="desktop-pet" />);
+  await screen.findByLabelText("切换桌宠动作");
+  fireEvent.click(screen.getByLabelText("关闭桌宠"));
+  expect((await screen.findByRole("alert")).textContent).toContain("无法关闭");
+  expect(localStorage.getItem(key)).toBe("floating");
+});
+
+it("does not let the previous overlay's destroyed event replace an inline choice", async () => {
+  localStorage.setItem(key, "floating");
+  vi.mocked(invoke).mockResolvedValueOnce(1).mockResolvedValueOnce(null).mockResolvedValueOnce(["one.gif"]);
+  mountMain();
+  await screen.findByRole("button", { name: "桌面悬浮", pressed: true });
+  fireEvent.click(screen.getByText("窗口内"));
+  await screen.findByLabelText("切换桌宠动作");
+  destroyed();
+  expect(localStorage.getItem(key)).toBe("inline");
+  expect(stop).toHaveBeenCalledOnce();
 });
 
 it("never starts the workbench or a second overlay in the plugin window", async () => {
@@ -108,16 +191,37 @@ it("never starts the workbench or a second overlay in the plugin window", async 
   expect(invoke).toHaveBeenCalledTimes(1);
 });
 
-it("releases storage subscription and ignores late assets after unmount", async () => {
-  const remove = vi.spyOn(window, "removeEventListener");
-  localStorage.setItem(key, "floating");
+it("ignores late assets after unmount", async () => {
   let resolve!: (clips: string[]) => void;
   vi.mocked(invoke).mockReturnValueOnce(new Promise(done => { resolve = done; }));
   const view = mountMain();
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
-  remove.mockClear();
   view.unmount();
-  expect(remove).toHaveBeenCalledWith("storage", expect.any(Function));
   await act(async () => resolve(["one.gif"]));
   expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+it("releases the listener and ignores a mode change resolving after unmount", async () => {
+  let finish!: () => void;
+  vi.mocked(invoke).mockResolvedValueOnce(["one.gif"]).mockReturnValueOnce(new Promise<void>(done => { finish = done; }));
+  const view = mountMain();
+  fireEvent.click(await screen.findByText("桌面悬浮"));
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+  view.unmount();
+  expect(stop).toHaveBeenCalledOnce();
+  await act(async () => finish());
+  expect(localStorage.getItem(key)).toBeNull();
+});
+
+it("disposes a listener that registers after unmount without creating a window", async () => {
+  localStorage.setItem(key, "floating");
+  let finish!: (fn: () => void) => void;
+  vi.mocked(listen).mockReturnValueOnce(new Promise(done => { finish = done; }));
+  vi.mocked(invoke).mockResolvedValueOnce(1);
+  const view = mountMain();
+  await waitFor(() => expect(listen).toHaveBeenCalledOnce());
+  view.unmount();
+  await act(async () => finish(stop));
+  expect(stop).toHaveBeenCalledOnce();
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_count");
 });
