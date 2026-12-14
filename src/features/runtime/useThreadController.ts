@@ -79,7 +79,7 @@ export function useThreadController(props: Props) {
     setError,
     setSubmitting,
     settings,
-    personalization = { customInstructions: "", theme: "light" },
+    personalization,
     submitting,
   } = props;
   const threadIdRef = useRef<string | null>(null);

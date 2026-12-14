@@ -43,6 +43,7 @@ const initialProviderSettings: ProviderSettings = {
 const initialPersonalization: PersonalizationSettings = {
   customInstructions: "",
   theme: "light",
+  contentWidth: "standard",
 };
 
 export function useAppController(options: { onOpenSketch?: () => void } = {}) {
@@ -152,7 +153,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       .catch((error) => { if (active) setUiError(`模型配置读取失败：${errorMessage(error)}`); });
     const loadPersonalization = invoke<PersonalizationSettings>("load_personalization_settings")
       .then((loaded) => { if (active) setPersonalization(loaded); })
-      .catch(() => undefined);
+      .catch((error) => { if (active) setUiError(errorMessage(error)); });
     const loadProjectDirectory = invoke<DefaultProjectDirectory>("get_default_project_directory")
       .then((directory) => { if (active) setDefaultProjectDirectory(directory); })
       .catch((error) => { if (active) setUiError(errorMessage(error)); });

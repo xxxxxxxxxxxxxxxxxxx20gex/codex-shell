@@ -198,12 +198,35 @@ fn normalizes_personalization_without_inventing_instructions() {
         super::normalize_preferences(super::PersonalizationSettings {
             custom_instructions: "  Lead with the outcome.  ".to_string(),
             theme: "unexpected".to_string(),
+            ..Default::default()
         }),
         super::PersonalizationSettings {
             custom_instructions: "Lead with the outcome.".to_string(),
             theme: "light".to_string(),
+            ..Default::default()
         }
     );
+}
+
+#[test]
+fn restores_content_width_and_preserves_older_preferences() {
+    for (value, expected) in [
+        (None, "standard"),
+        (Some("unknown"), "standard"),
+        (Some("standard"), "standard"),
+        (Some("wide"), "wide"),
+        (Some("full"), "full"),
+    ] {
+        let mut saved = serde_json::json!({"theme":"dark", "customInstructions":"Keep this"});
+        if let Some(width) = value {
+            saved["contentWidth"] = width.into();
+        }
+        let settings = super::normalize_preferences(serde_json::from_value(saved).unwrap());
+        let restored = serde_json::to_value(settings).unwrap();
+        assert_eq!(restored["contentWidth"], expected);
+        assert_eq!(restored["theme"], "dark");
+        assert_eq!(restored["customInstructions"], "Keep this");
+    }
 }
 
 #[test]

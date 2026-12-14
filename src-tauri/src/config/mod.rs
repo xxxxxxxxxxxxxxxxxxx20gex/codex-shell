@@ -97,6 +97,16 @@ impl ModelSettings {
     }
 }
 
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ContentWidth {
+    Wide,
+    Full,
+    #[default]
+    #[serde(other)]
+    Standard,
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PersonalizationSettings {
@@ -104,6 +114,8 @@ pub struct PersonalizationSettings {
     pub custom_instructions: String,
     #[serde(default = "default_theme")]
     pub theme: String,
+    #[serde(default)]
+    pub content_width: ContentWidth,
 }
 
 fn default_theme() -> String {
@@ -115,6 +127,7 @@ impl Default for PersonalizationSettings {
         Self {
             custom_instructions: String::new(),
             theme: default_theme(),
+            content_width: ContentWidth::default(),
         }
     }
 }

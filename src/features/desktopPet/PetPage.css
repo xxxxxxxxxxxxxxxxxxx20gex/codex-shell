@@ -1,14 +1,8 @@
 .pet-page {
-  grid-row: 2 / 4;
-  container-type: inline-size;
-  width: min(100%, var(--column-content-width));
-  min-width: 0;
-  margin-inline: auto;
-  padding: 0 var(--space-5);
-  overflow: auto;
   scroll-padding-bottom: calc(var(--header-height) + var(--space-6));
   font: var(--text-ui)/var(--space-5) var(--font-ui);
 }
+.pet-page .workspace-page-content { container-type: inline-size; }
 .pet-page :is(header, footer, .pet-row, .pet-options, button, summary) {
   display: flex;
   align-items: center;

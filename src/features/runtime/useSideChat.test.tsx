@@ -174,7 +174,7 @@ describe("useSideChat", () => {
       mainThread: fakeThread(),
       mainTurns: [fakeTurn("completed")],
       settings,
-      personalization: { customInstructions: "先给结论", theme: "dark" },
+      personalization: { customInstructions: "先给结论", theme: "dark", contentWidth: "wide" },
       markThreadRunning: vi.fn(),
       markThreadStopped: vi.fn(),
     }));

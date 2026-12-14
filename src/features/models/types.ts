@@ -49,4 +49,5 @@ export type ThemePreference = "dark" | "light" | "system";
 export interface PersonalizationSettings {
   customInstructions: string;
   theme: ThemePreference;
+  contentWidth: "standard" | "wide" | "full";
 }

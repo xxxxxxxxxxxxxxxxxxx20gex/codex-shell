@@ -111,7 +111,8 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
   const showBuiltinProjectDocs = !skills.some(builtinProjectDocs) && (!normalized || `项目文档管理 project-management-docs ${PROJECT_DOCS_DESCRIPTION}`.toLowerCase().includes(normalized));
   const showBuiltinCredentials = !skills.some(builtinCredentials) && (!normalized || `凭证管理 local-credential-memory ${CREDENTIAL_DESCRIPTION}`.toLowerCase().includes(normalized));
   const selectedState = skills.find((skill) => skill.path === selected?.path) || selected;
-  return <div className="skill-management-page extension-catalog">
+  return <div className="workspace-page skill-management-page extension-catalog">
+    <div className="workspace-page-content">
     <header className="skill-management-header"><div><h1>技能</h1></div><div><button type="button" disabled={busy} onClick={() => void install()}>从目录安装</button><button type="button" onClick={onClose}>返回会话</button></div></header>
     <div className="skill-management-search"><Search aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索技能" /></div>
     {error && !selectedState && <p className="error" role="alert">{error}</p>}
@@ -142,5 +143,6 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
       </section>;
     })}
     {selectedState && <SkillDetailDialog title={builtinCredentials(selectedState) ? "凭证管理" : builtinProjectDocs(selectedState) ? "项目文档管理" : builtinDocs(selectedState) ? "栖舟文档" : builtinAmap(selectedState) ? "高德地图" : selectedState.interface?.displayName || selectedState.name} description={builtinCredentials(selectedState) ? CREDENTIAL_DESCRIPTION : builtinProjectDocs(selectedState) ? PROJECT_DOCS_DESCRIPTION : builtinDocs(selectedState) ? "说明栖舟当前实现、配置、开发流程和能力边界。" : builtinAmap(selectedState) ? AMAP_DESCRIPTION : selectedState.interface?.shortDescription || selectedState.shortDescription || selectedState.description} path={selectedState.path} icon={builtinCredentials(selectedState) ? <KeyRound /> : builtinProjectDocs(selectedState) || builtinDocs(selectedState) || officialDocs(selectedState) ? <BookOpen /> : builtinAmap(selectedState) ? <MapPin /> : <Sparkles />} toolbarAction={<button type="button" className="skill-enable-switch" role="switch" aria-label={`${selectedState.name} 启用状态`} title={selectedState.enabled ? "关闭技能" : "启用技能"} aria-checked={selectedState.enabled} disabled={busy} onClick={() => void toggle(selectedState)}><span /></button>} content={content} loading={contentLoading} contentError={contentError} error={error} onOpenPath={onOpenSkillPath} onClose={() => setSelected(null)} />}
+    </div>
   </div>;
 }

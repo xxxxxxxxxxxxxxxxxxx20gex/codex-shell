@@ -29,7 +29,7 @@ const providerSettings: ProviderSettings = {
 
 function panelProps() {
   return {
-    settings: { customInstructions: "", theme: "dark" as const },
+    settings: { customInstructions: "", theme: "dark" as const, contentWidth: "standard" as const },
     providerSettings,
     onSaveProviderSettings: vi.fn(async () => undefined),
     codexHome: "C:\\Users\\example\\.codex-shell",
@@ -132,6 +132,7 @@ describe("PreferencesPanel", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
       customInstructions: "先给结论",
       theme: "dark",
+      contentWidth: "standard",
     }));
   });
 
@@ -152,6 +153,31 @@ describe("PreferencesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "外观" }));
     fireEvent.click(screen.getByRole("radio", { name: /浅色/ }));
     expect((screen.getByRole("radio", { name: /浅色/ }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("keeps the shared width in the appearance draft until save", async () => {
+    const props = panelProps();
+    const onSave = vi.fn(async () => undefined);
+    render(<PreferencesPanel {...props} initialSection="appearance" onSave={onSave} />);
+    expect(screen.getByRole("radio", { name: "标准", checked: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "宽屏" }));
+    fireEvent.click(screen.getByRole("button", { name: "个性化提示词" }));
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ ...props.settings, contentWidth: "wide" }));
+  });
+
+  it("keeps the width selected when saving fails and allows retry", async () => {
+    const props = panelProps();
+    const onSave = vi.fn(async () => undefined).mockRejectedValueOnce(new Error("写入失败"));
+    render(<PreferencesPanel {...props} initialSection="appearance" onSave={onSave} />);
+    fireEvent.click(screen.getByRole("radio", { name: "铺满" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("写入失败");
+    expect(screen.getByRole("radio", { name: "铺满", checked: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("已保存");
+    expect(onSave).toHaveBeenNthCalledWith(2, { ...props.settings, contentWidth: "full" });
   });
 
   it("moves runtime configuration and diagnostics into dedicated sections", () => {

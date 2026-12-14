@@ -25,11 +25,24 @@ try {
     const el=document.querySelector('.timeline');
     return {nav:rect('.user-message-navigation'),scroll:rect('.timeline'),composer:rect('.composer'),last:rect('.conversation-turn-frame.last'),input:rect('textarea'),top:el.scrollTop,sh:el.scrollHeight,ch:el.clientHeight,pad:el.style.paddingBottom};
   });
-  for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+  for(const [width,height] of [[1920,1080],[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({width,height});await page.goto('http://localhost:1436/composer-timeline-check');
     await page.locator('.user-message-navigation').waitFor();
     await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-(innerWidth>=1180?536:248))+'px');
     await page.waitForFunction(()=>parseFloat(document.querySelector('.timeline').style.getPropertyValue('--composer-clearance'))>0);
+    for(const mode of ['wide','full','standard']) {
+      const sizes=await page.locator('.conversation').evaluate((el,mode)=>{
+        el.dataset.contentWidth=mode;
+        const frame=el.querySelector('.conversation-turn-frame');
+        const pad=parseFloat(getComputedStyle(frame).paddingLeft);
+        const composer=el.querySelector('.composer').getBoundingClientRect();
+        const turn=frame.getBoundingClientRect();
+        return {width:composer.width,available:el.clientWidth-2*pad,turn:turn.width-2*pad,offset:turn.left+pad-composer.left};
+      },mode);
+      assert.equal(sizes.width,Math.min(sizes.available,{standard:760,wide:1120,full:Infinity}[mode]));
+      assert.equal(sizes.turn,sizes.width);
+      assert.equal(sizes.offset,0);
+    }
     await page.locator('.timeline').evaluate(el=>{el.scrollTop=el.scrollHeight;el.dispatchEvent(new Event('scroll'));});
     await page.waitForTimeout(100);
     const before=await geometry();

@@ -154,6 +154,7 @@ function setup() {
     personalization: {
       customInstructions: "",
       theme: "dark" as const,
+      contentWidth: "standard" as const,
     },
     permissionMode: "workspace" as PermissionMode,
     approvalReviewer: "user" as ApprovalReviewerMode,
@@ -402,6 +403,7 @@ describe("useThreadController", () => {
     props.personalization = {
       customInstructions: "Answer with the conclusion first.",
       theme: "dark",
+      contentWidth: "standard",
     };
     const { result } = renderHook(() => useThreadController(props));
     await waitFor(() => expect(client.listThreads).toHaveBeenCalled());

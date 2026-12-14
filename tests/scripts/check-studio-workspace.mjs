@@ -10,7 +10,7 @@ const browser = await chromium.launch({ executablePath: process.argv[3] });
 const output = await mkdtemp(join(tmpdir(), 'cs-studio-'));
 try {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
-  for (const [width, height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+  for (const [width, height] of [[1920,1080],[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({ width, height });
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}`);
     await page.evaluate(async () => {
@@ -34,6 +34,17 @@ try {
         assert.equal((await divider.boundingBox()).x, left + 16);
         await page.keyboard.press('ArrowLeft');
         assert.equal((await divider.boundingBox()).x, left);
+        const grip = await divider.boundingBox();
+        const start = grip.x + grip.width - 2;
+        const y = grip.y + grip.height / 2;
+        await page.mouse.move(start,y);
+        await page.mouse.down();
+        await page.mouse.move(start+16,y);
+        await page.mouse.up();
+        assert.equal((await divider.boundingBox()).x,left+16);
+        await divider.focus();
+        await page.keyboard.press('ArrowLeft');
+        assert.equal((await divider.boundingBox()).x,left);
         if (side === 'inspector') await (width < 1180 ? page.getByRole('button',{name:'收起功能区'}) : toggle).click();
       }
       await draft.fill('保留这份草稿');
@@ -95,9 +106,44 @@ try {
       await dialog.getByRole('radio',{name:/浅色/}).focus();
       await page.keyboard.press('ArrowRight');
       assert(await dialog.getByRole('radio',{name:/深色/}).isChecked());
+      await page.keyboard.press('Tab');
+      assert(await dialog.getByRole('radio',{name:'标准'}).evaluate(el=>el===document.activeElement));
+      await page.keyboard.press('ArrowRight');
+      assert(await dialog.getByRole('radio',{name:'宽屏'}).isChecked());
+      await dialog.screenshot({path:join(output,`appearance-${theme}-${width}.png`)});
       await page.keyboard.press('Escape');
       assert(!await dialog.count());
       assert(await settingsButton.evaluate(e=>e===document.activeElement));
+      const pane = page.locator('.conversation');
+      assert.equal(await pane.getAttribute('data-content-width'),'standard');
+      await settingsButton.click();
+      await dialog.getByRole('button',{name:'外观'}).click();
+      await dialog.getByRole('radio',{name:'铺满'}).check();
+      await page.mouse.click(4,4);
+      assert(!await dialog.count());
+      assert.equal(await pane.getAttribute('data-content-width'),'standard');
+      for (const [name,limit] of [['宽屏',1120],['铺满',Infinity],['标准',760]]) {
+        await settingsButton.click();
+        await dialog.getByRole('button',{name:'外观'}).click();
+        await dialog.getByRole('radio',{name:theme==='dark'?'深色':'浅色'}).check();
+        await dialog.getByRole('radio',{name}).check();
+        await dialog.getByRole('button',{name:'保存',exact:true}).click();
+        await dialog.waitFor({state:'detached'});
+        const area = await pane.boundingBox();
+        const box = await page.locator('.composer').boundingBox();
+        assert.equal(box.width,Math.min(limit,area.width-80));
+        for (const button of [skills,pet]) {
+          await button.click();
+          const content = await page.locator('.workspace-page-content').boundingBox();
+          assert.equal(content.width,box.width);
+          assert.equal(content.x,box.x);
+          const scroll = page.locator('.workspace-page');
+          assert.equal((await scroll.boundingBox()).width,area.width);
+          assert(await scroll.evaluate(el=>el.scrollWidth<=el.clientWidth));
+          await page.getByRole('button',{name:'返回会话'}).click();
+        }
+        assert.equal(await draft.inputValue(),'/');
+      }
     }
     console.log(`${width}x${height}: mode, draft, navigation, appearance keyboard and focus passed`);
   }

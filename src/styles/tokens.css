@@ -96,6 +96,9 @@
   --ui-motion-fast: var(--motion-fast);
 }
 
+[data-content-width="wide"] { --column-content-width: 1120px; }
+[data-content-width="full"] { --column-content-width: 100vw; }
+
 [data-theme="dark"] {
   color-scheme: dark;
   --surface-canvas: #101112;

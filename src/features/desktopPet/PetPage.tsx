@@ -47,7 +47,8 @@ export function PetPage({ pet, onClose, ...ai }: PluginPageProps & { pet: PetSta
     } catch (reason) { if (picker.current) setError(errorMessage(reason)); }
     finally { if (picker.current) setImporting(false); }
   }
-  return <section className="pet-page" aria-label="桌宠管理">
+  return <section className="workspace-page pet-page" aria-label="桌宠管理">
+    <div className="workspace-page-content">
     <header><button onClick={onClose}><ArrowLeft />返回会话</button>
       <input ref={picker} hidden type="file" multiple accept="image/gif,.gif" aria-label="选择表情文件" onChange={event => {
         const files = Array.from(event.currentTarget.files ?? []);
@@ -72,6 +73,7 @@ export function PetPage({ pet, onClose, ...ai }: PluginPageProps & { pet: PetSta
     </div>}
     {pet?.rules && <RuleEditor key={JSON.stringify([pet.custom,pet.clips.map(c=>c.name),pet.rules])}
       clips={pet.clips} custom={pet.custom} rules={pet.rules} save={pet.applyRules} disabled={busy} {...ai} />}
+    </div>
   </section>;
 }
 

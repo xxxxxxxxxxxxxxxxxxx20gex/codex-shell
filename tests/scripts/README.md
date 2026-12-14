@@ -36,13 +36,13 @@ pnpm test:workbench-layout <Playwright入口绝对路径> <浏览器绝对路径
 
 | pnpm 命令 | 默认端口 | 重点 |
 | --- | --- | --- |
-| `pnpm test:studio-workspace` | 1435 | 工作台导航、模式、主题、草稿与弹窗焦点恢复。 |
+| `pnpm test:studio-workspace` | 1435 | 工作台导航、模式、主题、草稿、弹窗焦点恢复、分栏拖动与三档预览宽度跨页对齐，含 1920×1080。 |
 | `pnpm test:workbench-layout` | 1435 | 标题截断、列对齐、菜单键盘与外部关闭。reduced-motion 仅截图。 |
 | `pnpm test:soft-notebook-layout` | 1435 | 技能列表与详情、斜杠菜单、设置、空状态、Portal、对比度与系统主题切换。 |
 | `pnpm test:history-projects` | 1437 | 项目嵌套、排序、置顶、移除与重新添加、刷新保序。 |
 | `pnpm test:history-order-layout` | 1436 | 会话拖拽与键盘排序、未读菜单、取消、焦点与边缘滚动。 |
 | `pnpm test:composer-layout` | 1435 | 输入区缩放、队列、附件、权限、菜单与焦点。 |
-| `pnpm test:composer-timeline-layout` | 固定 1436 | 拖高输入框后的导航命中、滚动轨道、最新回复避让与历史锚点。 |
+| `pnpm test:composer-timeline-layout` | 固定 1436 | 三档宽度下输入框与回合对齐，拖高输入框后的导航命中、滚动轨道、最新回复避让与历史锚点。 |
 | `pnpm test:side-chat-layout` | 1436 | 切换保留、后台回复、独立草稿、关闭／重置、滚动和错误提示。 |
 | `pnpm test:async-question-layout` | 1436 | 选项、自由输入、提交锁定和键盘操作。 |
 | `pnpm test:terminal-layout` | 1435 | 折叠、键盘、字号与溢出。 |

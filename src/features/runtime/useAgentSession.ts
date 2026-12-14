@@ -88,7 +88,7 @@ export function useAgentSession(
   permissionMode: PermissionMode,
   approvalReviewer: ApprovalReviewerMode,
   projectCwd: string | null,
-  personalization: PersonalizationSettings = { customInstructions: "", theme: "light" },
+  personalization?: PersonalizationSettings,
   settingsReady = true,
 ) {
   const clientRef = useRef<AppServerClient | null>(null);

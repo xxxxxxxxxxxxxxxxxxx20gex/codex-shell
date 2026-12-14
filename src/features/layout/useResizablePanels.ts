@@ -24,6 +24,7 @@ export function useResizablePanels() {
   const resizingPanelRef = useRef<ResizablePanel | null>(null);
   const pendingResizeRef = useRef<{ panel: ResizablePanel; clientX: number } | null>(null);
   const resizeBoundsRef = useRef<DOMRect | null>(null);
+  const grabOffset = useRef(0);
   const resizeFrameRef = useRef<number | null>(null);
 
   function applyResize(panel: ResizablePanel, clientX: number) {
@@ -51,11 +52,15 @@ export function useResizablePanels() {
     if (pending) applyResize(pending.panel, pending.clientX);
   }
 
+  function dividerPosition(element: HTMLDivElement, panel: ResizablePanel) {
+    const bounds = element.getBoundingClientRect();
+    return panel === "sidebar" ? bounds.left + bounds.width / 2 : bounds.left;
+  }
+
   function resizePanelByKey(event: KeyboardEvent<HTMLDivElement>, panel: ResizablePanel) {
     if (resizingPanelRef.current || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
     event.preventDefault();
-    const bounds = event.currentTarget.getBoundingClientRect();
-    applyResize(panel, bounds.left + bounds.width / 2 + (event.key === "ArrowLeft" ? -16 : 16));
+    applyResize(panel, dividerPosition(event.currentTarget, panel) + (event.key === "ArrowLeft" ? -16 : 16));
     if (panel === "sidebar") setSidebarWidth(sidebarWidthRef.current);
     else setInspectorWidth(inspectorWidthRef.current);
   }
@@ -64,6 +69,7 @@ export function useResizablePanels() {
     if (event.button !== 0) return;
     event.preventDefault();
     resizingPanelRef.current = panel;
+    grabOffset.current = event.clientX - dividerPosition(event.currentTarget, panel);
     resizeBoundsRef.current = workspaceGridRef.current?.getBoundingClientRect() ?? null;
     setResizingPanel(panel);
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -71,7 +77,7 @@ export function useResizablePanels() {
 
   function resizePanel(event: PointerEvent<HTMLDivElement>, panel: ResizablePanel) {
     if (resizingPanelRef.current !== panel) return;
-    pendingResizeRef.current = { panel, clientX: event.clientX };
+    pendingResizeRef.current = { panel, clientX: event.clientX - grabOffset.current };
     if (resizeFrameRef.current === null) {
       resizeFrameRef.current = window.requestAnimationFrame(() => {
         resizeFrameRef.current = null;

@@ -158,7 +158,7 @@ Stable dimensions:
 - icon: `16px`, stroke `1.75px`;
 - sidebar target width: `248px`, inspector target width: `288px`; project files and previews open at `400px`;
 - region header: `48px` high (`--header-height`) for the conversation, inspector home, project files, and side chat so their bottom borders align; secondary bars inside a region (such as the file preview path bar) use `32px`;
-- conversation column: one shared `--column-content-width` (`760px`) maximum content width with `--column-gutter` side padding (`32px`, `16px` below `900px`). Timeline turns, code blocks, notices, queue, goal strip, and composer all center on this column and shrink with the viewport; `760px` is a maximum, never a minimum;
+- main content column: Appearance sets one `--column-content-width` limit for new and existing conversations (including turns, notices, queue, goal and composer), Skills and Desktop Pet. Standard is `760px` by default, Wide is `1120px`, and Fill uses the available pane. Center the content, not its scrollport: keep the vertical scrollbar at the pane's right edge. Always shrink to fit, reserving room for navigation and the docked pet. Side chat, file preview and dialogs size independently;
 - queued messages are a sibling panel immediately above the composer; queue rows must not be nested inside the composer input surface;
 
 Radii:

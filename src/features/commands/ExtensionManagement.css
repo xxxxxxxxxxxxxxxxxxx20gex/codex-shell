@@ -1,4 +1,4 @@
-.extension-page, .skill-management-page { box-sizing: border-box; width: 100%; padding: var(--space-6); gap: var(--space-4); }
+.extension-page { box-sizing: border-box; width: 100%; padding: var(--space-6); gap: var(--space-4); }
 .skill-management-header { flex-wrap: wrap; gap: var(--space-3); }
 .extension-page .skill-management-header h1, .extension-catalog .skill-management-header h1 { font-size: var(--text-page-title); }
 .extension-page .skill-management-header button, .extension-catalog .skill-management-header button { min-height: var(--control-height-compact); padding: var(--space-1) var(--space-2); border: 0; color: var(--text-secondary); background: transparent; }
@@ -104,7 +104,6 @@
 .skill-management-card .skill-management-icon { width: var(--icon-size); height: var(--icon-size); border-radius: var(--radius-control); }
 .skill-management-icon svg { width: 16px; height: 16px; stroke-width: 1.75; }
 .extension-page :focus-visible, .mcp-config-panel :focus-visible, .skill-management-page :focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
-@media (max-width: 1024px) { .skill-management-page { padding: var(--space-3); } }
 @media (prefers-reduced-motion: reduce) { .skill-management-page button { transition: none; } }
 
 .skill-management-card:hover, .skill-management-card:focus-within { background: var(--surface-raised); }

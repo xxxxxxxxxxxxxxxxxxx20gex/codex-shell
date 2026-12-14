@@ -40,6 +40,12 @@ const themeOptions: Array<{ value: ThemePreference; label: string }> = [
   { value: "system", label: "跟随系统" },
 ];
 
+const widthOptions: Array<{ value: PersonalizationSettings["contentWidth"]; label: string }> = [
+  { value: "standard", label: "标准" },
+  { value: "wide", label: "宽屏" },
+  { value: "full", label: "铺满" },
+];
+
 export function PreferencesPanel({
   availableVersion,
   onUpdateChecked,
@@ -110,6 +116,17 @@ export function PreferencesPanel({
                 <h3>外观</h3>
                 <div className="theme-options" role="radiogroup" aria-label="界面主题">
                   {themeOptions.map((option) => <label key={option.value} className={`theme-option ${draft.theme === option.value ? "active" : ""}`}><input type="radio" name="appearance-theme" checked={draft.theme === option.value} onChange={() => setDraft({ ...draft, theme: option.value })} /><span className={`theme-swatch ${option.value}`} aria-hidden="true"><i className="theme-mini-window"><i /></i></span><span><strong>{option.label}{draft.theme === option.value && <Check aria-hidden="true" />}</strong></span></label>)}
+                </div>
+                <h4 id="content-width-label">预览宽度</h4>
+                <div className="theme-options" role="radiogroup" aria-labelledby="content-width-label">
+                  {widthOptions.map(({ value, label }) => (
+                    <label key={value} className={`theme-option ${draft.contentWidth === value ? "active" : ""}`}>
+                      <input type="radio" name="content-width" checked={draft.contentWidth === value}
+                        onChange={() => setDraft({ ...draft, contentWidth: value })} />
+                      <span className={`width-swatch ${value}`} aria-hidden="true"><i /></span>
+                      <span><strong>{label}{draft.contentWidth === value && <Check aria-hidden="true" />}</strong></span>
+                    </label>
+                  ))}
                 </div>
               </div>
             )}
