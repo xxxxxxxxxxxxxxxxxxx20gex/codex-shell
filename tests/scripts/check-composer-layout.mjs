@@ -50,7 +50,7 @@ try {
       React.createElement(TransientNotice,{message:"已保存当前任务的设置",tone:"success",onDismiss:()=>{}}),
       React.createElement(QueuedMessageList,{items:queued,running:true,canSteer:true,readFile:async()=>"",onEdit:()=>{},onSteer:async()=>{},onRemove:()=>{},onResume:()=>{},onError:()=>{}}),
       React.createElement(ComposerGoalStatus,{goal,onClear:()=>{window.__cleared=true;}}),
-      React.createElement("div",{className:"composer has-context-heatbar"},
+      React.createElement("div",{className:"composer"},
         React.createElement(ComposerResizeHandle,{inputRef}),
         React.createElement("textarea",{ref:inputRef,placeholder:"交给 Codex 一个任务…"}),
         React.createElement("div",{className:"composer-toolbar"},
@@ -103,7 +103,7 @@ try {
     await clear.focus();
     assert.equal(await clear.evaluate((element) => getComputedStyle(element).outlineStyle), "solid");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    assert.equal(await clear.evaluate((element) => getComputedStyle(element).transitionDuration), "1e-05s");
+    assert.equal(await clear.evaluate((element) => getComputedStyle(element).transitionDuration), "0s");
     await page.screenshot({ path: join(output, `composer-${width}.png`) });
     const list = page.locator(".queued-message-list");
     assert.equal(await list.getByText("恢复编辑").count(), 2);

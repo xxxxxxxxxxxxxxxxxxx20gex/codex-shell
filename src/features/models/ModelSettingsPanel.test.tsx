@@ -181,6 +181,12 @@ describe("ModelSettingsPanel", () => {
     }));
   });
 
+  it("omits the tier picker when there is no alternative or saved override", async () => {
+    const models = [{ ...(await loadModels())[0], serviceTiers: [] }];
+    renderPanel({ loadModels: vi.fn(async () => models) });
+    expect(screen.queryByText("服务层级")).toBeNull();
+  });
+
   it("does not persist a service tier that the selected model does not declare", async () => {
     const { onSave } = renderPanel({
       settings: { ...conversation, serviceTier: "priority" },

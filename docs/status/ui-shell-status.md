@@ -2,12 +2,13 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页，右栏在项目文件与只读侧聊间切换。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：离开桌宠页会丢弃仍在解码的导入，已提交的保存由控制器串行处理。插件读取最后一轮回复时遵守[时间线展示判定](timeline-status.md)，不传替代文案、界面附注或更早的回答。2026-12-14，旧包迟到不覆盖新包及规则的回归通过。
+- 最近变更：新对话的标题、模式和输入区居中，创建会话后显示上下文条，消息回合以留白分隔。左右分栏支持聚焦后用方向键调宽，右栏覆盖显示时可从面板内收起，不重复扣除左栏宽度。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-14
 
 ## 内置 UI 插件与桌宠
 
+- 桌宠页预览选中的默认表情，应用规则后才保存。空包保留导入和切换入口。离开页面丢弃未完成的解码，已提交的保存由控制器串行处理。插件只读取最后一轮的[可见回答](timeline-status.md)，不传替代文案、界面附注或更早的回答。
 - UI 插件：在 [注册表](../../src/plugins/registry.tsx) 显式登记编译进应用的模块。插件用 `id` 标识，可声明主窗口 `Provider`、欢迎页和主对话区共用的 `Workspace`、左栏 `page` 和独立 `window` 视图。宿主按窗口标签分派，只有主窗口加载 App。插件页只能通过宿主回调填入空草稿、读取当前会话最近完成回合的回答；不持有 Runtime 客户端。与 Codex Core 插件、Skills、MCP 无关；不扫描或执行外部脚本。
 - 桌宠联动：主窗口插件从 [工作台事件](../../src/plugins/workspaceActivity.ts) 接收动作名，悬浮模式通过同源 BroadcastChannel 只转发该名称，不携带会话内容、ID 或路径。关闭、切换或卸载时释放订阅。左栏「技能」下方的桌宠页管理显示方式、表情包、时段和 AI 辅助编辑。
 - 桌宠：[petController](../../src/features/desktopPet/petController.ts) 管理显示模式、表情包和规则。关闭时启动不读素材；恢复原始包悬浮模式用 `desktop_pet_count` 预检，`desktop_pet_clips` 返回具名 GIF 用于播放和管理预览。原始目录最多检查 128 项，优先 `sleep.gif`。自定义包由浏览器解码，主窗口调用 `save_desktop_pet_pack` 复核名称、数量、头部、大小及尺寸后原子替换固定副本。路径与限制见[使用说明](../../README.md#可选桌宠开发版)。
@@ -26,6 +27,7 @@
 
 ## 输入、反馈与文件操作
 
+- 任务运行且有草稿时，悬停发送按钮或聚焦后按上下键可选择排队或立即引导；方向键跳过禁用项，Escape 或外部点击关闭。直接点击发送仍为排队。
 - [useComposerSubmission](../../src/features/composer/useComposerSubmission.ts) 协调输入、引导、斜杠命令与编辑，`useComposerDraft` 管理草稿版本。
 - 输入区：目标和队列为 Composer 上方独立无框行；提示关闭、目标清除、队列操作复用紧凑图标按钮。Composer 右上手柄向上拖动增高，范围 64–320px，支持方向键和 Escape；编辑历史消息直接显示原文。叠放布局和导航避让见 [时间线](timeline-status.md)，队列及提交生命周期见 [项目与线程](workspace-thread-status.md)。
 - 失败队列项提供“恢复编辑”和丢弃本地副本，不显示引导；继续发送仅统计原生队列和正在提交的消息。状态边界见[项目与线程](workspace-thread-status.md)。
@@ -35,7 +37,7 @@
 
 ## 风险与验证
 
-- 已知问题：运行中发送方式菜单由 hover／focus-within 控制，缺少 Escape 关闭和方向键导航；文件／会话完整键盘导航、分栏拖拽键盘调宽、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。附件和提及标签的移除按钮尚未全部收敛到契约；`App.css` 仍有部分多规则单行。
+- 已知问题：文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。附件和提及标签的移除按钮尚未全部收敛到契约；`App.css` 仍有部分多规则单行。
 - 下一步：补齐上述键盘与播报边界；验收真实 WebView2 手写触控、长期动画性能和跨实体显示器行为，不将浏览器夹具结果视作完整桌面验收。
 - 验证证据：2026-12-14，桌宠停靠、浏览器和既有 Debug 模式切换的覆盖范围见[测试与发布](testing-release-status.md)。
 - 2026-12-12，输入区和文件菜单四尺寸浏览器检查、真实 Debug 窗口图标检查通过。`check-window-icon.ps1` 比较可见窗口、EXE 和 ICO，不验证 Explorer 缓存和固定快捷方式。

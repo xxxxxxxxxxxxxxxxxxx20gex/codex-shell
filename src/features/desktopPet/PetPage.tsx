@@ -29,6 +29,7 @@ export function PetPage({ pet, onClose, ...ai }: PluginPageProps & { pet: PetSta
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   const busy = !pet || pet.busy || importing;
+  const importButton = <button className="pet-import" disabled={busy} onClick={() => picker.current?.click()}><FileUp />{importing ? "正在导入…" : "导入 GIF"}</button>;
   async function importPack(files: File[]) {
     if (!pet || busy || !files.length) return;
     setError("");
@@ -53,19 +54,22 @@ export function PetPage({ pet, onClose, ...ai }: PluginPageProps & { pet: PetSta
         event.currentTarget.value = "";
         void importPack(files);
       }} />
-      <button disabled={busy} onClick={() => picker.current?.click()}><FileUp />导入 GIF</button>
+      {pet?.clips.length ? importButton : null}
     </header>
-    <div className="pet-row"><h2>显示方式</h2><div className="pet-options" role="group" aria-label="桌宠位置">
+    {pet && (pet.clips.length > 0 || pet.mode !== "off") && <div className="pet-row"><h2>显示方式</h2><div className="pet-options" role="group" aria-label="桌宠位置">
       {petModes.map(({ value, label }) => <button key={value} aria-pressed={pet?.mode === value}
         disabled={busy || (value !== "off" && !pet?.clips.length)} onClick={() => pet?.selectMode(value)}>{label}</button>)}
-    </div></div>
+    </div></div>}
     <div className="pet-row"><h2>表情包</h2><div className="pet-options" role="group" aria-label="切换表情包">
       {[false,true].map(custom => <button key={String(custom)} disabled={busy} aria-pressed={pet?.custom === custom}
         onClick={() => { setError(""); void pet?.switchPack(custom); }}>{custom ? "自定义" : "原始"}</button>)}
     </div></div>
-    <p>一次可选 1–32 个 GIF，每个不超过 256 KiB，宽高不超过 1024 像素。</p>
     {(error || pet?.error) && <p role="alert">{error || pet?.error}</p>}
-    {!busy && !pet?.clips.length && <p>还没有表情，导入 GIF 后即可使用。</p>}
+    {!pet?.clips.length && <div className="pet-empty">
+      <h2>{busy ? (importing ? "正在导入表情" : "正在读取表情包") : "还没有表情"}</h2>
+      <p>一次最多 32 个 GIF，每个不超过 256 KiB，宽高不超过 1024 像素。</p>
+      {importButton}
+    </div>}
     {pet?.rules && <RuleEditor key={JSON.stringify([pet.custom,pet.clips.map(c=>c.name),pet.rules])}
       clips={pet.clips} custom={pet.custom} rules={pet.rules} save={pet.applyRules} disabled={busy} {...ai} />}
   </section>;
@@ -81,6 +85,7 @@ function RuleEditor({ rules, clips, custom, save, disabled, prepareDraft, readLa
   const [json, setJson] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const selected = clips.find(clip => clip.name === draft.initial);
   const options = clips.map(c => <option key={c.name} value={c.name}>{custom ? c.name : clipLabel(c.name)}</option>);
   function change(patch: Partial<PetRules>) {
     setDraft(previous => ({ ...previous, ...patch }));
@@ -99,9 +104,15 @@ function RuleEditor({ rules, clips, custom, save, disabled, prepareDraft, readLa
   }
   return <>
     <div className="pet-row"><h2>默认表情</h2><span>{clips.length} 个动作</span></div>
-    <div className="pet-gallery" role="group" aria-label="选择默认表情">
-      {clips.map(({ name, src }) => <button key={name} title={name} aria-pressed={draft.initial === name}
-        onClick={() => change({ initial: name })}><img loading="lazy" src={src} alt="" /><span>{custom ? name : clipLabel(name)}</span></button>)}
+    <div className="pet-collection">
+      {selected && <figure className="pet-preview">
+        <img src={selected.src} alt="默认表情预览" />
+        <figcaption title={selected.name}>{custom ? selected.name : clipLabel(selected.name)}</figcaption>
+      </figure>}
+      <div className="pet-gallery" role="group" aria-label="选择默认表情">
+        {clips.map(({ name, src }) => <button key={name} title={name} aria-pressed={draft.initial === name}
+          onClick={() => change({ initial: name })}><img loading="lazy" src={src} alt="" /><span>{custom ? name : clipLabel(name)}</span></button>)}
+      </div>
     </div>
     <details className="pet-ai"><summary><Sparkles />AI 编辑规则</summary>
       <p>将需求、表情名称和规则填入当前对话草稿，不包含图片。手动发送后，回到这里读取回复。</p>

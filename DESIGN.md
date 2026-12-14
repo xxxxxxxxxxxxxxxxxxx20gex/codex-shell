@@ -264,6 +264,8 @@ Radii:
 
 ## Conversation Timeline
 
+- Separate turns with whitespace rather than a full-width rule. Keep the user's bubble and the assistant marker as the visual anchors.
+
 - Reply attachments share one section: image thumbnails followed by compact document rows (Markdown, PDF and spreadsheets). Process resources are collapsed by default and expand to compact file rows, including images, without a second heading or thumbnail gallery. Deduplicate by normalized path, not by inferred visual similarity; preserve inline links and file-open actions.
 
 - Markdown links use the blue `--accent-info` token with an underline on hover and a keyboard focus ring. Local file references include a 16px Lucide file icon. Inline image references render as text links instead of browser image elements; local image previews remain in the reply resource gallery. Long labels wrap within the conversation column.
@@ -284,6 +286,9 @@ Radii:
 - Fenced Markdown code fills the reply column with one continuous container, no outer stroke and dedicated 12px `--radius-code-block`. The body uses `--surface-panel`; the header uses the subtly distinct `--surface-input`, a 16px code icon, 12px language label, and 28px wrap/copy controls. Header and body share 16px horizontal padding without a divider; the header is 32px high with 28px controls. Code uses regular-weight 13px/20px monospace; long lines scroll internally by default, with a per-block wrap toggle that never changes copied text. Inline code remains inline.
 
 ## Composer
+
+- On a new conversation, group the welcome heading, compact task modes, project selector and composer on one center axis. Only the selected mode has a persistent fill. Keep the project picker aligned to the writing surface. Show the context meter only after a thread exists. Bound upward menus to the space above the toolbar.
+- During a task, clicking Send queues the draft. With a draft present, hover or use Up/Down on Send to choose an action. Escape returns keyboard focus without sending.
 
 - Composer is the dominant bounded tool surface and uses the dedicated 16px composer radius, with a quiet neutral background and a 32px action toolbar. It shares the conversation column width so its edges align with timeline turn frames; assistant content retains its 16px marker indent. The main timeline measures column width outside the scrollbar gutter.
 - Notices and queue panels stack above the composer with an `8px` gap. The goal strip is an independent borderless row with an 8px gap above the composer.

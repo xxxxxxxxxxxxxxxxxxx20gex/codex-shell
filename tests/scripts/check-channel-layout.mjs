@@ -127,7 +127,10 @@ try {
           await page.getByRole("button", { name: "关闭设置", exact: true }).focus();
           await page.keyboard.press("Tab");
           assert.equal(await page.getByRole("button", { name: "个性化提示词" }).evaluate(el => el === document.activeElement), true);
-          await page.getByRole("button", { name: "关闭", exact: true }).focus();
+          assert.equal(await page.locator('.preferences-modal > footer').count(), 0);
+          await page.keyboard.press("Shift+Tab");
+          await page.keyboard.press("Shift+Tab");
+          assert(await page.locator('.preferences-content :focus').count());
           await page.keyboard.press("Tab");
           assert.equal(await page.getByRole("button", { name: "关闭设置", exact: true }).evaluate(el => el === document.activeElement), true);
           await page.getByRole('button', {name:'关于', exact:true}).click();

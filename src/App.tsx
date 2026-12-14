@@ -55,7 +55,7 @@ import { QueuedMessageList } from "./features/composer/QueuedMessageList";
 import { ComposerResizeHandle } from "./features/composer/ComposerResizeHandle";
 import { errorMessage } from "./shared/errors";
 import { isPathWithinRoot, resolveLinkedProjectPath } from "./features/workspaces/workspaceState";
-import { defaultInspectorWidth, type InspectorView } from "./features/layout/panelLayout";
+import { defaultInspectorWidth, PANEL_LIMITS, type InspectorView } from "./features/layout/panelLayout";
 
 function App() {
   const updateNotice = useUpdateNotice();
@@ -77,6 +77,7 @@ function App() {
     setInspectorWidth,
     resizingPanel,
     beginPanelResize,
+    resizePanelByKey,
     resizePanel,
     finishPanelResize,
     session,
@@ -325,6 +326,10 @@ function App() {
           aria-label="调整左侧功能区宽度"
           aria-orientation="vertical"
           aria-valuenow={sidebarWidth}
+          aria-valuemin={PANEL_LIMITS.sidebar.minimum}
+          aria-valuemax={PANEL_LIMITS.sidebar.maximum}
+          tabIndex={sidebarOpen ? 0 : -1}
+          onKeyDown={(event) => sidebarOpen && resizePanelByKey(event, "sidebar")}
           onPointerDown={(event) => sidebarOpen && beginPanelResize(event, "sidebar")}
           onPointerMove={(event) => resizePanel(event, "sidebar")}
           onPointerUp={finishPanelResize}
@@ -386,9 +391,9 @@ function App() {
             />}
             <QueuedMessageList items={session.queuedTurns} running={session.running} canSteer={session.canSteer} readFile={session.readWorkspaceFile} onEdit={editQueuedTurn} onSteer={steerQueuedTurn} onRemove={session.removeQueued} onResume={() => void session.resumeQueued()} onError={(error) => setUiError(errorMessage(error))} />
             {composerIntent === "default" && session.threadGoal && <ComposerGoalStatus goal={session.threadGoal} onClear={() => void clearActiveGoal()} />}
-            <div ref={composerRef} className="composer has-context-heatbar">
+            <div ref={composerRef} className="composer">
               <ComposerResizeHandle inputRef={composerInputRef} />
-              <ContextHeatBar usage={session.tokenUsage} hasThread={Boolean(session.thread)} running={session.running} onCompact={() => runSlashCommand("compact", "", false)} />
+              {session.thread && <ContextHeatBar usage={session.tokenUsage} running={session.running} onCompact={() => runSlashCommand("compact", "", false)} />}
               {skills.length > 0 && <div className="mention-chips">
                 {skills.map((skill) => <span className="skill-chip" key={skill.path} title={skill.path}><Sparkles aria-hidden="true" />{skill.name}<button type="button" aria-label={`移除 Skill ${skill.name}`} onClick={() => toggleSkill(skill)}><X aria-hidden="true" /></button></span>)}
               </div>}
@@ -456,6 +461,10 @@ function App() {
           aria-label="调整右侧功能区宽度"
           aria-orientation="vertical"
           aria-valuenow={inspectorWidth}
+          aria-valuemin={PANEL_LIMITS.inspector.minimum}
+          aria-valuemax={PANEL_LIMITS.inspector.maximum}
+          tabIndex={inspectorOpen ? 0 : -1}
+          onKeyDown={(event) => inspectorOpen && resizePanelByKey(event, "inspector")}
           onPointerDown={(event) => {
             if (!inspectorOpen) return;
             if (sideChatMaximized) setSideChatMaximized(false);
@@ -468,7 +477,9 @@ function App() {
 
         <aside className={`inspector panel ${inspectorView !== "home" ? "inspector-detail" : ""} ${inspectorView === "chat" ? "inspector-chat" : ""}`}>
           {inspectorView === "home" && <>
-            <div className="inspector-heading"><strong>功能区</strong></div>
+            <div className="inspector-heading"><strong>功能区</strong>
+              <CompactIconButton className="drawer-close-overlay" onClick={() => setInspectorOpen(false)} label="收起功能区" icon={<PanelRight aria-hidden="true" />} />
+            </div>
             {session.sideChat.error && <p className="error" role="alert">{session.sideChat.error}</p>}
             <div className="inspector-home" aria-label="右侧功能入口">
               <button type="button" className="inspector-feature-entry" onClick={() => {
@@ -481,12 +492,12 @@ function App() {
                 }
               }}>
                 <span className="inspector-feature-icon"><FolderOpen aria-hidden="true" /></span>
-                <span><strong>项目文件</strong><small>浏览当前项目结构和文件内容</small></span>
+                <span><strong>项目文件</strong></span>
                 <ChevronRight aria-hidden="true" />
               </button>
               <button type="button" className="inspector-feature-entry" onClick={() => { void session.sideChat.openChat().then((opened) => { if (opened) setInspectorView("chat"); }); }} disabled={session.sideChat.submitting}>
                 <span className="inspector-feature-icon"><MessageCircle aria-hidden="true" /></span>
-                <span><strong>侧边聊天</strong><small>在独立只读线程中旁聊当前对话</small></span>
+                <span><strong>侧边聊天</strong><small>独立对话，只读访问</small></span>
                 <ChevronRight aria-hidden="true" />
               </button>
             </div>

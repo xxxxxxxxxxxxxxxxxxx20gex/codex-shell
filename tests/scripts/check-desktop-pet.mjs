@@ -146,6 +146,13 @@ try {
       await panel.waitFor();
       await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-(innerWidth>=1180?536:248))+'px');
       assert.equal(await panel.locator('.pet-gallery button').count(),clips.length);
+      const choices=panel.locator('.pet-gallery button');
+      assert(await choices.evaluateAll(items=>items.every(item=>item.scrollHeight<=item.clientHeight && item.querySelector('span').clientHeight>=16)));
+      const initial=panel.locator('.pet-gallery button[aria-pressed=true]');
+      const title=await initial.getAttribute('title');
+      await choices.nth(1).click();
+      assert.equal(await panel.locator('.pet-preview img').getAttribute('src'),clips[1]);
+      await choices.nth(names.indexOf(title+'.gif')).click();
       await panel.getByText('AI 编辑规则').click();
       assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await panel.getByText('AI 编辑规则').click();

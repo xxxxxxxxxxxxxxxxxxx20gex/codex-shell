@@ -23,6 +23,19 @@ try {
     const draft = page.getByRole('textbox', { name: '任务内容' });
     for (const theme of ['light','dark']) {
       await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; }, theme);
+      for (const side of ['sidebar','inspector']) {
+        const toggle = page.locator('.drawer-toggle-right');
+        if (side === 'inspector') await toggle.click();
+        const divider = page.locator(`.${side}-resizer`);
+        await divider.waitFor({state:'visible'});
+        const left = (await divider.boundingBox()).x;
+        await divider.focus();
+        await page.keyboard.press('ArrowRight');
+        assert.equal((await divider.boundingBox()).x, left + 16);
+        await page.keyboard.press('ArrowLeft');
+        assert.equal((await divider.boundingBox()).x, left);
+        if (side === 'inspector') await (width < 1180 ? page.getByRole('button',{name:'收起功能区'}) : toggle).click();
+      }
       await draft.fill('保留这份草稿');
       await page.getByRole('radio',{name:/直接开始/}).check();
       await page.getByRole('radio',{name:/直接开始/}).focus();
@@ -56,6 +69,16 @@ try {
       const cards = await page.locator('.workspace-modes').boundingBox();
       const input = await draft.boundingBox();
       assert(cards.x >= 0 && cards.x+cards.width <= width && cards.y+cards.height <= input.y);
+      const composer = await page.locator('.composer').boundingBox();
+      assert(Math.abs(cards.x + cards.width/2 - composer.x - composer.width/2) < 1);
+      assert(composer.y - cards.y - cards.height <= 64 && composer.y + composer.height < height * .85);
+      assert.equal(await page.locator('.context-heatbar').count(), 0);
+      await draft.fill('/');
+      const menu = await page.locator('.slash-command-menu').boundingBox();
+      assert(menu.y >= 40 && menu.y + menu.height <= height);
+      await page.keyboard.press('Escape');
+      assert.equal(await draft.inputValue(), '/');
+      assert.equal(await page.locator('.slash-command-menu').count(), 0);
       for (const label of await page.locator('.workspace-modes label').all()) {
         const box = await label.boundingBox(), icon = await label.locator('svg').boundingBox(), text = await label.locator('strong').boundingBox();
         assert(Math.abs((icon.x + text.x + text.width) / 2 - (box.x + box.width / 2)) < 1, 'mode icon and text must be centered as a group');

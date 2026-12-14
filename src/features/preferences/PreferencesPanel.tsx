@@ -120,7 +120,10 @@ export function PreferencesPanel({
             {draftPage && status && <div role="status" className="form-status">{status}</div>}
           </div>
         </div>
-        <footer><button className="secondary-button" onClick={onClose}>{draftPage ? "取消" : "关闭"}</button>{draftPage && <button className="primary-button" onClick={() => void save()} disabled={saving}><Save aria-hidden="true" />{saving ? "保存中…" : "保存"}</button>}</footer>
+        {draftPage && <footer>
+          <button className="secondary-button" onClick={onClose}>取消</button>
+          <button className="primary-button" onClick={() => void save()} disabled={saving}><Save aria-hidden="true" />{saving ? "保存中…" : "保存"}</button>
+        </footer>}
       </section>
     </div>
   );

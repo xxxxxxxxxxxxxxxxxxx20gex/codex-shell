@@ -134,7 +134,7 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
   }
 
   return <section className="mcp-config-panel">
-    <header className="mcp-config-toolbar">{editorOpen ? <><button type="button" disabled={busy} onClick={closeEditor}><ArrowLeft aria-hidden="true" />返回列表</button><strong>{editing ? `编辑 ${editing}` : "添加服务器"}</strong></> : <><span>管理连接与工具访问</span><button ref={addButton} className="mcp-primary" type="button" disabled={busy || !config} onClick={() => edit(null)}><Plus aria-hidden="true" />添加服务器</button></>}</header>
+    <header className="mcp-config-toolbar">{editorOpen ? <><button type="button" disabled={busy} onClick={closeEditor}><ArrowLeft aria-hidden="true" />返回列表</button><strong>{editing ? `编辑 ${editing}` : "添加服务器"}</strong></> : <button ref={addButton} className="mcp-primary" type="button" disabled={busy || !config} onClick={() => edit(null)}><Plus aria-hidden="true" />添加服务器</button>}</header>
     {editorOpen && <form className="mcp-config-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <fieldset disabled={busy || !config}>
         <label>服务器名称<input autoFocus={editing === null} required value={name} disabled={editing !== null} placeholder="例如：browser-tools" onChange={(event) => setName(event.target.value)} /></label>

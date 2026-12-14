@@ -167,7 +167,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   }
 
   return <div ref={panelRef} className="agent-command-panel mcp-panel" role="dialog" aria-label="MCP 服务器">
-    <header><div><strong>MCP 服务器</strong><small>连接外部工具，扩展智能体能力</small></div><span><button className="mcp-refresh" title="刷新连接状态和配置" disabled={configBusy || actionServer !== null} onClick={() => void reload()}><RefreshCw aria-hidden="true" />刷新</button><button className="mcp-close" disabled={configBusy} onClick={onClose} aria-label="关闭 MCP" title="关闭"><X aria-hidden="true" /></button></span></header>
+    <header><strong>MCP 服务器</strong><span><button className="mcp-refresh" title="刷新连接状态和配置" disabled={configBusy || actionServer !== null} onClick={() => void reload()}><RefreshCw aria-hidden="true" />刷新</button><button className="mcp-close" disabled={configBusy} onClick={onClose} aria-label="关闭 MCP" title="关闭"><X aria-hidden="true" /></button></span></header>
     <div className="command-panel-list">
       {loading && <p>正在读取 MCP 状态…</p>}{error && <p className="error">{error}</p>}
       {!readConfig && !loading && !error && servers.length === 0 && <p>当前没有配置 MCP 服务器。</p>}

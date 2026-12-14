@@ -188,7 +188,8 @@ describe("PreferencesPanel", () => {
     expect(screen.getByText("DeepSeek")).toBeTruthy();
     expect(screen.getByText("OpenAI 官方")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
-    expect(screen.getByRole("button", { name: "关闭" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "关闭设置" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "关闭" })).toBeNull();
   });
 
   it("opens directly on the requested section", () => {

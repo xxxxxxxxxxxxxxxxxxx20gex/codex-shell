@@ -28,7 +28,7 @@ describe("ComposerAddMenu", () => {
     renderMenu();
     fireEvent.click(screen.getByRole("button", { name: "添加与命令" }));
     expect(screen.getByRole("menuitem", { name: /添加文件和文件夹/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Skills/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /技能/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /压缩上下文/ })).toBeTruthy();
     expect(screen.getAllByRole("menuitem")).toHaveLength(8);
   });
@@ -37,7 +37,7 @@ describe("ComposerAddMenu", () => {
     const onCommand = vi.fn();
     renderMenu({ onCommand });
     fireEvent.click(screen.getByRole("button", { name: "添加与命令" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Skills/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /技能/ }));
     expect(onCommand).toHaveBeenCalledWith("skills");
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -46,7 +46,7 @@ describe("ComposerAddMenu", () => {
     renderMenu({ hasThread: false });
     fireEvent.click(screen.getByRole("button", { name: "添加与命令" }));
     expect((screen.getByRole("menuitem", { name: /压缩上下文/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("menuitem", { name: /Skills/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("menuitem", { name: /技能/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("closes on outside pointer and Escape", () => {
@@ -92,7 +92,7 @@ describe("ComposerAddMenu", () => {
     renderMenu();
     const trigger = screen.getByRole("button", { name: "添加与命令" });
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole("menuitem", { name: /Skills/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /技能/ }));
     expect(document.activeElement).toBe(trigger);
   });
 

@@ -17,10 +17,16 @@ describe("resizedPanelWidth", () => {
     expect(resizedPanelWidth("inspector", 700, bounds, 244)).toBe(716);
   });
 
-  it("reserves at least 440 pixels for the conversation", () => {
-    const narrowBounds = { left: 0, right: 1_000, width: 1_000 };
+  it("reserves 440 pixels between inline panels", () => {
+    const inline = { left: 0, right: 1180, width: 1180 };
+    expect(resizedPanelWidth("sidebar", 500, inline, 400)).toBe(340);
+    expect(resizedPanelWidth("inspector", 400, inline, 244)).toBe(496);
+  });
 
-    expect(resizedPanelWidth("sidebar", 500, narrowBounds, 310)).toBe(250);
-    expect(resizedPanelWidth("inspector", 400, narrowBounds, 244)).toBe(316);
+  it("does not count the opposite panel twice when the inspector overlays the workspace", () => {
+    const overlay = { left: 0, right: 900, width: 900 };
+    expect(resizedPanelWidth("sidebar", 400, overlay, 310)).toBe(400);
+    expect(resizedPanelWidth("inspector", 628, overlay, 248)).toBe(272);
+    expect(resizedPanelWidth("inspector", 300, overlay, 248)).toBe(460);
   });
 });
