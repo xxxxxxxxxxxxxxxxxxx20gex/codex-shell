@@ -8,7 +8,6 @@ import type { ProviderSettings } from "../models/types";
 import { RuntimeLogStore } from "../runtime/runtimeLogStore";
 import { RuntimeNoticeStore } from "../runtime/runtimeNoticeStore";
 import { PreferencesPanel } from "./PreferencesPanel";
-import { PluginHost } from "../../plugins/registry";
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => undefined) }));
@@ -45,11 +44,9 @@ function panelProps() {
 }
 
 describe("PreferencesPanel", () => {
-  it("shows plugin preferences without the app's draft actions", () => {
-    render(<PluginHost label="main"><PreferencesPanel {...panelProps()} onSave={vi.fn()} /></PluginHost>);
-    fireEvent.click(screen.getByRole("button", { name: "桌宠" }));
-    expect(screen.getByRole("heading", { name: "桌宠" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+  it("keeps the pet page out of application settings", () => {
+    render(<PreferencesPanel {...panelProps()} onSave={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "桌宠" })).toBeNull();
   });
 
   it("shows only the project repository link and opens it using the native opener", async () => {

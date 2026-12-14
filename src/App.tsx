@@ -47,7 +47,7 @@ import { WorkspaceSelector } from "./features/workspaces/WorkspaceSelector";
 import { WindowTitleBar } from "./features/window/WindowTitleBar";
 import { ContextMenuPolicy } from "./features/window/ContextMenuPolicy";
 import { EmptyWorkspace } from "./features/layout/EmptyWorkspace";
-import { WorkspacePlugins } from "./plugins/registry";
+import { pluginPages, WorkspacePlugins, type PluginId } from "./plugins/registry";
 import { CompactIconButton } from "./shared/CompactIconButton";
 import { TransientNotice } from "./shared/TransientNotice";
 import { QueuedMessageList } from "./features/composer/QueuedMessageList";
@@ -61,7 +61,8 @@ function App() {
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [sketchOpen, setSketchOpen] = useState(false);
   const [inspectorView, setInspectorView] = useState<InspectorView>("home");
-  const [mainView, setMainView] = useState<"conversation" | "skills">("conversation");
+  const [mainView, setMainView] = useState<"conversation" | "skills" | PluginId>("conversation");
+  const page = pluginPages.find(plugin => plugin.id === mainView);
   const [sideChatMaximized, setSideChatMaximized] = useState(false);
   const {
     workspaceGridRef,
@@ -130,6 +131,7 @@ function App() {
     steerQueuedTurn,
     editQueuedTurn,
     editLastMessage,
+    editingMessage,
     startNewTask,
     changePermissionMode,
     changeApprovalReviewer,
@@ -237,6 +239,12 @@ function App() {
   }
 
   const [conversationImage, setConversationImage] = useState<string | null>(null);
+  function openPage(id: "skills" | PluginId) {
+    setMainView(id);
+    setSideChatMaximized(false);
+    setCommandPanel(null);
+    setModelPickerOpen(false);
+  }
 
   return (
     <ImageAnnotationContext.Provider value={(image, text) => {
@@ -264,10 +272,14 @@ function App() {
               <MessageSquarePlus aria-hidden="true" />
               <span>新建对话</span>
             </button>
-            <button type="button" className="sidebar-action" aria-current={mainView === "skills" ? "page" : undefined} onClick={() => { setMainView("skills"); setSideChatMaximized(false); setCommandPanel(null); }}>
+            <button type="button" className="sidebar-action" aria-current={mainView === "skills" ? "page" : undefined} onClick={() => openPage("skills")}>
               <Sparkles aria-hidden="true" />
               <span>技能</span>
             </button>
+            {pluginPages.map(({ id, label, Icon }) => <button key={id} type="button" className="sidebar-action"
+              aria-current={mainView === id ? "page" : undefined} onClick={() => openPage(id)}>
+              <Icon aria-hidden="true" /><span>{label}</span>
+            </button>)}
           </nav>
           <ThreadHistoryList
             projects={sidebarProjects}
@@ -319,12 +331,20 @@ function App() {
         />
 
         <section className="conversation panel">
-          <header className="conversation-header" title={session.thread ? `Session ID：${session.thread.id}` : undefined}>
+          <header className="conversation-header" title={mainView === "conversation" && session.thread ? `Session ID：${session.thread.id}` : undefined}>
             <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen((open) => !open)} label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<PanelLeft aria-hidden="true" />} />
-            <strong title={session.thread ? threadFullTitle(session.thread) : undefined}>{mainView === "skills" ? "技能" : session.thread ? threadTitle(session.thread) : "新对话"}</strong>
+            <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "技能" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
             <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<PanelRight aria-hidden="true" />} />
           </header>
-          {mainView === "skills" ? <SkillManagementPage loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
+          {page ? <page.Panel onClose={() => setMainView("conversation")}
+            prepareDraft={draft || images.length || skills.length || mentions.length || editingMessage || composerIntent !== "default" || session.submitting || session.openingThreadId
+              ? undefined : text => { setDraft(text); setMainView("conversation"); }}
+            readLastReply={() => {
+              const turn = session.turns[session.turns.length - 1];
+              if (turn?.status !== "completed") return "";
+              const reply = [...turn.items].reverse().find(item => item.type === "agentMessage" && item.phase !== "commentary");
+              return reply?.type === "agentMessage" ? reply.text : "";
+            }} /> : mainView === "skills" ? <SkillManagementPage loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
           {session.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}

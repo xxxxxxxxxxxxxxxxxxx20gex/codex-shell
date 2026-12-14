@@ -4,7 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
-import { PluginHost, WorkspacePlugins, pluginSettings } from "../../plugins/registry";
+import { PluginHost, WorkspacePlugins, pluginPages } from "../../plugins/registry";
+import { defaultRules, parseRules, scheduledClip, type Clip } from "./petRules";
+import { rulesKey } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
@@ -20,12 +22,15 @@ beforeEach(() => {
 function destroyed() {
   act(() => vi.mocked(listen).mock.calls[0][1]({ event: TauriEvent.WINDOW_DESTROYED, id: 1, payload: null }));
 }
-afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.mocked(invoke).mockReset(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks(); vi.mocked(invoke).mockReset(); });
 
 const key = "xizhou.desktop-pet";
+const clips = ["one", "two"].map(name => ({ name, src: `${name}.gif` }));
+const rules = defaultRules(clips);
+const { Panel } = pluginPages.find(plugin => plugin.id === "pet")!;
+const pageProps = { onClose: vi.fn(), readLastReply: () => "" };
 function mountMain() {
-  const { Panel } = pluginSettings.find(plugin => plugin.id === "pet")!;
-  return render(<StrictMode><PluginHost label="main"><WorkspacePlugins /><Panel /></PluginHost></StrictMode>);
+  return render(<StrictMode><PluginHost label="main"><WorkspacePlugins /><Panel {...pageProps} /></PluginHost></StrictMode>);
 }
 
 it("does not reserve an empty slot without assets or load twice under strict mode", async () => {
@@ -33,11 +38,11 @@ it("does not reserve an empty slot without assets or load twice under strict mod
   mountMain();
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
   expect(screen.queryByLabelText("切换桌宠动作")).toBeNull();
-  expect(screen.getByText(/将 GIF 放入/)).toBeTruthy();
+  expect(screen.getByText(/还没有表情/)).toBeTruthy();
 });
 
 it("cycles without consecutive duplicates", () => {
-  const { container } = render(<PetPlayer clips={["one.gif", "two.gif"]} />);
+  const { container } = render(<PetPlayer clips={clips} rules={rules} />);
   const image = container.querySelector("img")!;
   fireEvent.click(screen.getByRole("button"));
   expect(image.getAttribute("src")).toBe("two.gif");
@@ -45,9 +50,86 @@ it("cycles without consecutive duplicates", () => {
   expect(image.getAttribute("src")).toBe("one.gif");
 });
 
+it("honors overnight ranges, priority, exclusive ends and manual mode", () => {
+  const config = { ...rules, windows: [
+    { from:"23:00", to:"06:00", clip:"one" }, { from:"05:00", to:"08:00", clip:"two" },
+  ] };
+  const at = (hour:number) => new Date(2026, 11, 14, hour, 0);
+  expect(scheduledClip(config,at(23))).toBe("one");
+  expect(scheduledClip(config,at(5))).toBe("one");
+  expect(scheduledClip(config,at(6))).toBe("two");
+  expect(scheduledClip(config,at(8))).toBeUndefined();
+  expect(scheduledClip({...config,automatic:false},at(23))).toBeUndefined();
+});
+
+it("rotates on the interval, pauses while hidden and clears the timer", () => {
+  vi.useFakeTimers();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const view = render(<PetPlayer clips={clips} rules={rules} />);
+  act(()=>vi.advanceTimersByTime(60_000));
+  expect(view.container.querySelector("img")?.getAttribute("src")).toBe("two.gif");
+  hidden.mockReturnValue(true);
+  fireEvent(document,new Event("visibilitychange"));
+  expect(vi.getTimerCount()).toBe(0);
+  hidden.mockReturnValue(false);
+  fireEvent(document,new Event("visibilitychange"));
+  view.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("restores the timed clip after a temporary click and respects minute boundaries", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026,11,14,11,59,55));
+  const view=render(<PetPlayer clips={clips} rules={{...rules,intervalSeconds:300,windows:[{from:"12:00",to:"12:01",clip:"two"}]}} />);
+  const image=view.container.querySelector("img")!;
+  act(()=>vi.advanceTimersByTime(5000));
+  expect(image.getAttribute("src")).toBe("two.gif");
+  fireEvent.click(screen.getByRole("button"));
+  expect(image.getAttribute("src")).toBe("one.gif");
+  act(()=>vi.advanceTimersByTime(5000));
+  expect(image.getAttribute("src")).toBe("two.gif");
+  act(()=>vi.advanceTimersByTime(55_000));
+  expect(image.getAttribute("src")).toBe("one.gif");
+});
+
+it("rejects out-of-scope AI edits, unknown clips and invalid timers", () => {
+  for (const patch of [{ command:"run" }, { initial:"missing" }, { intervalSeconds:1 }, { intervalSeconds:3601 },
+    { windows:[{from:"24:00",to:"07:00",clip:"one"}] }, {windows:[{from:"07:00",to:"07:00",clip:"two"}]}]) {
+    expect(()=>parseRules(JSON.stringify({...rules,...patch}),clips)).toThrow();
+  }
+});
+
+it("prepares only names and rules, previews the AI response and waits for confirmation", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce(clips);
+  const prepareDraft=vi.fn();
+  const next={...rules,intervalSeconds:180};
+  render(<PluginHost label="main"><Panel {...pageProps} prepareDraft={prepareDraft} readLastReply={()=>"```json\n"+JSON.stringify(next)+"\n```"}/></PluginHost>);
+  fireEvent.click(await screen.findByText("AI 编辑规则"));
+  fireEvent.change(screen.getByLabelText("桌宠编辑需求"),{target:{value:"每三分钟一次"}});
+  fireEvent.click(screen.getByText("填入对话草稿"));
+  expect(prepareDraft.mock.calls[0][0]).toContain("每三分钟一次");
+  expect(prepareDraft.mock.calls[0][0]).not.toContain("one.gif");
+  fireEvent.click(screen.getByText("读取最近回复"));
+  expect(localStorage.getItem(rulesKey(false))).toBeNull();
+  expect(screen.getByRole("spinbutton").getAttribute("value")).toBe("180");
+  fireEvent.click(screen.getByText("应用规则"));
+  expect(JSON.parse(localStorage.getItem(rulesKey(false))!)).toEqual(next);
+});
+
+it("updates the floating player without loading the assets again", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce(clips);
+  const view=render(<PluginHost label="desktop-pet" />);
+  await screen.findByLabelText("切换桌宠动作");
+  const key=rulesKey(false);
+  localStorage.setItem(key,JSON.stringify({...rules,automatic:false,initial:"two"}));
+  fireEvent(window,new StorageEvent("storage",{key}));
+  expect(view.container.querySelector("img")?.getAttribute("src")).toBe("two.gif");
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
+
 it("removes hidden media and restores the same clip without a still canvas", () => {
   const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
-  const view = render(<PetPlayer clips={["one.gif", "two.gif"]} />);
+  const view = render(<PetPlayer clips={clips} rules={rules} />);
   fireEvent.click(screen.getByRole("button"));
   hidden.mockReturnValue(true);
   fireEvent(document, new Event("visibilitychange"));
@@ -58,7 +140,7 @@ it("removes hidden media and restores the same clip without a still canvas", () 
 });
 
 it("allows retry after a broken clip even in a one-clip pack", () => {
-  const view = render(<PetPlayer clips={["one.gif"]} />);
+  const view = render(<PetPlayer clips={clips.slice(0,1)} rules={rules} />);
   fireEvent.error(view.container.querySelector("img")!);
   fireEvent.click(screen.getByText("无法播放，点击切换"));
   expect(view.container.querySelector("img")?.getAttribute("src")).toBe("one.gif");
@@ -66,7 +148,7 @@ it("allows retry after a broken clip even in a one-clip pack", () => {
 
 it("does not switch clips on drag and still allows keyboard activation", () => {
   const drag = vi.fn();
-  const view = render(<PetPlayer clips={["one.gif", "two.gif"]} onDrag={drag} />);
+  const view = render(<PetPlayer clips={clips} rules={rules} onDrag={drag} />);
   const button = screen.getByRole("button");
   fireEvent.pointerDown(button, { button: 0, screenX: 10, screenY: 10 });
   fireEvent.pointerMove(button, { buttons: 1, screenX: 20, screenY: 20 });
@@ -84,7 +166,7 @@ it("does not mount the main UI or activate plugins for unknown windows", () => {
 });
 
 it("moves to a single floating window and disables inline playback", async () => {
-  vi.mocked(invoke).mockResolvedValueOnce(["one.gif"]);
+  vi.mocked(invoke).mockResolvedValueOnce(clips);
   mountMain();
   fireEvent.click(await screen.findByText("桌面悬浮"));
   await waitFor(() => expect(screen.queryByLabelText("切换桌宠动作")).toBeNull());
@@ -94,7 +176,7 @@ it("moves to a single floating window and disables inline playback", async () =>
 });
 
 it("keeps the inline player if the overlay cannot open", async () => {
-  vi.mocked(invoke).mockResolvedValueOnce(["one.gif"]).mockRejectedValueOnce("无法打开");
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockRejectedValueOnce("无法打开");
   mountMain();
   fireEvent.click(await screen.findByText("桌面悬浮"));
   expect((await screen.findByRole("alert")).textContent).toBe("无法打开");
@@ -104,7 +186,7 @@ it("keeps the inline player if the overlay cannot open", async () => {
 
 it("falls back to inline playback only if restoring a saved overlay fails", async () => {
   localStorage.setItem(key, "floating");
-  vi.mocked(invoke).mockResolvedValueOnce(1).mockRejectedValueOnce("恢复失败").mockResolvedValueOnce(["one.gif"]);
+  vi.mocked(invoke).mockResolvedValueOnce(1).mockRejectedValueOnce("恢复失败").mockResolvedValueOnce(clips);
   mountMain();
   expect((await screen.findByRole("alert")).textContent).toBe("恢复失败");
   expect(screen.getByLabelText("切换桌宠动作")).toBeTruthy();
@@ -126,27 +208,30 @@ it("keeps a native close that arrives before the open command completes", async 
 
 it("restores floating with metadata only, syncs native destruction and reopens", async () => {
   localStorage.setItem(key, "floating");
-  vi.mocked(invoke).mockResolvedValueOnce(2);
-  mountMain();
-  await screen.findByRole("button", { name: "桌面悬浮", pressed: true });
+  vi.mocked(invoke).mockResolvedValueOnce(2).mockResolvedValueOnce(null).mockResolvedValueOnce(clips);
+  const view = render(<PluginHost label="main"><WorkspacePlugins /></PluginHost>);
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
   expect(listen).toHaveBeenCalledWith(TauriEvent.WINDOW_DESTROYED, expect.any(Function),
     { target: { kind: "Window", label: "desktop-pet" } });
   expect(invoke).toHaveBeenCalledTimes(2);
   expect(invoke).not.toHaveBeenCalledWith("desktop_pet_clips");
   expect(screen.queryByLabelText("切换桌宠动作")).toBeNull();
+  view.rerender(<PluginHost label="main"><WorkspacePlugins /><Panel {...pageProps} /></PluginHost>);
+  await screen.findByText(/2 个动作/);
   destroyed();
   expect(stop).toHaveBeenCalledOnce();
   expect(localStorage.getItem(key)).toBe("off");
   expect(screen.getByRole("button", { name: "关闭" }).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByText("桌面悬浮"));
   await waitFor(() => expect(localStorage.getItem(key)).toBe("floating"));
-  expect(invoke).toHaveBeenCalledTimes(3);
+  expect(invoke).toHaveBeenCalledTimes(4);
 });
 
 it("keeps the existing close listener when showing the floating window again fails", async () => {
   localStorage.setItem(key, "floating");
-  vi.mocked(invoke).mockResolvedValueOnce(2).mockResolvedValueOnce(null).mockRejectedValueOnce("无法显示");
+  vi.mocked(invoke).mockResolvedValueOnce(2).mockResolvedValueOnce(null).mockResolvedValueOnce(clips).mockRejectedValueOnce("无法显示");
   mountMain();
+  await screen.findByText(/2 个动作/);
   fireEvent.click(await screen.findByRole("button", { name: "桌面悬浮", pressed: true }));
   expect((await screen.findByRole("alert")).textContent).toBe("无法显示");
   expect(listen).toHaveBeenCalledOnce();
@@ -157,26 +242,24 @@ it("keeps the existing close listener when showing the floating window again fai
   expect(localStorage.getItem(key)).toBe("off");
 });
 
-it("does not read any assets while off until the settings page asks for the count", async () => {
+it("only reads previews on opening the page while off, reusing them on enable", async () => {
   localStorage.setItem(key, "off");
   const view = render(<PluginHost label="main"><WorkspacePlugins /></PluginHost>);
   await act(async () => {});
   expect(invoke).not.toHaveBeenCalled();
   expect(listen).not.toHaveBeenCalled();
-  const { Panel } = pluginSettings.find(plugin => plugin.id === "pet")!;
-  vi.mocked(invoke).mockResolvedValueOnce(3).mockResolvedValueOnce(["one.gif"]);
-  view.rerender(<PluginHost label="main"><WorkspacePlugins /><Panel /></PluginHost>);
-  await screen.findByText(/3 个动作/);
-  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_count");
+  vi.mocked(invoke).mockResolvedValueOnce(clips);
+  view.rerender(<PluginHost label="main"><WorkspacePlugins /><Panel {...pageProps} /></PluginHost>);
+  await screen.findByText(/2 个动作/);
   fireEvent.click(screen.getByText("窗口内"));
   await screen.findByLabelText("切换桌宠动作");
-  expect(invoke).toHaveBeenLastCalledWith("desktop_pet_clips");
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_clips", { custom:false });
 });
 
 it("does not change the saved preference when native close fails", async () => {
   localStorage.setItem(key, "floating");
   close.mockRejectedValueOnce(new Error("无法关闭"));
-  vi.mocked(invoke).mockResolvedValueOnce(["one.gif"]);
+  vi.mocked(invoke).mockResolvedValueOnce(clips);
   render(<PluginHost label="desktop-pet" />);
   await screen.findByLabelText("切换桌宠动作");
   fireEvent.click(screen.getByLabelText("关闭桌宠"));
@@ -186,9 +269,9 @@ it("does not change the saved preference when native close fails", async () => {
 
 it("does not let the previous overlay's destroyed event replace an inline choice", async () => {
   localStorage.setItem(key, "floating");
-  vi.mocked(invoke).mockResolvedValueOnce(1).mockResolvedValueOnce(null).mockResolvedValueOnce(["one.gif"]);
+  vi.mocked(invoke).mockResolvedValueOnce(1).mockResolvedValueOnce(null).mockResolvedValueOnce(clips);
   mountMain();
-  await screen.findByRole("button", { name: "桌面悬浮", pressed: true });
+  await screen.findByText(/2 个动作/);
   fireEvent.click(screen.getByText("窗口内"));
   await screen.findByLabelText("切换桌宠动作");
   destroyed();
@@ -198,7 +281,7 @@ it("does not let the previous overlay's destroyed event replace an inline choice
 
 it("never starts the workbench or a second overlay in the plugin window", async () => {
   localStorage.setItem(key, "floating");
-  vi.mocked(invoke).mockResolvedValueOnce(["one.gif"]);
+  vi.mocked(invoke).mockResolvedValueOnce(clips);
   render(<PluginHost label="desktop-pet"><div>main</div></PluginHost>);
   await screen.findByLabelText("切换桌宠动作");
   expect(screen.queryByText("main")).toBeNull();
@@ -206,18 +289,18 @@ it("never starts the workbench or a second overlay in the plugin window", async 
 });
 
 it("ignores late assets after unmount", async () => {
-  let resolve!: (clips: string[]) => void;
+  let resolve!: (clips: Clip[]) => void;
   vi.mocked(invoke).mockReturnValueOnce(new Promise(done => { resolve = done; }));
   const view = mountMain();
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
   view.unmount();
-  await act(async () => resolve(["one.gif"]));
+  await act(async () => resolve(clips));
   expect(invoke).toHaveBeenCalledTimes(1);
 });
 
 it("releases the listener and ignores a mode change resolving after unmount", async () => {
   let finish!: () => void;
-  vi.mocked(invoke).mockResolvedValueOnce(["one.gif"]).mockReturnValueOnce(new Promise<void>(done => { finish = done; }));
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockReturnValueOnce(new Promise<void>(done => { finish = done; }));
   const view = mountMain();
   fireEvent.click(await screen.findByText("桌面悬浮"));
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));

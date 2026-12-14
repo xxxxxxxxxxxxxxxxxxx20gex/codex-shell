@@ -44,6 +44,14 @@ try {
       await page.getByRole('button',{name:'返回会话'}).click();
       assert.equal(await skills.getAttribute('aria-current'),null);
       assert.equal(await draft.inputValue(),'保留这份草稿');
+      const pet=nav.getByRole('button',{name:'桌宠'});
+      const petRow=await pet.boundingBox();
+      assert(petRow.y>=skillRow.y+skillRow.height && petRow.x===skillRow.x);
+      await pet.click();
+      await page.getByRole('region',{name:'桌宠管理'}).waitFor();
+      assert.equal(await pet.getAttribute('aria-current'),'page');
+      await page.getByRole('button',{name:'返回会话'}).click();
+      assert.equal(await draft.inputValue(),'保留这份草稿');
       assert(await page.getByRole('radio',{name:/设定目标/}).isChecked());
       const cards = await page.locator('.workspace-modes').boundingBox();
       const input = await draft.boundingBox();

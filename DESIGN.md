@@ -23,7 +23,7 @@ The design direction is **Studio Notebook**:
 
 With turns present, dock the inline pet in the lower-left gutter beside the main composer. Fit the available space without shifting the column, covering navigation, or following the timeline scroll. Keep the compact hit target even with both side panels open.
 
-Click or Enter/Space switches clips at random, skipping the current clip when possible. Enabled pets play local GIFs as media, including under reduced motion. Unmount the image while the document is hidden and restore the same clip on return. Keep Off available in settings. Do not monitor system input or load remote scripts.
+Click or Enter/Space switches clips at random, skipping the current clip when possible. Enabled pets play local GIFs as media, including under reduced motion. Pause rotation and unmount the image while hidden. On return, respect the current schedule. Keep Off available on the pet page. Do not monitor system input or load remote scripts.
 
 ## Workbench hierarchy
 
@@ -232,7 +232,7 @@ Radii:
 
 - The product title belongs to the frameless window title bar and is not repeated inside the sidebar.
 - Sidebar primary actions use borderless icon-and-label rows, not framed buttons.
-- Place Skills directly below New conversation in the sidebar; the default conversation needs no Workbench tab; MCP is accessed from the composer. Plugin marketplace management is outside the shell product surface.
+- Place Skills directly below New conversation, then Desktop pet. Open either page in the conversation area without replacing the draft. Keep display, pack, rule and AI editing actions together on the pet page. MCP is accessed from the composer. Plugin marketplace management is outside the shell product surface.
 
 ## Panels, Menus, And Dialogs
 
