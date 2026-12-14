@@ -1,3 +1,4 @@
 interface:
   display_name: "项目文档管理"
-  short_description: "维护项目文档与索引，清理重复内容，对齐代码和当前状态。"
+  short_description: "整理项目文档与交接资料，核对代码变更，修正过期说明。"
+  default_prompt: "使用 $project-management-docs 对照当前实现审查项目文档，列出过期、冲突和缺失的内容及其依据。"

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, expect, it, vi } from "vitest";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { SkillManagementPage } from "./SkillManagementPage";
+import { SkillPicker } from "./SkillPicker";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
@@ -22,6 +23,30 @@ const defaults = () => ({
 });
 const titles = () => Array.from(screen.getByRole("region", { name: "栖舟内置" }).querySelectorAll("strong"), (node) => node.textContent);
 const installButton = () => within(screen.getByText("项目文档管理").closest("article")!).getByRole("button", { name: "安装项目文档管理" });
+
+it("finds enabled skills by the displayed title, summary or ID and submits the original identity", async () => {
+  const docs = skill({ enabled: true, description: "维护 AGENTS.md", interface: {
+    displayName: "项目文档管理", shortDescription: "核对交接资料", iconSmallUrl: null, iconLargeUrl: null,
+  } });
+  const credentials = skill({ name: "local-credential-memory", path: "C:/fixture/credentials/SKILL.md",
+    enabled: true, description: "复用本机凭证", interface: {
+      displayName: "凭证管理", shortDescription: "独立明文文件", iconSmallUrl: null, iconLargeUrl: null,
+    } });
+  const disabled = { ...docs, enabled: false, path: "C:/other/SKILL.md" };
+  const onToggle = vi.fn();
+  render(<SkillPicker selected={[]} revision={0} loadSkills={async () => [docs, credentials, disabled]}
+    onToggle={onToggle} onClose={vi.fn()} />);
+  await screen.findByText("凭证管理");
+  const input = screen.getByRole("textbox");
+  for (const query of [" 项目文档管理 ", "交接资料", "PROJECT-MANAGEMENT-DOCS", "agents.md"]) {
+    fireEvent.change(input, { target: { value: query } });
+    expect(screen.getAllByText("项目文档管理")).toHaveLength(1);
+    expect(screen.queryByText("凭证管理")).toBeNull();
+  }
+  fireEvent.change(input, { target: { value: "凭证管理" } });
+  fireEvent.click(screen.getByText("凭证管理"));
+  expect(onToggle).toHaveBeenCalledWith({ name: credentials.name, path: credentials.path });
+});
 
 it("installs credential instructions disabled in a stable slot and keeps the plaintext notice in details", async () => {
   const props = defaults();

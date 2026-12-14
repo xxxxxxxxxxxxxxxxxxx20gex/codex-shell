@@ -3,6 +3,7 @@ import { Check, Search, Sparkles, X } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { errorMessage } from "../../shared/errors";
 import type { SkillMention } from "../runtime/useAgentSession";
+import { matchesSkillQuery } from "./skillSearch";
 import "./CommandPanels.css";
 
 interface Props {
@@ -27,9 +28,7 @@ export function SkillPicker({ selected, revision, loadSkills, onToggle, onClose 
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    const enabled = skills.filter((skill) => skill.enabled);
-    return normalized ? enabled.filter((skill) => skill.name.toLocaleLowerCase().includes(normalized)
-      || skill.description.toLocaleLowerCase().includes(normalized)) : enabled;
+    return skills.filter((skill) => skill.enabled && matchesSkillQuery(normalized, skill));
   }, [query, skills]);
 
   return <div className="agent-command-panel skill-picker">

@@ -1,4 +1,4 @@
 interface:
   display_name: "凭证管理"
-  short_description: "按授权在独立明文文件中管理任务凭证，仅在本地解析并脱敏反馈。"
-  default_prompt: "使用 $local-credential-memory 管理本次任务所需的凭证。"
+  short_description: "使用独立的明文凭证文件，按授权查找、保存和更新任务凭证。"
+  default_prompt: "使用 $local-credential-memory 检查本次任务是否已有匹配凭证，仅报告脱敏结果，不修改记录。"

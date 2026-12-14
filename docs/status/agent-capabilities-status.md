@@ -2,7 +2,7 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill 和用户级 MCP 配置，不管理 Core 插件市场或安装生命周期。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：2026-12-15，更新五个随包技能的任务指引，移出高德测试夹具；已安装副本不会自动更新。
+- 最近变更：2026-12-15，管理页与 `/skills` 共用名称、ID、摘要和描述搜索。管理页另查内置目录别名，选择器仅列启用项，提交仍使用 Core 返回的原始名称和路径。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-15
 
@@ -27,5 +27,5 @@
 
 - 已知问题：Images 编辑与多参考图未完成真实服务验收。高德账号权限、配额与干净机器上的外部依赖也未验收。
 - 下一步：核验第三方 MCP OAuth 与系统凭据写入，验证干净 Windows 的随包技能安装。
-- 验证证据：2026-12-15，生图参数、参考图上传、预览及技能列表操作范围见[测试与发布](testing-release-status.md#专项覆盖与边界)。模拟配置、IPC 或 OAuth 回调不代表真实第三方连接成功。
+- 验证证据：2026-12-15，`SkillManagementPage.test.tsx` 复现并验证中文搜索、禁用过滤及选择回传。隔离 Core 通过 `skills/list` 核对项目文档与凭证技能的中文名及默认提示，`skills/config/write` 分别启停后重读与回执一致。未调用模型或操作真实凭证。其他专项见[测试与发布](testing-release-status.md#专项覆盖与边界)。
 - 2026-10-05，使用一张草图验证 `gpt-image-2.5 --image`，Chat 路径返回 1536×1024 PNG。该次结果不证明其他模型、路由或当前账号可用。

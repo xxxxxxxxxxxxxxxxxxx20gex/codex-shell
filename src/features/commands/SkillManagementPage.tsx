@@ -8,6 +8,7 @@ import { errorMessage } from "../../shared/errors";
 import "./CommandPanels.css";
 import "./ExtensionManagement.css";
 import { SkillDetailDialog } from "./SkillDetailDialog";
+import { matchesSkillQuery } from "./skillSearch";
 
 const builtins = [
   { id: "image-gen", title: "兔子生图", Icon: Sparkles, command: "install_builtin_skill", group: "栖舟内置",
@@ -15,9 +16,9 @@ const builtins = [
   { id: "amap", title: "高德地图", Icon: MapPin, command: "install_builtin_amap", group: "栖舟内置",
     description: "查询地点、路线和天气，绘制带时间表的真实地图行程图。", aliases: "测量距离" },
   { id: "project-management-docs", title: "项目文档管理", Icon: BookOpen, command: "install_builtin_project_docs", group: "栖舟内置",
-    description: "维护项目文档与索引，清理重复内容，对齐代码和当前状态。", aliases: "" },
+    description: "整理项目文档与交接资料，核对代码变更，修正过期说明。", aliases: "AGENTS.md 索引 文档审查" },
   { id: "local-credential-memory", title: "凭证管理", Icon: KeyRound, command: "install_builtin_credentials", group: "栖舟内置",
-    description: "按授权保存和复用本机凭证，使用独立的明文凭证文件。", aliases: "" },
+    description: "使用独立的明文凭证文件，按授权查找、保存和更新任务凭证。", aliases: "复用 导入 删除 API Key SSH" },
   { id: "cs-docs", title: "栖舟文档", Icon: BookOpen, command: "install_builtin_cs_docs", group: "系统",
     description: "说明栖舟当前实现、配置、开发流程和能力边界。", aliases: "CS 文档 Codex Shell 文档 实现 开发" },
 ] as const;
@@ -159,13 +160,8 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
           ...builtins.filter(item => item.group === group).map(item => ({ ...item, skill: installed.get(item.id) })),
           ...others.filter(skill => (skill.scope === "user" ? "个人" : "系统") === group)
             .map(skill => ({ ...skillInfo(skill), id: skill.path, aliases: "", skill })),
-        ].filter(row => {
-          if (!normalized) return true;
-          const { skill } = row;
-          return [row.title, row.aliases, row.description, "command" in row ? row.id : "", skill?.name,
-            skill?.interface?.displayName, skill?.interface?.shortDescription, skill?.description]
-            .join(" ").toLocaleLowerCase().includes(normalized);
-        });
+        ].filter(row => matchesSkillQuery(normalized, row.skill, row.title, row.aliases, row.description,
+          "command" in row ? row.id : ""));
         if (!rows.length) return null;
         return <section className="skill-management-section" aria-label={group} key={group}>
           <h2>{group}</h2>
