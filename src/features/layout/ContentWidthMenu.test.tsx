@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ContentWidthMenu } from "./ContentWidthMenu";
 
@@ -37,4 +37,45 @@ it("blocks a second change while a save is pending", () => {
   view.rerender(<ContentWidthMenu value="standard" busy onChange={onChange} />);
   fireEvent.click(screen.getByRole("menuitemradio", { name: "宽屏" }));
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it.each(["Escape", "Tab", "outside"])("reports a late failure after %s without reopening or stealing focus", async (dismiss) => {
+  let fail!: (error: Error) => void;
+  const pending = new Promise<void>((_, reject) => { fail = reject; });
+  const view = (busy: boolean) => <>
+    <ContentWidthMenu value="standard" busy={busy} onChange={() => pending} />
+    <input aria-label="草稿" />
+  </>;
+  const { rerender } = render(view(false));
+  const trigger = screen.getByRole("button");
+  const draft = screen.getByRole("textbox");
+  trigger.focus();
+  fireEvent.click(trigger);
+  const full = screen.getByRole("menuitemradio", { name: "铺满" });
+  fireEvent.click(full);
+  rerender(view(true));
+  if (dismiss === "outside") fireEvent.pointerDown(draft);
+  else fireEvent.keyDown(full, { key: dismiss });
+  expect(screen.queryByRole("menu")).toBeNull();
+  draft.focus();
+  await act(async () => { fail(new Error("写入失败")); });
+  rerender(view(false));
+  expect(screen.getByRole("alert").textContent).toContain("写入失败");
+  expect(document.activeElement).toBe(draft);
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.click(trigger);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("menuitemradio", { name: "标准", checked: true })).toBeTruthy();
+});
+
+it("does not repeat an inline error after dismissal", async () => {
+  render(<ContentWidthMenu value="wide" busy={false} onChange={vi.fn().mockRejectedValue("写入失败")} />);
+  const trigger = screen.getByRole("button");
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "标准" }));
+  await screen.findByRole("alert");
+  fireEvent.click(trigger);
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(trigger);
+  expect(screen.queryByRole("alert")).toBeNull();
 });

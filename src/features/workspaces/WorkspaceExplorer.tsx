@@ -200,7 +200,8 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
 
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !document.querySelector(".attachment-preview-layer, .explorer-context-menu")) onClose();
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (!document.querySelector(".attachment-preview-layer, .explorer-context-menu")) onClose();
     }
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);

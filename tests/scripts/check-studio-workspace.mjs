@@ -122,6 +122,9 @@ try {
       const gap = minimize.x - entry.x - entry.width;
       assert(gap>=0 && gap<=12 && entry.y+entry.height/2===minimize.y+minimize.height/2);
       assert(await trigger.evaluate(el=>!el.closest('[data-tauri-drag-region]') && el.scrollWidth<=el.clientWidth));
+      const dragPoints = [[entry.x+entry.width/2,entry.y/2], [entry.x+entry.width/2,entry.y+entry.height+entry.y/2]];
+      if (gap>0) dragPoints.push([minimize.x-gap/2,entry.y+entry.height/2]);
+      assert(await page.evaluate(points=>points.every(([x,y])=>document.elementFromPoint(x,y)?.hasAttribute('data-tauri-drag-region')),dragPoints), 'title-bar gaps must remain draggable');
       await pane.locator('.drawer-toggle-right').click();
       assert.deepEqual(await trigger.boundingBox(),entry);
       await trigger.click();

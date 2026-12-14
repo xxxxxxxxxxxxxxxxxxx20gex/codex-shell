@@ -3,11 +3,31 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FsReadDirectoryEntry } from "../../generated/app-server/v2/FsReadDirectoryEntry";
+import { ContentWidthMenu } from "../layout/ContentWidthMenu";
 import type { DisposeWorkspaceWatch } from "../runtime/useWorkspaceFiles";
 import { WorkspaceExplorer } from "./WorkspaceExplorer";
 
 describe("WorkspaceExplorer", () => {
   afterEach(cleanup);
+  it("leaves the explorer open until Escape is no longer handled by the width menu", async () => {
+    const onClose = vi.fn();
+    render(<>
+      <ContentWidthMenu value="standard" busy={false} onChange={vi.fn()} />
+      <WorkspaceExplorer rootPath="C:/work" maximized={false} onToggleMaximize={vi.fn()} onClose={onClose}
+        readDirectory={async () => [{ fileName: "notes.txt", isDirectory: false, isFile: true }]}
+        readFile={async () => ""} watchPath={async () => () => {}} />
+    </>);
+    await screen.findByText("notes.txt");
+    const trigger = screen.getByRole("button", { name: "预览宽度：标准" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole("menuitemradio", { checked: true }), { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
   it("ignores a late folder read and releases a watch registered after collapse", async () => {
     const folder = { fileName: "src", isDirectory: true, isFile: false };
     const file = { fileName: "fresh.txt", isDirectory: false, isFile: true };

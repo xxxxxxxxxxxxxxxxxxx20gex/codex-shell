@@ -1,7 +1,8 @@
 import { Check, GalleryHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "../../shared/errors";
 import { moveMenuFocus } from "../../shared/menuNavigation";
+import { TransientNotice } from "../../shared/TransientNotice";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import type { PersonalizationSettings } from "../models/types";
 import "./ContentWidthMenu.css";
@@ -19,7 +20,13 @@ interface Props {
 export function ContentWidthMenu({ value, busy, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  const root = useDismissiblePopover<HTMLDivElement>({ open, onClose: () => setOpen(false) });
+  const clearError = useCallback(() => setError(""), []);
+  const root = useDismissiblePopover<HTMLDivElement>({ open, onClose: () => changeOpen(false) });
+
+  function changeOpen(next: boolean) {
+    clearError();
+    setOpen(next);
+  }
 
   useEffect(() => {
     if (open) root.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
@@ -27,7 +34,7 @@ export function ContentWidthMenu({ value, busy, onChange }: Props) {
 
   async function select(width: Width) {
     if (busy) return;
-    setError("");
+    clearError();
     try {
       if (width !== value) await onChange(width);
       if (root.current?.contains(document.activeElement)) {
@@ -42,12 +49,12 @@ export function ContentWidthMenu({ value, busy, onChange }: Props) {
   return <div className="content-width" ref={root}>
     <button type="button" className="content-width-trigger" aria-label={`预览宽度：${labels[value]}`} title={`预览宽度：${labels[value]}`}
       aria-haspopup="menu" aria-expanded={open} aria-disabled={busy}
-      onClick={() => { if (!busy) setOpen(!open); }}>
+      onClick={() => { if (!busy) changeOpen(!open); }}>
       <GalleryHorizontal aria-hidden="true" />预览宽度
     </button>
     {open && <div className="content-width-popover">
       <div role="menu" aria-label="预览宽度" aria-busy={busy} onKeyDown={event => {
-        if (event.key === "Tab") setOpen(false);
+        if (event.key === "Tab") changeOpen(false);
         else moveMenuFocus(event, event.currentTarget);
       }}>
         {options.map(width => <button key={width} type="button" role="menuitemradio" tabIndex={-1}
@@ -59,5 +66,6 @@ export function ContentWidthMenu({ value, busy, onChange }: Props) {
       </div>
       {error && <p role="alert">{error}</p>}
     </div>}
+    {!open && error && <TransientNotice message={error} onDismiss={clearError} />}
   </div>;
 }
