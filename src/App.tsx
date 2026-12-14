@@ -33,6 +33,7 @@ import { modelIdDisplayName } from "./features/models/modelPresentation";
 import { ModelQuickPicker } from "./features/models/ModelQuickPicker";
 import { ModelSettingsPanel } from "./features/models/ModelSettingsPanel";
 import { PreferencesPanel } from "./features/preferences/PreferencesPanel";
+import { ContentWidthMenu } from "./features/layout/ContentWidthMenu";
 import { useUpdateNotice } from "./features/preferences/useUpdateNotice";
 import { RuntimeNoticeBanner } from "./features/runtime/RuntimeNoticeBanner";
 import { useAppController } from "./features/app/useAppController";
@@ -94,6 +95,7 @@ function App() {
     saveAdvancedModelSettings,
     saveProviderSettings,
     personalization,
+    preferenceState,
     savePersonalization,
     modelDisplayName,
     setModelDisplayName,
@@ -340,6 +342,7 @@ function App() {
           <header className="conversation-header" title={mainView === "conversation" && session.thread ? `Session ID：${session.thread.id}` : undefined}>
             <CompactIconButton className="drawer-toggle-left" onClick={() => setSidebarOpen((open) => !open)} label={sidebarOpen ? "隐藏左侧会话区" : "显示左侧会话区"} icon={<PanelLeft aria-hidden="true" />} />
             <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "技能" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
+            <ContentWidthMenu value={personalization.contentWidth} busy={preferenceState === "loading" || preferenceState === "saving"} onChange={contentWidth => savePersonalization({ contentWidth })} />
             <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<PanelRight aria-hidden="true" />} />
           </header>
           {page ? <page.Panel onClose={() => setMainView("conversation")}
@@ -516,7 +519,7 @@ function App() {
       </section>
 
       {settingsOpen && <ModelSettingsPanel settings={conversation} providerSettings={settings} loadModels={loadModels} onManageChannels={() => { setSettingsOpen(false); openPreferences("providers"); }} switchDisabled={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting} onClose={() => setSettingsOpen(false)} onSave={saveAdvancedModelSettings} />}
-      {preferencesOpen && <PreferencesPanel
+      {preferencesOpen && preferenceState !== "loading" && <PreferencesPanel
         {...updateNotice}
         settings={personalization}
         providerSettings={settings}

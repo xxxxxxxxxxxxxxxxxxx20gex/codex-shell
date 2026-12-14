@@ -59,7 +59,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .conversation { position: relative; grid-column: 2; display: grid; min-width: 0; min-height: 0; height: 100%; overflow: hidden; grid-template-rows: var(--header-height) minmax(0, 1fr) auto; background: var(--surface-canvas); }
 .conversation-header { position: relative; display: flex; min-width: 0; height: var(--header-height); align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border-bottom: 0; font-family: var(--font-ui); }
-.conversation-header .drawer-toggle-right { margin-left: auto; }
+.conversation-header > strong { margin-right: auto; }
 .conversation { --conversation-edge-space: max(var(--column-gutter), calc(var(--control-height-compact) + var(--space-3))); }
 .conversation:has(> .workspace-page) { container-type: inline-size; }
 .workspace-page { grid-row: 2 / 4; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; }

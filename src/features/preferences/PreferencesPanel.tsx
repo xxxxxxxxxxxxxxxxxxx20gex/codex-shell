@@ -29,7 +29,7 @@ interface Props {
   onSetupWindowsSandbox: (mode: WindowsSandboxSetupMode) => Promise<boolean>;
   onRestart: () => Promise<void>;
   onClose: () => void;
-  onSave: (settings: PersonalizationSettings) => Promise<void>;
+  onSave: (settings: Pick<PersonalizationSettings, "theme" | "customInstructions">) => Promise<void>;
 }
 
 export type PreferencesSection = "personalization" | "appearance" | "providers" | "runtime" | "diagnostics" | "about";
@@ -38,12 +38,6 @@ const themeOptions: Array<{ value: ThemePreference; label: string }> = [
   { value: "light", label: "浅色" },
   { value: "dark", label: "深色" },
   { value: "system", label: "跟随系统" },
-];
-
-const widthOptions: Array<{ value: PersonalizationSettings["contentWidth"]; label: string }> = [
-  { value: "standard", label: "标准" },
-  { value: "wide", label: "宽屏" },
-  { value: "full", label: "铺满" },
 ];
 
 export function PreferencesPanel({
@@ -66,7 +60,7 @@ export function PreferencesPanel({
   onSave,
 }: Props) {
   const [section, setSection] = useState<PreferencesSection>(initialSection);
-  const [draft, setDraft] = useState(settings);
+  const [draft, setDraft] = useState({ theme: settings.theme, customInstructions: settings.customInstructions });
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const dialogRef = useSettingsDialog(onClose);
@@ -116,17 +110,6 @@ export function PreferencesPanel({
                 <h3>外观</h3>
                 <div className="theme-options" role="radiogroup" aria-label="界面主题">
                   {themeOptions.map((option) => <label key={option.value} className={`theme-option ${draft.theme === option.value ? "active" : ""}`}><input type="radio" name="appearance-theme" checked={draft.theme === option.value} onChange={() => setDraft({ ...draft, theme: option.value })} /><span className={`theme-swatch ${option.value}`} aria-hidden="true"><i className="theme-mini-window"><i /></i></span><span><strong>{option.label}{draft.theme === option.value && <Check aria-hidden="true" />}</strong></span></label>)}
-                </div>
-                <h4 id="content-width-label">预览宽度</h4>
-                <div className="theme-options" role="radiogroup" aria-labelledby="content-width-label">
-                  {widthOptions.map(({ value, label }) => (
-                    <label key={value} className={`theme-option ${draft.contentWidth === value ? "active" : ""}`}>
-                      <input type="radio" name="content-width" checked={draft.contentWidth === value}
-                        onChange={() => setDraft({ ...draft, contentWidth: value })} />
-                      <span className={`width-swatch ${value}`} aria-hidden="true"><i /></span>
-                      <span><strong>{label}{draft.contentWidth === value && <Check aria-hidden="true" />}</strong></span>
-                    </label>
-                  ))}
                 </div>
               </div>
             )}

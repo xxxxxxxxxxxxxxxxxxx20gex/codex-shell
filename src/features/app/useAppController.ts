@@ -54,6 +54,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [settings, setSettings] = useState(initialProviderSettings);
   const [settingsReady, setSettingsReady] = useState(false);
   const [personalization, setPersonalization] = useState(initialPersonalization);
+  const [preferenceState, setPreferenceState] = useState<"loading" | "ready" | "saving" | "failed">("loading");
   const [modelDisplayName, setModelDisplayName] = useState<string | null>(null);
   const composer = useComposerDraft();
   const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills } = composer;
@@ -130,16 +131,25 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   }
   const persistedSettings = providerSave.persisted;
 
-  async function savePersonalization(next: PersonalizationSettings) {
-    if ("__TAURI_INTERNALS__" in window) {
-      await invoke("save_personalization_settings", { settings: next });
+  async function savePersonalization(change: Partial<PersonalizationSettings>) {
+    if (preferenceState === "failed") throw new Error("偏好读取失败，请重新启动后再试。");
+    if (preferenceState !== "ready") throw new Error("正在读写偏好，请稍后重试。");
+    const next = { ...personalization, ...change };
+    setPreferenceState("saving");
+    try {
+      if ("__TAURI_INTERNALS__" in window) {
+        await invoke("save_personalization_settings", { settings: next });
+      }
+      setPersonalization(next);
+    } finally {
+      setPreferenceState("ready");
     }
-    setPersonalization(next);
   }
 
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) {
       setSettingsReady(true);
+      setPreferenceState("ready");
       return;
     }
     let active = true;
@@ -152,8 +162,16 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
       })
       .catch((error) => { if (active) setUiError(`模型配置读取失败：${errorMessage(error)}`); });
     const loadPersonalization = invoke<PersonalizationSettings>("load_personalization_settings")
-      .then((loaded) => { if (active) setPersonalization(loaded); })
-      .catch((error) => { if (active) setUiError(errorMessage(error)); });
+      .then((loaded) => {
+        if (!active) return;
+        setPersonalization(loaded);
+        setPreferenceState("ready");
+      })
+      .catch((error) => {
+        if (!active) return;
+        setPreferenceState("failed");
+        setUiError(errorMessage(error));
+      });
     const loadProjectDirectory = invoke<DefaultProjectDirectory>("get_default_project_directory")
       .then((directory) => { if (active) setDefaultProjectDirectory(directory); })
       .catch((error) => { if (active) setUiError(errorMessage(error)); });
@@ -379,6 +397,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     saveAdvancedModelSettings,
     saveProviderSettings,
     personalization,
+    preferenceState,
     savePersonalization,
     modelDisplayName,
     setModelDisplayName,
