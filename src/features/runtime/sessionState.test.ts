@@ -137,6 +137,7 @@ describe("agentSessionReducer", () => {
 
     const state = agentSessionReducer(loaded, {
       type: "turnSubmitted",
+      clientId: "initial",
       turn: turn("turn-2"),
       userInput: [{ type: "text", text: "第二问", text_elements: [] }],
       submittedAt: 1,
@@ -156,6 +157,7 @@ describe("agentSessionReducer", () => {
 
     const state = agentSessionReducer(initialAgentSessionState, {
       type: "turnSubmitted",
+      clientId: "initial",
       turn: turn("turn-1"),
       userInput: input,
       submittedAt: 1,
@@ -164,7 +166,7 @@ describe("agentSessionReducer", () => {
     expect(state.turns[0].items).toEqual([{
       type: "userMessage",
       id: "local-user:turn-1",
-      clientId: null,
+      clientId: "initial",
       content: input,
     }]);
   });
@@ -184,6 +186,7 @@ describe("agentSessionReducer", () => {
   it("keeps the earliest local clock fallback across turn lifecycle events", () => {
     const submitted = agentSessionReducer(initialAgentSessionState, {
       type: "turnSubmitted",
+      clientId: "initial",
       turn: { ...turn("turn-1"), startedAt: null },
       userInput: [{ type: "text", text: "问题", text_elements: [] }],
       submittedAt: 100,
@@ -209,11 +212,12 @@ describe("agentSessionReducer", () => {
   it("replaces the optimistic user item when the persisted item starts", () => {
     const submitted = agentSessionReducer(initialAgentSessionState, {
       type: "turnSubmitted",
+      clientId: "initial",
       turn: turn("turn-1"),
       userInput: [{ type: "text", text: "真实问题", text_elements: [] }],
       submittedAt: 1,
     });
-    const persisted = userMessage("user-1", "真实问题");
+    const persisted = { ...userMessage("user-1", "真实问题"), clientId: "initial" };
 
     const state = agentSessionReducer(submitted, {
       type: "itemStarted",
@@ -223,9 +227,26 @@ describe("agentSessionReducer", () => {
     expect(state.turns[0].items).toEqual([persisted]);
   });
 
+  it("confirms a user message in its original slot after later activity has arrived", () => {
+    const submitted = agentSessionReducer(initialAgentSessionState, {
+      type: "turnSubmitted", clientId: "initial", turn: turn("turn-1"),
+      userInput: buildUserInput("first", [], [], []), submittedAt: 1,
+    });
+    const activity = agentSessionReducer(submitted, {
+      type: "itemStarted", notification: { threadId: "thread-1", turnId: "turn-1", startedAtMs: 2,
+        item: { type: "reasoning", id: "activity", summary: ["checking"], content: [] } },
+    });
+    const confirmed = agentSessionReducer(activity, {
+      type: "itemStarted", notification: { threadId: "thread-1", turnId: "turn-1", startedAtMs: 1,
+        item: { ...userMessage("persisted", "first"), clientId: "initial" } },
+    });
+    expect(confirmed.turns[0].items.map(item => item.id)).toEqual(["persisted", "activity"]);
+  });
+
   it("accumulates streamed agent message deltas", () => {
     const submitted = agentSessionReducer(initialAgentSessionState, {
       type: "turnSubmitted",
+      clientId: "initial",
       turn: turn("turn-1"),
       userInput: [{ type: "text", text: "问题", text_elements: [] }],
       submittedAt: 1,
@@ -246,6 +267,7 @@ describe("agentSessionReducer", () => {
   it("uses the completed turn as the final persisted state", () => {
     const submitted = agentSessionReducer(initialAgentSessionState, {
       type: "turnSubmitted",
+      clientId: "initial",
       turn: turn("turn-1"),
       userInput: [{ type: "text", text: "问题", text_elements: [] }],
       submittedAt: 1,
@@ -272,6 +294,7 @@ describe("agentSessionReducer", () => {
   it("keeps the optimistic user message when completion omits it", () => {
     const submitted = agentSessionReducer(initialAgentSessionState, {
       type: "turnSubmitted",
+      clientId: "initial",
       turn: turn("turn-1"),
       userInput: [{ type: "text", text: "不能丢失的问题", text_elements: [] }],
       submittedAt: 1,
@@ -455,6 +478,7 @@ describe("agentSessionReducer", () => {
 
     const state = agentSessionReducer(withPlan, {
       type: "turnSubmitted",
+      clientId: "initial",
       turn: turn("turn-200"),
       userInput: [{ type: "text", text: "下一问", text_elements: [] }],
       submittedAt: 1,
