@@ -21,7 +21,7 @@ const defaults = () => ({
   setEnabled: vi.fn(async (_path: string, enabled: boolean) => enabled),
 });
 const titles = () => Array.from(screen.getByRole("region", { name: "栖舟内置" }).querySelectorAll("strong"), (node) => node.textContent);
-const installButton = () => within(screen.getByText("项目文档管理").closest("article")!).getByRole("button", { name: "安装" });
+const installButton = () => within(screen.getByText("项目文档管理").closest("article")!).getByRole("button", { name: "安装项目文档管理" });
 
 it("installs credential instructions disabled in a stable slot and keeps the plaintext notice in details", async () => {
   const props = defaults();
@@ -34,7 +34,7 @@ it("installs credential instructions disabled in a stable slot and keeps the pla
   });
   render(<SkillManagementPage {...props} readSkillContent={async () => "# Credentials"} />);
   const initial = titles();
-  fireEvent.click(within(screen.getByText("凭证管理").closest("article")!).getByRole("button", { name: "安装" }));
+  fireEvent.click(within(screen.getByText("凭证管理").closest("article")!).getByRole("button", { name: "安装凭证管理" }));
   const toggle = await screen.findByRole("switch", { name: "local-credential-memory 启用状态" });
   expect(invoke).toHaveBeenCalledWith("install_builtin_credentials");
   expect(props.setEnabled).toHaveBeenCalledWith(credentialPath, false);
@@ -67,7 +67,7 @@ it("keeps the builtin slot stable across installation, toggling and uninstall", 
   fireEvent.click(toggle);
   await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
   expect(titles()).toEqual(initial);
-  fireEvent.click(screen.getByRole("button", { name: "卸载" }));
+  fireEvent.click(screen.getByRole("button", { name: "卸载项目文档管理" }));
   await waitFor(() => expect(installButton()).toBeTruthy());
   expect(invoke).toHaveBeenCalledWith("uninstall_local_skill", { path });
   expect(titles()).toEqual(initial);
@@ -105,11 +105,20 @@ it.each(["reject", "policy"])("shows detail toggle failures in the modal and cle
 
 it("does not treat a same-name skill outside the CS user directory as bundled", async () => {
   const props = defaults();
-  props.loadSkills.mockResolvedValue([skill({ path: "C:/official/skills/project-management-docs/SKILL.md" })]);
+  props.loadSkills.mockResolvedValue([
+    skill({ path: "C:/official/skills/project-management-docs/SKILL.md" }),
+    skill({ name: "amap", path: "C:\\CS-home\\skills\\amap\\SKILL.md" }),
+    skill({ name: "nested", path: "C:/cs-home/skills/tools/nested/SKILL.md" }),
+    skill({ name: "system", path: "C:/cs-home/skills/.system/SKILL.md" }),
+    skill({ name: "policy", path: "C:/cs-home/skills/policy/SKILL.md", scope: "admin" }),
+  ]);
   render(<SkillManagementPage {...props} />);
   const personal = await screen.findByRole("region", { name: "个人" });
-  expect(within(personal).queryByRole("button", { name: "卸载" })).toBeNull();
+  expect(within(personal).queryByRole("button", { name: /^卸载/ })).toBeNull();
+  expect(screen.getAllByRole("button", { name: /^卸载/ })).toEqual([screen.getByRole("button", { name: "卸载高德地图" })]);
   expect(titles()).toEqual(["兔子生图", "高德地图", "项目文档管理", "凭证管理"]);
+  fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "测量距离" } });
+  expect(titles()).toEqual(["高德地图"]);
   fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "project-management-docs" } });
   expect(titles()).toEqual(["项目文档管理"]);
 });

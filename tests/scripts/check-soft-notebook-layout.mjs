@@ -21,6 +21,7 @@ const {default:React}=await import('/node_modules/.vite/deps/react.js');
 const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
 await import('/src/styles/tokens.css'); await import('/src/App.css');
 const {PreferencesPanel}=await import('/src/features/preferences/PreferencesPanel.tsx');
+await import('/src/features/commands/ExtensionManagement.css');
 const {SkillManagementPage}=await import('/src/features/commands/SkillManagementPage.tsx');
 const {SlashCommandMenu}=await import('/src/features/commands/SlashCommandMenu.tsx');
 const {EmptyWorkspace}=await import('/src/features/layout/EmptyWorkspace.tsx');
@@ -30,6 +31,7 @@ const {ContextMenu}=await import('/src/shared/ContextMenu.tsx');
 const {Copy}=await import('/node_modules/.vite/deps/lucide-react.js');
 const h=React.createElement, noop=()=>{}, root=ReactDOM.createRoot(document.getElementById('root'));
 const skills=['image-gen','amap','project-management-docs','cs-docs','code-review'].map((name,i)=>({name,description:'提供清楚的操作说明，保持控件与文档一致。',path:'C:/fixture/skills/'+name+'/SKILL.md',enabled:i!==1,scope:'user'}));
+skills.push({name:'project-skill-with-a-very-long-name-for-narrow-windows',description:'项目范围的工具。',path:'C:/project/skills/tool/SKILL.md',enabled:true,scope:'repo'});
 const loadSkills=async()=>skills;
 const logStore=new RuntimeLogStore(), noticeStore=new RuntimeNoticeStore();
 function Host({view}) {
@@ -38,7 +40,7 @@ function Host({view}) {
  const [sandboxSetup,setSandboxSetup]=React.useState({pending:false,error:''});
  if(closed)return h('button',{id:'reopen',onClick:()=>setClosed(false)},'重新打开');
  const close=()=>{window.closedCount=(window.closedCount||0)+1;setClosed(true)};
- if(view==='skills')return h('div',{style:{height:'100%',overflow:'auto'}},h(SkillManagementPage,{loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
+ if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
@@ -101,6 +103,36 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.getByText("兔子生图", { exact: true }).waitFor();
           assert.equal(await page.locator('.skill-management-icon svg').first().evaluate(el => el.getBoundingClientRect().width), 16);
           assert.equal(await page.locator('.skill-management-card').first().evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
+          const content = locator.locator('.workspace-page-content');
+          for (const size of ['', '360px']) {
+            await content.evaluate((el, size) => el.style.width = size, size);
+            const rows = await locator.locator('article').evaluateAll(cards => cards.map(card => {
+              const title = card.querySelector('strong').getBoundingClientRect();
+              const actions = card.querySelector('.skill-management-actions');
+              const button = actions.lastElementChild;
+              const last = button.getBoundingClientRect();
+              const hit = [-13.5, 13.5].every(offset => button.contains(document.elementFromPoint(
+                last.left + last.width / 2, last.top + last.height / 2 + offset)));
+              const rect = card.getBoundingClientRect();
+              return { x: title.left, right: last.right, overlap: title.right > actions.getBoundingClientRect().left,
+                centered: Math.abs(last.top + last.bottom - rect.top - rect.bottom) < 1,
+                fits: card.scrollWidth <= card.clientWidth, hit };
+            }));
+            assert.equal(new Set(rows.map(row => row.x)).size, 1, 'installed and available titles align');
+            assert.equal(new Set(rows.map(row => row.right)).size, 1, 'switch and install right edges align');
+            assert(rows.every(row => row.fits && !row.overlap && row.centered), 'skill actions fit');
+            assert(rows.slice(0, 4).every(row => row.hit), 'builtin controls have a 28px hit area');
+          }
+          await content.evaluate(el => el.style.removeProperty('width'));
+          const first = locator.locator('article').first();
+          await first.locator('.skill-management-main').focus();
+          await page.keyboard.press('Tab');
+          const remove = first.getByRole('button', { name: '卸载兔子生图' });
+          assert(await remove.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+          await page.keyboard.press('Tab');
+          assert(await first.getByRole('switch').evaluate(el => el.matches(':focus-visible')));
+          await remove.hover();
+          assert.equal(await remove.locator('svg').evaluate(el => el.getBoundingClientRect().width), 16);
           await page.getByRole('button', {name:/项目文档管理/}).first().click();
           await page.getByRole('dialog').waitFor();
           await page.getByText('维护项目文档与当前实现。',{exact:true}).waitFor();
