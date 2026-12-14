@@ -10,9 +10,9 @@
 ## 当前验证基线
 
 - 2026-12-14，`pnpm test:quality` 通过：85 个文件／637 项前端、34 项高德离线、55 项 Rust（1 项交互测试忽略）。覆盖权限隔离、分页回执、输入与压缩顺序、模型切换、排队撤回、桌宠及发送菜单键盘操作、服务层级、覆盖分栏边界、顶栏宽度与设置分字段保存、失败重试及防重复写入。
-- 同日 Chrome `studio-workspace`、`composer-timeline-layout` 在四尺寸及 1920×1080 通过；覆盖三档宽度的跨页对齐、回合与输入框对齐、分栏拖拽与方向键、取消和焦点恢复。
+- 同日 Chrome `studio-workspace` 在四尺寸及 1920×1080 深浅主题通过，覆盖右栏开关前后标题栏宽度入口的位置、菜单键盘操作、焦点恢复和三档宽度跨页对齐。`composer-timeline-layout` 同日通过，覆盖回合与输入框对齐、分栏拖拽与方向键、取消和焦点恢复。
 - 2026-12-14，Chrome 四尺寸工作台、草稿、分栏键盘调宽、历史排序与项目分组、桌宠（21 个 GIF）、输入框与时间线、侧聊、设置、技能、MCP 专项通过。使用前端或模拟数据，不代表真实模型调用。
-- 同日 Debug WebView2 通过 Windows UI 自动化确认首页模式、右栏开关。独立目录 `pnpm tauri build --debug --no-bundle` 构建后，在禁用 Runtime 的测试进程中确认右上角宽度菜单位置、展开、三档选项与收起；未在真实用户配置上执行保存和重启测试。
+- 同日 Debug WebView2 通过 Windows UI 自动化确认首页模式、右栏开关。`pnpm desktop:build` 重建后，在隔离 WebView2、禁用 Runtime 的测试进程中确认宽度入口位于最小化按钮左侧且垂直居中，菜单可展开、显示三档并收起；未在真实用户配置上执行保存和重启测试。
 - `pnpm desktop:build` 通过，Debug Runtime 与三个 helper 匹配 0.177.4 manifest；`runtime:probe-tools` 验证隔离 PATH 下可使用随包 rg。
 - `pnpm test:protocol-surface` 通过。`check-brand-shortcuts.ps1` 在临时目录编译模板创建函数及迁移宏，验证桌面、开始菜单的冲突保护；`check-release-output.ps1` 覆盖缺失、空、同版本、残缺、版本不匹配和混合目录。未执行生产打包。
 - 2026-12-13，Edge 四尺寸（1440×900、1280×780、1024×720、900×700）通过历史排序与项目分组、未读菜单、当前会话审查／问答、MCP、侧聊和 Soft Notebook 专项。真实组件配模拟数据，不等同于 WebView2 整机验收。

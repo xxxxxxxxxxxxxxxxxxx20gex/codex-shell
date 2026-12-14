@@ -158,7 +158,7 @@ Stable dimensions:
 - icon: `16px`, stroke `1.75px`;
 - sidebar target width: `248px`, inspector target width: `288px`; project files and previews open at `400px`;
 - region header: `48px` high (`--header-height`) for the conversation, inspector home, project files, and side chat so their bottom borders align; secondary bars inside a region (such as the file preview path bar) use `32px`;
-- main content column: one compact width menu immediately left of the inspector toggle in the main header saves the choice on selection. It sets `--column-content-width` for new and existing conversations (including turns, notices, queue, goal and composer), Skills and Desktop Pet. Standard is `760px` by default, Wide is `1120px`, and Fill uses the available pane. Center the content, not its scrollport: keep the vertical scrollbar at the pane's right edge. Always shrink to fit, reserving room for navigation and the docked pet. Side chat, file preview and dialogs size independently;
+- main content column: the [title-bar width menu](#window-chrome) saves the choice on selection. It sets `--column-content-width` for new and existing conversations (including turns, notices, queue, goal and composer), Skills and Desktop Pet. Standard is `760px` by default, Wide is `1120px`, and Fill uses the available pane. Center the content, not its scrollport: keep the vertical scrollbar at the pane's right edge. Always shrink to fit, reserving room for navigation and the docked pet. Side chat, file preview and dialogs size independently;
 - queued messages are a sibling panel immediately above the composer; queue rows must not be nested inside the composer input surface;
 
 Radii:
@@ -258,6 +258,7 @@ Radii:
 - When a normal window changes monitor, DPI, or work area, refresh its minimum size and constrain only geometry that no longer fits. Preserve manual size and position where possible; do not reset to 85% or recenter on ordinary moves. Maximized/minimized windows defer these adjustments until restored.
 - Windows uses a 40px product-owned frameless title bar instead of native decorations.
 - The whole non-interactive title-bar area remains draggable; double-click toggles maximize and restore.
+- Place the single preview width menu immediately before Minimize. Pair the bounded-column icon with “预览宽度” to distinguish content width from window resizing. Keep its trigger and menu outside the drag target and the caption button group.
 - Minimize, maximize/restore, and close stay in a fixed right-side control group. Maximize/restore uses the Rust window-layout command so monitor geometry stays in the system layer; minimize and close call Tauri window APIs directly.
 - Window buttons are borderless and rectangular. Only the close button uses danger color, and only on hover.
 - The custom title bar does not promise the Windows 11 native Snap Layout hover menu; resizing and explicit maximize/restore remain available.

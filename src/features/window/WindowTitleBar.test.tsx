@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { WindowTitleBar } from "./WindowTitleBar";
+import { ContentWidthMenu } from "../layout/ContentWidthMenu";
 import productMarkUrl from "../../../assets/branding/qizhou-app-icon.svg";
 import productMarkSource from "../../../assets/branding/qizhou-app-icon.svg?raw";
 import bundleConfigSource from "../../../src-tauri/tauri.conf.json?raw";
@@ -25,13 +26,20 @@ afterEach(() => {
 
 it("uses monitor-aware restore for both the window button and title-bar double-click", async () => {
   vi.stubGlobal("__TAURI_INTERNALS__", {});
-  const { container } = render(<WindowTitleBar />);
+  const { container } = render(<WindowTitleBar><ContentWidthMenu value="wide" busy={false} onChange={vi.fn()} /></WindowTitleBar>);
   const restore = await screen.findByRole("button", { name: "还原窗口" });
   fireEvent.click(restore);
   await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("toggle_window_maximized"));
-  fireEvent.doubleClick(container.querySelector("header")!);
+  fireEvent.doubleClick(container.querySelector(".window-title[data-tauri-drag-region]")!);
   expect(mocks.invoke).toHaveBeenCalledTimes(2);
   fireEvent.doubleClick(restore);
+  const width = screen.getByRole("button", { name: "预览宽度：宽屏" });
+  expect(width.closest("[data-tauri-drag-region], .window-controls")).toBeNull();
+  fireEvent.doubleClick(width);
+  fireEvent.click(width);
+  const option = screen.getByRole("menuitemradio", { name: "标准" });
+  expect(option.closest("[data-tauri-drag-region]")).toBeNull();
+  fireEvent.doubleClick(option);
   expect(mocks.invoke).toHaveBeenCalledTimes(2);
 });
 

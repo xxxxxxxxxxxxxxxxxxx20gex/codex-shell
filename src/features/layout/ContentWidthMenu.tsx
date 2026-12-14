@@ -1,6 +1,5 @@
-import { Check, MoveHorizontal } from "lucide-react";
+import { Check, GalleryHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CompactIconButton } from "../../shared/CompactIconButton";
 import { errorMessage } from "../../shared/errors";
 import { moveMenuFocus } from "../../shared/menuNavigation";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
@@ -41,10 +40,12 @@ export function ContentWidthMenu({ value, busy, onChange }: Props) {
   }
 
   return <div className="content-width" ref={root}>
-    <CompactIconButton label={`预览宽度：${labels[value]}`} icon={<MoveHorizontal aria-hidden="true" />}
+    <button type="button" className="content-width-trigger" aria-label={`预览宽度：${labels[value]}`} title={`预览宽度：${labels[value]}`}
       aria-haspopup="menu" aria-expanded={open} aria-disabled={busy}
-      onClick={() => { if (!busy) setOpen(!open); }} />
-    {open && <div className="content-width-popover" title="">
+      onClick={() => { if (!busy) setOpen(!open); }}>
+      <GalleryHorizontal aria-hidden="true" />预览宽度
+    </button>
+    {open && <div className="content-width-popover">
       <div role="menu" aria-label="预览宽度" aria-busy={busy} onKeyDown={event => {
         if (event.key === "Tab") setOpen(false);
         else moveMenuFocus(event, event.currentTarget);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Copy, Minus, Square, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
@@ -9,7 +9,7 @@ function isTauri() {
   return "__TAURI_INTERNALS__" in window;
 }
 
-export function WindowTitleBar() {
+export function WindowTitleBar({ children }: { children?: ReactNode }) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -42,19 +42,16 @@ export function WindowTitleBar() {
   }
 
   return (
-    <header
-      className="window-titlebar"
-      data-tauri-drag-region
-      onDoubleClick={(event) => { if ((event.target as Element).hasAttribute("data-tauri-drag-region")) run("toggle"); }}
-    >
-      <div className="window-title" data-tauri-drag-region>
+    <header className="window-titlebar">
+      <div className="window-title" data-tauri-drag-region onDoubleClick={() => run("toggle")}>
         <ProductMark className="window-title-mark" />
         <span data-tauri-drag-region>栖舟</span>
       </div>
+      {children}
       <div className="window-controls">
-        <button type="button" onClick={() => run("minimize")} onDoubleClick={(event) => event.stopPropagation()} aria-label="最小化窗口" title="最小化"><Minus aria-hidden="true" /></button>
-        <button type="button" onClick={() => run("toggle")} onDoubleClick={(event) => event.stopPropagation()} aria-label={maximized ? "还原窗口" : "最大化窗口"} title={maximized ? "还原" : "最大化"}>{maximized ? <Copy aria-hidden="true" /> : <Square aria-hidden="true" />}</button>
-        <button type="button" className="window-close" onClick={() => run("close")} onDoubleClick={(event) => event.stopPropagation()} aria-label="关闭窗口" title="关闭"><X aria-hidden="true" /></button>
+        <button type="button" onClick={() => run("minimize")} aria-label="最小化窗口" title="最小化"><Minus aria-hidden="true" /></button>
+        <button type="button" onClick={() => run("toggle")} aria-label={maximized ? "还原窗口" : "最大化窗口"} title={maximized ? "还原" : "最大化"}>{maximized ? <Copy aria-hidden="true" /> : <Square aria-hidden="true" />}</button>
+        <button type="button" className="window-close" onClick={() => run("close")} aria-label="关闭窗口" title="关闭"><X aria-hidden="true" /></button>
       </div>
     </header>
   );
