@@ -1,4 +1,4 @@
 interface:
   display_name: "栖舟文档"
-  short_description: "说明 栖舟当前实现、配置、开发流程和能力边界。"
-  default_prompt: "使用 $cs-docs 解释 栖舟当前的实现、配置或开发流程。"
+  short_description: "排查栖舟使用、配置和开发问题，区分安装版与源码功能。"
+  default_prompt: "使用 $cs-docs 解释栖舟当前的实现、配置或开发流程。"

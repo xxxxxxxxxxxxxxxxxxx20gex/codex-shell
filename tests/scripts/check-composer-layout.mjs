@@ -1,13 +1,10 @@
+import { screenshot } from './screenshot.mjs';
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 const module = await import(pathToFileURL(process.argv[2]).href);
 const { chromium } = module.default ?? module;
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
-const output = await mkdtemp(join(tmpdir(), "cs-composer-layout-"));
 
 try {
   const page = await browser.newPage();
@@ -104,7 +101,7 @@ try {
     assert.equal(await clear.evaluate((element) => getComputedStyle(element).outlineStyle), "solid");
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await clear.evaluate((element) => getComputedStyle(element).transitionDuration), "0s");
-    await page.screenshot({ path: join(output, `composer-${width}.png`) });
+    await screenshot(page, `composer-${width}.png`);
     const list = page.locator(".queued-message-list");
     assert.equal(await list.getByText("恢复编辑").count(), 2);
     assert(await list.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -120,7 +117,7 @@ try {
     await menu.waitFor();
     assert.equal(await menu.evaluate((el) => el.parentElement === document.body), true);
     assert.equal(await menu.evaluate((el) => { const r=el.getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight; }), true);
-    await page.screenshot({ path: join(output, `composer-menu-${width}.png`) });
+    await screenshot(page, `composer-menu-${width}.png`);
     await page.keyboard.press("Escape");
     assert.equal(await menu.count(), 0);
     assert.equal(await trigger.evaluate((el) => el === document.activeElement), true);
@@ -164,7 +161,7 @@ try {
     assert.deepEqual(errors, []);
     console.log(`${width}x${height} passed`);
   }
-  console.log(`Screenshots: ${output}`);
+
 } finally {
   await browser.close();
 }

@@ -93,7 +93,7 @@ def main():
     source.add_argument("--prompt")
     source.add_argument("--prompt-file", type=Path)
     parser.add_argument("--image", type=Path, action="append", default=[], help="Repeat for multiple reference images.")
-    parser.add_argument("--mask", type=Path, help="Images edit only: optional PNG mask defining the editable area.")
+    parser.add_argument("--mask", help=argparse.SUPPRESS)
     parser.add_argument("--model", default="gpt-image-2.5")
     parser.add_argument("--api", choices=["auto", "images", "chat"], default="auto")
     parser.add_argument("--size", help="Images only; default 1024x1024")
@@ -101,6 +101,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="New PNG output path; never overwritten.")
     parser.add_argument("--timeout", type=float, default=300)
     args = parser.parse_args()
+    if args.mask is not None:
+        parser.error("暂不支持 --mask 遮罩编辑，未发送请求。")
     prompt = args.prompt if args.prompt is not None else args.prompt_file.read_text(encoding="utf-8-sig")
     if not prompt.strip():
         raise ValueError("Prompt must not be empty.")
@@ -138,7 +140,7 @@ def main():
         payload = {"model": args.model, "stream": False, "messages": [{"role": "user", "content": content}]}
     endpoint = "/chat/completions" if api == "chat" else ("/images/edits" if args.image else "/images/generations")
     parameters = {"model": args.model, "stream": False, "prompt": prompt} if api == "chat" else payload
-    record = {"endpoint": base_url + endpoint, "api": api, "parameters": parameters, "input_images": [str(p.resolve()) for p in args.image], "mask": str(args.mask.resolve()) if args.mask else None, "status": "started"}
+    record = {"endpoint": base_url + endpoint, "api": api, "parameters": parameters, "input_images": [str(p.resolve()) for p in args.image], "mask": None, "status": "started"}
     # Reserve the record before a potentially billable request; never retry POSTs.
     with record_path.open("x", encoding="utf-8") as handle:
         json.dump(record, handle, ensure_ascii=False, indent=2)

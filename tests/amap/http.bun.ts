@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { getJsonWithRetry } from "../scripts/lib/http.ts";
+import { getJsonWithRetry } from "../../bundled/skills/amap/scripts/lib/http.ts";
 
 it("keeps the deadline active while reading the body", async () => {
   const originalFetch = globalThis.fetch;

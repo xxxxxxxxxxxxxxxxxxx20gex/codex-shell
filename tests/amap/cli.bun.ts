@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
 
-const CLI_PATH = fileURLToPath(new URL("../scripts/amap.ts", import.meta.url));
+const CLI_PATH = fileURLToPath(new URL("../../bundled/skills/amap/scripts/amap.ts", import.meta.url));
 
 interface CliResult {
   exitCode: number;
@@ -87,7 +87,7 @@ describe("amap CLI", () => {
       `globalThis.fetch = async () => Response.json(${JSON.stringify(payload)});`,
       'process.env.AMAP_MAPS_API_KEY = "test-key";',
       'process.argv = ["bun", "amap.ts", "drive-route-address", "--origin-address", "同名大厦", "--destination-address", "车站"];',
-      `await import(${JSON.stringify(new URL("../scripts/amap.ts", import.meta.url).href)});`,
+      `await import(${JSON.stringify(new URL("../../bundled/skills/amap/scripts/amap.ts", import.meta.url).href)});`,
     ].join("\n");
     const child = Bun.spawn([process.execPath, "--eval", program], { stdout: "pipe", stderr: "pipe" });
     const stdout = await new Response(child.stdout).text();

@@ -1,13 +1,10 @@
+import { screenshot } from './screenshot.mjs';
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 // Actual UI components with inert fixture data; no Runtime or credential access.
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
-const output = await mkdtemp(join(tmpdir(), "cs-soft-notebook-"));
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -136,7 +133,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.getByRole('button', {name:/项目文档管理/}).first().click();
           await page.getByRole('dialog').waitFor();
           await page.getByText('维护项目文档与当前实现。',{exact:true}).waitFor();
-          await page.screenshot({path:join(output,`skill-detail-${theme}-${width}.png`)});
+          await screenshot(page, `skill-detail-${theme}-${width}.png`);
           await page.keyboard.press('Escape');
           await page.getByRole('dialog').waitFor({state:'detached'});
           await page.getByRole('button', {name:/项目文档管理/}).first().click();
@@ -167,7 +164,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
         }
         const undersized = await locator.locator('button,input,textarea,small,p,strong,span').evaluateAll(elements => elements.filter(el=>el.getClientRects().length && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize)<11).map(el=>el.textContent));
         assert.deepEqual(undersized, [], `${view} minimum typography`);
-        await page.screenshot({path:join(output,`${view}-${theme}-${width}.png`)});
+        await screenshot(page, `${view}-${theme}-${width}.png`);
         if (!["skills","slash","empty"].includes(view)) {
           await page.keyboard.press('Escape');
           await page.getByRole('button',{name:'重新打开'}).waitFor();
@@ -182,5 +179,5 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
     console.log(`${width}x${height}: skills, menus, settings, empty state, portals, contrast and system theme passed`);
   }
   assert.deepEqual(errors, []);
-  console.log(`Screenshots: ${output}`);
+
 } finally { await browser.close(); }

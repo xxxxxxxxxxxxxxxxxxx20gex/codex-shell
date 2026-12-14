@@ -1,12 +1,10 @@
+import { screenshot } from './screenshot.mjs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-import {readFile,mkdtemp} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {readFile} from 'node:fs/promises';
 const {chromium}=await import(pathToFileURL(process.argv[2]).href);
 const data='data:application/pdf;base64,'+(await readFile(process.argv[4])).toString('base64');
 const browser=await chromium.launch({executablePath:process.argv[3],headless:true});
-const output=await mkdtemp(join(tmpdir(),'cs-pdf-'));
 try {
  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/pdf-check',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html><meta charset="utf-8"><body><div id="root"></div><script type="module">
@@ -23,10 +21,10 @@ try {
   assert.equal(await page.getByRole('button',{name:'上一页'}).isDisabled(),true);
   const pixels=()=>page.locator('canvas').evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<a.length;i+=4)if(a[i]<200)n++;return n;});
   assert(await pixels()>100);await page.getByRole('button',{name:'下一页'}).click();await page.getByText('2 / 2',{exact:true}).waitFor();await page.locator('canvas:visible').waitFor();await page.waitForFunction(()=>{const c=document.querySelector('canvas');if(!c||getComputedStyle(c).display==='none')return false;const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return a.some((v,i)=>i%4===0&&v<200)});assert(await pixels()>100);
-  await page.screenshot({path:join(output,`${width}.png`)});
+  await screenshot(page, `${width}.png`);
   await page.getByRole('button',{name:'上一页'}).focus();await page.keyboard.press('Enter');await page.getByText('1 / 2',{exact:true}).waitFor();
   await page.evaluate(()=>window.showPdf('data:application/pdf;base64,YmFk'));await page.getByRole('alert').waitFor();
   await page.evaluate(data=>{window.showPdf(data);setTimeout(()=>window.clearPdf(),0);},data);
  }
- assert.deepEqual(errors,[]);console.log('PASS real PDF pixels, pagination, keyboard, corrupt-file error, unmount; four sizes. '+output);
+ assert.deepEqual(errors,[]);console.log('PASS real PDF pixels, pagination, keyboard, corrupt-file error, unmount; four sizes.');
 }finally{await browser.close();}

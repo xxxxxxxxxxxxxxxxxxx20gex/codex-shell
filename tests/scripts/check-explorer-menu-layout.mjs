@@ -1,3 +1,4 @@
+import { screenshot } from './screenshot.mjs';
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
@@ -67,7 +68,7 @@ try {
     await page.emulateMedia({reducedMotion:"reduce"});
     await row.click({button:"right"});
     assert(Number.parseFloat(await menu.locator("button").first().evaluate(el=>getComputedStyle(el).fontSize))>=11);
-    await page.screenshot({path:process.env.TEMP+`/cs-explorer-menu-${width}.png`});
+    await screenshot(page, `cs-explorer-menu-${width}.png`);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#editable').evaluate(el => el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))),false);
     assert.deepEqual(await page.getByRole('menuitem').allTextContents(),['全选','复制','粘贴']);
@@ -83,7 +84,7 @@ try {
     await page.getByText('文档链接',{exact:true}).focus();
     await page.keyboard.press('Shift+F10');
     await page.getByRole('menuitem',{name:'复制绝对路径'}).waitFor();
-    await page.screenshot({path:process.env.TEMP+`/cs-resource-menu-${width}.png`});
+    await screenshot(page, `cs-resource-menu-${width}.png`);
     await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('menu').count(),0);
     assert.equal(await page.evaluate(()=>document.activeElement.textContent),'文档链接');
@@ -107,7 +108,7 @@ try {
       await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
     });
     await draft.evaluate(el=>el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true})));
-    await page.screenshot({path:process.env.TEMP+`/cs-input-menu-${width}.png`});
+    await screenshot(page, `cs-input-menu-${width}.png`);
     await page.getByRole('menuitem',{name:'粘贴',exact:true}).click();
     await page.waitForFunction(()=>window.imagePasted===true);
     assert.equal(await draft.inputValue(),'hello world');
@@ -120,7 +121,7 @@ try {
     await copyMenu.waitFor();
     assert.equal(await copyMenu.getByRole('menuitem').count(),1);
     assert.equal(await page.evaluate(()=>document.activeElement.textContent),'复制');
-    await page.screenshot({path:process.env.TEMP+`/cs-text-menu-${width}.png`});
+    await screenshot(page, `cs-text-menu-${width}.png`);
     await page.keyboard.press('Escape');
     assert.equal(await copyMenu.count(),0);
     await page.locator('#selection-text').evaluate(el=>el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:innerWidth-10,clientY:10})));

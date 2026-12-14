@@ -1,12 +1,9 @@
+import { screenshot } from './screenshot.mjs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-import {mkdtemp} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 
 const {chromium} = await import(pathToFileURL(process.argv[2]).href);
 const browser = await chromium.launch({executablePath: process.argv[3], headless: true});
-const output = await mkdtemp(join(tmpdir(), 'cs-async-questions-'));
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -49,7 +46,7 @@ try {
         const r=el.getBoundingClientRect(); return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth;
       }),'card overflow');
       assert(await page.locator('.async-question legend').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=11));
-      await page.screenshot({path:join(output,`${theme}-${width}.png`)});
+      await screenshot(page, `${theme}-${width}.png`);
       await page.getByRole('button',{name:'发送回答',exact:true}).click();
       assert(await first.isDisabled());
       assert.equal(await page.evaluate(()=>window.sent.length),1);
@@ -70,5 +67,5 @@ try {
     console.log(`${width}x${height} passed (dark/light)`);
   }
   assert.deepEqual(errors,[]);
-  console.log(`Screenshots: ${output}`);
+
 } finally { await browser.close(); }

@@ -1,11 +1,8 @@
+import { screenshot } from './screenshot.mjs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-import {mkdtemp} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 const {chromium} = await import(pathToFileURL(process.argv[2]).href);
 const browser = await chromium.launch({executablePath:process.argv[3],headless:true});
-const output = await mkdtemp(join(tmpdir(),'cs-workbench-review-'));
 try {
  const page=await browser.newPage(); const errors=[];
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message);});
@@ -123,7 +120,7 @@ try {
   assert(after.width<before.width,'visible actions need title space');
   assert(after.x+after.width<=(await actions.boundingBox()).x,'actions cover title');
   assert.equal((await historyRow.boundingBox()).height,rowBefore.height,'hover changes row height');
-  await historyRow.screenshot({path:join(output,'history-actions-'+width+'.png')});
+  await screenshot(historyRow, 'history-actions-'+width+'.png');
   await page.mouse.move(width-1,height-1);
   assert.equal((await title.boundingBox()).width,before.width,'title width not restored');
   await actions.locator('button').first().focus();
@@ -151,7 +148,7 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.evaluate(()=>document.documentElement.dataset.theme='dark');
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.thread-title')).color === 'rgb(241, 243, 241)');
-  await page.screenshot({path:join(output,'workbench-'+width+'.png')});
+  await screenshot(page, 'workbench-'+width+'.png');
   const geometry=await page.evaluate(()=>{
    const f=document.querySelector('.conversation-turn-frame'),c=document.querySelector('.composer'),t=document.querySelector('.timeline');
    const box=f.getBoundingClientRect(),style=getComputedStyle(f),composer=c.getBoundingClientRect();
@@ -164,9 +161,9 @@ try {
   await page.evaluate(()=>document.documentElement.dataset.theme='light');
   await trigger.click();
   assert(await menu.getByRole('menuitem').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=11));
-  await page.screenshot({path:join(output,'workbench-light-'+width+'.png')});
+  await screenshot(page, 'workbench-light-'+width+'.png');
   await page.keyboard.press('Escape');
   console.log(width+'x'+height+' passed');
  }
- assert.deepEqual(errors,[]); console.log('Screenshots: '+output);
+ assert.deepEqual(errors,[]);
 }finally{await browser.close();}

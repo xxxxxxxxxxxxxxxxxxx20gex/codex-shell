@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import { executeCommand } from "../scripts/lib/commands.ts";
-import { CliError, ExitCode } from "../scripts/lib/config.ts";
-import type { HttpGetRequest } from "../scripts/lib/http.ts";
-import { validateCommandFlags } from "../scripts/lib/validators.ts";
+import { executeCommand } from "../../bundled/skills/amap/scripts/lib/commands.ts";
+import { CliError, ExitCode } from "../../bundled/skills/amap/scripts/lib/config.ts";
+import type { HttpGetRequest } from "../../bundled/skills/amap/scripts/lib/http.ts";
+import { validateCommandFlags } from "../../bundled/skills/amap/scripts/lib/validators.ts";
 
 const fixturePath = (name: string) => new URL(`./fixtures/${name}`, import.meta.url);
 

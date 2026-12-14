@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / 'bundled/skills/amap'
 spec = importlib.util.spec_from_file_location('travel_map', SKILL / 'scripts/travel_map.py')
 travel_map = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(travel_map)
+with patch.object(sys, "dont_write_bytecode", True):
+    spec.loader.exec_module(travel_map)
 
 
 class TravelMapTests(unittest.TestCase):

@@ -1,17 +1,41 @@
 import importlib.util
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 
 script = Path(__file__).resolve().parents[2] / "bundled/skills/image-gen/scripts/prepare_preview.py"
 spec = importlib.util.spec_from_file_location("image_preview", script)
 preview = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(preview)
+with patch.object(sys, "dont_write_bytecode", True):
+    spec.loader.exec_module(preview)
 
 
 class PreviewTests(unittest.TestCase):
+    def test_local_cutout_keeps_subject_and_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.png"
+            output = Path(directory) / "cutout.png"
+            image = Image.new("RGB", (16, 16), "lime")
+            image.paste("red", (4, 4, 12, 12))
+            image.save(source)
+            before = source.read_bytes()
+            command = [sys.executable, "-B", str(script.with_name("remove_chroma_key.py")),
+                       "--input", str(source), "--out", str(output), "--key-color", "#00ff00",
+                       "--soft-matte", "--despill"]
+            subprocess.run(command, check=True, capture_output=True, timeout=10)
+            with Image.open(output) as cutout:
+                self.assertEqual(cutout.getpixel((0, 0))[3], 0)
+                self.assertEqual(cutout.getpixel((8, 8)), (255, 0, 0, 255))
+            self.assertEqual(source.read_bytes(), before)
+            saved = output.read_bytes()
+            self.assertNotEqual(subprocess.run(command, capture_output=True, timeout=10).returncode, 0)
+            self.assertEqual(output.read_bytes(), saved)
+
     def test_resize_preserves_source_and_flattens_alpha(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "source.png"

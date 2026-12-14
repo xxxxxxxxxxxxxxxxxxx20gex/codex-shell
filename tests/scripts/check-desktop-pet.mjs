@@ -1,11 +1,10 @@
+import { screenshot } from './screenshot.mjs';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
-const output = await mkdtemp(join(tmpdir(), 'xizhou-pet-'));
 const dir = process.argv[5];
 const names = dir ? (await readdir(dir)).filter(n => /\.gif$/i.test(n))
   .sort((a,b) => Number(b === 'sleep.gif') - Number(a === 'sleep.gif')).slice(0,32) : ['sleep.gif','jump.gif'];
@@ -103,7 +102,7 @@ try {
       await pet.click();
       assert.notEqual(await img.getAttribute('src'),src);
       await img.evaluate(el => el.decode());
-      if (width===1440) await pet.screenshot({path:join(output,`${theme}.png`)});
+      if (width===1440) await screenshot(pet, `${theme}.png`);
       await page.keyboard.press('Space');
       await page.emulateMedia({reducedMotion:'reduce'});
       await img.evaluate(el => el.decode());
@@ -128,7 +127,7 @@ try {
         assert.notEqual(await img.getAttribute('src'),current);
         if (width===1440) {
           await page.locator('textarea').focus();
-          await conversation.screenshot({path:join(output,`${theme}-chat-${panels}.png`)});
+          await screenshot(conversation, `${theme}-chat-${panels}.png`);
         }
       }
       const dock=await pet.boundingBox();
@@ -165,7 +164,7 @@ try {
       assert.equal(await panel.locator('.pet-slot').count(),0);
       await page.keyboard.press('Space');
       await panel.evaluate(el=>el.scrollTop=0);
-      await page.screenshot({path:join(output,`${theme}-page-${width}.png`)});
+      await screenshot(page, `${theme}-page-${width}.png`);
       await page.getByText('桌面悬浮').click();
       await page.getByRole('button',{name:'桌面悬浮',pressed:true}).waitFor();
       await page.getByText('窗口内').click();
@@ -211,5 +210,5 @@ try {
   assert.notEqual(await floating.locator('img').getAttribute('src'),initial);
   await overlay.close();
   assert.deepEqual(errors,[]);
-  console.log(`${clips.length} GIFs decoded, inline and floating frames changed under reduced motion, four sizes and two themes passed: ${output}`);
+  console.log(`${clips.length} GIFs decoded, inline and floating frames changed under reduced motion, four sizes and two themes passed`);
 } finally { await browser.close(); }

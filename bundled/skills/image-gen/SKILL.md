@@ -1,11 +1,11 @@
 ---
 name: image-gen
-description: 通过兔子渠道根据文字或上传的参考图生成图片，适用于商品展示、草图转成图、真人摄影、海报与场景创作。
+description: 通过兔子渠道根据文字或上传的参考图生成图片，适用于商品展示、草图转成图、摄影、海报与场景创作，也可离线去除图片纯色背景。
 ---
 
 # Image Gen：兔子渠道生图
 
-本技能用于兔子渠道的文生图和参考图生成，直接运行本目录 scripts/image_gen.py。
+仅做纯色背景抠图时，走[本地透明处理](references/cli.md#本地透明处理)，不调用生图渠道。需要生成新图时才运行 `scripts/image_gen.py`。脚本从本技能目录定位，产物写入用户任务目录，不写入技能安装目录。
 
 ## 工作流程
 
@@ -26,18 +26,16 @@ description: 通过兔子渠道根据文字或上传的参考图生成图片，�
 
 ## 模型与参数
 
-- gpt-image-2.5：Chat 文生图和单参考图生成已实测；2026-10-05 草图附件实测成功，效果仍需按任务逐张验收。
-- gpt-image-2.5-vip：Chat 单参考图已实测，不保证更快或更好。
 - 脚本默认 gpt-image-2.5；这是当前维护默认值，不是自动追踪最新版本的别名，也不自动拉取型号列表或切换型号。
 - Chat 不接受 --size、--quality，映射未核实；Images 文生图与参考图编辑会发送这些参数，具体型号是否接受仍需核实。
 - 脚本已实现 Images 文生图与参考图编辑：自动路由为 Images 时，无 `--image` 请求 `/images/generations`，有参考图请求 `/images/edits`；多图使用 `image[]` 上传。`gpt-image-2.5-flare` 的自动路由仅支持文生图，带参考图会被拒绝；不要为绕过拒绝擅自强制其他协议。实际服务可用性仍需按任务核实，详见 [协议说明](references/protocols.md)。
-- `--mask` 目前仅被解析和写入记录，没有上传到服务端，不能用于局部遮罩编辑；不要使用或承诺其效果。
+- 不支持局部遮罩编辑。遇到 `--mask` 时停止并说明限制，不得移除参数后自行改做普通编辑。
 - 多参考图入口存在但未实测，目前优先单图。其他型号列表可见不等于可调用。
 - 商品资料不得编造，生成不能保证 Logo、形状和包装文字完全一致。
 
 ## 运行
 
-使用可用的 Python 3.11+ 或 conda 环境，依赖见 scripts/requirements.txt；脚本路径从本 SKILL.md 所在目录解析。CS 不内置 Python。
+使用可用的 Python 3.11+ 或 conda 环境，依赖见 scripts/requirements.txt；脚本路径从本 SKILL.md 所在目录解析。栖舟不内置 Python。
 配置由脚本依次读取进程、Windows 用户、Windows 系统环境变量；仅 TUZI_API_KEY 必填，TUZI_BASE_URL 默认 https://api.tu-zi.com/v1。不要在运行脚本前仅检查进程变量就判断缺配置。按具体报错和 [首次配置](references/cli.md#首次配置) 引导用户，不要求用户在对话里发送密钥。
 服务返回 wrong_endpoint_for_model 表示模型或令牌路由与接口不兼容，不是缺密钥或地址；历史 Chat 成功记录不能保证当前路由仍支持。核对当前渠道协议后再选择 --api，不自动重试或换模型。
 
@@ -50,5 +48,5 @@ CDN 下载不带 API 密钥。不覆盖已有 PNG 或 JSON。记录包含提示�
 - [协议说明](references/protocols.md)
 - [提示词指南](references/prompting.md)
 - [中文提示词模板](references/sample-prompts.md)
-- [模型与实测记录](references/image-api.md)
+- [参数与验证边界](references/image-api.md)
 - [网络与错误排查](references/codex-network.md)：连接、鉴权、超时和下载失败时查看。

@@ -1,12 +1,9 @@
+import { screenshot } from './screenshot.mjs';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
-const output = await mkdtemp(join(tmpdir(), 'cs-history-order-'));
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -39,7 +36,7 @@ try {
       assert.equal(await page.locator('.thread-drop-marker').count(), 0, 'cross-project drop must not be offered');
     } else {
       assert.equal(await page.locator('.thread-drop-marker.before').count(), 1);
-      await page.screenshot({ path: join(output, 'drop-' + page.viewportSize().width + '.png') });
+      await screenshot(page, 'drop-' + page.viewportSize().width + '.png');
     }
     await page.mouse.up();
   };
@@ -101,5 +98,5 @@ try {
     console.log(width+'x'+height+' passed');
   }
   assert.deepEqual(errors, []);
-  console.log('Screenshots: '+output);
+
 } finally { await browser.close(); }

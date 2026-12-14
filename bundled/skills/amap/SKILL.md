@@ -6,7 +6,7 @@ description: 通过高德 Web Service API 查询地点、路线、距离和天�
 # 高德地图
 
 ## 使用前提
-需要 PATH 中可用的 Bun 和高德 Web 服务类型的 API Key，脚本只从 `AMAP_MAPS_API_KEY` 环境变量读取密钥。CS 不内置 Bun，也不使用对话渠道的 API Key。缺少依赖或密钥时说明缺项，不输出密钥，不把密钥写入 Skill、项目配置或命令日志。用户在 Windows 用户环境变量中设置后，重启 CS 以继承新配置。
+查询使用本地脚本，不需要 MCP 服务。需要 PATH 中可用的 Bun 和高德 Web 服务类型的 API Key，脚本只从 `AMAP_MAPS_API_KEY` 环境变量读取密钥。栖舟不内置 Bun，也不使用对话渠道的 API Key。缺少依赖或密钥时说明缺项，不输出密钥，不把密钥写入 Skill、项目配置或命令日志。用户在 Windows 用户环境变量中设置后，重启栖舟以继承新配置。
 
 在本技能目录执行 `bun scripts/amap.ts --help`；从其他工作目录调用时使用当前 Skill 所在目录解析脚本绝对路径，不写死用户名或安装位置。
 
@@ -17,16 +17,14 @@ description: 通过高德 Web Service API 查询地点、路线、距离和天�
 - 关键词和周边搜索支持 `--page`、`--offset`，一次调用只查询一页。需要更多结果时保持查询条件及每页条数不变再翻页；空页、短页、已满足需求或达到同一查询最多 200 条的窗口时停止。不要承诺全量商家采集，也不要拆分查询来绕过限制。
 - 脚本保留原始高德 JSON。结合退出码与接口状态判断结果：v3 的 `status` 为 `"1"`，v4 的 `errcode` 为 `0`；失败时不编造查询结果。
 
-## Commands
-- Full command mapping: `references/command-map.md`
-- Ready-to-run examples: `references/examples.md`
+## 行程安排
+
+- [命令对照](references/command-map.md) · [调用示例](references/examples.md)。
+- 按用户出行方式逐段核对起终点和耗时。区分接口返回的交通时间、预计等候与游玩时间，预留换乘、步行和返程余量。若最后一班或预约时间未核实，标为待确认，不保证赶上。
+- 路线图与时间表共用同一份点位顺序和日期；核对每天的起点、终点与跨日安排。用户只要表格时不额外下载底图。
 
 ## 旅游路线规划图
 
 需要真实底图行程图时，阅读 [出图模板](references/travel-map.md)，使用 `scripts/travel_map.py` 与 `assets/travel-map/hangzhou-example.json`。绘图另需 Python 3 和 Pillow；普通查询仍只需 Bun。
 
 先核实点位、路线及运营状态，再填模板；保留地图署名与审图号。地图标签以编号和地点为主，时间集中在时间表。密集区域另做详情页，总览保留跨区关系。交付前查看预览，检查地标对齐、标签引线和图文一致性；未核实班次、费用与示意段须明确标注。不使用生图替代真实底图。
-
-## Notes
-- This skill is script-first and does not run an MCP server.
-- Only `AMAP_MAPS_API_KEY` is supported.

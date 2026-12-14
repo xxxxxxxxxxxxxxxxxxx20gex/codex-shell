@@ -1,11 +1,8 @@
+import { screenshot } from './screenshot.mjs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-import {mkdtemp} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 const {chromium}=await import(pathToFileURL(process.argv[2]).href);
 const browser=await chromium.launch({executablePath:process.argv[3],headless:true});
-const output=await mkdtemp(join(tmpdir(),'cs-citations-'));
 try {
  const page=await browser.newPage(); const errors=[]; page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/citation-check',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html><meta charset="utf-8"><body><div id="root"></div><script type="module">
@@ -28,7 +25,7 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.equal(await page.locator('body').innerText().then(t=>t.includes(':codex-file-citation')),false);
   await page.keyboard.press('Escape');await page.locator('main').click({position:{x:2,y:2}});
-  await page.screenshot({path:join(output,`${theme}-${width}.png`)});
+  await screenshot(page, `${theme}-${width}.png`);
  }
- assert.deepEqual(errors,[]);console.log('PASS four sizes, two themes, file links, attachment discovery, keyboard and overflow. Screenshots: '+output);
+ assert.deepEqual(errors,[]);console.log('PASS four sizes, two themes, file links, attachment discovery, keyboard and overflow.');
 } finally {await browser.close();}

@@ -1,13 +1,10 @@
+import { screenshot } from './screenshot.mjs';
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 const module = await import(pathToFileURL(process.argv[2]).href);
 const { chromium } = module.default ?? module;
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
-const output = await mkdtemp(join(tmpdir(), "cs-markdown-code-"));
 
 try {
   const page = await browser.newPage();
@@ -73,11 +70,11 @@ try {
     await page.waitForFunction(()=>window.copiedTable?.startsWith("设置\t内容\r\n模型\tgpt-test"));
     assert(await page.locator(".markdown-table-scroll").evaluate(el=>el.clientWidth<=el.closest('.fixture-column').clientWidth));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-    await page.screenshot({ path: join(output, `markdown-code-${width}.png`) });
+    await screenshot(page, `markdown-code-${width}.png`);
     assert.deepEqual(errors, []);
     console.log(`${width}x${height} passed`);
   }
-  console.log(`Screenshots: ${output}`);
+
 } finally {
   await browser.close();
 }

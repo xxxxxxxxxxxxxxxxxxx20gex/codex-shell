@@ -24,12 +24,16 @@
 
 ## 浏览器专项
 
+默认只在内存中截图。需要留证时，将 `XIZHOU_TEST_SCREENSHOTS` 设为专用输出目录的绝对路径；各脚本按名称分目录，同名截图覆盖。复核后清理本次截图并取消该变量。
+
 先启动对应端口的 Vite，再从另一个终端运行探针。前两个参数分别是 Playwright 的 `index.mjs` 和浏览器可执行文件的绝对路径。例如：
 
 ```powershell
 pnpm dev --host 127.0.0.1 --port 1435
 # 另一个终端
-pnpm test:workbench-layout <Playwright入口绝对路径> <浏览器绝对路径> 1435
+$playwrightEntry = 'C:\tools\playwright\index.mjs'  # 替换为实际路径
+$browserPath = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 ```
 
 除标明固定端口的脚本外，可在两个路径后指定端口。按 [DESIGN.md](../../DESIGN.md) 检查四种尺寸；各专项使用前端、组件夹具或模拟 IPC，不能替代完整 WebView2、真实凭据或服务验收。截图位置以脚本输出为准。
@@ -59,8 +63,9 @@ pnpm test:workbench-layout <Playwright入口绝对路径> <浏览器绝对路径
 
 ## 技能离线专项
 
-- `python -B -X utf8 tests/scripts/test_tuzi_skill.py`：需 httpx、Pillow。模拟注册表和 HTTP，验证配置优先级、请求路由、不重试及错误脱敏。
-- `python -B -X utf8 tests/scripts/test_image_preview.py`：需 Pillow。检查缩放、透明背景、方向、输入限制与防覆盖。
+- `pnpm test:amap`：用 Bun 运行 [高德回归用例](../amap)，测试和模拟响应不随技能安装。
+- `python -B -X utf8 tests/scripts/test_tuzi_skill.py`：需 httpx、Pillow。模拟注册表和 HTTP，验证配置优先级、请求路由、参考图上传、遮罩参数在请求前被拒绝、不重试及错误脱敏。
+- `python -B -X utf8 tests/scripts/test_image_preview.py`：需 Pillow。检查缩放、透明背景、方向、输入限制、纯色抠图与防覆盖。
 - `python -B -X utf8 tests/scripts/test-amap-travel-map.py`：需 Pillow 和中文字体。检查缓存、错误脱敏、路线线型与产物；合成底图不代表真实地图定位验收。
 
 ## Windows 与发布专项
@@ -70,6 +75,6 @@ pnpm test:workbench-layout <Playwright入口绝对路径> <浏览器绝对路径
 - `check-release-output.ps1`：发布目标目录保护，不签名、不打包。
 - `check-installer-name.ps1`：安装器改名、签名配对、旧签名清理、缺失产物和更新地址，不读取私钥。
 - `check-brand-shortcuts.ps1 [-Target debug|release]`：需已生成 NSIS `utils.nsh`。编译模板和迁移宏，检查桌面与开始菜单的冲突保护和旧目标迁移。
-- `check-window-icon.ps1 -ProcessId <客户端PID>`：先启动客户端。比对真实窗口大图标、EXE 和源码 ICO，导出四张 PNG 到临时目录；可用 `-SourceIconPath` 指定 ICO。不关闭进程、不清理系统缓存，也不验证任务栏实际绘制或固定快捷方式。
+- `check-window-icon.ps1 -ProcessId <客户端PID>`：先启动客户端。比对真实窗口大图标、EXE 和源码 ICO，默认不保存图片，指定 `-OutputDirectory` 才导出四张 PNG；可用 `-SourceIconPath` 指定 ICO。不关闭进程、不清理系统缓存，也不验证任务栏实际绘制或固定快捷方式。
 
 `pnpm release:verify [资产目录]` 单独核验安装器 minisign 签名、可信注释、更新清单与 release 目录中 Core 和三个配套文件的 SHA-256，不读取私钥。构建与上传见[发布 Windows 安装包](../../README.md#发布-windows-安装包)。

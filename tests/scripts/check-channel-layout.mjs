@@ -1,8 +1,6 @@
+import { screenshot } from './screenshot.mjs';
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 // 模型中转渠道设置与对话高级设置的四尺寸布局、字号、焦点与 reduced-motion 检查。
 // 与 check-extension-layout.mjs 相同，需要外部提供 Playwright 模块和浏览器可执行文件：
@@ -12,7 +10,6 @@ const module = await import(pathToFileURL(process.argv[2]).href);
 const { chromium } = module.default ?? module;
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
 const port = process.argv[4] ?? "1435";
-const output = await mkdtemp(join(tmpdir(), "cs-channel-layout-"));
 const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
@@ -91,7 +88,7 @@ try {
       for (const kind of ["providers", "advanced"]) {
         await page.evaluate((view) => window.show(view), kind);
         await assertSurface(kind, viewport);
-        await page.screenshot({ path: join(output, `${kind}-${theme}-${width}.png`) });
+        await screenshot(page, `${kind}-${theme}-${width}.png`);
         if (kind === "advanced") {
           const dialog = page.getByRole("dialog", { name: "网关与自定义模型" });
           await dialog.getByRole("button", { name: "保存配置" }).focus();
@@ -116,7 +113,7 @@ try {
           await page.getByRole("button", { name: "编辑 DeepSeek 官方直连备用路由" }).click();
           await page.getByLabel("名称", { exact: true }).fill("未保存的渠道名称");
           await assertSurface(kind, viewport);
-          await page.screenshot({ path: join(output, `editor-${theme}-${width}.png`) });
+          await screenshot(page, `editor-${theme}-${width}.png`);
           assert.equal(await page.getByRole("button", { name: /最大化设置|最小化设置|恢复设置|还原设置窗口/ }).count(), 0);
           const bounds = await page.getByRole("dialog").boundingBox();
           assert.equal(bounds.width, Math.min(1040, width - 32));
@@ -139,13 +136,13 @@ try {
           assert.equal(await page.getByRole('link', {name:'项目仓库'}).getAttribute('href'),'https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell');
           await page.getByRole('link', {name:'项目仓库'}).focus();
           assert(await page.getByRole('link', {name:'项目仓库'}).evaluate(el=>el===document.activeElement));
-          await page.screenshot({path:join(output,`about-${theme}-${width}.png`)});
+          await screenshot(page, `about-${theme}-${width}.png`);
           const runtime = page.getByRole('button',{name:'运行环境 新版'});
           assert(await runtime.evaluate(el=>el.scrollWidth<=el.clientWidth));
           await runtime.click();
           await page.getByText('新版本 v0.4.0').waitFor();
           await assertSurface(kind, viewport);
-          await page.screenshot({path:join(output,`update-${theme}-${width}.png`)});
+          await screenshot(page, `update-${theme}-${width}.png`);
           await page.mouse.click(2, 2);
           assert.equal(await page.evaluate(() => window.__closed ?? 0), before + 1);
         }
@@ -159,7 +156,7 @@ try {
   await page.getByRole("button", { name: "删除 备用中转" }).click();
   await page.getByRole("button", { name: "确认删除" }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "delete confirmation overflow");
-  await page.screenshot({ path: join(output, "providers-delete-confirm-1024.png") });
+  await screenshot(page, "providers-delete-confirm-1024.png");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => (window.__closed ?? 0) > 0, null, { timeout: 3000 });
 
@@ -168,9 +165,9 @@ try {
   const transition = await page.getByRole("button", { name: /模型渠道/ }).first().evaluate((element) => getComputedStyle(element).transitionDuration);
   assert.ok(parseFloat(transition) <= 0.001, `reduced motion transition ${transition}`);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ result: "PASS", viewports: 4, views: 2, output }));
+  console.log(JSON.stringify({ result: "PASS", viewports: 4, views: 2 }));
 } catch (error) {
-  console.error(JSON.stringify({ pageErrors: errors, output }));
+  console.error(JSON.stringify({ pageErrors: errors }));
   throw error;
 } finally {
   await browser.close();

@@ -16,7 +16,8 @@ from PIL import Image
 script = Path(__file__).resolve().parents[2] / "bundled/skills/image-gen/scripts/image_gen.py"
 spec = importlib.util.spec_from_file_location("tuzi_image_gen", script)
 skill = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(skill)
+with patch.object(sys, "dont_write_bytecode", True):
+    spec.loader.exec_module(skill)
 CONNECTION = {
     "TUZI_API_KEY": "test-image-key",
     "TUZI_BASE_URL": "https://images.example.test/v1/",
@@ -153,6 +154,48 @@ class TuziSkillTests(unittest.TestCase):
                 self.assertNotIn("test-image-key", record)
                 self.assertEqual(json.loads(record)["status"], "succeeded")
                 self.assertEqual(sum(r.method == "POST" for r in requests), 1)
+
+    def test_mask_is_rejected_before_configuration_files_or_requests(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "results" / "result.png"
+            for options in (["--mask", "mask.png"],
+                            ["--api", "images", "--image", "source.png", "--mask=mask.png"],
+                            ["--api", "chat", "--mask", "mask.png"]):
+                argv = [str(script), "--prompt", "test", "--out", str(output), *options]
+                with self.subTest(options=options), patch.object(sys, "argv", argv), \
+                        patch.object(skill, "load_connection") as load, patch.object(skill.httpx, "Client") as client, \
+                        patch.object(Image, "open") as read_image, patch("sys.stderr", new=io.StringIO()) as errors:
+                    with self.assertRaises(SystemExit) as error:
+                        skill.main()
+                    self.assertEqual(error.exception.code, 2)
+                    self.assertIn("--mask", errors.getvalue())
+                    self.assertNotIn("mask.png", errors.getvalue())
+                    read_image.assert_not_called()
+                    load.assert_not_called()
+                    client.assert_not_called()
+                    self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_reference_edit_still_uploads_the_original_image(self):
+        with tempfile.TemporaryDirectory() as directory:
+            reference = Path(directory) / "source.png"
+            Image.new("RGB", (2, 2)).save(reference)
+            output = Path(directory) / "result.png"
+            png = reference.read_bytes()
+
+            def respond(request):
+                self.assertEqual(request.url.path, "/v1/images/edits")
+                self.assertIn(b'name="image"; filename="source.png"', request.content)
+                self.assertIn(png, request.content)
+                self.assertNotIn(b'name="mask"', request.content)
+                return httpx.Response(200, json={"data": [{"b64_json": base64.b64encode(png).decode()}]})
+
+            argv = [str(script), "--model", "gpt-image-2", "--prompt", "test", "--image", str(reference), "--out", str(output)]
+            client = httpx.Client(transport=httpx.MockTransport(respond))
+            with patch.dict(os.environ, CONNECTION, clear=True), patch.object(sys, "argv", argv), \
+                    patch.object(skill.httpx, "Client", return_value=client), patch("sys.stdout", new=io.StringIO()):
+                skill.main()
+            self.assertTrue(output.is_file())
+            self.assertIsNone(json.loads(output.with_suffix(".json").read_text(encoding="utf-8"))["mask"])
 
     def test_missing_config_does_not_send_request_or_create_output(self):
         with tempfile.TemporaryDirectory() as directory:

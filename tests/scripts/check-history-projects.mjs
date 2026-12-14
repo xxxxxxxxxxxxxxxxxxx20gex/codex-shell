@@ -1,9 +1,6 @@
+import { screenshot } from './screenshot.mjs';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-const output=await mkdtemp(join(tmpdir(),'qizhou-history-indent-'));
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
 const browser = await chromium.launch({executablePath:process.argv[3],headless:true});
 try {
@@ -129,7 +126,7 @@ try {
    assert.equal(await page.locator('.project-drop-marker.after').count(),1);
    await page.mouse.up(); assert.deepEqual(await projectOrder(),['2026-12-10','OKR']);
    await heading.focus(); await page.keyboard.press('Alt+ArrowUp');
-   await page.screenshot({path:join(output,`${width}-${theme}.png`)});
+   await screenshot(page, `${width}-${theme}.png`);
    assert.equal(await page.locator('details[aria-label="2026-12-10"]').count(),1);
    await heading.click({button:'right'});
    const hide=page.getByRole('menuitem',{name:'从侧栏移除（保留文件和会话）'});
@@ -151,5 +148,5 @@ try {
   console.log(width+'x'+height+' ordinary chats and remove/re-add passed');
  }
  assert.deepEqual(errors,[]);
- console.log('Screenshots: '+output);
+
 } finally {await browser.close();}

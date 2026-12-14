@@ -38,7 +38,9 @@ OpenAI 使用 Core 目录并补充栖舟快捷 ID，DeepSeek 使用随应用提�
 
 ### 创建第一条对话
 
-点击“新建对话”，选择项目目录并发送任务。不选项目时，栖舟会创建当天的[默认工作目录](#默认路径与隔离)。切换到其他会话不会中断当前执行。
+点击“新建对话”，选择项目目录。不选项目时，栖舟会创建当天的[默认工作目录](#默认路径与隔离)。
+
+**首次发送前请检查输入框中的权限。** 应用启动时，新对话默认选择“完全访问”，可访问本机文件和网络，不再逐次请求批准。只想了解项目时可先选“只读”，需要修改项目时可选“工作区写入”。实际生效范围以[会话权限](#权限策略)为准。
 
 输入框支持：
 
@@ -50,6 +52,7 @@ OpenAI 使用 Core 目录并补充栖舟快捷 ID，DeepSeek 使用随应用提�
 
 ### 在同一个项目里继续工作
 
+- 切换到其他会话不会中断当前执行。
 - 在右侧“项目文件”浏览目录与预览文件；文件树菜单可将文件加入当前草稿、复制路径，或在资源管理器中定位。
 - 右侧“侧边聊天”只读，不写入历史。切换主会话后可返回，最多保留 10 个。关闭侧聊、删除对应主会话、重置内核或退出应用会清理相应内容。
 - 最后一轮只有一条用户消息时，可在任务结束后编辑并重新发送。此操作替换该轮历史，**不会撤销已写入磁盘的文件变更**。
@@ -99,11 +102,14 @@ CS 不修改 Codex Core，也不在前端复制一套 Agent 执行循环。所�
 
 #### 技能
 
-左栏“技能”可查看指令、安装和启停技能。安装内置技能时会请求 Core 默认关闭，以返回的实际状态为准；按需启用后，在对话中用 `/skills` 查看。更新应用不会覆盖已安装的副本。要更新技能，先备份自定义修改，再卸载、重装并启用。
+左栏“技能”可查看指令、安装和启停技能。安装内置技能时会请求 Core 默认关闭，以返回的实际状态为准；按需启用后，在对话中用 `/skills` 选择。更新应用不会覆盖已安装的副本。
+
+- **更新内置技能**：先备份自定义修改，再卸载、重新安装并按需启用。重装使用当前应用随附的版本，不会合并旧修改。
+- **恢复卸载前的副本**：卸载会将整个目录移到当前 [CODEX_HOME](#默认路径与隔离) 下的 `uninstalled-skills\原目录名-时间戳`。目前没有一键恢复。退出应用，将需要的副本复制到 `skills\原目录名`，去掉末尾的时间戳后缀，确保 `SKILL.md` 直接位于该目录中。若同名目录已存在，先备份并核对差异，不要覆盖。重新打开应用，检查启用状态。
 
 | 随包技能 | 使用条件 |
 | --- | --- |
-| 兔子生图 `image-gen` | [首次配置](bundled/skills/image-gen/references/cli.md#首次配置)：按进程、Windows 用户、系统变量的顺序读取 `TUZI_API_KEY`。默认地址 `https://api.tu-zi.com/v1`，可用 `TUZI_BASE_URL` 覆盖。 |
+| 兔子生图 `image-gen` | 生图需 Python、httpx 和 Pillow。按进程、Windows 用户、系统变量的顺序读取 `TUZI_API_KEY`。默认地址 `https://api.tu-zi.com/v1`，可用 `TUZI_BASE_URL` 覆盖。支持 `--image` 参考图，不支持 `--mask` 遮罩编辑。[纯色背景抠图](bundled/skills/image-gen/references/cli.md#本地透明处理)仅需 Python 和 Pillow，无需渠道密钥。见[配置与调用](bundled/skills/image-gen/references/cli.md)。 |
 | 高德地图 `amap` | [地点和路线](bundled/skills/amap/references/examples.md)需要 PATH 中的 Bun 和高德 Web 服务变量 `AMAP_MAPS_API_KEY`，配置后重启应用。[行程图](bundled/skills/amap/references/travel-map.md)另需 Python 3、Pillow 和中文字体。 |
 | 项目文档管理 `project-management-docs` | 沿用项目文档入口，无额外依赖，不在后台自动同步。 |
 | 凭证管理 `local-credential-memory` | 按授权使用独立的**明文文件** `%USERPROFILE%\.codex-shell-credentials\credentials.toml`，可用 `CS_CREDENTIAL_MEMORY_PATH` 指定位置。请限制文件访问权限。不会导出渠道密钥或自动读取官方 Codex 凭证。 |
@@ -155,7 +161,7 @@ MCP 的 reload、OAuth 和已配置服务器可能主动连接各自服务端；
 或工具操作，都属于原任务的后续处理，可能继续产生发往所选模型服务的请求。具体请求的保留、
 日志和处理方式取决于用户配置的模型服务或网关及其隐私政策，CS 无法替代该服务提供方作出承诺。
 
-渠道 API Key 仅保存到 Windows Credential Manager，不写入仓库、Session 文件、普通配置文件或应用日志。
+对话渠道 API Key 仅保存到 Windows Credential Manager，不写入仓库、Session 文件、普通配置文件或应用日志。独立技能会访问各自的服务。例如，兔子生图会向生图渠道提交提示词和指定的参考图，输出图片旁的 JSON 会记录提示词和输入路径，分享前请检查内容。
 
 ## 模型、权限与工作区
 
@@ -231,7 +237,7 @@ pnpm desktop:build
 
 ### 发布 Windows 安装包
 
-仅在明确发布时执行。同步 `package.json`、`src-tauri/Cargo.toml` 和 `src-tauri/tauri.conf.json` 的版本，核对授权与[随包许可](licenses/README.md)，按[分支与发布规则](AGENTS.md#git-交付约定)准备对应发布提交。普通 `pnpm desktop:package` 只准备 Tauri 安装包，不能替代签名更新流程。
+仅在明确发布时执行。同步 `package.json`、`src-tauri/Cargo.toml` 和 `src-tauri/tauri.conf.json` 的版本，运行 `cargo check --manifest-path src-tauri/Cargo.toml` 后核对并一并提交 `src-tauri/Cargo.lock` 中的应用版本变更。核对授权与[随包许可](licenses/README.md)，按[分支与发布规则](AGENTS.md#git-交付约定)准备对应发布提交。普通 `pnpm desktop:package` 只准备 Tauri 安装包，不能替代签名更新流程。
 
 ```powershell
 pnpm release:package -Repository "OWNER/REPOSITORY"
@@ -240,6 +246,7 @@ pnpm release:verify
 
 - `release:package` 会重新暂存 Runtime，按 Tauri 配置推导 `vX.Y.Z`；显式 `-Tag` 必须匹配。签名文件按 `-SigningKeyPath`、`TAURI_SIGNING_PRIVATE_KEY_PATH`、`%USERPROFILE%\.tauri\codex-shell.key` 的顺序定位。脚本使用无密码签名，私钥须受控保管并独立备份，不得提交或上传。
 - 默认输出到 `release-artifacts/vX.Y.Z/`。自定义 `-OutputDirectory` 请使用新空目录，只有同版本三件资产齐全的专用目录允许复用。验证自定义目录时将其作为 `pnpm release:verify` 的参数。
+- `release:verify` 验证安装器签名、更新清单和本机构建目录 `src-tauri/target/release` 中的 Runtime 哈希，不会解包安装器，也不能替代安装升级测试。
 - 本地验证通过后，手动将安装器、同名 `.sig` 和 `latest.json` 上传到同一 GitHub Release，核对下载地址和更新清单。打包、提交或创建标签本身都不代表用户已收到更新。
 
 ## 项目文档

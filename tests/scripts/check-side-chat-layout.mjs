@@ -1,13 +1,10 @@
+import { screenshot } from './screenshot.mjs';
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 // Real side-chat hook and panel, inert IPC fixture; no user history or API keys.
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
-const output = await mkdtemp(join(tmpdir(), "cs-side-chat-"));
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -108,7 +105,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), "发送");
       await page.keyboard.press("Escape");
-      await page.screenshot({ path: join(output, `retained-${theme}-${width}.png`) });
+      await screenshot(page, `retained-${theme}-${width}.png`);
       await page.getByRole("button", { name: "关闭侧边聊天" }).click();
       await page.getByRole("button", { name: "打开侧聊" }).waitFor();
       await page.getByRole("button", { name: "主会话 B" }).click();
@@ -120,5 +117,5 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
     console.log(`${width}x${height}: retained side chat, background reply, drafts, close/reset and layout passed`);
   }
   assert.deepEqual(errors, []);
-  console.log(`Screenshots: ${output}`);
+
 } finally { await browser.close(); }

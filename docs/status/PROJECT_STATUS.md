@@ -32,4 +32,4 @@
 ## 完整验证基线
 
 - 2026-12-15，`pnpm test:quality` 通过：85 个前端测试文件共 642 项、34 项高德离线、54 项 Rust（另 1 项交互测试忽略），以及类型、静态分析和生产前端构建检查。
-- v0.3.2 发布基线、四尺寸浏览器专项、桌面验证边界及签名发布资产见 [测试与发布状态](testing-release-status.md)。
+- [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

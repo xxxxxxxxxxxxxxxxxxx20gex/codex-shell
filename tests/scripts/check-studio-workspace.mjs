@@ -1,13 +1,10 @@
+import { screenshot } from './screenshot.mjs';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 // Mount the complete frontend without a native Runtime; never send a task.
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
 const browser = await chromium.launch({ executablePath: process.argv[3] });
-const output = await mkdtemp(join(tmpdir(), 'cs-studio-'));
 try {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   for (const [width, height] of [[1920,1080],[1440,900],[1280,780],[1024,720],[900,700]]) {
@@ -95,7 +92,7 @@ try {
         assert(Math.abs((icon.x + text.x + text.width) / 2 - (box.x + box.width / 2)) < 1, 'mode icon and text must be centered as a group');
         assert(Math.abs(text.y + text.height / 2 - (box.y + box.height / 2)) < 1, 'mode label must be vertically centered');
       }
-      await page.locator('.conversation-empty').screenshot({path:join(output,`${theme}-${width}.png`)});
+      await screenshot(page.locator('.conversation-empty'), `${theme}-${width}.png`);
       const settingsButton = page.getByRole('button',{name:'打开设置，有新版本'});
       assert(await settingsButton.locator('.update-notice').isVisible());
       assert(await settingsButton.evaluate(el=>el.scrollWidth<=el.clientWidth));
@@ -141,7 +138,7 @@ try {
       await page.keyboard.press('Tab');
       assert(!await menu.count());
       await trigger.click();
-      await page.screenshot({path:join(output,`width-${theme}-${width}.png`)});
+      await screenshot(page, `width-${theme}-${width}.png`);
       await page.mouse.click(4,4);
       assert(!await menu.count());
       assert.equal(await pane.getAttribute('data-content-width'),'standard');
@@ -172,5 +169,5 @@ try {
     }
     console.log(`${width}x${height}: mode, draft, navigation, appearance keyboard and focus passed`);
   }
-  console.log(`Screenshots: ${output}`);
+
 } finally { await browser.close(); }

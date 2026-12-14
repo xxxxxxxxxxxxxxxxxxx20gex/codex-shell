@@ -1,6 +1,5 @@
+import { screenshot } from './screenshot.mjs';
 import assert from "node:assert/strict";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
@@ -63,7 +62,7 @@ try {
     assert.equal(await slider.inputValue(), "32");
     await page.waitForFunction(() => document.querySelector(".image-sketch-size-marker").style.getPropertyValue("--brush-size") === "32px");
     assert.equal(await marker.evaluate((element) => getComputedStyle(element.firstElementChild).width), "24px");
-    await page.screenshot({ path: join(tmpdir(), `cs-sketch-size-max-${width}x${height}.png`) });
+    await screenshot(page, `cs-sketch-size-max-${width}x${height}.png`);
     await page.keyboard.press("Home");
     assert.equal(await slider.inputValue(), "2");
     await page.waitForFunction(() => document.querySelector(".image-sketch-size-marker").style.getPropertyValue("--brush-size") === "2px");
@@ -73,7 +72,7 @@ try {
     assert(railRect.x >= dialogRect.x && railRect.x + railRect.width <= dialogRect.x + dialogRect.width);
     assert(railRect.y >= dialogRect.y && railRect.y + railRect.height <= dialogRect.y + dialogRect.height);
     assert(await page.locator(".image-sketch-size-rail").evaluate((element) => getComputedStyle(element).outlineWidth) === "2px");
-    await page.screenshot({ path: join(tmpdir(), `cs-sketch-size-${width}x${height}.png`) });
+    await screenshot(page, `cs-sketch-size-${width}x${height}.png`);
     await slider.fill("18");
     const canvasRect = await page.locator(".image-sketch-canvas-wrap canvas").boundingBox();
     assert(Math.abs(canvasRect.width / canvasRect.height - 1.5) < .01, `Canvas aspect ratio changed: ${canvasRect.width}x${canvasRect.height}`);
@@ -96,7 +95,7 @@ try {
       return { solid, blended };
     });
     assert(strokePixels.solid > 100 && strokePixels.blended > 100, `Missing smooth stroke pixels: ${JSON.stringify(strokePixels)}`);
-    await page.screenshot({ path: join(tmpdir(), `cs-sketch-stroke-${width}x${height}.png`) });
+    await screenshot(page, `cs-sketch-stroke-${width}x${height}.png`);
     const strokeCenter = async () => page.locator(".image-sketch-canvas-wrap canvas").evaluate((canvas, position) => {
       const rect = canvas.getBoundingClientRect();
       const x = Math.round((position.x - rect.left) * canvas.width / rect.width);

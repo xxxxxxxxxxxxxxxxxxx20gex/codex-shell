@@ -12,7 +12,7 @@
 | [构建前暂存](../../scripts/stage-runtime.ps1) | 显式 `-Source` 只检查指定候选。未指定时，依次尝试 `CODEX_SHELL_RUNTIME`、`%USERPROFILE%\.codex\plugins\.plugin-appserver\codex.exe`、PATH 中的 `codex` 和已暂存文件，选取首个能返回有效 `codex-cli` 版本的候选。 |
 | [应用启动](../../src-tauri/src/runtime/mod.rs) | 优先用 `CODEX_SHELL_RUNTIME` 指定的文件或目录，相对路径按启动工作目录解析；指定失效直接报错。未指定时先找应用同目录的 `codex.exe`，再找 PATH。 |
 
-因此，暂存成功不代表指定了环境变量的客户端一定运行随包版本。选择官方安装目录作为二进制来源，也不意味着复用其登录状态或数据目录。
+启动时不会对覆盖路径重新执行暂存阶段的协议门禁。排查版本差异时，先核对实际启动路径，再对照清单。选择官方安装目录作为二进制来源，也不意味着复用其登录状态或数据目录。
 
 - 暂存要求三个配套程序来自同一文件组，支持同目录和 `codex-resources` 布局。检查现有生成文件及源码调用／订阅，允许新增协议，不自动重新生成类型。变更生成基线见[协议状态](protocol-status.md)。
 - `pnpm desktop:build` 不自动暂存 Core，构建后逐一核对 Debug 文件哈希。`pnpm release:package` 会重新暂存，需再次核实来源。操作见[升级内核](../../README.md#升级内核)和[发布说明](../../README.md#发布-windows-安装包)。

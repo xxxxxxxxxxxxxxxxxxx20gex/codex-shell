@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [int]$ProcessId,
-    [string]$OutputDirectory = (Join-Path ([IO.Path]::GetTempPath()) 'codex-shell-window-icon'),
+    [string]$OutputDirectory = '',
     [string]$SourceIconPath = ''
 )
 
@@ -9,7 +9,10 @@ $ErrorActionPreference = 'Stop'
 if (-not $SourceIconPath) { $SourceIconPath = Join-Path $PSScriptRoot '../../src-tauri/icons/icon.ico' }
 $SourceIconPath = (Resolve-Path -LiteralPath $SourceIconPath).Path
 $process = Get-Process -Id $ProcessId
-New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
+if ($OutputDirectory) {
+    $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
+    [IO.Directory]::CreateDirectory($OutputDirectory) | Out-Null
+}
 Add-Type -AssemblyName System.Drawing
 $drawingAssemblies = if ($PSVersionTable.PSEdition -eq 'Core') {
     @([Drawing.Bitmap].Assembly.Location, [Drawing.Size].Assembly.Location, 'System.Runtime') +
@@ -88,10 +91,12 @@ public static class WindowIconCheck {
                 using (Bitmap reference = Icon.FromHandle(expected).ToBitmap())
                 using (Bitmap sourceBitmap = Icon.FromHandle(source).ToBitmap())
                 using (Bitmap windowSmall = Icon.FromHandle(small).ToBitmap()) {
-                    actual.Save(Path.Combine(output, "taskbar.png"));
-                    reference.Save(Path.Combine(output, "executable.png"));
-                    sourceBitmap.Save(Path.Combine(output, "source.png"));
-                    windowSmall.Save(Path.Combine(output, "window-small.png"));
+                    if (!String.IsNullOrEmpty(output)) {
+                        actual.Save(Path.Combine(output, "taskbar.png"));
+                        reference.Save(Path.Combine(output, "executable.png"));
+                        sourceBitmap.Save(Path.Combine(output, "source.png"));
+                        windowSmall.Save(Path.Combine(output, "window-small.png"));
+                    }
                     if (actual.Size != reference.Size) throw new Exception("Taskbar icon size differs from executable.");
                     if (actual.Size != sourceBitmap.Size) throw new Exception("Taskbar icon size differs from source ICO.");
                     for (int y = 0; y < actual.Height; y++)
@@ -119,5 +124,6 @@ do {
     Start-Sleep -Milliseconds 100
 } while ($timer.Elapsed.TotalSeconds -lt 10)
 if ($window -eq [IntPtr]::Zero) { throw 'No visible Tauri Window for this process after 10 seconds.' }
-[WindowIconCheck]::Verify($window, $process.Path, [IO.Path]::GetFullPath($OutputDirectory), $SourceIconPath)
-Write-Output "PASS: window small icon exists; taskbar large icon matches executable and source ICO pixels. Evidence: $OutputDirectory"
+[WindowIconCheck]::Verify($window, $process.Path, $OutputDirectory, $SourceIconPath)
+Write-Output "PASS: window small icon exists; taskbar large icon matches executable and source ICO pixels."
+if ($OutputDirectory) { Write-Output "Evidence: $OutputDirectory" }

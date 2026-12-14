@@ -1,21 +1,27 @@
 # 模型配置状态
 
-- 模块职责：管理厂商渠道、路由、目录与渠道独立的对话参数。
-- 当前状态：设置中按 OpenAI / DeepSeek 分组管理渠道，支持新增、编辑、删除、激活和 /models 连接测试；所有 Session 共用一个激活渠道。高级设置保存会真正更新 activeChannelId，失败保留编辑器与草稿。
-- OpenAI 模型选择：快捷 ID 及排列顺序见 [channels.ts](../../src/features/models/channels.ts) 的 `OPENAI_BUILTIN_MODEL_IDS`。按 `id` 或 `model` 忽略大小写匹配，优先保留 Core 元数据（包括 `hidden`），缺少原生条目时使用内置参数，不声明服务层级。快捷入口不代表官方完整目录或网关可用性。
-- 旧模型边界：OpenAI 目录入口只隐藏已知 GPT-3.5／4／5 通用系列，不将 GPT-6／6.1 astra、sol 视为旧模型。保留 Core 条目与参数供已有选择使用，不删除渠道配置、不迁移会话、不禁止高级设置输入旧 ID。规则仅匹配已列家族／后缀，不按任意 `gpt-` 前缀删除自定义模型；DeepSeek 不受影响。Core 自身明确标记 hidden 的模型仍尊重原值。
-- 渠道外观：同一厂商的连接显示在一组。高级设置把渠道和模型 ID 放在“模型连接”，把推理摘要、冗余度和服务层级放在“回答偏好”。没有可选层级且已是标准时不显示该行；有已存的非标准值时保留重置入口。
-- 渠道选择呈现：高级设置使用 32px 单行选项，每个渠道独占一行，名称在左、厂商靠右，勾选标记指示当前渠道，长名称截断并保留完整悬停标题；“管理渠道”独立为标题右侧 28px 无边框跳转按钮，不属于渠道选择组。改变渠道时在保存前提示重启，未更改时不重复解释勾选标记。
-- 最近变更：模型保存仅同步模型 ID、推理强度、摘要与服务层级，不再附带沙箱或审批参数。撤回编辑排队消息不再写入渠道配置。2026-12-14，三档权限下模型切换回归与隔离 Core 权限保持验证通过。
-- 模型目录：通过 `modelProvider/list` 核对默认提供方，固定该 ID 分页调用 `model/list`，最多 10 页，每页 100 项。找不到默认提供方或目录超限时提示错误，不以残缺目录校准模型。启动参数注入的渠道不可由此接口编辑；不通过 Core 写入 Key 或切换默认渠道。
-- 切换与保存：快速切换模型时按目标模型的 `serviceTiers` 校准服务层级，不支持的 `priority`／`flex` 回退为 `default`；Core 对当前模型明确声明“服务层级已从请求中省略”的提示不再弹出，其他警告保留。高级设置保留渠道、模型 ID、推理摘要、回答冗余度和服务层级选项。渠道保存串行执行，后端按预期配置检查冲突；需要重启时，提交前检查全部运行 Thread、主会话提交与侧聊提交，暂停新的执行 RPC，等待配置持久化、React 提交、Runtime 重启、目录校准和当前 Thread 参数同步后才成功。重启失败明确提示配置已保存，原样重试仍会重启。删除最后一个渠道只停止 Runtime。非激活渠道更新 Key 不重启。
-- 参数边界：目录外非空自定义模型 ID 和参数原样保留；只有空模型选择目录默认项，已知模型校准不支持的推理强度与服务层级。未取得目标目录时不清空服务层级，也不展示其他渠道的 Provider 能力。快捷模型切换保留当前权限和审批设置；切换事务期间忽略恢复过程的旧权威设置回流。
-- 配置边界：加载失败显示错误并禁止保存和自动启动，不以空配置覆盖损坏文件。首次读取会持久化初始渠道 ID。catalog.file 暂不支持，读写时明确拒绝，不再静默忽略；OpenAI 使用 Core 内置目录，DeepSeek 使用随应用绑定的目录。
-- 当前接口：ModelSettingsPanel、ProviderChannelsPanel、useProviderSettingsSave、channels.ts、load_model_settings、save_model_settings(settings, expected, secretChange)、channel_secret_presence、test_channel_connection、model/list。凭据事务见 [凭据安全](credentials-status.md)。
-- 安全边界：渠道 Base URL 只接受 HTTPS；本机调试允许 localhost、127.0.0.1 和 ::1 的 HTTP。连接探针与 app-server 启动共用该边界，避免把 API Key 发往公网明文地址。
-- 已知问题：仅支持单进程单渠道，不提供并行多 Provider、自动切换或渠道级代理。/models 成功不证明 Responses 对话或工具可用；自定义模型的可用性由实际服务端决定。外部修改配置触发冲突后需重新启动应用读取最新配置。model/list 不公开 verbosity 与 reasoning summary 的完整能力。
-- 下一步：人工验证真实系统凭据与多渠道对话切换；可选最小对话探测另行评估，不自动消耗额度。
-- 相关决策：[ADR-004](../decisions/ADR-004-model-provider-channels.md)。
-- 验证证据：2026-10-02；快速切换回归覆盖目标模型支持和不支持 `priority` 两种路径；提示回归只过滤当前模型的省略通知。模型／Runtime 定向测试 25 项、全量前端 391 项、ESLint、TypeScript、Cargo check 和 Debug 构建通过。真实模型请求尚未复测；四视口布局和真实系统凭据仍按 [测试与发布](testing-release-status.md) 的边界执行。
-- 定向验证：2026-12-13，默认提供方缺失时拒绝加载、跨页指定同一提供方、真实 Core 切换随包模型目录均通过。快捷 ID 排序、Core 参数优先、大小写去重、旧模型隐藏及已有选择保留有回归。未调用收费模型；完整质量门禁见[测试与发布](testing-release-status.md)。
+- 模块职责：管理厂商渠道、模型目录、路由与对话参数；[凭据安全](credentials-status.md)负责密钥与配置失败补偿。
+- 当前状态：OpenAI、DeepSeek 按厂商分组。渠道可增删、编辑、激活及测试连接，所有会话共用一个 `activeChannelId`。高级设置区分模型连接与回答偏好；视觉规范见 [DESIGN.md](../../DESIGN.md)。
+- 最近变更：模型同步不再附带沙箱或审批参数；撤回编辑排队消息不写渠道配置。权限回显见[审批](approvals-status.md)。
+- 当前接口：`ModelSettingsPanel`、`ProviderChannelsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence` 和 `test_channel_connection`。
 - 最后更新：2026-12-14
+
+## 目录与参数
+
+- OpenAI 使用 Core 目录，DeepSeek 使用随包目录。通过 `modelProvider/list` 找到默认提供方，固定其 ID 分页读取 `model/list`（每页 100 项，最多 10 页）。默认提供方缺失或超限时报错，不用部分结果校准。目录接口不负责切换渠道或写入密钥。
+- 快捷 ID 及排序以 [channels.ts](../../src/features/models/channels.ts) 为准。按 `id` 或 `model` 忽略大小写匹配，优先保留 Core 元数据及 `hidden`；无原生条目时使用内置参数，不声明服务层级。列表仅隐藏已知旧系列，不删除已有配置或阻止手动输入。
+- 空选择才采用目录默认项；目录外自定义 ID 保留原值。已知模型按目标能力校准推理强度和服务层级，不支持的 `priority`／`flex` 回退到 `default`。未取得目标目录时不清空层级、不展示其他渠道能力。无可选层级但已存非标准值时仍可重置。
+- 只过滤 Core 对当前模型明确省略服务层级的通知；其他模型提示由[客户端](app-server-client-status.md)处理。
+
+## 保存与切换
+
+- 配置读取失败禁止保存和自动启动；首次读取持久化初始渠道 ID。读写拒绝 `catalog.file`。连接测试与启动都要求 HTTPS，仅 localhost、127.0.0.1、::1 允许 HTTP。
+- [保存流程](../../src/features/models/useProviderSettingsSave.ts)拒绝并发保存，后端按预期配置检查冲突。切换激活渠道，或更改其地址、厂商、冗余度或密钥时需要重启；非激活渠道仅换密钥不触发重启。删除最后一个渠道只停止 Runtime。
+- 需要重启时先检查运行中的 Thread 和主／侧聊提交，暂停新的执行请求。持久化后先提交 React 状态，再重启、校准目录并同步当前会话。切换期间忽略旧设置回流。失败保留编辑器和草稿；已落盘但同步失败时明确提示，重试仍执行所需重启。
+
+## 风险与验证
+
+- 已知问题：不支持并行多渠道、自动切换或渠道级代理。外部修改冲突需重启读取。`/models` 成功不代表 Responses 或工具可用，`model/list` 不提供完整冗余度及推理摘要能力。
+- 下一步：人工验证系统凭据与多渠道对话切换，不自动消耗额度。
+- 验证证据：2026-12-13，默认提供方缺失、同提供方分页与隔离 Core 切换随包目录通过；2026-12-14，换模后三档权限保持通过。快捷排序、大小写去重、旧选择保留和服务层级回退有定向回归。真实服务限制见[专项覆盖](testing-release-status.md#专项覆盖与边界)。
+- 相关决策：[ADR-004](../decisions/ADR-004-model-provider-channels.md)。

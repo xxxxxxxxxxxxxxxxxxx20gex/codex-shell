@@ -1,39 +1,24 @@
 ---
-name: "cs-docs"
-description: "依据仓库文档和源码，说明与排查 栖舟当前实现。适用于 CS 功能、配置、开发和使用问题；不替代 OpenAI 或 Codex 官方产品文档。"
-metadata:
-  short-description: "说明 栖舟当前实现、配置、开发流程和能力边界。"
+name: cs-docs
+description: 解释和排查栖舟（xizhou，原 Codex Shell／CS）的配置、使用、安装和开发问题，区分已发布产品与源码开发版。不是官方 Codex 的产品说明。
 ---
 
-# 栖舟 Docs
+# 栖舟使用与排查
 
-栖舟 (Qizhou) is the same application formerly named Codex Shell (CS). Current Cargo/npm packages and the application binary use `xizhou`; packaging scripts publish installer filenames with that prefix. Legacy installer identity, data directories, repository and skill ID `cs-docs` remain unchanged for compatibility. Follow the repository README for launch commands and paths rather than inferring them from the display name.
+先区分用户在用的安装版、Debug 或源码。应用版本相同也可能绑定不同内核。没有仓库时，以用户可见的界面、设置「关于」中的版本与项目仓库、对应版本的发布说明为依据；只问影响结论的缺失信息，不要求提供完整配置或会话日志。
 
-Use this skill when the user asks how 栖舟 currently works, whether CS supports a feature, how to configure or build CS, or how the CS code and documentation are organized.
+## 常见排查入口
 
-## Source priority
+- 无法对话：先区分运行环境启动失败、渠道连接失败和模型请求失败。检查设置中的运行环境、激活渠道与模型 ID。渠道连接测试成功不保证对话或工具调用成功；不要擅自发起付费探测。
+- 找不到会话或技能：核对当前数据目录和技能启用状态。默认目录为用户主目录下的 `.codex-shell`，可自选，不是官方 `.codex`。应用更新不覆盖已安装技能；重装前备份自定义内容。不要自行搬迁、合并或删除用户数据。
+- 更新与交付：界面名称为栖舟，程序为 `xizhou.exe`。旧数据目录、安装标识和技能 ID 可能保留旧名。确认已发布能力要查对应发布记录，不能用当前主分支代替。
 
-When the 栖舟 repository is available, use these sources in order:
+## 有栖舟源码时
 
-1. Current source code and generated protocol types for actual behavior.
-2. `AGENTS.md` for durable project rules and architecture boundaries.
-3. `README.md` for user-facing setup, installation, configuration, and release instructions.
-4. `DESIGN.md` for UI behavior and visual contracts.
-5. The relevant `docs/status/*-status.md` file for current module boundaries, risks, and verification evidence.
-6. `docs/status/PROJECT_STATUS.md` only for cross-module milestones and project-level risks.
+先读适用的 `AGENTS.md`。从仓库根目录定位资料，不从技能安装位置猜仓库路径：
 
-Treat `design-plans/` as proposed work and Git history as historical context, not proof of current behavior. If the source and a status document disagree, report the drift and prefer the verified source behavior until the owning document is corrected.
+- 安装、使用、数据恢复与构建看 `README.md`；模块按 `docs/README.md` 查找，UI 契约看 `DESIGN.md`。
+- 跨模块状态看 `docs/status/PROJECT_STATUS.md`；发布和验收边界看 `docs/status/testing-release-status.md`。核对实际启动路径，`bundled/runtime-manifest.json` 只证明暂存版本。
+- 以对应版本的调用点、事件消费和实际验证为准。生成协议有类型、官方 Codex 有入口或设计方案已写，都不能证明栖舟支持。冲突时说明具体差异和证据。
 
-## Keep CS separate from official Codex
-
-栖舟 uses the official Codex app-server, but it is a separate Windows client with its own UI, isolated `CODEX_HOME`, configuration, and supported feature set. Do not infer that an official Codex desktop or CLI feature is available in 栖舟. When comparing them, state separately:
-
-- what the official Codex documentation promises;
-- what the current CS source and verification evidence implement;
-- what remains unsupported or unverified in CS.
-
-For official OpenAI, Codex, API, ChatGPT Work, model, pricing, or product documentation, use `OpenAI Docs` instead. Do not invent current OpenAI product facts from the CS repository.
-
-## Answering implementation questions
-
-Prefer a concise explanation of the current data flow, source location, boundary, and verification evidence. Mention the exact limitation when a capability depends on app-server support, Windows APIs, credentials, external tools, or an unverified manual step. Do not describe planned work as implemented.
+回答时先给可执行的下一步和限制，再按需给源码位置或核对办法。涉及官方产品的比较另查官方资料，分开报告。
