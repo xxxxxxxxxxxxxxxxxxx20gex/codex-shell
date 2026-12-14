@@ -1,11 +1,10 @@
 # Diff 与文件变更状态
 
-- 模块职责：消费 app-server 的项目文件修改事件，并为会话时间线提供增删统计与文件变更详情。
-- 当前状态：app-server 实时 Diff 和历史文件变更仍由状态层消费并在会话时间线展示；右侧 inspector 不再重复展示 Diff，改为提供项目文件浏览入口。
-- 文件打开：未删除路径可点击进入 CS 文件查看，并提供资源管理器定位；失败显示错误。HTML 仍是文件查看而非浏览器预览。
-- 最近变更：移除右侧重复的 `DiffInspector` 渲染，保留 `AgentSessionState.diffsByTurnId` 和会话时间线的文件变更展示；项目文件通过右侧 inspector 的 WorkspaceExplorer 入口打开。
-- 当前接口：`parseUnifiedDiff`、`AgentSessionState.diffsByTurnId` 和会话时间线的文件变更项。
-- 已知问题：尚未限制超大 Diff DOM 规模，也没有二进制文件专用提示和行号。
-- 下一步：增加大文件截断/虚拟化、二进制状态与复制补丁操作。
-- 验证证据：parser 测试覆盖多文件、增删计数及新增/删除/重命名语义；happy-dom 测试覆盖会话时间线文件状态摘要和工作区跳转回调。超大 Diff DOM 和二进制 Diff 仍未做源端预算或专用视图验收。
-- 最后更新：2026-10-01
+- 模块职责：在时间线中汇总本轮文件变更，提供文件打开与定位入口。
+- 当前状态：展示文件数、路径、变更类型和增删行数，不展示逐行补丁。未删除的路径可打开当前文件或在资源管理器中定位；这不是历史文件快照。
+- 最近变更：文件变更集中在时间线，右侧提供[项目文件预览](workspace-thread-status.md)，不再重复渲染变更面板。
+- 当前接口：[TurnFileChanges](../../src/features/threads/TurnFileChanges.tsx) 遍历 `fileChange.changes`，由 [parseUnifiedDiff](../../src/features/diff/unifiedDiff.ts) 统计各项增删。同一路径累加次数并取最后一次变更类型，不能当作最终工作树的净差异。[会话状态](../../src/features/runtime/sessionState.ts) 另行接收和重建 `diffsByTurnId`，不是该摘要的数据源。
+- 已知问题：缺少超大补丁的解析预算与二进制专用提示。
+- 下一步：验证大型变更统计的耗时、内存与二进制文件展示边界。
+- 验证证据：2026-12-14，[质量基线](testing-release-status.md#当前验证基线)中的解析、会话状态和组件用例覆盖增删计数、历史重建、文件打开／定位回调与错误提示；不代表真实桌面定位验收。
+- 最后更新：2026-12-14

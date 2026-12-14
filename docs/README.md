@@ -2,37 +2,27 @@
 
 本目录只保存未来开发需要持续维护的项目知识。文档职责和同步门禁以 [AGENTS.md](../AGENTS.md) 为准；本页只提供导航和最小格式，不建立第二套规则。
 
-## 关系
+## 从任务开始
 
-```text
-AGENTS.md                         长期规则、硬边界、文档治理
-├── README.md                     使用者入口
-├── DESIGN.md                     UI 设计契约
-├── docs/status/PROJECT_STATUS.md 跨模块当前快照
-├── docs/status/*-status.md       单模块当前事实
-├── docs/decisions/ADR-*.md       重要决策及原因
-└── design-plans/                 尚未落地的目标方案
-
-Git                              历史、旧状态和完成过程
-```
-
-AI 处理任务时从 `AGENTS.md` 开始，只继续读取与任务直接相关的契约、模块状态和 ADR，不默认加载全部文档。
+- 安装、配置或恢复数据：[快速开始](../README.md#快速开始) · [默认路径与隔离](../README.md#默认路径与隔离) · [Windows 安装兼容](../src-tauri/installer/README.md)。
+- 换机开发、更新内核或准备发布：[从源码运行](../README.md#从源码运行) · [升级内核](../README.md#升级内核) · [发布 Windows 安装包](../README.md#发布-windows-安装包)。
+- 接手跨模块工作：[项目总状态](status/PROJECT_STATUS.md)。核对某项能力是否已交付时，分开看[开发验证](status/testing-release-status.md#当前验证基线)和[发布记录](status/testing-release-status.md#最近发布)。
+- 修改界面：先读 [DESIGN.md](../DESIGN.md)，再查对应模块和[测试脚本](../tests/scripts/README.md)。设计方案不是验收记录。
 
 ## 当前状态
 
-- [项目总状态](status/PROJECT_STATUS.md)
-- [Codex Runtime](status/runtime-status.md)
-- [app-server 客户端](status/app-server-client-status.md)
-- [协议与生成类型](status/protocol-status.md)
-- [凭据安全](status/credentials-status.md)
-- [模型配置](status/model-config-status.md)
-- [工作区与线程](status/workspace-thread-status.md)
-- [智能体命令与扩展能力](status/agent-capabilities-status.md)
-- [任务时间线](status/timeline-status.md)
-- [审批](status/approvals-status.md)
-- [Diff 与文件变更](status/diff-status.md)
-- [桌面 UI 壳](status/ui-shell-status.md)
-- [测试与发布](status/testing-release-status.md)：核查[开发验证基线](status/testing-release-status.md#当前验证基线)、专项覆盖与[已发布资产](status/testing-release-status.md#最近发布)，区分源码改动和线上版本。
+| 排查主题 | 先读哪份文档 |
+| --- | --- |
+| 进程启动、内核来源、数据目录 | [Codex Runtime](status/runtime-status.md) |
+| RPC、事件订阅、连接重置 | [app-server 客户端](status/app-server-client-status.md) |
+| 生成类型、实验能力、兼容门禁 | [协议与生成类型](status/protocol-status.md) |
+| 渠道切换、参数、密钥保存和失败补偿 | [模型配置](status/model-config-status.md) · [凭据安全](status/credentials-status.md) |
+| 项目分组、历史回执、队列、侧聊、文件预览 | [工作区与线程](status/workspace-thread-status.md) |
+| 消息顺序、编辑、问答、附件和文件统计 | [任务时间线](status/timeline-status.md) · [Diff 与文件变更](status/diff-status.md) |
+| 权限、审批、反向请求 | [审批](status/approvals-status.md) |
+| 斜杠命令、Skills 与 MCP | [智能体命令与扩展能力](status/agent-capabilities-status.md) |
+| 桌宠等内置 UI 插件、窗口、设置、草图 | [桌面 UI 壳](status/ui-shell-status.md) |
+| 质量门禁、专项证据、未验收项、发布资产 | [测试与发布](status/testing-release-status.md) |
 
 ## 重要决策
 
@@ -47,8 +37,6 @@ AI 处理任务时从 `AGENTS.md` 开始，只继续读取与任务直接相关�
 - [v0.3.2 更新说明](releases/v0.3.2.md)：Windows 名称统一、拼音安装目录及升级边界；发布验证见测试与发布状态。
 - [v0.3.1 更新说明](releases/v0.3.1.md)：关于页、低频更新提醒和升级说明。
 - [v0.3.0 更新说明](releases/v0.3.0.md)：栖舟品牌、Studio Notebook 和安装兼容边界。
-
-- [测试脚本说明](../tests/scripts/README.md)：专项入口、调用条件和验证边界；通过记录由测试与发布状态维护。
 - [随包许可证说明](../licenses/README.md)：Runtime、companion 和 ripgrep 的许可归属。
 - [模型渠道后续目标](../design-plans/model-channels-v1.md)：尚未实施范围，不表示已完成能力。
 - 随包 Skill 的使用文档分别由 [栖舟文档](../bundled/skills/cs-docs/SKILL.md)、[项目文档管理](../bundled/skills/project-management-docs/SKILL.md)、[凭证管理](../bundled/skills/local-credential-memory/SKILL.md)、[生图](../bundled/skills/image-gen/SKILL.md) 和 [高德地图](../bundled/skills/amap/SKILL.md) 及其相对引用维护；它们会被复制到用户目录，更新应用不覆盖已安装副本。

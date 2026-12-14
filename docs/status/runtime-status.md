@@ -1,23 +1,33 @@
 # Codex Runtime 状态
 
-- 模块职责：动态发现、兼容性验证、启动、停止并最终打包 `codex.exe` 及其同源 companion binaries。
-- 当前状态：main 暂存 manifest 使用 `codex-cli 0.177.4` Runtime；设置中的“检查并更新”通过 Tauri Updater 下载更新并校验 minisign 签名，验证通过后启动安装器。安装包携带可选的 CS 内置 Skill 资源，只有用户主动安装才写入 CODEX_HOME，更新应用不覆盖已安装副本。个人发布使用本机 `pnpm release:package` 生成安装器、`.sig` 和 `latest.json` 后手动上传；Runtime 不进入 Git。
-- 最近变更：Runtime 升级至 `codex-cli 0.177.4`，主程序与三个 helper 来自同一官方文件组，哈希记录在 `bundled/runtime-manifest.json`。暂存脚本核验退出码与版本前缀，避免 Windows PowerShell 将临时目录的 stderr 警告误判为文件不可读。Rust 启动参数开启原生后台 legacy 历史迁移，保留旧会话的编辑能力；无需 Shell 改写历史文件，边界见 [ADR-005](../decisions/ADR-005-native-history-migration.md)。
-- 工具边界：CS 独立携带官方 ripgrep 15.2.0 Windows x64 MSVC；Tauri dev/build 的前置步骤按固定 SHA-256 校验或下载工具。app-server 子进程 PATH 前置 CS 目录，不修改系统 PATH，也不依赖官方 Codex 工具目录。缺少 rg.exe 会明确报错；许可证随包分发。
-- 启动与兼容行为：渠道保存等待 Runtime 重启、历史刷新及原 Session 恢复成功，失败返回 false 并显示明确错误；重试保留待恢复的 Session ID。删除最后一个渠道仅停止核心。切换入口在实际提交前检查全局任务并暂停新执行 RPC；app-server 启动参数改为按激活渠道生成：`model_provider` 固定为 `codex_shell_gateway`，`base_url`、`model` 与对话参数来自渠道配置，`model_catalog_json` 和 `web_search="disabled"` 只在 DeepSeek 渠道注入；启动前先把内置目录物化到 `<CODEX_HOME>/codex-shell/`，没有激活渠道或缺少该渠道密钥时直接报错而不启动进程。Runtime staging 不再要求与历史 manifest 完全匹配，改为运行 app-server 协议兼容门禁，允许新增协议并阻止当前调用面被删除；主 Runtime 与三个 helper 必须来自同一文件组（支持官方 npm 的 bin/codex-resources 布局）并分别校验 SHA-256。生成协议同步升级仍由 `pnpm protocol:generate` 显式触发。首条消息进入目标模式时，前端先创建普通 Session，再通过原生 `thread/goal/set` 写入目标，随后启动同一条 Turn，不再要求用户先发送无关消息。独立 `/` 仍直接唤出 Skills、MCP、计划和目标等命令菜单。每次 app-server 启动仍以进程代际隔离旧 reader 线程事件。首次启动会等待持久化模型网关成功读取，以及个性化和默认目录读取结束后再加载历史，避免 app-server 以默认网关抢先启动；高级渠道设置保存后的重启也在新状态提交后执行，并按新渠道目录校准参数后再发出请求。
-- 当前接口：`resolve_codex_executable`、`resolve_codex_home`、`set_codex_home`、`resolve_default_project_directory`、按激活渠道生成启动参数的 `app_server_arguments`、`catalog::materialize_catalog`、返回进程身份的 `app_server_start`、`app_server_stop`。
-- 路径边界：应用配置仍由 Tauri `app_config_dir` 计算；CODEX_HOME 默认由用户目录动态拼接为 `.codex-shell`；默认项目目录由系统文档已知目录动态拼接为 `Codex-Shell/YYYY-MM-DD`；Thread 的执行目录仍由 `thread/start.cwd` 决定，源码不包含开发机仓库绝对路径。
-- 认证边界：app-server 使用独立 `codex_shell_gateway` provider，`env_key=OPENAI_API_KEY` 且 `requires_openai_auth=false`，密钥来自当前激活渠道的凭据，只从当前进程注入的环境变量读取，不继承宿主 Codex 登录状态；同一时刻只有一个 provider，切换渠道等于重启进程。
-- 协议校正：兼容门禁统一使用实验导出并从源码检查调用面；生成基线与当前 Runtime 对齐。真实探针的分页及运行中换模限制见 [协议状态](protocol-status.md)，不修改历史发布资产或 Runtime 二进制。
-- 构建选源：首次源码构建必须先执行 `pnpm runtime:stage`，`desktop:build` 不会自动补齐缺失的 Runtime。暂存脚本依次检查 `CODEX_SHELL_RUNTIME`、官方本地安装候选、PATH 和已暂存文件；也可用 `runtime:stage -Source` 显式选择同源文件组。候选改变生成协议时先适配类型并完成回归，再通过暂存门禁。
-- 构建入口：Cargo/npm 包名及主程序为 xizhou，Debug、开发启动和正式构建共用配置。productName 与 publisher 为“栖舟”，两条打包脚本将 NSIS 输出重命名为 xizhou_<版本>_x64-setup.exe，签名及更新清单沿用新文件名。官方 NSIS 模板将旧注册键与显示名分离，默认目录使用 xizhou，保留旧安装发现与目录恢复，同时新显示名用于安装器、卸载列表和快捷方式；安装后 Hook 迁移本应用的旧桌面／开始菜单链接，详见 [安装兼容说明](../../src-tauri/installer/README.md)。应用 identifier 保留用于数据与任务栏身份。Core 的 codex.exe 名称不变。Debug 构建仍按当前仓库 target 路径停止占用进程，执行前应结束工作任务。
-- 增量构建：`build.rs` 监听 binaries 目录变化，避免 Tauri 沿用旧 sidecar；`desktop:build` 在完成后逐项比较 Debug 目录中的主 Runtime 与三个 helper 的 SHA-256，输出与暂存 manifest 不一致即失败。
-- 已知问题：Runtime 二进制被 Git 忽略，跨机器发布需要安全复制同版本 Runtime 与无密码 signing key；兼容门禁覆盖现有生成文件、方法、通知和反向请求保留，但不替代真实 smoke；旧 CODEX_HOME 迁移仍依赖同卷 `rename`，跨卷用户目录需要单独的可恢复复制方案；进程崩溃后的自动恢复尚未实现。实时 stderr 仅保存在当前窗口的有界内存中，应用退出后仍以 Core 的 SQLite 日志为长期诊断来源。
-- 发布状态：公开版本、签名资产、Runtime 哈希与发布验收边界统一由 [测试与发布状态](testing-release-status.md#最近发布) 维护；本模块不另存发布版本或 UI 完成状态。
-- 独立 Runtime：仅对 CS 随包的 `codex.exe` 清除父进程的 `CODEX_WINDOWS_REGISTERED_CORE` 选择标记，让 Core 自行按独立 CLI 路径配置沙箱；其他外部 Runtime 保留宿主选择。
-- 交互校正：Windows Sandbox 未配置或需要更新时，运行时提示会明确引导到“设置 → 运行环境 → 使用管理员权限配置”，不再指向不存在的右侧状态页。
-- 提示跳转：运行提示携带明确目标；Windows Sandbox 配置与结果进入“运行环境”，其他 app-server、配置、Guardian、模型与 MCP 提示进入“诊断”，不再统一跳到无关的运行环境页面。
-- 相关决策：[ADR-001：使用原版 Codex app-server](../decisions/ADR-001-unmodified-codex-app-server.md)、[ADR-002：隔离运行数据与凭据](../decisions/ADR-002-isolated-runtime-data.md)、[ADR-004：以厂商分组的渠道承载模型路由](../decisions/ADR-004-model-provider-channels.md)。
-- 验证证据：2026-12-13，显式指定同源候选执行 `pnpm runtime:stage -Source` 通过，旧版隔离历史迁移和新版协议探针通过。未覆盖真实模型、完整用户旧库、elevated Sandbox 或干净机器。完整基线见[测试与发布](testing-release-status.md)。
-- 发布输出：打包前和写入前校验目标，只接受不存在、空目录或包含同版本三件资产的普通目录。拒绝混合内容及重解析点，不递归删除目录。验证见[测试与发布](testing-release-status.md)。
-- 最后更新：2026-12-13
+- 模块职责：选择、验证和启动原版 `codex.exe` 及其同源配套程序，隔离运行目录和子进程环境。
+- 当前状态：开发版暂存版本和四个文件的 SHA-256 以 [Runtime 清单](../../bundled/runtime-manifest.json) 为准。二进制不进入 Git；公开包版本见[最近发布](testing-release-status.md#最近发布)。
+- 最近变更：升级到 `codex-cli 0.177.4`。暂存时检查退出码和版本前缀，避免将 PowerShell 捕获的 stderr 警告误判为不可读。启动时启用 Core 后台历史迁移，壳子不改写旧会话文件。
+- 最后更新：2026-12-14
+
+## 内核来源
+
+| 阶段 | 查找规则 |
+| --- | --- |
+| [构建前暂存](../../scripts/stage-runtime.ps1) | 显式 `-Source` 只检查指定候选。未指定时，依次尝试 `CODEX_SHELL_RUNTIME`、`%USERPROFILE%\.codex\plugins\.plugin-appserver\codex.exe`、PATH 中的 `codex` 和已暂存文件，选取首个能返回有效 `codex-cli` 版本的候选。 |
+| [应用启动](../../src-tauri/src/runtime/mod.rs) | 优先用 `CODEX_SHELL_RUNTIME` 指定的文件或目录，相对路径按启动工作目录解析；指定失效直接报错。未指定时先找应用同目录的 `codex.exe`，再找 PATH。 |
+
+因此，暂存成功不代表指定了环境变量的客户端一定运行随包版本。选择官方安装目录作为二进制来源，也不意味着复用其登录状态或数据目录。
+
+- 暂存要求三个配套程序来自同一文件组，支持同目录和 `codex-resources` 布局。检查现有生成文件及源码调用／订阅，允许新增协议，不自动重新生成类型。变更生成基线见[协议状态](protocol-status.md)。
+- `pnpm desktop:build` 不自动暂存 Core，构建后逐一核对 Debug 文件哈希。`pnpm release:package` 会重新暂存，需再次核实来源。操作见[升级内核](../../README.md#升级内核)和[发布说明](../../README.md#发布-windows-安装包)。
+- Tauri 开发和构建前单独准备并校验 `rg.exe`。启动时只将应用目录前置到子进程 PATH，缺少工具时报错。仅随包内核清除继承的 `CODEX_WINDOWS_REGISTERED_CORE` 选择标记。
+
+## 启动与目录
+
+- [进程入口](../../src-tauri/src/app_server/mod.rs)：`app_server_start` / `app_server_stop` 管理进程身份，连接按代际隔离。无激活渠道或缺少该渠道密钥时不启动。`app_server_arguments` 使用 `codex_shell_gateway` 和 Responses，密钥由系统凭据注入子进程 `OPENAI_API_KEY`。切换与失败恢复见[模型配置](model-config-status.md)。
+- 仅 DeepSeek 渠道由 [materialize_catalog](../../src-tauri/src/catalog.rs) 写入 `<CODEX_HOME>/codex-shell/deepseek-models.json`，指定 `model_catalog_json` 并禁用 `web_search`。
+- [目录解析](../../src-tauri/src/codex_home/mod.rs)：`resolve_codex_home` / `set_codex_home` 使用应用配置目录下的 `runtime-settings.json`。默认 `%USERPROFILE%\.codex-shell`，不能与官方 `.codex` 重叠。自选绝对路径后重启，不复制或合并已有数据。
+- 从旧应用本地数据目录的 `codex-home` 迁移到默认目录使用同卷 `rename`，两边都有数据时拒绝合并。此操作与 Core 迁移历史格式是两件事。默认项目由系统文档目录解析为 `Codex-Shell/YYYY-MM-DD`，不决定 `CODEX_HOME`。
+
+## 风险与验证
+
+- 已知问题：旧目录跨卷迁移没有自动复制方案；进程崩溃后不会自动恢复任务。实时 stderr 只保留在窗口的有界内存，退出后排查需查 Core 日志。
+- 下一步：验证真实旧库迁移、沙箱管理员配置和干净 Windows 环境下的启动恢复。
+- 验证证据：2026-12-13，`pnpm runtime:stage -Source`、隔离历史迁移及协议探针通过。Debug 哈希及后续探针见[测试与发布](testing-release-status.md#当前验证基线)，不等于真实模型或完整用户库验收。
+- 相关决策：[原版 Core](../decisions/ADR-001-unmodified-codex-app-server.md) · [数据隔离](../decisions/ADR-002-isolated-runtime-data.md) · [兼容更新](../decisions/ADR-003-compatible-runtime-updates.md) · [模型路由](../decisions/ADR-004-model-provider-channels.md) · [历史迁移](../decisions/ADR-005-native-history-migration.md)。

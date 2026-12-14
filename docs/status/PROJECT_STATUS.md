@@ -1,51 +1,33 @@
 # 项目总状态
 
-- 当前阶段：Milestone 2 - P0 桌面编程工作台。开发版使用 Core 0.177.4，公开 v0.3.2 仍使用 0.160.1。
-- 总体状态：核心对话、Session、工具活动、审批、文件、Diff 和模型配置可用；已发布带 minisign 更新签名的 NSIS Windows 安装包，Windows Authenticode 代码签名、CI 与 Runtime 恢复能力尚未完成。
-- 文档边界：本文件只记录跨模块当前快照、项目级风险、下一里程碑和完整验证基线。模块行为和定向证据以 [模块状态索引](../README.md#当前状态) 为准，历史由 Git 保留。
+- 当前阶段：Milestone 2 · P0 Windows 桌面编程工作台。
 - 最后更新：2026-12-14
 
 ## 跨模块当前快照
 
-- 开发版接入原生会话已读和分组通知，审查仅在当前会话运行；另包含队列失败恢复、草稿保护、Core 握手退出处理、目录监听增量更新及打包保护，尚未随公开安装包发布。见[项目与线程](workspace-thread-status.md)、[客户端](app-server-client-status.md)和[测试与发布](testing-release-status.md)。
+**应用版本号不能单独用来判断内核和功能。** 开发中的 `main` 与上次发布使用相同的应用版本号，交付范围不同：
 
-- 公开版本和资产校验见[最近发布](testing-release-status.md#最近发布)，安装路径和升级注意事项见 [README](../../README.md)。
+| 范围 | 应用 / Core | 核对依据 |
+| --- | --- | --- |
+| 源码开发版 | 0.3.2 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。包含原生已读回执、当前会话审查、队列失败恢复及桌宠联动。 |
+| 仓库最近发布记录 | v0.3.2 / 0.160.1 | [更新说明](../releases/v0.3.2.md)与[发布资产验证](testing-release-status.md#最近发布)。不包含上述开发版变更。 |
 
-- 图片附件已贯通历史附件、生成/工具图片与项目文件预览，支持坐标批注和本地草图编辑原型；自由画笔与橡皮擦使用合并指针采样逐段绘制平滑曲线，草图导出复用 Tauri 附件保存与原生 `localImage` 输入，托管 `fileId` 图片仍只读。剪贴板图片在 Tauri 边界限制格式和单张大小后保存到独立 CODEX_HOME，再以原生 `localImage` 输入发送。终端空轮询不进入时间线，真实终端输入收纳到折叠过程组。验证边界见时间线、客户端和测试状态。
-
-- 产品使用 Tauri 2、React、TypeScript 与 Rust 构建，以原版 `codex app-server` 为唯一执行核心，通过 stdio JSON-RPC 通信；`v0.3.2` 分发安装器、minisign 签名和 updater manifest，沿用 Core 0.160.1 和既有签名公钥。具体能力和限制见 [协议状态](protocol-status.md)。升级遵循 [ADR-003](../decisions/ADR-003-compatible-runtime-updates.md)，历史迁移使用 [ADR-005](../decisions/ADR-005-native-history-migration.md) 的原生方案。
-- 核心工作流已形成闭环：用户可以选择项目、创建和恢复多个 Session、发送文本/文件/图片、查看结构化执行时间线、处理审批、审查实时与历史 Diff，并按完成 Turn 分叉会话。
-- 主会话权限从 Core 创建、恢复、分叉回执与设置通知读取。模型切换和排队编辑不再重写权限；恢复会话合并首屏历史读取。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。
-- Windows 工作台采用 Studio Notebook；开发版桌宠由内置 UI 插件注册左栏独立页面，支持本地表情包、时段轮播和通过对话草稿辅助编辑规则。窗口内和悬浮模式复用工作台已有的会话事件响应操作。插件与窗口边界见[桌面 UI 壳](ui-shell-status.md)。
-- 多渠道按厂商分组，单一激活渠道驱动共享 Core。配置和切换约束见[模型配置](model-config-status.md)。
-- Codex Shell 的配置、凭据、Session、SQLite、Skills、日志和缓存与官方 Codex 隔离；对话渠道 API Key 只保存在 Windows Credential Manager。可选凭证 Skill 使用独立明文文件，边界见 [凭据安全](credentials-status.md)。默认项目按日期创建于系统文档目录。参见 [ADR-002](../decisions/ADR-002-isolated-runtime-data.md)。
-- 选择项目后，右侧 inspector 的“项目文件”入口复用 app-server 文件读取与 watch 能力打开右侧 WorkspaceExplorer 抽屉；“侧边聊天”入口复用同一 app-server 连接，以 `ephemeral` fork 和独立事件 reducer 提供旁聊；目录根始终来自待创建 Thread 的项目路径或当前 Thread 的服务端 `cwd`。文件变更仍在会话时间线内查看。
-- 前端状态、日志、通知、资源预览、过程事件和可见 Turn 均有硬上限；时间线使用单一原生滚动容器，并只保留最近 200 个 Turn 的前端视图状态。
-- 当前 Session 的 UI 错误使用可关闭、5 秒自动消失的临时提示；切换 Session 时清理旧提示。服务端 `session.error` 仍作为持久错误保留，避免关键执行失败被自动隐藏。
-- 最后一条用户消息编辑复用 Composer，原生回退与事件同步合并并隔离迟到响应；回退后刷新失败保留草稿并清除旧编辑目标。队列取消等待 Core 确认，失败保持可见；侧聊和普通分叉已按新版分页契约适配。详见 [项目与线程](workspace-thread-status.md)。
+- **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。所有会话共用一个[激活渠道](model-config-status.md)，切换时重启内核；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
+- **会话与文件**：[项目与线程](workspace-thread-status.md)负责恢复、分叉、排队、临时只读侧聊和文件预览；[时间线](timeline-status.md)呈现消息、工具过程、审批和[文件变更摘要](diff-status.md)。
+- **数据与扩展**：[运行目录](runtime-status.md)与官方 Codex 隔离，渠道密钥只存于 Windows Credential Manager；[可选凭证技能](credentials-status.md)另用明文文件。[技能与 MCP](agent-capabilities-status.md)由工作台管理，桌宠属于[内置 UI 插件](ui-shell-status.md)，不接入 Core 插件市场。
 
 ## 项目级风险
 
-- 新内核启动会由 Core 后台迁移 legacy 历史；真实大库、忙文件、损坏数据和完整 WebView2 尚未验收。运行升级版前应备份独立 CODEX_HOME，旧安装包不保证能读取新版历史。真实窗口启动和任务栏图标验证不能替代历史迁移验收。
-
-- 多渠道审查缺陷已修复并补回归；真实系统凭据与 API 对话尚需人工验收。配置与凭据只能提供失败补偿，不能承诺跨存储崩溃原子性，详见 [模型配置](model-config-status.md) 和 [凭据安全](credentials-status.md)。
-
-- app-server 自动断线恢复尚未完成；代际隔离可以阻止旧进程事件污染新连接，但不会主动重启崩溃进程或恢复进行中的 Turn。
-- Runtime 二进制不进入 Git；个人发布通过本机脚本暂存同源 Runtime、运行兼容门禁并生成安装器、minisign 签名和 updater manifest，再手动上传 Release。Windows Authenticode 代码签名仍未完成。MSI 不是默认发布目标。
-- 模型路由同一时刻只能有一个 provider：并行多厂商会话需要按 provider 启动第二个 app-server 并重构前端单连接假设，尚未排期。内置的第三方模型目录需要跟随上游维护。
-- 渠道切换依赖重启共享 app-server；运行或提交中拒绝切换，切换事务期间拒绝新的执行 RPC。失败时保留已保存配置并提供重试，不实现自动故障转移或并行 Provider。
-- Skills 独立安装/启停/可恢复卸载、MCP 用户配置与安全 Token 输入、CS 内置目录已接入。栖舟不提供 Codex 插件市场或 Core 插件生命周期管理；Core 插件协议仅作为运行时兼容面保留。内置目录与依赖边界见 [扩展能力](agent-capabilities-status.md)；扩展变化刷新状态，不自动中断任务。
-- 图片／PDF 预览在读取前检查文件大小；文本和大小未知的文件仍可能完整传输。超大 Diff、单个超长活动和二进制 Diff 缺少源端预算或专用视图。
-- 侧边聊天当前固定只读沙箱、`approvalPolicy: never`，不会替代主会话执行写入或审批流程；侧聊状态暂不持久化，也不会出现在历史列表；关闭时在连接可用的情况下先中断活动 Turn，再退订临时 Thread，Runtime 已停止时不触发重连；切换主 Session 后恢复对应的内存侧聊，最多保留 10 个；Runtime 重置后清理全部并返回右侧功能入口。
-
-模块局部风险不在此重复，见 [各模块状态文档](../README.md#当前状态)。
+- Core 可能后台迁移旧会话。升级前备份完整 `CODEX_HOME`，降级不保证能读取已迁移数据。隔离探针不能代表大型旧库、忙文件或损坏数据，见 [ADR-005](../decisions/ADR-005-native-history-migration.md)。
+- [客户端](app-server-client-status.md)隔离旧进程事件，但不会自动恢复崩溃时的任务。渠道配置和系统凭据跨存储写入只有失败补偿，不能保证崩溃原子性。
+- 未知大小文件和文本仍可能完整传输；超长活动、大型变更及完整 WebView2 操作仍需验证。浏览器专项不等于真实桌面验收。
+- Runtime 不进入 Git，发布依赖本机同源文件和[兼容门禁](protocol-status.md)。目前没有 CI；Updater 验签不能替代 Windows Authenticode。
 
 ## 下一里程碑
 
-1. 人工验收真实第三方 MCP OAuth 与系统凭据写入。
-2. 维持 API Key 个人使用边界，不引入官方远程目录、OpenAI 账户或 Connector 登录。
-3. 实现 app-server 断线后当前 Session 的可控恢复，并明确进行中 Turn 的失败、重试和状态回收边界。
-4. 建立 CI 与 Windows Authenticode 代码签名基线，并持续在干净 Windows 用户环境回归 elevated Sandbox 与 sidecar。
+1. 验收真实系统凭据、多渠道对话和第三方 MCP OAuth，维持个人 API Key 使用边界。
+2. 完善断线后的会话恢复，明确进行中任务的失败、重试与状态回收。
+3. 在干净 Windows 环境复核安装升级、沙箱和配套程序，建立 CI 与 Authenticode 签名基线。
 
 ## 完整验证基线
 
