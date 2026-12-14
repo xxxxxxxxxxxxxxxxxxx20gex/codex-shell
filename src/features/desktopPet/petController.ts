@@ -10,17 +10,16 @@ export const petModes = [
 ] as const;
 type Mode = typeof petModes[number]["value"];
 const key = "xizhou.desktop-pet";
-export const packKey = `${key}.pack`;
-export const rulesKey = (custom: boolean) => `${key}.rules.${custom ? "custom" : "local"}`;
+export const rulesKey = `${key}.rules.local`;
 
-export function loadClips(custom: boolean) {
-  return invoke<Clip[]>("desktop_pet_clips", { custom });
+export function loadClips() {
+  return invoke<Clip[]>("desktop_pet_clips");
 }
 
-export function playback(clips: Clip[], custom: boolean) {
+export function playback(clips: Clip[]) {
   if (!clips.length) return { clips, rules: null, error: "" };
   try {
-    const saved = localStorage.getItem(rulesKey(custom));
+    const saved = localStorage.getItem(rulesKey);
     return { clips, rules: saved ? parseRules(saved, clips) : defaultRules(clips), error: "" };
   } catch (error) {
     return { clips, rules: defaultRules(clips), error: `已暂用默认规则：${String(error)}` };
@@ -30,13 +29,11 @@ export function playback(clips: Clip[], custom: boolean) {
 export type PetState = {
   mode: Mode;
   clips: Clip[];
-  custom: boolean;
   rules: PetRules | null;
   count: number | null;
   busy: boolean;
   error: string;
   inspectPack: () => void;
-  switchPack: (custom: boolean, imported?: Clip[]) => Promise<void>;
   applyRules: (rules: PetRules) => void;
   selectMode: (mode: Mode) => void;
 };
@@ -44,7 +41,7 @@ export type PetState = {
 // One controller per main-window mount. Only this window owns the preference.
 export function mountPetController(publish: (state: PetState) => void): () => void {
   let active = true;
-  let state: PetState = { mode: "off", clips: [], custom: false, rules: null, count: null, busy: false, error: "", inspectPack, selectMode, switchPack, applyRules };
+  let state: PetState = { mode: "off", clips: [], rules: null, count: null, busy: false, error: "", inspectPack, selectMode, applyRules };
   let stopWatching: UnlistenFn | undefined;
   let changingMode = false;
   function update(changes: Partial<PetState>) {
@@ -54,43 +51,28 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
   }
 
   async function inspectPack() {
-    if (!active || state.busy || state.clips.length || state.count === 0) return;
-    update({ busy: true });
+    if (!active || state.busy || state.clips.length) return;
+    if (!isTauri()) { update({ error: "请在桌面端读取桌宠素材" }); return; }
+    update({ busy: true, error: "" });
     try {
-      const clips = await loadClips(state.custom);
-      update({ ...playback(clips, state.custom), count: clips.length });
+      const clips = await loadClips();
+      update({ ...playback(clips), count: clips.length });
     }
     catch (error) { update({ error: String(error) }); }
     finally { update({ busy: false }); }
   }
 
   function applyRules(rules: PetRules) {
-    if (!active || state.busy) throw new Error("表情包正在切换");
+    if (!active || state.busy) throw new Error("桌宠正在加载");
     const text = JSON.stringify(rules);
     const validated = parseRules(text, state.clips);
-    localStorage.setItem(rulesKey(state.custom), text);
+    localStorage.setItem(rulesKey, text);
     update({ rules: validated, error: "" });
-  }
-
-  async function switchPack(custom: boolean, imported?: Clip[]) {
-    if (!active || state.busy) return;
-    update({ busy: true, error: "" });
-    try {
-      const clips = imported ?? await loadClips(custom);
-      if (!clips.length) throw new Error(custom ? "请先导入自定义 GIF" : "未找到原始表情包");
-      if (imported) await invoke("save_desktop_pet_pack", { clips });
-      if (!active) return;
-      if (imported) localStorage.removeItem(rulesKey(true));
-      if (custom) localStorage.setItem(packKey, crypto.randomUUID());
-      else localStorage.removeItem(packKey);
-      update({ ...playback(clips, custom), custom, count: clips.length });
-    } catch (error) { update({ error: String(error) }); }
-    finally { update({ busy: false }); }
   }
 
   function commit(mode: Mode, { clips, restore = false }: { clips?: Clip[]; restore?: boolean } = {}) {
     if (!active) return;
-    update({ mode, ...(clips ? { ...playback(clips, state.custom), count: clips.length } : {}) });
+    update({ mode, ...(clips ? { ...playback(clips), count: clips.length } : {}) });
     if (restore) return;
     try { localStorage.setItem(key, mode); }
     catch (error) { update({ error: `桌宠偏好保存失败：${String(error)}` }); }
@@ -129,7 +111,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
     update({ busy: true, error: "" });
     try {
       if (mode === "floating") {
-        const count = state.count ?? (state.custom ? (await loadClips(true)).length : await invoke<number>("desktop_pet_count"));
+        const count = state.count ?? await invoke<number>("desktop_pet_count");
         if (!active) return;
         if (state.count === null) update({ count });
         if (!count) return;
@@ -138,7 +120,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
         if (stopWatching) commit("floating", { restore });
         else commit("off");
       } else {
-        const clips = mode === "inline" && !state.clips.length ? await loadClips(state.custom) : undefined;
+        const clips = mode === "inline" && !state.clips.length ? await loadClips() : undefined;
         if (!active) return;
         if (stopWatching) {
           await invoke("set_desktop_pet", { visible: false });
@@ -150,7 +132,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
       if (!active) return;
       if (restore && mode === "floating" && state.count) {
         try {
-          const clips = await loadClips(state.custom);
+          const clips = await loadClips();
           commit("inline", { clips, restore });
         } catch (fallbackError) {
           update({ error: `${String(error)}；${String(fallbackError)}` });
@@ -170,7 +152,6 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
     if (!isTauri()) { update({ count: 0 }); return; }
     try {
       const saved = localStorage.getItem(key);
-      state.custom = !!localStorage.getItem(packKey);
       if (saved === "off") publish(state);
       else void selectMode(saved === "floating" ? "floating" : "inline", true);
     } catch (error) { update({ error: String(error) }); }

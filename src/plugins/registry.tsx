@@ -4,8 +4,6 @@ import { desktopPet } from "../features/desktopPet/DesktopPet";
 
 export interface PluginPageProps {
   onClose: () => void;
-  prepareDraft?: (text: string) => void;
-  readLastReply: () => string;
 }
 
 // Only compiled-in UI extensions. Local asset packs never supply executable code.

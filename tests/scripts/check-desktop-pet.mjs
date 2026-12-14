@@ -39,8 +39,7 @@ try {
     window.__TAURI_INTERNALS__={
       transformCallback:fn=>{window.destroyed=fn;return 1;},
       invoke:async (cmd,args)=>{
-        if(cmd==='desktop_pet_clips') return args.custom ? window.custom ?? [] : window.clips;
-        if(cmd==='save_desktop_pet_pack') { window.custom=args.clips;return; }
+        if(cmd==='desktop_pet_clips') return window.clips;
         if(cmd==='desktop_pet_count') return window.clips.length;
         if(cmd==='plugin:event|listen') return 1;
         if(cmd==='set_desktop_pet' && !args.visible) window.destroyed?.();
@@ -53,7 +52,7 @@ try {
     window.mount=(label,count=0)=>root.render(h(React.StrictMode,null,h(PluginHost,{label},
       h('div',{className:'app-shell',style:{display:'block'}},count===-1 ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'桌宠'),
-          h(PetSettings,{onClose:()=>window.mount('main'),readLastReply:()=>''})) : count ?
+          h(PetSettings,{onClose:()=>window.mount('main')})) : count ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'你好'),
           h(ConversationTimeline,{turns:turns.slice(0,count),running:false}),h(WorkspacePlugins),
           h('div',{className:'composer-wrap'},h('div',{className:'composer'},h('textarea',{placeholder:'描述任务'}),h('div',{className:'composer-toolbar'})))) :
@@ -153,9 +152,9 @@ try {
       await choices.nth(1).click();
       assert.equal(await panel.locator('.pet-preview img').getAttribute('src'),clips[1]);
       await choices.nth(names.indexOf(title+'.gif')).click();
-      await panel.getByText('AI 编辑规则').click();
+      assert.equal(await panel.locator('input[type=file],textarea').count(),0);
+      assert.equal(await panel.getByText(/导入 GIF|切换表情包|自定义|AI 编辑规则|JSON 接口/).count(),0);
       assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
-      await panel.getByText('AI 编辑规则').click();
       await panel.getByText('添加时段').click();
       const lastSlot=panel.locator('.pet-slot').last();
       await lastSlot.locator('select').selectOption({index:1});
@@ -177,23 +176,15 @@ try {
     }
   }
   await page.evaluate(()=>window.mount('main',-1));
-  page.on('dialog',d=>d.accept());
-  const files=page.locator('input[type=file]');
-  await files.setInputFiles({name:'invalid.gif',mimeType:'image/gif',buffer:Buffer.from('not an actual gif file')});
-  await page.getByRole('alert').waitFor();
-  assert.equal(await page.evaluate(()=>window.custom),undefined);
-  await files.setInputFiles({name:'自选.gif',mimeType:'image/gif',buffer:Buffer.from(clips[0].split(',')[1],'base64')});
-  await page.getByRole('button',{name:'自选',exact:true}).waitFor();
   await page.getByRole('spinbutton').fill('120');
   await page.getByText('应用规则').click();
-  await page.getByRole('button',{name:'原始',exact:true}).click();
-  await page.getByRole('button',{name:'原始',pressed:true}).waitFor();
-  assert.equal(await page.getByRole('spinbutton').inputValue(),'60');
-  await page.getByRole('button',{name:'自定义',exact:true}).click();
-  await page.getByRole('button',{name:'自定义',pressed:true}).waitFor();
+  await page.getByText('返回会话').click();
+  await page.locator('.conversation-empty .pet-player').waitFor();
+  await page.evaluate(()=>window.mount('main',-1));
   assert.equal(await page.getByRole('spinbutton').inputValue(),'120');
-  await page.getByRole('button',{name:'原始',exact:true}).click();
-  await page.getByRole('button',{name:'原始',pressed:true}).waitFor();
+  await page.getByText('恢复默认').click();
+  await page.getByText('应用规则').click();
+  assert.equal(await page.getByRole('spinbutton').inputValue(),'60');
   await page.getByText('桌面悬浮').click();
   await pet.waitFor({state:'detached'});
   await page.evaluate(()=>window.destroyed());

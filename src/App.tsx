@@ -16,7 +16,6 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
-import { lastVisibleReply } from "./features/threads/agentMessagePresentation";
 import { AttachmentGallery, AttachmentPreviewDialog } from "./features/attachments/AttachmentGallery";
 import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationContext";
 import { McpStatusPanel } from "./features/commands/McpStatusPanel";
@@ -135,7 +134,6 @@ function App() {
     steerQueuedTurn,
     editQueuedTurn,
     editLastMessage,
-    editingMessage,
     startNewTask,
     changePermissionMode,
     changeApprovalReviewer,
@@ -346,10 +344,7 @@ function App() {
             <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "技能" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
             <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<PanelRight aria-hidden="true" />} />
           </header>
-          {page ? <page.Panel onClose={() => setMainView("conversation")}
-            prepareDraft={draft || images.length || skills.length || mentions.length || editingMessage || composerIntent !== "default" || session.submitting || session.openingThreadId
-              ? undefined : text => { setDraft(text); setMainView("conversation"); }}
-            readLastReply={() => lastVisibleReply(session.turns)} /> : mainView === "skills" ? <SkillManagementPage loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
+          {page ? <page.Panel onClose={() => setMainView("conversation")} /> : mainView === "skills" ? <SkillManagementPage loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
           {session.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}

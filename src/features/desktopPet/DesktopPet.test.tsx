@@ -31,7 +31,7 @@ const clips = ["one", "two"].map(name => ({ name, src: `${name}.gif` }));
 const rules = defaultRules(clips);
 const pack = ["turn on", "sleep", "send", "good", "delete", "undo", "usageOver3Hours", "jump"].map(name => ({ name, src: `${name}.gif` }));
 const { Panel } = pluginPages.find(plugin => plugin.id === "pet")!;
-const pageProps = { onClose: vi.fn(), readLastReply: () => "" };
+const pageProps = { onClose: vi.fn() };
 function mountMain() {
   return render(<StrictMode><PluginHost label="main"><WorkspacePlugins /><Panel {...pageProps} /></PluginHost></StrictMode>);
 }
@@ -121,7 +121,14 @@ it("does not reserve an empty slot without assets or load twice under strict mod
   mountMain();
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
   expect(screen.queryByLabelText("切换桌宠动作")).toBeNull();
-  expect(screen.getByText(/还没有表情/)).toBeTruthy();
+  expect(screen.getByText("未找到桌宠素材")).toBeTruthy();
+  vi.mocked(invoke).mockRejectedValueOnce("读取失败").mockResolvedValueOnce(clips);
+  fireEvent.click(screen.getByText("重新读取"));
+  expect((await screen.findByRole("alert")).textContent).toBe("读取失败");
+  fireEvent.click(screen.getByText("重新读取"));
+  await screen.findByLabelText("切换桌宠动作");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(invoke).toHaveBeenCalledTimes(3);
 });
 
 it("cycles without consecutive duplicates", () => {
@@ -194,35 +201,33 @@ it("returns to the live time slot after a reaction and drops expired slots while
   expect(src()).toBe("sleep.gif");
 });
 
-it("rejects out-of-scope AI edits, unknown clips and invalid timers", () => {
+it("rejects invalid stored fields, unknown clips and invalid timers", () => {
   for (const patch of [{ command:"run" }, { initial:"missing" }, { intervalSeconds:1 }, { intervalSeconds:3601 },
     { windows:[{from:"24:00",to:"07:00",clip:"one"}] }, {windows:[{from:"07:00",to:"07:00",clip:"two"}]}]) {
     expect(()=>parseRules(JSON.stringify({...rules,...patch}),clips)).toThrow();
   }
 });
 
-it("prepares only names and rules, previews the AI response and waits for confirmation", async () => {
+it("previews local changes and only saves valid rules on apply", async () => {
   vi.mocked(invoke).mockResolvedValueOnce(clips);
-  const prepareDraft=vi.fn();
-  const next={...rules,intervalSeconds:180};
-  render(<PluginHost label="main"><Panel {...pageProps} prepareDraft={prepareDraft} readLastReply={()=>"```json\n"+JSON.stringify(next)+"\n```"}/></PluginHost>);
-  fireEvent.click(await screen.findByText("AI 编辑规则"));
-  fireEvent.change(screen.getByLabelText("桌宠编辑需求"),{target:{value:"每三分钟一次"}});
-  fireEvent.click(screen.getByText("填入对话草稿"));
-  expect(prepareDraft.mock.calls[0][0]).toContain("每三分钟一次");
-  expect(prepareDraft.mock.calls[0][0]).not.toContain("one.gif");
-  fireEvent.click(screen.getByText("读取最近回复"));
-  expect(localStorage.getItem(rulesKey(false))).toBeNull();
-  expect(screen.getByRole("spinbutton").getAttribute("value")).toBe("180");
+  mountMain();
+  const interval = await screen.findByRole("spinbutton");
+  fireEvent.click(screen.getByRole("button", { name: "two" }));
+  expect(screen.getByAltText("默认表情预览").getAttribute("src")).toBe("two.gif");
+  fireEvent.change(interval, { target: { value: "1" } });
   fireEvent.click(screen.getByText("应用规则"));
-  expect(JSON.parse(localStorage.getItem(rulesKey(false))!)).toEqual(next);
+  expect(screen.getByRole("alert").textContent).toContain("轮播间隔");
+  expect(localStorage.getItem(rulesKey)).toBeNull();
+  fireEvent.change(interval, { target: { value: "180" } });
+  fireEvent.click(screen.getByText("应用规则"));
+  expect(JSON.parse(localStorage.getItem(rulesKey)!)).toEqual({ ...rules, initial: "two", intervalSeconds: 180 });
 });
 
 it("updates the floating player without loading the assets again", async () => {
   vi.mocked(invoke).mockResolvedValueOnce(clips);
   const view=render(<PluginHost label="desktop-pet" />);
   await screen.findByLabelText("切换桌宠动作");
-  const key=rulesKey(false);
+  const key=rulesKey;
   localStorage.setItem(key,JSON.stringify({...rules,automatic:false,initial:"two"}));
   fireEvent(window,new StorageEvent("storage",{key}));
   expect(view.container.querySelector("img")?.getAttribute("src")).toBe("two.gif");
@@ -355,7 +360,7 @@ it("only reads previews on opening the page while off, reusing them on enable", 
   await screen.findByText(/2 个动作/);
   fireEvent.click(screen.getByText("窗口内"));
   await screen.findByLabelText("切换桌宠动作");
-  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_clips", { custom:false });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_clips");
 });
 
 it("does not change the saved preference when native close fails", async () => {
@@ -390,31 +395,17 @@ it("never starts the workbench or a second overlay in the plugin window", async 
   expect(invoke).toHaveBeenCalledTimes(1);
 });
 
-it("discards unfinished GIF decoding when leaving the page so it cannot replace a newer pack", async () => {
-  vi.mocked(invoke).mockResolvedValueOnce(clips).mockResolvedValue(null);
-  vi.stubGlobal("confirm", () => true);
-  let finish!: () => void;
-  const decode = vi.fn().mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; })).mockResolvedValue(undefined);
-  vi.stubGlobal("Image", class { decode = decode; });
-  const host = (open: boolean) => <PluginHost label="main"><WorkspacePlugins />{open && <Panel {...pageProps} />}</PluginHost>;
-  const view = render(host(true));
-  await screen.findByText(/2 个动作/);
-  const select = (name: string) => {
-    const gif = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="), c => c.charCodeAt(0));
-    fireEvent.change(screen.getByLabelText("选择表情文件"), { target: { files: [new File([gif], `${name}.gif`)] } });
-  };
-  select("old");
-  await waitFor(() => expect(decode).toHaveBeenCalledOnce());
-  view.rerender(host(false));
-  view.rerender(host(true));
-  select("new");
-  await screen.findByText(/1 个动作/);
-  fireEvent.change(screen.getByLabelText("轮播间隔（秒）"), { target: { value: "120" } });
-  fireEvent.click(screen.getByText("应用规则"));
-  await act(async () => finish());
-  expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === "save_desktop_pet_pack"))
-    .toEqual([["save_desktop_pet_pack", { clips: [{ name: "new", src: expect.any(String) }] }]]);
-  expect(localStorage.getItem(rulesKey(true))).toContain('"intervalSeconds":120');
+it("ignores a legacy pack selection and restores the original rules without touching other data", async () => {
+  localStorage.setItem(key + ".pack", "legacy");
+  localStorage.setItem(key + ".rules.custom", "old rules");
+  localStorage.setItem(key + ".rules.local", JSON.stringify({ ...rules, initial: "two" }));
+  vi.mocked(invoke).mockResolvedValueOnce(clips);
+  const view = mountMain();
+  expect((await screen.findByAltText("默认表情预览")).getAttribute("src")).toBe("two.gif");
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_clips");
+  expect(view.container.querySelector('input[type="file"],textarea')).toBeNull();
+  expect(screen.queryByText(/导入 GIF|自定义|AI 编辑规则|JSON 接口/)).toBeNull();
+  expect(localStorage.getItem(key + ".rules.custom")).toBe("old rules");
 });
 
 it("ignores late assets after unmount", async () => {

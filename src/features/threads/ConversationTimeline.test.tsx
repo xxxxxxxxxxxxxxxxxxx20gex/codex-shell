@@ -4,7 +4,6 @@ import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import { buildUserInput } from "../runtime/sessionInput";
 import { ConversationTurn } from "./ConversationTurn";
-import { lastVisibleReply } from "./agentMessagePresentation";
 import { formatMessageTimestamp, formatTurnDuration, turnDurationMs } from "./conversationTiming";
 
 function completedTurn(): Turn {
@@ -59,7 +58,6 @@ describe("conversation timing", () => {
     item.moderation = { moderated: true, promptWellbeingResults: null, display: mode === "hide"
       ? { version: 1, mode, replacement: { kind: "wellbeingPromptHelpline" } }
       : { version: 1, mode, reason: { kind: "protection", protectionType: "test" } } };
-    expect(lastVisibleReply([completedTurn(), turn])).toBe("");
     for (const active of [true, false]) {
       const html = renderTurn(turn, active);
       expect(html).not.toMatch(/private|hidden-file|hidden question/);
@@ -67,18 +65,18 @@ describe("conversation timing", () => {
     }
   });
 
-  it("only exposes the last finished visible answer to plugins, without UI annotations", () => {
+  it("hides moderated text without display instructions and annotates visible answers", () => {
     const turn = completedTurn();
     const item = turn.items[1];
     if (item.type !== "agentMessage") throw new Error("expected answer");
-    turn.items.push({ ...item, id: "last", text: "{}", moderation: { moderated: true, promptWellbeingResults: null, display: null } });
-    expect(lastVisibleReply([turn])).toBe("");
-    turn.items.push({ ...item, id: "shown", text: '{"automatic":true}', moderation: { moderated: true, promptWellbeingResults: null,
+    turn.items.push({ ...item, id: "last", text: "unavailable answer", moderation: { moderated: true, promptWellbeingResults: null, display: null } });
+    turn.items.push({ ...item, id: "shown", text: "visible answer", moderation: { moderated: true, promptWellbeingResults: null,
       display: { version: 1, mode: "show", trustedContacts: "skip", annotation: { kind: "wellbeingHelpline", subject: "answer" } } } },
       { ...item, id: "status", phase: "commentary" });
-    expect(lastVisibleReply([turn])).toBe('{"automatic":true}');
-    expect(renderTurn(turn)).toContain("当地心理援助热线");
-    expect(lastVisibleReply([turn, { ...turn, status: "inProgress" }])).toBe("");
+    const html = renderTurn(turn);
+    expect(html).not.toContain("unavailable answer");
+    expect(html).toContain("visible answer");
+    expect(html).toContain("当地心理援助热线");
   });
 
   it("renders pending steering immediately without claiming model receipt", () => {

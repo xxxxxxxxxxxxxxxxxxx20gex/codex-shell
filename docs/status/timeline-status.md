@@ -4,7 +4,7 @@
 - 当前状态：[ConversationTimeline](../../src/features/threads/ConversationTimeline.tsx) 在单一滚动容器中渲染保留的回合（最多 200 轮）。可见起点用于定位导航，不是虚拟列表。
 - 最近变更：首个活动组全部为上下文压缩且紧接用户消息时，先展示用户消息，不依赖 `clientId` 判断。推理、工具和中途引导保持原顺序。
 - 当前接口：`agentSessionReducer`、`ConversationTimeline`、`ConversationTurn`、`TurnActivityGroup`、`TurnActivityItem`、`MarkdownContent`、`TurnFileChanges`、`TurnPlanView`。
-- 最后更新：2026-12-14
+- 最后更新：2026-12-15
 
 ## 输入确认与历史编辑
 
@@ -15,7 +15,7 @@
 
 ## 回复、资源与布局
 
-- 主会话、侧聊和插件共用 [Core 展示判定](../../src/features/threads/agentMessagePresentation.ts)。`show` 允许正文；`hide`、`block` 或已标记但无展示指令时，界面显示替代文案，插件拿不到正文。此规则收到结构化标记后才生效，不是流式预审。
+- 主会话和侧聊共用 [Core 展示判定](../../src/features/threads/agentMessagePresentation.ts)。`show` 允许正文；`hide`、`block` 或已标记但无展示指令时，界面显示替代文案。此规则收到结构化标记后才生效，不是流式预审。
 - `normalizeFileCitations` 将合法的 `:codex-file-citation{path="绝对路径" purpose="output|source"}` 转为链接，不改历史、代码块、行内代码或既有链接。无效指令保留文字，非法协议不打开。图片语法显示文字链接，不让浏览器直接加载磁盘路径。
 - 完成回合的本地图片、Markdown、PDF 和表格经 `fs/getMetadata` 核实后进入回复附件。按规范化路径跨回复和过程去重，不合并不同路径的原图与预览。图片保留缩略图，过程资源折叠为文件行。本地 Markdown 在文件面板查看，外部 URL 交给浏览器。另见[文件变更摘要](diff-status.md)。
 - 代码块默认横向滚动，换行不改变复制内容。表格复制当前表头和数据为 TSV，单元格内换行和制表符转为空格，不含链接目标和外围正文；失败可重试。
@@ -25,4 +25,4 @@
 
 - 已知问题：MCP／动态工具结果以截断 JSON 显示；单个超长命令日志尚未虚拟化。
 - 下一步：验证长活动性能、WebView2 剪贴板与真实模型下的编辑重发链路。
-- 验证证据：2026-12-14，时间线与会话状态测试覆盖首条输入迟到确认、有无客户端 ID 的轮前压缩、引导顺序和插件读取边界。历史回退、问答、复制与附件专项见[测试与发布](testing-release-status.md#专项覆盖与边界)。
+- 验证证据：2026-12-15，时间线测试覆盖隐藏、阻止、缺失展示指令及允许正文附注。2026-12-14，会话状态测试覆盖首条输入迟到确认、有无客户端 ID 的轮前压缩和引导顺序。历史回退、问答、复制与附件专项见[测试与发布](testing-release-status.md#专项覆盖与边界)。

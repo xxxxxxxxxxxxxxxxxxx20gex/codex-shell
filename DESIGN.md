@@ -234,7 +234,7 @@ Radii:
 
 - The product title belongs to the frameless window title bar and is not repeated inside the sidebar.
 - Sidebar primary actions use borderless icon-and-label rows, not framed buttons.
-- Place Skills directly below New conversation, then Desktop pet. Open either page in the conversation area without replacing the draft. Keep display, pack, rule and AI editing actions together on the pet page. MCP is accessed from the composer. Plugin marketplace management is outside the shell product surface.
+- Place Skills directly below New conversation, then Desktop pet. Open either page in the conversation area without replacing the draft. Keep display mode, original clip previews and manual playback rules together on the pet page. MCP is accessed from the composer. Plugin marketplace management is outside the shell product surface.
 
 ## Panels, Menus, And Dialogs
 

@@ -39,7 +39,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             window_layout::toggle_window_maximized,
             desktop_pet::desktop_pet_clips,
-            desktop_pet::save_desktop_pet_pack,
             desktop_pet::desktop_pet_count,
             desktop_pet::set_desktop_pet,
             app_server::app_server_send,

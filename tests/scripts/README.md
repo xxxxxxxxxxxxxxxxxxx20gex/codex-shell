@@ -53,7 +53,7 @@ pnpm test:workbench-layout <Playwright入口绝对路径> <浏览器绝对路径
 | `pnpm test:pdf-preview` | 固定 1436 | **第三个参数必须是两页 PDF 的绝对路径**。真实 PDF.js 和 Worker 验证渲染、翻页、损坏文件和卸载。 |
 | `pnpm test:channel-layout` | 1435 | 渠道列表、编辑、删除确认、高级设置与焦点循环。 |
 | `pnpm test:mcp-layout` | 1435 | 列表、编辑、刷新保留草稿、删除确认与关闭。 |
-| `pnpm test:workspace-dogs` | 1441 | 桌宠解码、切换、停靠、悬浮页、规则隔离和模拟导入。 |
+| `pnpm test:workspace-dogs` | 1441 | 桌宠解码、切换、停靠、悬浮页、手动规则保存、恢复默认及精简入口检查。 |
 
 桌宠默认使用两个微型样本。可在端口后传入 GIF 目录，至少两个文件，首项（优先 `sleep.gif`）须有可见帧变化。提供 `send.gif` 时还会检查发送动作在停靠和跨页时的传递。
 

@@ -1,15 +1,13 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::{fs, io, io::Read, path::Path};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const LIMIT: u64 = 256 * 1024;
 const PET: &str = "desktop-pet";
-const CUSTOM: &str = "desktop-pet-custom.json";
 const GIF_PREFIX: &str = "data:image/gif;base64,";
 
-#[derive(Serialize, Deserialize, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
+#[derive(Serialize, Debug, PartialEq)]
 pub struct Clip {
     name: String,
     src: String,
@@ -20,64 +18,6 @@ fn valid_header(bytes: &[u8]) -> bool {
         && matches!(&bytes[..6], b"GIF87a" | b"GIF89a")
         && (1..=1024).contains(&u16::from_le_bytes([bytes[6], bytes[7]]))
         && (1..=1024).contains(&u16::from_le_bytes([bytes[8], bytes[9]]))
-}
-
-fn validate_custom(clips: &[Clip]) -> Result<(), String> {
-    if !(1..=32).contains(&clips.len()) {
-        return Err("请选择 1–32 个 GIF".into());
-    }
-    let mut names = std::collections::HashSet::new();
-    for clip in clips {
-        if clip.name.trim().is_empty()
-            || clip.name.chars().count() > 80
-            || clip.name.chars().any(char::is_control)
-            || !names.insert(clip.name.to_lowercase())
-        {
-            return Err("表情名称无效或重复".into());
-        }
-        let data = clip
-            .src
-            .strip_prefix(GIF_PREFIX)
-            .filter(|s| s.len() <= (LIMIT as usize).div_ceil(3) * 4)
-            .ok_or("仅支持 256 KiB 以内的 GIF")?;
-        let bytes = STANDARD.decode(data).map_err(|_| "GIF 编码无效")?;
-        if !(14..=LIMIT as usize).contains(&bytes.len()) || !valid_header(&bytes) {
-            return Err("GIF 无效、过大或尺寸超过 1024 像素".into());
-        }
-    }
-    Ok(())
-}
-
-fn save_custom(root: &Path, clips: &[Clip]) -> Result<(), String> {
-    validate_custom(clips)?;
-    fs::create_dir_all(root).map_err(|e| e.to_string())?;
-    let mut staged = tempfile::NamedTempFile::new_in(root).map_err(|e| e.to_string())?;
-    serde_json::to_writer(&mut staged, clips).map_err(|e| e.to_string())?;
-    staged
-        .persist(root.join(CUSTOM))
-        .map_err(|e| e.error.to_string())?;
-    Ok(())
-}
-
-fn read_custom(root: &Path) -> Result<Vec<Clip>, String> {
-    let path = root.join(CUSTOM);
-    if !path.try_exists().map_err(|e| e.to_string())? {
-        return Ok(vec![]);
-    }
-    if path.is_symlink() || !path.is_file() {
-        return Err("自定义表情包文件无效".into());
-    }
-    let file = fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut data = Vec::new();
-    file.take(12 * 1024 * 1024)
-        .read_to_end(&mut data)
-        .map_err(|e| e.to_string())?;
-    if data.len() >= 12 * 1024 * 1024 {
-        return Err("自定义表情包过大".into());
-    }
-    let clips: Vec<Clip> = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
-    validate_custom(&clips)?;
-    Ok(clips)
 }
 
 fn scan_pack(
@@ -161,30 +101,9 @@ pub async fn desktop_pet_count(app: AppHandle) -> Result<usize, String> {
 }
 
 #[tauri::command]
-pub async fn desktop_pet_clips(app: AppHandle, custom: bool) -> Result<Vec<Clip>, String> {
+pub async fn desktop_pet_clips(app: AppHandle) -> Result<Vec<Clip>, String> {
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || {
-        if custom {
-            read_custom(&root)
-        } else {
-            read_pack(&root)
-        }
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub async fn save_desktop_pet_pack(window: WebviewWindow, clips: Vec<Clip>) -> Result<(), String> {
-    if window.label() != "main" {
-        return Err("仅主窗口可导入桌宠".into());
-    }
-    let root = window
-        .app_handle()
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || save_custom(&root, &clips))
+    tauri::async_runtime::spawn_blocking(move || read_pack(&root))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -283,30 +202,5 @@ mod tests {
         }
         assert_eq!(read_pack(root).unwrap().len(), 32);
         assert_eq!(count_pack(root).unwrap(), 32);
-    }
-
-    #[test]
-    fn rejected_import_keeps_last_pack_and_never_writes_the_source_directory() {
-        let root = tempfile::tempdir().unwrap();
-        let clip = |name: &str| Clip {
-            name: name.into(),
-            src: format!("{GIF_PREFIX}R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="),
-        };
-        assert!(read_custom(root.path()).unwrap().is_empty());
-        save_custom(root.path(), &[clip("原图")]).unwrap();
-        assert!(save_custom(root.path(), &[clip("A"), clip("a")]).is_err());
-        assert!(
-            save_custom(
-                root.path(),
-                &[Clip {
-                    name: "图".into(),
-                    src: "https://invalid".into()
-                }]
-            )
-            .is_err()
-        );
-        assert!(save_custom(root.path(), &[]).is_err());
-        assert_eq!(read_custom(root.path()).unwrap(), [clip("原图")]);
-        assert!(!root.path().join("plugins").exists());
     }
 }

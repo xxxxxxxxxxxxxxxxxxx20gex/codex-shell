@@ -1,7 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PawPrint, X } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type PropsWithChildren, type ReactElement } from "react";
-import { loadClips, mountPetController, packKey, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
+import { loadClips, mountPetController, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 import { PetPage } from "./PetPage";
 import { usePetReaction, type Reaction } from "./usePetReaction";
@@ -22,7 +22,7 @@ function PetProvider({ children }: PropsWithChildren): ReactElement {
 function PetSettings(props: PluginPageProps): ReactElement {
   const pet = useContext(PetContext);
   const inspect = pet?.inspectPack;
-  const ready = pet && !pet.busy && !pet.error;
+  const ready = pet && !pet.busy && !pet.error && pet.count !== 0;
   useEffect(() => { if (ready) inspect?.(); }, [inspect, ready]);
   return <PetPage {...props} pet={pet} />;
 }
@@ -38,25 +38,22 @@ function FloatingPet(): ReactElement {
   const [pack, setPack] = useState<ReturnType<typeof playback> | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    let revision = 0;
-    let custom = false;
-    async function refresh() {
-      const request = ++revision;
+    let active = true;
+    async function load() {
+      if (!active) return;
       try {
-        custom = !!localStorage.getItem(packKey);
-        const clips = await loadClips(custom);
-        if (revision !== request) return;
-        setPack(playback(clips, custom));
-        setError(clips.length ? "" : "未找到桌宠素材");
-      } catch (reason) { if (request === revision) setError(String(reason)); }
+        const clips = await loadClips();
+        if (!active) return;
+        setPack(playback(clips));
+        if (!clips.length) setError("未找到桌宠素材");
+      } catch (reason) { if (active) setError(String(reason)); }
     }
     function changed(event: StorageEvent) {
-      if (event.key === packKey) void refresh();
-      else if (event.key === rulesKey(custom)) setPack(current => current && playback(current.clips, custom));
+      if (event.key === rulesKey) setPack(current => current && playback(current.clips));
     }
-    queueMicrotask(() => { if (!revision) void refresh(); });
+    queueMicrotask(load);
     window.addEventListener("storage", changed);
-    return () => { revision++; window.removeEventListener("storage", changed); };
+    return () => { active = false; window.removeEventListener("storage", changed); };
   }, []);
   const report = (reason: unknown) => setError(String(reason));
   const close = () => void getCurrentWindow().close().catch(report);
