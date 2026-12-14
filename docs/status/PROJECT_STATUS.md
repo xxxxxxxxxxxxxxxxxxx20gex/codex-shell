@@ -16,7 +16,7 @@
 - 产品使用 Tauri 2、React、TypeScript 与 Rust 构建，以原版 `codex app-server` 为唯一执行核心，通过 stdio JSON-RPC 通信；`v0.3.2` 分发安装器、minisign 签名和 updater manifest，沿用 Core 0.160.1 和既有签名公钥。具体能力和限制见 [协议状态](protocol-status.md)。升级遵循 [ADR-003](../decisions/ADR-003-compatible-runtime-updates.md)，历史迁移使用 [ADR-005](../decisions/ADR-005-native-history-migration.md) 的原生方案。
 - 核心工作流已形成闭环：用户可以选择项目、创建和恢复多个 Session、发送文本/文件/图片、查看结构化执行时间线、处理审批、审查实时与历史 Diff，并按完成 Turn 分叉会话。
 - 主会话权限从 Core 创建、恢复、分叉回执与设置通知读取。模型切换和排队编辑不再重写权限；恢复会话合并首屏历史读取。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。
-- Windows 工作台采用 Studio Notebook；开发版桌宠由内置 UI 插件注册左栏独立页面，支持本地表情包、时段轮播和通过对话草稿辅助编辑规则。插件与窗口边界见[桌面 UI 壳](ui-shell-status.md)。
+- Windows 工作台采用 Studio Notebook；开发版桌宠由内置 UI 插件注册左栏独立页面，支持本地表情包、时段轮播和通过对话草稿辅助编辑规则。窗口内和悬浮模式复用工作台已有的会话事件响应操作。插件与窗口边界见[桌面 UI 壳](ui-shell-status.md)。
 - 多渠道按厂商分组，单一激活渠道驱动共享 Core。配置和切换约束见[模型配置](model-config-status.md)。
 - Codex Shell 的配置、凭据、Session、SQLite、Skills、日志和缓存与官方 Codex 隔离；对话渠道 API Key 只保存在 Windows Credential Manager。可选凭证 Skill 使用独立明文文件，边界见 [凭据安全](credentials-status.md)。默认项目按日期创建于系统文档目录。参见 [ADR-002](../decisions/ADR-002-isolated-runtime-data.md)。
 - 选择项目后，右侧 inspector 的“项目文件”入口复用 app-server 文件读取与 watch 能力打开右侧 WorkspaceExplorer 抽屉；“侧边聊天”入口复用同一 app-server 连接，以 `ephemeral` fork 和独立事件 reducer 提供旁聊；目录根始终来自待创建 Thread 的项目路径或当前 Thread 的服务端 `cwd`。文件变更仍在会话时间线内查看。
@@ -49,5 +49,5 @@
 
 ## 完整验证基线
 
-- 2026-12-14，`pnpm test:quality` 通过：84 个前端测试文件共 619 项、34 项高德离线、54 项 Rust（另 1 项交互测试忽略），以及类型、静态分析和生产前端构建检查。
+- 2026-12-14，`pnpm test:quality` 通过：84 个前端测试文件共 624 项、34 项高德离线、54 项 Rust（另 1 项交互测试忽略），以及类型、静态分析和生产前端构建检查。
 - v0.3.2 发布基线、四尺寸浏览器专项、桌面验证边界及签名发布资产见 [测试与发布状态](testing-release-status.md)。

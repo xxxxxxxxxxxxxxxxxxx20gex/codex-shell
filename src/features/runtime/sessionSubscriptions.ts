@@ -51,6 +51,7 @@ import type { WindowsWorldWritableWarningNotification } from "../../generated/ap
 import type { ServerInteractionPayload } from "../interactions/serverInteractionStore";
 import type { AppServerClient, JsonRpcId, ReverseRequestResult } from "./appServerClient";
 import type { AgentSessionAction } from "./sessionState";
+import { reportActivity } from "../../plugins/workspaceActivity";
 
 interface Handlers {
   currentThreadId: () => string | null;
@@ -110,7 +111,11 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
   ) {
     const notification = params as T;
     if (notification.threadId === handlers.currentThreadId()) {
-      handlers.dispatch(mainAction(notification));
+      const action = mainAction(notification);
+      handlers.dispatch(action);
+      if (action.type === "itemCompleted" && action.notification.item.type === "userMessage") {
+        reportActivity("messageAccepted");
+      }
     } else if (handlers.sideChat?.ownsThread(notification.threadId)) {
       handlers.sideChat.dispatch(notification.threadId, mainAction(notification));
     }
@@ -137,6 +142,9 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
     client.onNotification("turn/completed", (params) => {
       const notification = params as TurnCompletedNotification;
       handlers.onTurnCompleted(notification);
+      if (notification.threadId === handlers.currentThreadId() && notification.turn.status === "completed" && !notification.turn.error) {
+        reportActivity("turnCompleted");
+      }
       if (handlers.sideChat?.ownsThread(notification.threadId)) handlers.sideChat.onTurnCompleted(notification);
     }),
     client.onNotification("error", (params) => {
@@ -153,11 +161,18 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
     client.onNotification("thread/started", (params) => handlers.onThreadStarted(params as ThreadStartedNotification)),
     client.onNotification("thread/status/changed", (params) => handlers.onThreadStatus(params as ThreadStatusChangedNotification)),
     client.onNotification("thread/archived", (params) => handlers.onThreadArchived(params as ThreadArchivedNotification)),
-    client.onNotification("thread/deleted", (params) => handlers.onThreadDeleted(params as ThreadDeletedNotification)),
+    client.onNotification("thread/deleted", (params) => {
+      handlers.onThreadDeleted(params as ThreadDeletedNotification);
+      reportActivity("threadDeleted");
+    }),
     client.onNotification("thread/unarchived", (params) => handlers.onThreadUnarchived(params as ThreadUnarchivedNotification)),
     client.onNotification("thread/closed", (params) => handlers.onThreadClosed(params as ThreadClosedNotification)),
     client.onNotification("thread/project/updated", (params) => handlers.onThreadProjectUpdated?.(params as ThreadProjectUpdatedNotification)),
-    client.onNotification("thread/reverted", (params) => handlers.onThreadReverted?.(params as ThreadRevertedNotification)),
+    client.onNotification("thread/reverted", (params) => {
+      const notification = params as ThreadRevertedNotification;
+      handlers.onThreadReverted?.(notification);
+      if (notification.threadId === handlers.currentThreadId()) reportActivity("undo");
+    }),
     client.onNotification("thread/queue/changed", (params) => handlers.onThreadQueueChanged?.(params as ThreadQueueChangedNotification)),
     client.onNotification("serverRequest/resolved", (params) => handlers.onServerRequestResolved(params as ServerRequestResolvedNotification)),
     client.onNotification("warning", (params) => handlers.onWarning(params as WarningNotification)),

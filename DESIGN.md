@@ -25,6 +25,8 @@ With turns present, dock the inline pet in the lower-left gutter beside the main
 
 Click or Enter/Space switches clips at random, skipping the current clip when possible. Enabled pets play local GIFs as media, including under reduced motion. Pause rotation and unmount the image while hidden. On return, respect the current schedule. Keep Off available on the pet page. Do not monitor system input or load remote scripts.
 
+In automatic mode, respond briefly to confirmed workspace actions in place, without moving the hit target or interrupting input. A newer action replaces the current one. Manual activation can interrupt a reaction; hover must not mask a workspace action. Keep event-specific clips out of random idle rotation.
+
 ## Workbench hierarchy
 
 Opening Skills preserves the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), optional inline pet and compact icon-and-label radio cards for writing, planning and goals. Center each icon-and-label pair horizontally and vertically within its card. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.

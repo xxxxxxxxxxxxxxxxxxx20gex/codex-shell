@@ -23,7 +23,7 @@ const presets = [
 ];
 
 export function defaultRules(clips: Clip[]): PetRules {
-  return { automatic: true, intervalSeconds: 60, initial: clips[0].name,
+  return { automatic: true, intervalSeconds: 60, initial: (clips.find(clip => clip.name === "sleep") ?? clips[0]).name,
     windows: presets.filter(([, , name]) => clips.some(c => c.name === name)).map(([from, to, clip]) => ({ from, to, clip })) };
 }
 

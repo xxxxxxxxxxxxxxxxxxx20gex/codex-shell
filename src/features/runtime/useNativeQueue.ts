@@ -3,6 +3,7 @@ import { RpcResponseError, type AppServerClient } from "./appServerClient";
 import { localCopies, useQueuedTurns, type QueuedTurnInput } from "./useQueuedTurns";
 import { buildUserInput } from "./sessionInput";
 import { errorMessage } from "../../shared/errors";
+import { reportActivity } from "../../plugins/workspaceActivity";
 
 interface Props {
   codexHome?: string;
@@ -130,6 +131,7 @@ export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) 
       if (threadEpoch !== threadGeneration(threadId)) throw new Error("Session 已关闭，请重新检查队列。");
       if (!response.deleted) throw new Error("消息已离开待发送队列，可能已开始执行，无法撤回。");
       removeItem(threadId, id);
+      reportActivity("undo");
       const activeRefresh = refreshes.current.get(threadId);
       if (activeRefresh) activeRefresh.dirty = true;
     })();

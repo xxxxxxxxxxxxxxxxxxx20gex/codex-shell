@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 import { scheduledClip, type Clip, type PetRules } from "./petRules";
+import { isIdleClip, type Reaction } from "./usePetReaction";
 import "./DesktopPet.css";
 
 function subscribeVisibility(notify: () => void): () => void {
@@ -7,24 +8,36 @@ function subscribeVisibility(notify: () => void): () => void {
   return () => document.removeEventListener("visibilitychange", notify);
 }
 
-type Props = { clips: Clip[]; rules: PetRules; onDrag?: () => void };
+type Props = { clips: Clip[]; rules: PetRules; reaction?: Reaction | null; onDrag?: () => void };
 
-function randomStep(count: number) {
-  return 1 + Math.floor(Math.random() * (count - 1));
+function randomClip(clips: Clip[], current: string) {
+  const others = clips.filter(clip => clip.name !== current);
+  return others[Math.floor(Math.random() * others.length)]?.name ?? current;
 }
 
-export function PetPlayer({ clips, rules, onDrag }: Props): ReactElement {
+export function PetPlayer({ clips, rules, reaction, onDrag }: Props): ReactElement {
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const [name, setName] = useState(() => scheduledClip(rules, new Date()) ?? rules.initial);
   const [manual, setManual] = useState(0);
   const wasScheduled = useRef(false);
+  const [dismissed, setDismissed] = useState<Reaction | null>();
+  const [hover, setHover] = useState(false);
+  const hoverTimer = useRef<number | undefined>(undefined);
   const [broken, setBroken] = useState(false);
   const origin = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
-  const index = Math.max(0, clips.findIndex(clip => clip.name === name));
+  const action = rules.automatic && reaction && reaction !== dismissed ? clips.find(c => c.name === reaction.name) : undefined;
+  const jump = hover && rules.automatic ? clips.find(c => c.name === "jump") : undefined;
+  const visible = action ?? jump ?? clips.find(c => c.name === name) ?? clips[0];
 
   useEffect(() => {
     if (hidden || !rules.automatic || clips.length < 2) return;
+    if (action) {
+      setName(rules.initial);
+      setManual(0);
+      return;
+    }
+    const idle = clips.filter(isIdleClip);
     let timer: number;
     const interval = rules.intervalSeconds * 1000;
     let next = Date.now() + interval;
@@ -35,8 +48,8 @@ export function PetPlayer({ clips, rules, onDrag }: Props): ReactElement {
       if (slot) {
         if (manual <= time) setName(slot);
       } else if (wasScheduled.current || time >= next) {
-        const step = randomStep(clips.length);
-        setName(previous => clips[(clips.findIndex(c => c.name === previous) + step) % clips.length].name);
+        if (wasScheduled.current || !idle.length) setName(rules.initial);
+        else setName(previous => randomClip(idle, previous));
         next = time + interval;
       }
       wasScheduled.current = !!slot;
@@ -46,15 +59,29 @@ export function PetPlayer({ clips, rules, onDrag }: Props): ReactElement {
     }
     tick();
     return () => window.clearTimeout(timer);
-  }, [clips, hidden, manual, rules]);
+  }, [action, clips, hidden, manual, rules]);
 
-  useEffect(() => { setBroken(false); }, [name]);
+  useEffect(() => { setBroken(false); }, [visible]);
+  useEffect(() => {
+    if (hidden || action) cancelHover();
+    return () => window.clearTimeout(hoverTimer.current);
+  }, [action, hidden]);
+
+  function cancelHover() {
+    window.clearTimeout(hoverTimer.current);
+    setHover(false);
+  }
 
   function endPointer() {
     origin.current = null;
   }
 
   return <button className="pet-player" type="button" aria-label="切换桌宠动作" title="点击切换动作"
+    onPointerEnter={event => {
+      if (!rules.automatic || event.pointerType === "touch" || event.buttons || action) return;
+      hoverTimer.current = window.setTimeout(() => setHover(true), 250);
+    }}
+    onPointerLeave={cancelHover}
     onPointerDown={onDrag && (event => {
       dragged.current = false;
       origin.current = event.button === 0 ? { x: event.screenX, y: event.screenY } : null;
@@ -63,17 +90,20 @@ export function PetPlayer({ clips, rules, onDrag }: Props): ReactElement {
       const from = origin.current;
       if (!from || !(event.buttons & 1) || Math.hypot(event.screenX - from.x, event.screenY - from.y) < 5) return;
       dragged.current = true;
+      cancelHover();
       endPointer();
       onDrag();
     })}
     onPointerCancel={onDrag && endPointer} onPointerUp={onDrag && endPointer}
     onClick={event => {
       if (event.detail && dragged.current) return;
+      cancelHover();
+      setDismissed(reaction);
       setBroken(false);
-      setName(clips[(index + randomStep(clips.length)) % clips.length].name);
+      setName(randomClip(clips, visible.name));
       setManual(Date.now() + 5000);
     }}>
     {broken && "无法播放，点击切换"}
-    {!broken && !hidden && <img src={clips[index].src} alt="" draggable={false} onError={() => setBroken(true)} />}
+    {!broken && !hidden && <img src={visible.src} alt="" draggable={false} onError={() => setBroken(true)} />}
   </button>;
 }

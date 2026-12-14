@@ -16,10 +16,11 @@ const clips = dir ? await Promise.all(names.map(async n => `data:image/gif;base6
 assert(clips.length >= 2);
 const browser = await chromium.launch({ executablePath: process.argv[3] });
 try {
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.route('**/pet-test', route => route.fulfill({ contentType:'text/html', body:`
+  await context.route('**/pet-test', route => route.fulfill({ contentType:'text/html', body:`
     <!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">
     import RefreshRuntime from '/@react-refresh'; RefreshRuntime.injectIntoGlobalHook(window);
     window.$RefreshReg$=()=>{}; window.$RefreshSig$=()=>type=>type; window.__vite_plugin_react_preamble_installed__=true;
@@ -30,6 +31,8 @@ try {
     const {EmptyWorkspace}=await import('/src/features/layout/EmptyWorkspace.tsx');
     const {ConversationTimeline}=await import('/src/features/threads/ConversationTimeline.tsx');
     const {PluginHost,WorkspacePlugins,pluginPages}=await import('/src/plugins/registry.tsx');
+    const {reportActivity}=await import('/src/plugins/workspaceActivity.ts');
+    window.reportActivity=reportActivity;
     const PetSettings=pluginPages.find(p=>p.id==='pet').Panel;
     window.isTauri=true;
     window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{window.destroyed=null;}};
@@ -55,16 +58,16 @@ try {
           h(ConversationTimeline,{turns:turns.slice(0,count),running:false}),h(WorkspacePlugins),
           h('div',{className:'composer-wrap'},h('div',{className:'composer'},h('textarea',{placeholder:'描述任务'}),h('div',{className:'composer-toolbar'})))) :
         h(EmptyWorkspace)))));
-    window.mount('main');
+    window.mount(location.hash==='#floating'?'desktop-pet':'main');
     </script>` }));
-  await page.addInitScript(data => { window.clips = data; }, clips.map((src,i)=>({name:names[i].slice(0,-4),src})));
+  await context.addInitScript(data => { window.clips = data; }, clips.map((src,i)=>({name:names[i].slice(0,-4),src})));
   page.setDefaultTimeout(6000);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1441}/pet-test`);
   const pet = page.locator('.pet-player');
   await pet.waitFor();
-  async function assertPlaying() {
-    const image = pet.locator('img');
+  async function assertPlaying(player = pet) {
+    const image = player.locator('img');
     assert.equal(await image.count(), 1, 'visible pet must play the GIF even under reduced motion');
     await image.evaluate(el => el.decode());
     const first = await image.screenshot();
@@ -75,6 +78,16 @@ try {
     assert.fail('rendered GIF stayed on a single frame');
   }
   await assertPlaying();
+  const send = clips[names.indexOf('send.gif')];
+  if (send) {
+    await page.evaluate(()=>window.reportActivity('messageAccepted'));
+    await page.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, send);
+    await page.evaluate(()=>window.mount('main',1));
+    await page.locator('.conversation > .pet-player img').waitFor();
+    assert.equal(await pet.locator('img').getAttribute('src'), send);
+    await page.evaluate(()=>window.mount('main'));
+    await page.locator('.conversation-empty .pet-player').waitFor();
+  }
   await page.evaluate(async () => {
     for (const clip of window.clips) { const image = new Image(); image.src = clip.src; await image.decode(); }
   });
@@ -181,14 +194,24 @@ try {
   assert.equal(await page.evaluate(()=>localStorage.getItem('xizhou.desktop-pet')),'off');
   await page.getByText('桌面悬浮').click();
   await page.getByRole('button',{name:'桌面悬浮',pressed:true}).waitFor();
-  await page.evaluate(() => window.mount('desktop-pet'));
-  await page.locator('.pet-overlay img').waitFor();
-  assert.equal(await page.locator('.app-shell').count(),0);
-  await assertPlaying();
-  await pet.focus();
-  const initial = await pet.locator('img').getAttribute('src');
-  await page.keyboard.press('Enter');
-  assert.notEqual(await pet.locator('img').getAttribute('src'),initial);
+  const overlay = await context.newPage();
+  overlay.setDefaultTimeout(6000);
+  overlay.on('pageerror', e=>errors.push(e.message));
+  await overlay.emulateMedia({reducedMotion:'reduce'});
+  await overlay.goto(page.url()+'#floating');
+  const floating = overlay.locator('.pet-overlay .pet-player');
+  await floating.locator('img').waitFor();
+  assert.equal(await overlay.locator('.app-shell').count(),0);
+  await assertPlaying(floating);
+  if (send) {
+    await page.evaluate(()=>window.reportActivity('messageAccepted'));
+    await overlay.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, send);
+  }
+  await floating.focus();
+  const initial = await floating.locator('img').getAttribute('src');
+  await overlay.keyboard.press('Enter');
+  assert.notEqual(await floating.locator('img').getAttribute('src'),initial);
+  await overlay.close();
   assert.deepEqual(errors,[]);
   console.log(`${clips.length} GIFs decoded, inline and floating frames changed under reduced motion, four sizes and two themes passed: ${output}`);
 } finally { await browser.close(); }

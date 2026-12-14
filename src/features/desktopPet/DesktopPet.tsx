@@ -4,14 +4,19 @@ import { createContext, useContext, useEffect, useState, type PropsWithChildren,
 import { loadClips, mountPetController, packKey, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 import { PetPage } from "./PetPage";
+import { usePetReaction, type Reaction } from "./usePetReaction";
 import type { PluginPageProps } from "../../plugins/registry";
 
 const PetContext = createContext<PetState | null>(null);
+const ReactionContext = createContext<Reaction | null>(null);
 
 function PetProvider({ children }: PropsWithChildren): ReactElement {
   const [state, setState] = useState<PetState | null>(null);
+  const reaction = usePetReaction(state?.mode ?? "off");
   useEffect(() => mountPetController(setState), []);
-  return <PetContext.Provider value={state}>{children}</PetContext.Provider>;
+  return <PetContext.Provider value={state}>
+    <ReactionContext.Provider value={reaction}>{children}</ReactionContext.Provider>
+  </PetContext.Provider>;
 }
 
 function PetSettings(props: PluginPageProps): ReactElement {
@@ -24,10 +29,12 @@ function PetSettings(props: PluginPageProps): ReactElement {
 
 function InlinePet(): ReactElement | null {
   const pet = useContext(PetContext);
-  return pet?.mode === "inline" && pet.rules ? <PetPlayer key={JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} /> : null;
+  const reaction = useContext(ReactionContext);
+  return pet?.mode === "inline" && pet.rules ? <PetPlayer key={JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} reaction={reaction} /> : null;
 }
 
 function FloatingPet(): ReactElement {
+  const reaction = usePetReaction("overlay");
   const [pack, setPack] = useState<ReturnType<typeof playback> | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -54,7 +61,7 @@ function FloatingPet(): ReactElement {
   const report = (reason: unknown) => setError(String(reason));
   const close = () => void getCurrentWindow().close().catch(report);
   return <div className="pet-overlay" onContextMenu={event => event.preventDefault()} onKeyDown={event => { if (event.key === "Escape") close(); }}>
-    {pack?.rules && <PetPlayer key={JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} onDrag={() => void getCurrentWindow().startDragging().catch(report)} />}
+    {pack?.rules && <PetPlayer key={JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} reaction={reaction} onDrag={() => void getCurrentWindow().startDragging().catch(report)} />}
     <button className="pet-close" title="关闭桌宠" aria-label="关闭桌宠" onClick={close}><X /></button>
     {error && <span role="alert">{error}</span>}
   </div>;

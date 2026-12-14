@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type PointerEvent, type CSSProperties } from "react";
 import { Eraser, Pencil, Redo2, Square, Undo2, X, Check, Minus, ImagePlus, Palette } from "lucide-react";
+import { reportActivity } from "../../plugins/workspaceActivity";
 
 type SketchTool = "pen" | "line" | "rect" | "eraser";
 type Point = { x: number; y: number };
@@ -185,6 +186,7 @@ export function ImageSketchCanvas({ source, name, onCancel, onSave }: Props) {
     if (!canvas || !previous || historyRef.current.length === 0) return;
     redoRef.current.push(previous);
     canvas.getContext("2d")!.putImageData(historyRef.current[historyRef.current.length - 1], 0, 0);
+    reportActivity("undo");
     refreshHistory((value) => value + 1);
   }
 

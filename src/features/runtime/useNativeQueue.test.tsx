@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { RpcResponseError, type AppServerClient } from "./appServerClient";
 import type { ThreadQueueListResponse } from "../../generated/app-server/v2/ThreadQueueListResponse";
 import { useNativeQueue } from "./useNativeQueue";
+import { watchActivity } from "../../plugins/workspaceActivity";
 
 afterEach(cleanup);
 const input = { text: "keep me", mentions: [], skills: [], collaborationMode: "default" as const };
@@ -42,6 +43,8 @@ it("retains an unconfirmed add across snapshots without resending, then reconcil
 });
 
 it("waits for add acknowledgement before cancelling and keeps pending input across snapshots", async () => {
+  const receive = vi.fn();
+  const stop = watchActivity(receive);
   const { result, client, finishAdd } = setup();
   await act(async () => { expect(result.current.add("t", input)).toBe(true); });
   const id = result.current.get("t")[0].id;
@@ -51,7 +54,10 @@ it("waits for add acknowledgement before cancelling and keeps pending input acro
   act(() => { cancel = result.current.remove("t", id); });
   expect(result.current.get("t")).toHaveLength(1);
   expect(client.deleteQueuedSubmission).not.toHaveBeenCalled();
+  expect(receive).not.toHaveBeenCalled();
   await act(async () => { finishAdd(); await cancel; });
+  stop();
+  expect(receive).toHaveBeenCalledExactlyOnceWith("undo");
   expect(client.deleteQueuedSubmission).toHaveBeenCalledWith({ threadId: "t", queuedSubmissionId: "native" });
   expect(result.current.get("t")).toEqual([]);
 });

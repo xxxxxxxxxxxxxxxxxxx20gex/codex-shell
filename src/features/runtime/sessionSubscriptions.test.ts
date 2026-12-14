@@ -4,6 +4,7 @@ import { AppServerClient } from "./appServerClient";
 import { FakeTransport } from "./appServerClientTestSupport";
 import { subscribeToSessionEvents } from "./sessionSubscriptions";
 import type { AgentSessionAction } from "./sessionState";
+import { watchActivity } from "../../plugins/workspaceActivity";
 
 type Handlers = Parameters<typeof subscribeToSessionEvents>[1];
 
@@ -48,6 +49,34 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
 }
 
 describe("session subscriptions", () => {
+  it("reports only confirmed workspace actions without forwarding content or background turns", async () => {
+    const transport = new FakeTransport();
+    const client = new AppServerClient(transport);
+    await client.start();
+    const dispose = subscribeToSessionEvents(client, handlers());
+    const receive = vi.fn();
+    const stop = watchActivity(receive);
+    const threadId = "thread-active";
+    const params = { threadId, turnId: "t", item: { type: "userMessage", content: ["private"] } };
+    transport.emit({ method: "item/started", params });
+    transport.emit({ method: "item/completed", params: { ...params, threadId: "other" } });
+    transport.emit({ method: "item/completed", params: { ...params, item: { type: "agentMessage" } } });
+    for (const status of ["interrupted", "failed"]) {
+      transport.emit({ method: "turn/completed", params: { threadId, turn: { status } } });
+    }
+    transport.emit({ method: "turn/completed", params: { threadId: "other", turn: { status: "completed" } } });
+    transport.emit({ method: "thread/archived", params: { threadId } });
+    transport.emit({ method: "thread/reverted", params: { threadId: "other" } });
+    transport.emit({ method: "item/completed", params });
+    transport.emit({ method: "turn/completed", params: { threadId, turn: { status: "completed" } } });
+    transport.emit({ method: "thread/reverted", params: { threadId } });
+    transport.emit({ method: "thread/deleted", params: { threadId: "other" } });
+    stop();
+    transport.emit({ method: "item/completed", params });
+    dispose();
+    expect(receive.mock.calls).toEqual([["messageAccepted"], ["turnCompleted"], ["undo"], ["threadDeleted"]]);
+  });
+
   it("receives background read receipts only while subscribed", async () => {
     const transport = new FakeTransport();
     const client = new AppServerClient(transport);

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
@@ -8,6 +8,8 @@ import { PluginHost, WorkspacePlugins, pluginPages } from "../../plugins/registr
 import { defaultRules, parseRules, scheduledClip, type Clip } from "./petRules";
 import { rulesKey } from "./petController";
 import { PetPlayer } from "./PetPlayer";
+import { reportActivity, useExecutionActivity } from "../../plugins/workspaceActivity";
+import { usePetReaction } from "./usePetReaction";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(), TauriEvent: { WINDOW_DESTROYED: "tauri://destroyed" } }));
@@ -27,11 +29,92 @@ afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restor
 const key = "xizhou.desktop-pet";
 const clips = ["one", "two"].map(name => ({ name, src: `${name}.gif` }));
 const rules = defaultRules(clips);
+const pack = ["turn on", "sleep", "send", "good", "delete", "undo", "usageOver3Hours", "jump"].map(name => ({ name, src: `${name}.gif` }));
 const { Panel } = pluginPages.find(plugin => plugin.id === "pet")!;
 const pageProps = { onClose: vi.fn(), readLastReply: () => "" };
 function mountMain() {
   return render(<StrictMode><PluginHost label="main"><WorkspacePlugins /><Panel {...pageProps} /></PluginHost></StrictMode>);
 }
+
+async function openFloatingFromInline() {
+  await screen.findByLabelText("切换桌宠动作");
+  fireEvent.click(screen.getByText("桌面悬浮"));
+}
+
+it("preserves reactions across docking, replaces them immediately and resumes idle without replaying the opener", async () => {
+  vi.useFakeTimers();
+  vi.mocked(invoke).mockResolvedValueOnce(pack);
+  const host = (key: string) => <PluginHost label="main"><WorkspacePlugins key={key} /></PluginHost>;
+  const view = render(host("welcome"));
+  await act(async () => {});
+  const src = () => view.container.querySelector("img")?.getAttribute("src");
+  expect(src()).toBe("turn on.gif");
+  act(() => reportActivity("messageAccepted"));
+  view.rerender(host("dock"));
+  expect(src()).toBe("send.gif");
+  act(() => vi.advanceTimersByTime(2000));
+  act(() => reportActivity("turnCompleted"));
+  act(() => vi.advanceTimersByTime(2000));
+  expect(src()).toBe("good.gif");
+  act(() => vi.advanceTimersByTime(1000));
+  expect(src()).toBe("sleep.gif");
+  act(() => reportActivity("undo"));
+  expect(src()).toBe("undo.gif");
+  act(() => reportActivity("threadDeleted"));
+  expect(src()).toBe("delete.gif");
+  fireEvent.click(screen.getByRole("button"));
+  expect(src()).not.toBe("delete.gif");
+  view.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("fires once after three uninterrupted minutes and cancels on pause or switching turns", () => {
+  vi.useFakeTimers();
+  const hook = renderHook(({ id }: { id: string | null }) => {
+    useExecutionActivity(id);
+    return usePetReaction("inline");
+  }, { initialProps: { id: "first" as string | null } });
+  act(() => vi.advanceTimersByTime(179_000));
+  hook.rerender({ id: null });
+  act(() => vi.advanceTimersByTime(1000));
+  expect(hook.result.current).toBeNull();
+  hook.rerender({ id: "second" });
+  act(() => vi.advanceTimersByTime(179_000));
+  hook.rerender({ id: "third" });
+  act(() => vi.advanceTimersByTime(1000));
+  expect(hook.result.current).toBeNull();
+  act(() => vi.advanceTimersByTime(179_000));
+  expect(hook.result.current?.name).toBe("usageOver3Hours");
+  act(() => vi.advanceTimersByTime(180_000));
+  expect(hook.result.current).toBeNull();
+});
+
+it("ignores missing clips, manual mode, hidden events and canceled hover", () => {
+  vi.useFakeTimers();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const config = defaultRules(pack);
+  const view = render(<PetPlayer clips={pack} rules={config} reaction={{name:"missing"}} />);
+  const button = screen.getByRole("button");
+  const src = () => button.querySelector("img")?.getAttribute("src");
+  fireEvent.pointerOver(button);
+  fireEvent.pointerOut(button);
+  act(() => vi.advanceTimersByTime(250));
+  expect(src()).toBe("sleep.gif");
+  fireEvent.pointerOver(button);
+  act(() => vi.advanceTimersByTime(250));
+  expect(src()).toBe("jump.gif");
+  fireEvent.pointerOut(button);
+  expect(src()).toBe("sleep.gif");
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(src()).toBe("jump.gif");
+  view.rerender(<PetPlayer clips={pack} rules={{...config, automatic:false}} reaction={{name:"send"}} />);
+  expect(src()).toBe("jump.gif");
+  const hook = renderHook(() => usePetReaction("inline"));
+  hidden.mockReturnValue(true);
+  fireEvent(document, new Event("visibilitychange"));
+  act(() => reportActivity("turnCompleted"));
+  expect(hook.result.current).toBeNull();
+});
 
 it("does not reserve an empty slot without assets or load twice under strict mode", async () => {
   vi.mocked(invoke).mockResolvedValueOnce([]);
@@ -90,6 +173,25 @@ it("restores the timed clip after a temporary click and respects minute boundari
   expect(image.getAttribute("src")).toBe("two.gif");
   act(()=>vi.advanceTimersByTime(55_000));
   expect(image.getAttribute("src")).toBe("one.gif");
+});
+
+it("returns to the live time slot after a reaction and drops expired slots while hidden", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 14, 11, 59, 59));
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const config = { ...defaultRules(pack), windows: [{ from:"12:00", to:"12:01", clip:"jump" }] };
+  const view = render(<PetPlayer clips={pack} rules={config} reaction={{name:"send"}} />);
+  const src = () => view.container.querySelector("img")?.getAttribute("src");
+  act(() => vi.advanceTimersByTime(3000));
+  expect(src()).toBe("send.gif");
+  view.rerender(<PetPlayer clips={pack} rules={config} />);
+  expect(src()).toBe("jump.gif");
+  hidden.mockReturnValue(true);
+  fireEvent(document, new Event("visibilitychange"));
+  act(() => vi.advanceTimersByTime(60_000));
+  hidden.mockReturnValue(false);
+  fireEvent(document, new Event("visibilitychange"));
+  expect(src()).toBe("sleep.gif");
 });
 
 it("rejects out-of-scope AI edits, unknown clips and invalid timers", () => {
@@ -168,7 +270,7 @@ it("does not mount the main UI or activate plugins for unknown windows", () => {
 it("moves to a single floating window and disables inline playback", async () => {
   vi.mocked(invoke).mockResolvedValueOnce(clips);
   mountMain();
-  fireEvent.click(await screen.findByText("桌面悬浮"));
+  await openFloatingFromInline();
   await waitFor(() => expect(screen.queryByLabelText("切换桌宠动作")).toBeNull());
   expect(invoke).toHaveBeenCalledWith("set_desktop_pet", { visible: true });
   fireEvent.click(screen.getByText("关闭"));
@@ -178,7 +280,7 @@ it("moves to a single floating window and disables inline playback", async () =>
 it("keeps the inline player if the overlay cannot open", async () => {
   vi.mocked(invoke).mockResolvedValueOnce(clips).mockRejectedValueOnce("无法打开");
   mountMain();
-  fireEvent.click(await screen.findByText("桌面悬浮"));
+  await openFloatingFromInline();
   expect((await screen.findByRole("alert")).textContent).toBe("无法打开");
   expect(screen.getByLabelText("切换桌宠动作")).toBeTruthy();
   expect(stop).toHaveBeenCalledOnce();
@@ -302,7 +404,7 @@ it("releases the listener and ignores a mode change resolving after unmount", as
   let finish!: () => void;
   vi.mocked(invoke).mockResolvedValueOnce(clips).mockReturnValueOnce(new Promise<void>(done => { finish = done; }));
   const view = mountMain();
-  fireEvent.click(await screen.findByText("桌面悬浮"));
+  await openFloatingFromInline();
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
   view.unmount();
   expect(stop).toHaveBeenCalledOnce();

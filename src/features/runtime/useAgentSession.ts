@@ -20,6 +20,7 @@ import { canSteerRunningTurn, runningTurnLabel, useRunningTurns } from "./useRun
 import { useThreadController } from "./useThreadController";
 import { useWorkspaceFiles } from "./useWorkspaceFiles";
 import { useSideChat } from "./useSideChat";
+import { useExecutionActivity } from "../../plugins/workspaceActivity";
 
 export type { FileMention, ImageAttachment, SkillMention } from "./sessionInput";
 
@@ -510,6 +511,7 @@ export function useAgentSession(
   const currentRunningTurn = sessionState.thread
     ? runningTurns.get(sessionState.thread.id)
     : undefined;
+  useExecutionActivity(currentRunningTurn?.activeFlags.length === 0 ? currentRunningTurn.turnId : null);
   const running = submitting || Boolean(currentRunningTurn);
   const canSteer = canSteerRunningTurn(currentRunningTurn);
   const canInterrupt = Boolean(currentRunningTurn?.turnId);
