@@ -2,9 +2,9 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页，右栏在项目文件与只读侧聊间切换。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：左栏将「会话」和「已归档」并排显示，短线标记当前视图。支持点击和左右键切换，重复选择当前项不刷新。右侧保留添加项目，移除项目后焦点回到当前视图选项。
+- 最近变更：历史列表上方用一个按钮切换视图。时钟表示普通列表，收纳盒表示归档，悬停提示和无障碍名称说明点击去向。支持点击、Enter、空格及左右方向键。右侧保留添加项目，移除项目后焦点回到切换按钮。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-14
+- 最后更新：2026-12-15
 
 ## 内置 UI 插件与桌宠
 

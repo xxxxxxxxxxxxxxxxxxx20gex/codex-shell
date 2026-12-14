@@ -103,7 +103,7 @@ describe("ThreadHistoryList behavior", () => {
     expect(values.onDelete).not.toHaveBeenCalled();
     expect(values.onArchive).not.toHaveBeenCalled();
     expect(values.onOpen).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "会话", checked: true }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "查看归档会话" }));
     view.unmount();
     const next = render(<ThreadHistoryList {...values} archived />);
     expect(next.container.querySelectorAll("[data-history-thread]")).toHaveLength(0);
@@ -209,13 +209,20 @@ describe("ThreadHistoryList behavior", () => {
   it("switches between sessions and archives without reloading the current view", () => {
     const values = props();
     const view = render(<ThreadHistoryList {...values} />);
-    fireEvent.click(screen.getByRole("radio", { name: "会话", checked: true }));
+    const toggle = screen.getByRole("button", { name: "查看归档会话" });
+    expect(view.container.querySelector(".history-toolbar")?.textContent).toBe("");
+    fireEvent.keyDown(toggle, { key: "ArrowLeft" });
+    fireEvent.keyDown(toggle, { key: "ArrowRight", altKey: true });
     expect(values.onShowArchived).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("radio", { name: "已归档" }));
+    fireEvent.click(toggle);
     view.rerender(<ThreadHistoryList {...values} archived threads={[]} />);
     expect(screen.getByRole("navigation", { name: "已归档会话" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "已归档", checked: true }));
-    fireEvent.click(screen.getByRole("radio", { name: "会话" }));
+    expect(screen.getByRole("button", { name: "返回会话列表" })).toBe(toggle);
+    expect(view.container.querySelector(".history-toolbar")?.textContent).toBe("");
+    fireEvent.keyDown(toggle, { key: "ArrowRight" });
+    fireEvent.click(toggle);
+    expect(values.onArchive).not.toHaveBeenCalled();
+    expect(values.onUnarchive).not.toHaveBeenCalled();
     expect(values.onShowArchived).toHaveBeenCalledTimes(2);
     expect(values.onShowArchived).toHaveBeenNthCalledWith(1, true);
     expect(values.onShowArchived).toHaveBeenNthCalledWith(2, false);

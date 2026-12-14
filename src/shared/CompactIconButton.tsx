@@ -1,7 +1,7 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import "./CompactIconButton.css";
 
-interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+interface Props extends Omit<ComponentPropsWithRef<"button">, "children"> {
   label: string;
   icon: ReactNode;
 }

@@ -82,7 +82,7 @@ describe("ThreadHistoryList", () => {
       />,
     );
 
-    expect(markup).toContain("已归档");
+    expect(markup).toContain('aria-label="返回会话列表"');
     expect(markup).toContain('aria-label="恢复 Session"');
   });
 

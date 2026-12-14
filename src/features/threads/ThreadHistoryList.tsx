@@ -10,6 +10,7 @@ import {
   FolderPlus,
   Folder,
   FolderOpen,
+  History,
   Pin,
   Trash2,
 } from "lucide-react";
@@ -74,7 +75,7 @@ interface ThreadMenuState {
 
 export function ThreadHistoryList(props: Props) {
   const projects = props.projects;
-  const selectedView = useRef<HTMLInputElement>(null);
+  const viewToggle = useRef<HTMLButtonElement>(null);
   const hiddenPaths = new Set(projects.removed);
   const visibleThreads = props.threads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd)));
   const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, props.defaultProjectRoot);
@@ -170,7 +171,7 @@ export function ThreadHistoryList(props: Props) {
   const menuThread = menu ? visibleThreads.find((thread) => thread.id === menu.threadId) : undefined;
 
   function removeProject(path: string) {
-    if (projects.remove(path)) selectedView.current?.focus();
+    if (projects.remove(path)) viewToggle.current?.focus();
   }
 
   function renderThreads(group: (typeof groups)[number]) {
@@ -228,16 +229,20 @@ export function ThreadHistoryList(props: Props) {
   return (
     <>
       <div className="history-toolbar">
-        <div className="history-views" role="radiogroup" aria-label="会话范围">
-          <label>
-            <input type="radio" name="history-view" ref={!props.archived ? selectedView : null} checked={!props.archived} onChange={() => props.onShowArchived(false)} />
-            会话
-          </label>
-          <label>
-            <input type="radio" name="history-view" ref={props.archived ? selectedView : null} checked={props.archived} onChange={() => props.onShowArchived(true)} />
-            已归档
-          </label>
-        </div>
+        <CompactIconButton
+          ref={viewToggle}
+          className={props.archived ? "history-archive-active" : undefined}
+          label={props.archived ? "返回会话列表" : "查看归档会话"}
+          icon={props.archived ? <Archive aria-hidden="true" /> : <History aria-hidden="true" />}
+          onClick={() => props.onShowArchived(!props.archived)}
+          onKeyDown={event => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            const archived = event.key === "ArrowRight";
+            if (archived !== props.archived) props.onShowArchived(archived);
+          }}
+        />
         <CompactIconButton label="添加项目" icon={<FolderPlus aria-hidden="true" />} disabled={projects.choosing} onClick={() => void projects.add()} />
       </div>
       <nav className="thread-list" aria-label={props.archived ? "已归档会话" : "本地历史会话"}>
@@ -245,7 +250,7 @@ export function ThreadHistoryList(props: Props) {
         {projects.error && <p className="sidebar-error" role="alert">{projects.error}</p>}
         {props.error && <p className="sidebar-error">{props.error}</p>}
         {!props.error && !props.loading && groups.length === 0 && (
-          <p className="sidebar-empty">{props.archived ? "暂无已归档会话" : "暂无会话"}</p>
+          <p className="sidebar-empty">{props.archived ? "暂无归档会话" : "暂无会话"}</p>
         )}
         {groups.map((group) => group.key === "ordinary" ? (
           <Fragment key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`}>{renderThreads(group)}</Fragment>
