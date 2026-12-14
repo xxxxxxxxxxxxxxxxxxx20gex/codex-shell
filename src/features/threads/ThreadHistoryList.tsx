@@ -2,7 +2,6 @@ import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties,
 import {
   Archive,
   ArchiveRestore,
-  ChevronDown,
   Copy,
   FilePenLine,
   Mail,
@@ -75,7 +74,7 @@ interface ThreadMenuState {
 
 export function ThreadHistoryList(props: Props) {
   const projects = props.projects;
-  const historyToggle = useRef<HTMLButtonElement>(null);
+  const selectedView = useRef<HTMLInputElement>(null);
   const hiddenPaths = new Set(projects.removed);
   const visibleThreads = props.threads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd)));
   const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, props.defaultProjectRoot);
@@ -171,7 +170,7 @@ export function ThreadHistoryList(props: Props) {
   const menuThread = menu ? visibleThreads.find((thread) => thread.id === menu.threadId) : undefined;
 
   function removeProject(path: string) {
-    if (projects.remove(path)) historyToggle.current?.focus();
+    if (projects.remove(path)) selectedView.current?.focus();
   }
 
   function renderThreads(group: (typeof groups)[number]) {
@@ -228,16 +227,25 @@ export function ThreadHistoryList(props: Props) {
 
   return (
     <>
-      <div className="section-heading">
-        <button ref={historyToggle} className="history-view-toggle" onClick={() => props.onShowArchived(!props.archived)}>{props.archived ? "已归档" : "本地历史"}<ChevronDown aria-hidden="true" className="chevron-icon" /></button>
+      <div className="history-toolbar">
+        <div className="history-views" role="radiogroup" aria-label="会话范围">
+          <label>
+            <input type="radio" name="history-view" ref={!props.archived ? selectedView : null} checked={!props.archived} onChange={() => props.onShowArchived(false)} />
+            会话
+          </label>
+          <label>
+            <input type="radio" name="history-view" ref={props.archived ? selectedView : null} checked={props.archived} onChange={() => props.onShowArchived(true)} />
+            已归档
+          </label>
+        </div>
         <CompactIconButton label="添加项目" icon={<FolderPlus aria-hidden="true" />} disabled={projects.choosing} onClick={() => void projects.add()} />
       </div>
-      <nav className="thread-list" aria-label="本地历史会话">
+      <nav className="thread-list" aria-label={props.archived ? "已归档会话" : "本地历史会话"}>
         {order.error && <p className="sidebar-error" role="alert">{order.error}</p>}
         {projects.error && <p className="sidebar-error" role="alert">{projects.error}</p>}
         {props.error && <p className="sidebar-error">{props.error}</p>}
         {!props.error && !props.loading && groups.length === 0 && (
-          <p className="sidebar-empty">{props.archived ? "当前没有可显示的已归档会话。" : "当前没有可显示的会话。"}</p>
+          <p className="sidebar-empty">{props.archived ? "暂无已归档会话" : "暂无会话"}</p>
         )}
         {groups.map((group) => group.key === "ordinary" ? (
           <Fragment key={`${props.orderScope ?? "default"}:${props.archived}:${group.key}`}>{renderThreads(group)}</Fragment>

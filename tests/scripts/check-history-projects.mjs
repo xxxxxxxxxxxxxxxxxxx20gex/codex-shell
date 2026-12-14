@@ -18,11 +18,15 @@ try {
  await import('/src/styles/tokens.css');await import('/src/App.css');
  const {ThreadHistoryList:HistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
  const {useSidebarProjects}=await import('/src/features/threads/useSidebarProjects.ts');
- function ThreadHistoryList(props){const projects=useSidebarProjects(props.orderScope??'default');return React.createElement(HistoryList,{...props,projects});}
+ function ThreadHistoryList(props){
+  const projects=useSidebarProjects(props.orderScope??'default');
+  const [archived,setArchived]=React.useState(false);
+  return React.createElement(HistoryList,{...props,projects,archived,onShowArchived:setArchived,threads:archived?[]:props.threads});
+ }
  const threads=[['a','C:/default/2026-12-10'],['b','C:/default/2026-12-09'],['custom','D:/OKR'],['pin','D:/OKR'],['date','D:/2026-12-10']].map(([id,cwd])=>({id,cwd,name:id,preview:'',path:null,updatedAt:1,section:id==='pin'?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
  window.calls=[]; const noop=()=>window.calls.push('mutation');
  window.__TAURI_INTERNALS__={invoke:async(command)=>{if(command==='plugin:dialog|open')return 'D:/OKR';throw new Error(command);}};
- ReactDOM.createRoot(document.getElementById('root')).render(React.createElement('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},React.createElement(ThreadHistoryList,{threads,defaultProjectRoot:'C:/default',orderScope:'visibility-probe',archived:false,activeThreadId:'custom',runningThreadIds:new Set(['custom']),loading:false,error:'',disabled:false,actionThreadId:null,hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop})));
+ ReactDOM.createRoot(document.getElementById('root')).render(React.createElement('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},React.createElement(ThreadHistoryList,{threads,defaultProjectRoot:'C:/default',orderScope:'visibility-probe',activeThreadId:'custom',runningThreadIds:new Set(['custom']),loading:false,error:'',disabled:false,actionThreadId:null,hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onLoadMore:noop})));
  </script></body></html>`}));
  for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
   await page.setViewportSize({width,height});
@@ -30,6 +34,22 @@ try {
   await page.locator('[data-history-thread="a"]').waitFor();
   for(const theme of ['light','dark']) {
    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+   const current=page.getByRole('radio',{name:'会话',exact:true});
+   const archived=page.getByRole('radio',{name:'已归档'});
+   const add=page.getByRole('button',{name:'添加项目'});
+   await page.locator('.sidebar').evaluate(node=>node.style.width='200px');
+   const addBox=await add.boundingBox();
+   assert(await current.isChecked());
+   await current.focus();await page.keyboard.press('ArrowRight');
+   assert(await archived.isChecked());
+   assert(await archived.evaluate(el=>el===document.activeElement && getComputedStyle(el.parentElement).outlineStyle!=='none'));
+   assert(await page.getByRole('navigation',{name:'已归档会话'}).isVisible());
+   assert.deepEqual(await add.boundingBox(),addBox);
+   assert(await page.locator('.history-toolbar').evaluate(el=>el.scrollWidth<=el.clientWidth));
+   await page.keyboard.press('ArrowLeft');assert(await current.isChecked());
+   await archived.click();assert(await archived.isChecked());
+   await current.click();assert(await current.isChecked());
+   await page.locator('.sidebar').evaluate(node=>node.style.width='248px');
    const ordinary=page.locator('.thread-list > [data-history-thread]');
    assert.equal(await ordinary.count(),2);
    assert.equal(await page.getByText('普通对话',{exact:true}).count(),0);
@@ -45,7 +65,10 @@ try {
    assert.equal(ordinaryTitle.x-ordinaryBox.x,12);
    assert.equal(projectBox.height,32);
    const main=page.locator('[data-history-thread="custom"] .thread-main');
-   await main.hover(); await main.focus();
+   await page.locator('details[aria-label="OKR"] summary').focus();
+   await page.keyboard.press('Tab');
+   assert(await main.evaluate(el=>el===document.activeElement));
+   await main.hover();
    assert.equal((await page.locator('[data-history-thread="custom"] .thread-title').boundingBox()).x,projectTitle.x);
    assert.notEqual(await main.evaluate(e=>getComputedStyle(e).outlineStyle),'none');
    await main.click({button:'right'});
@@ -107,7 +130,7 @@ try {
    await hide.focus();
    await page.keyboard.press('Enter');
    assert.equal(await page.locator('[data-history-thread="custom"], [data-history-thread="pin"]').count(),0);
-   assert.equal(await page.getByRole('button',{name:'本地历史',exact:true}).evaluate(e=>e===document.activeElement),true);
+   assert(await current.evaluate(e=>e===document.activeElement));
    await page.reload(); await page.locator('[data-history-thread="a"]').waitFor();
    assert.equal(await page.locator('[data-history-thread="custom"]').count(),0);
    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);

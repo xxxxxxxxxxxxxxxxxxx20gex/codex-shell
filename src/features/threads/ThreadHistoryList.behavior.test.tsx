@@ -103,7 +103,7 @@ describe("ThreadHistoryList behavior", () => {
     expect(values.onDelete).not.toHaveBeenCalled();
     expect(values.onArchive).not.toHaveBeenCalled();
     expect(values.onOpen).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "本地历史" }));
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "会话", checked: true }));
     view.unmount();
     const next = render(<ThreadHistoryList {...values} archived />);
     expect(next.container.querySelectorAll("[data-history-thread]")).toHaveLength(0);
@@ -206,15 +206,19 @@ describe("ThreadHistoryList behavior", () => {
     expect(prompt).toHaveBeenCalledWith("重命名会话", name);
     expect(values.onRename).not.toHaveBeenCalled();
   });
-  it("switches to archived history without exposing fork actions in history", () => {
+  it("switches between sessions and archives without reloading the current view", () => {
     const values = props();
-    render(<ThreadHistoryList {...values} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /^本地历史/ }));
-
-    expect(values.onShowArchived).toHaveBeenCalledWith(true);
-    expect(screen.getByRole("button", { name: /^本地历史/ }).querySelector(".chevron-icon")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^本地历史/ }).textContent).not.toContain("⌄");
+    const view = render(<ThreadHistoryList {...values} />);
+    fireEvent.click(screen.getByRole("radio", { name: "会话", checked: true }));
+    expect(values.onShowArchived).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "已归档" }));
+    view.rerender(<ThreadHistoryList {...values} archived threads={[]} />);
+    expect(screen.getByRole("navigation", { name: "已归档会话" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "已归档", checked: true }));
+    fireEvent.click(screen.getByRole("radio", { name: "会话" }));
+    expect(values.onShowArchived).toHaveBeenCalledTimes(2);
+    expect(values.onShowArchived).toHaveBeenNthCalledWith(1, true);
+    expect(values.onShowArchived).toHaveBeenNthCalledWith(2, false);
     expect(screen.queryByRole("button", { name: "分叉 Session" })).toBeNull();
   });
 
