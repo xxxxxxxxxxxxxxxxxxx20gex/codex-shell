@@ -6,6 +6,15 @@ import type { AppServerClient } from "./appServerClient";
 import { useAgentCommands } from "./useAgentCommands";
 
 describe("useAgentCommands", () => {
+  it("resolves profiles in the project and preserves denied entries across pages", async () => {
+    const listPermissionProfiles = vi.fn().mockResolvedValueOnce({ data: [], nextCursor: "more" })
+      .mockResolvedValueOnce({ data: [{ id: ":workspace", allowed: false }], nextCursor: null });
+    const client = { listPermissionProfiles } as unknown as AppServerClient;
+    const { result } = renderHook(() => useAgentCommands(async () => client, vi.fn(), () => null, "C:/project", vi.fn(), vi.fn()));
+    await expect(result.current.listPermissionProfiles()).resolves.toEqual([{ id: ":workspace", allowed: false }]);
+    expect(listPermissionProfiles).toHaveBeenLastCalledWith({ cwd: "C:/project", cursor: "more", limit: 100 });
+  });
+
   it("scopes every model page to the active provider and refuses an unknown default", async () => {
     const listModelProviders = vi.fn().mockResolvedValueOnce({ defaultProviderId: "p", data: [{ id: "p" }] })
       .mockResolvedValueOnce({ defaultProviderId: "missing", data: [] });

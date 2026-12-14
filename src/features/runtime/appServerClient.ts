@@ -22,7 +22,8 @@ import type { ModelListResponse } from "../../generated/app-server/v2/ModelListR
 import type { ModelProviderListResponse } from "../../generated/app-server/v2/ModelProviderListResponse";
 import type { ThreadReadStateUpdateParams } from "../../generated/app-server/v2/ThreadReadStateUpdateParams";
 import type { ThreadReadStateUpdateResponse } from "../../generated/app-server/v2/ThreadReadStateUpdateResponse";
-import type { ModelProviderCapabilitiesReadResponse } from "../../generated/app-server/v2/ModelProviderCapabilitiesReadResponse";
+import type { PermissionProfileListParams } from "../../generated/app-server/v2/PermissionProfileListParams";
+import type { PermissionProfileListResponse } from "../../generated/app-server/v2/PermissionProfileListResponse";
 import type { ListMcpServerStatusParams } from "../../generated/app-server/v2/ListMcpServerStatusParams";
 import type { ListMcpServerStatusResponse } from "../../generated/app-server/v2/ListMcpServerStatusResponse";
 import type { McpResourceReadParams } from "../../generated/app-server/v2/McpResourceReadParams";
@@ -52,10 +53,6 @@ import type { ThreadListParams } from "../../generated/app-server/v2/ThreadListP
 import type { ThreadListResponse } from "../../generated/app-server/v2/ThreadListResponse";
 import type { ThreadTurnsListParams } from "../../generated/app-server/v2/ThreadTurnsListParams";
 import type { ThreadTurnsListResponse } from "../../generated/app-server/v2/ThreadTurnsListResponse";
-import type { ThreadItemsListParams } from "../../generated/app-server/v2/ThreadItemsListParams";
-import type { ThreadItemsListResponse } from "../../generated/app-server/v2/ThreadItemsListResponse";
-import type { ThreadTimelineListParams } from "../../generated/app-server/v2/ThreadTimelineListParams";
-import type { ThreadTimelineListResponse } from "../../generated/app-server/v2/ThreadTimelineListResponse";
 import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/ThreadSettingsUpdateParams";
 import type { ThreadSettingsUpdateResponse } from "../../generated/app-server/v2/ThreadSettingsUpdateResponse";
 import type { TurnSettingsUpdateParams } from "../../generated/app-server/v2/TurnSettingsUpdateParams";
@@ -64,16 +61,10 @@ import type { ThreadQueueAddParams } from "../../generated/app-server/v2/ThreadQ
 import type { ThreadQueueAddResponse } from "../../generated/app-server/v2/ThreadQueueAddResponse";
 import type { ThreadQueueListParams } from "../../generated/app-server/v2/ThreadQueueListParams";
 import type { ThreadQueueListResponse } from "../../generated/app-server/v2/ThreadQueueListResponse";
-import type { ThreadQueueUpdateParams } from "../../generated/app-server/v2/ThreadQueueUpdateParams";
-import type { ThreadQueueUpdateResponse } from "../../generated/app-server/v2/ThreadQueueUpdateResponse";
 import type { ThreadQueueDeleteParams } from "../../generated/app-server/v2/ThreadQueueDeleteParams";
 import type { ThreadQueueDeleteResponse } from "../../generated/app-server/v2/ThreadQueueDeleteResponse";
-import type { ThreadQueueReorderParams } from "../../generated/app-server/v2/ThreadQueueReorderParams";
-import type { ThreadQueueReorderResponse } from "../../generated/app-server/v2/ThreadQueueReorderResponse";
 import type { ThreadQueueStartParams } from "../../generated/app-server/v2/ThreadQueueStartParams";
 import type { ThreadQueueStartResponse } from "../../generated/app-server/v2/ThreadQueueStartResponse";
-import type { ThreadMetadataUpdateParams } from "../../generated/app-server/v2/ThreadMetadataUpdateParams";
-import type { ThreadMetadataUpdateResponse } from "../../generated/app-server/v2/ThreadMetadataUpdateResponse";
 import type { ThreadReadParams } from "../../generated/app-server/v2/ThreadReadParams";
 import type { ThreadReadResponse } from "../../generated/app-server/v2/ThreadReadResponse";
 import type { ThreadResumeParams } from "../../generated/app-server/v2/ThreadResumeParams";
@@ -276,12 +267,8 @@ export class AppServerClient {
     return this.request<ThreadTurnsListResponse>("thread/turns/list", params);
   }
 
-  listThreadItems(params: ThreadItemsListParams) {
-    return this.request<ThreadItemsListResponse>("thread/items/list", params);
-  }
-
-  listThreadTimeline(params: ThreadTimelineListParams) {
-    return this.request<ThreadTimelineListResponse>("thread/timeline/list", params);
+  listPermissionProfiles(params: PermissionProfileListParams) {
+    return this.request<PermissionProfileListResponse>("permissionProfile/list", params);
   }
 
   updateThreadSettings(params: ThreadSettingsUpdateParams) {
@@ -300,16 +287,8 @@ export class AppServerClient {
     return this.request<ThreadQueueListResponse>("thread/queue/list", params);
   }
 
-  updateQueuedSubmission(params: ThreadQueueUpdateParams) {
-    return this.request<ThreadQueueUpdateResponse>("thread/queue/update", params);
-  }
-
   deleteQueuedSubmission(params: ThreadQueueDeleteParams) {
     return this.request<ThreadQueueDeleteResponse>("thread/queue/delete", params);
-  }
-
-  reorderQueuedSubmissions(params: ThreadQueueReorderParams) {
-    return this.request<ThreadQueueReorderResponse>("thread/queue/reorder", params);
   }
 
   startQueuedSubmission(params: ThreadQueueStartParams) {
@@ -330,10 +309,6 @@ export class AppServerClient {
 
   setThreadName(params: ThreadSetNameParams) {
     return this.request<ThreadSetNameResponse>("thread/name/set", params);
-  }
-
-  updateThreadMetadata(params: ThreadMetadataUpdateParams) {
-    return this.request<ThreadMetadataUpdateResponse>("thread/metadata/update", params);
   }
 
   moveThreadToSection(params: ThreadSectionMoveParams) {
@@ -406,10 +381,6 @@ export class AppServerClient {
 
   listModels(params: ModelListParams = {}) {
     return this.request<ModelListResponse>("model/list", params);
-  }
-
-  readModelProviderCapabilities() {
-    return this.request<ModelProviderCapabilitiesReadResponse>("modelProvider/capabilities/read", {});
   }
 
   fuzzyFileSearch(params: FuzzyFileSearchParams) {

@@ -449,11 +449,23 @@ describe("AppServerClient", () => {
     transport.emit({ id: request.id, result: { thread: { id: "thread-1" } } });
     await unarchive;
 
-    const capabilities = client.readModelProviderCapabilities();
+    const profiles = client.listPermissionProfiles({ cwd: "C:\\work" });
     request = transport.sent[transport.sent.length - 1];
-    expect(request).toMatchObject({ method: "modelProvider/capabilities/read", params: {} });
-    transport.emit({ id: request.id, result: { namespaceTools: false, imageGeneration: false, webSearch: true } });
-    await capabilities;
+    expect(request).toMatchObject({ method: "permissionProfile/list", params: { cwd: "C:\\work" } });
+    transport.emit({ id: request.id, result: { data: [], nextCursor: null } });
+    await profiles;
+
+    const permissions = { permissions: ":workspace", approvalPolicy: "on-request", approvalsReviewer: "user" } as const;
+    const start = client.startThread(permissions);
+    request = transport.sent[transport.sent.length - 1];
+    expect(request.params).toEqual(permissions);
+    transport.emit({ id: request.id, result: {} });
+    await start;
+    const change = client.updateThreadSettings({ threadId: "thread-1", ...permissions });
+    request = transport.sent[transport.sent.length - 1];
+    expect(request.params).toEqual({ threadId: "thread-1", ...permissions });
+    transport.emit({ id: request.id, result: {} });
+    await change;
 
     const readiness = client.readWindowsSandboxReadiness();
     request = transport.sent[transport.sent.length - 1];

@@ -2,7 +2,6 @@ import { useCallback } from "react";
 import type { McpServerStatus } from "../../generated/app-server/v2/McpServerStatus";
 import type { ResourceContent } from "../../generated/app-server/ResourceContent";
 import type { Model } from "../../generated/app-server/v2/Model";
-import type { ModelProviderCapabilitiesReadResponse } from "../../generated/app-server/v2/ModelProviderCapabilitiesReadResponse";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import type { ThreadGoal } from "../../generated/app-server/v2/ThreadGoal";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
@@ -11,6 +10,18 @@ import type { RunningTurnKind } from "./useRunningTurns";
 
 type EnsureConnected = () => Promise<AppServerClient>;
 type EnsureActiveThread = () => Promise<{ client: AppServerClient; threadId: string }>;
+
+async function readCatalog<T>(name: string, read: (page: { cursor: string | null; limit: number }) => Promise<{ data: T[]; nextCursor: string | null }>) {
+  const items: T[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 10; page++) {
+    const response = await read({ cursor, limit: 100 });
+    items.push(...response.data);
+    cursor = response.nextCursor;
+    if (!cursor) return items;
+  }
+  throw new Error(`${name}超过 10 页，无法加载完整列表。`);
+}
 
 export function useAgentCommands(
   ensureConnected: EnsureConnected,
@@ -39,15 +50,7 @@ export function useAgentCommands(
   const listMcpServers = useCallback(async (): Promise<McpServerStatus[]> => {
     const threadId = currentThreadId();
     const client = await ensureConnected();
-    const servers: McpServerStatus[] = [];
-    let cursor: string | null = null;
-    for (let page = 0; page < 10; page++) {
-      const response = await client.listMcpServers({ threadId, detail: "full", limit: 100, cursor });
-      servers.push(...response.data);
-      cursor = response.nextCursor;
-      if (!cursor) return servers;
-    }
-    throw new Error("MCP 状态超过 10 页，请减少配置后重试。");
+    return readCatalog("MCP 状态", page => client.listMcpServers({ threadId, detail: "full", ...page }));
   }, [currentThreadId, ensureConnected]);
 
   const loginMcpServer = useCallback(async (name: string, environmentId?: string | null) => {
@@ -100,21 +103,13 @@ export function useAgentCommands(
     if (!data.some(provider => provider.id === defaultProviderId)) {
       throw new Error("内核未返回当前渠道的模型提供方，请重新连接渠道。");
     }
-    const models: Model[] = [];
-    let cursor: string | null = null;
-    for (let page = 0; page < 10; page += 1) {
-      const response = await client.listModels({ modelProvider: defaultProviderId, cursor, limit: 100 });
-      models.push(...response.data);
-      cursor = response.nextCursor;
-      if (!cursor) break;
-    }
-    return models;
+    return readCatalog("模型目录", page => client.listModels({ modelProvider: defaultProviderId, ...page }));
   }, [ensureConnected]);
 
-  const readModelProviderCapabilities = useCallback(async (): Promise<ModelProviderCapabilitiesReadResponse> => {
+  const listPermissionProfiles = useCallback(async () => {
     const client = await ensureConnected();
-    return client.readModelProviderCapabilities();
-  }, [ensureConnected]);
+    return readCatalog("权限配置", page => client.listPermissionProfiles({ cwd: projectCwd, ...page }));
+  }, [ensureConnected, projectCwd]);
 
   return {
     listSkills,
@@ -128,6 +123,6 @@ export function useAgentCommands(
     setThreadGoal,
     clearThreadGoal,
     listModels,
-    readModelProviderCapabilities,
+    listPermissionProfiles,
   };
 }
