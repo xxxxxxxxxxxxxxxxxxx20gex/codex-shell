@@ -1,5 +1,18 @@
 .pet-player { display: grid; place-items: center; width: 162px; height: 123px; padding: 0; background: transparent; border: 0; cursor: pointer; border-radius: var(--radius-control); }
 .pet-player img { width: 123px; height: 123px; object-fit: contain; pointer-events: none; }
+.conversation > .pet-player {
+  --gutter: max(var(--conversation-edge-space), (100% - var(--column-content-width)) / 2);
+  --gap: clamp(var(--space-1), (var(--gutter) - var(--control-height)) / 4, var(--column-gutter));
+  position: absolute;
+  bottom: var(--space-6);
+  right: calc(100% - var(--gutter) + var(--gap));
+  z-index: 3;
+  width: min(108px, var(--gutter) - var(--gap) - var(--space-2));
+  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.conversation > .pet-player img { width: 100%; height: 100%; }
 html:has(.pet-overlay) { background: transparent; }
 .pet-overlay { position: relative; display: grid; align-items: end; height: 100%; user-select: none; }
 .pet-overlay .pet-player { cursor: grab; }

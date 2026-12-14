@@ -18,6 +18,7 @@ try {
       localStorage.setItem('xizhou.update-check', JSON.stringify({appVersion:APP_VERSION,checkedAt:Date.now(),version:'0.4.0'}));
     });
     await page.reload();
+    await page.locator('.app-shell').waitFor();
     const nav = page.getByRole('navigation', { name: '主要操作' });
     const draft = page.getByRole('textbox', { name: '任务内容' });
     for (const theme of ['light','dark']) {

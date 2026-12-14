@@ -1,7 +1,7 @@
 # 栖舟 · Qizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-13.
+> Last updated: 2026-12-14.
 
 ## Product Character
 
@@ -14,12 +14,14 @@ The design direction is **Studio Notebook**:
 - lavender accent for active text and selection in light appearance, with a separate soft violet primary fill and dark ink; blue, amber, and red retain semantic meaning in both appearances;
 - dark appearance keeps neutral black and gray layers;
 - small 16px icons without decorative tiles; borderless actions and lists with stable 28px hit targets;
-- An optional local pet uses original GIFs without recoloring or redrawing. Reserve 162×123px only in inline mode with an installed pack. Floating mode uses a separate transparent, draggable, always-on-top window with an accessible close action.
+- An optional local pet uses original GIFs without recoloring or redrawing. Reserve 162×123px on the welcome screen only in inline mode with an installed pack. Floating mode uses a separate transparent, draggable, always-on-top window with an accessible close action.
 - assistant output integrated into the timeline instead of boxed into repeated cards.
 - assistant responses use one 2px action marker at the first answer line; completed responses do not carry a full-height gray rail, and continuation blocks do not repeat the marker.
 - elapsed durations use compact `s`/`m s` units, and transient reconnect notices stay inside the active process status instead of occupying the Composer error slot.
 
 ### Desktop pet
+
+With turns present, dock the inline pet in the lower-left gutter beside the main composer. Fit the available space without shifting the column, covering navigation, or following the timeline scroll. Keep the compact hit target even with both side panels open.
 
 Click or Enter/Space switches clips at random, skipping the current clip when possible. Enabled pets play local GIFs as media, including under reduced motion. Unmount the image while the document is hidden and restore the same clip on return. Keep Off available in settings. Do not monitor system input or load remote scripts.
 

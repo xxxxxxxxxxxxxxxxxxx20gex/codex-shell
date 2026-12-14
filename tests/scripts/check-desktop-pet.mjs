@@ -28,7 +28,8 @@ try {
     await import('/src/styles/tokens.css'); await import('/src/App.css');
     await import('/src/features/preferences/PreferencesPanel.css');
     const {EmptyWorkspace}=await import('/src/features/layout/EmptyWorkspace.tsx');
-    const {PluginHost,pluginSettings}=await import('/src/plugins/registry.tsx');
+    const {ConversationTimeline}=await import('/src/features/threads/ConversationTimeline.tsx');
+    const {PluginHost,WorkspacePlugins,pluginSettings}=await import('/src/plugins/registry.tsx');
     const PetSettings=pluginSettings.find(p=>p.id==='pet').Panel;
     window.isTauri=true;
     window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{window.destroyed=null;}};
@@ -43,9 +44,14 @@ try {
       },
     };
     const root=ReactDOM.createRoot(document.getElementById('root')), h=React.createElement;
-    window.mount=label=>root.render(h(React.StrictMode,null,h(PluginHost,{label},
-      h('div',{className:'app-shell',style:{display:'block'}},h(EmptyWorkspace),
-        h('aside',{style:{position:'fixed',bottom:0,width:'100%'}},h(PetSettings))))));
+    const turns=Array.from({length:36},(_,i)=>({id:'t'+i,status:'completed',itemsView:'full',error:null,
+      items:[{id:'u'+i,type:'userMessage',content:[{type:'text',text:'你好',text_elements:[]}]}]}));
+    window.mount=(label,count=0)=>root.render(h(React.StrictMode,null,h(PluginHost,{label},
+      h('div',{className:'app-shell',style:{display:'block'}},count ?
+        h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'你好'),
+          h(ConversationTimeline,{turns:turns.slice(0,count),running:false}),h(WorkspacePlugins),
+          h('div',{className:'composer-wrap'},h('div',{className:'composer'},h('textarea',{placeholder:'描述任务'}),h('div',{className:'composer-toolbar'})))) :
+        h(EmptyWorkspace),h('aside',{style:{position:'fixed',top:0,right:0}},h(PetSettings))))));
     window.mount('main');
     </script>` }));
   await page.addInitScript(data => { window.clips = data; }, clips);
@@ -87,10 +93,44 @@ try {
       await img.evaluate(el => el.decode());
       assert.equal(await pet.locator('canvas').count(),0);
       assert.deepEqual(await pet.boundingBox(),before);
+      await page.evaluate(() => window.mount('main',1));
+      await page.locator('.conversation > .pet-player img').waitFor();
+      assert.equal(await pet.count(),1);
+      const conversation = page.locator('.conversation');
+      for (const panels of [0, width>=1180 ? 536 : 248]) {
+        const {dock,input}=await conversation.evaluate(async (el,n)=>{
+          el.style.width=(innerWidth-n)+'px';
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          const rect=selector=>el.querySelector(selector).getBoundingClientRect().toJSON();
+          return {dock:rect('.pet-player'),input:rect('.composer')};
+        },panels);
+        assert(dock.x>=8 && dock.width>=28 && dock.x+dock.width<=input.x-4, JSON.stringify({dock,input}));
+        assert(dock.y+dock.height<=input.y+input.height && dock.y+dock.height>input.y);
+        await pet.click();
+        const current=await img.getAttribute('src');
+        await page.keyboard.press('Enter');
+        assert.notEqual(await img.getAttribute('src'),current);
+        if (width===1440) {
+          await page.locator('textarea').focus();
+          await conversation.screenshot({path:join(output,`${theme}-chat-${panels}.png`)});
+        }
+      }
+      const dock=await pet.boundingBox();
+      await page.evaluate(()=>window.mount('main',36));
+      const rail=page.locator('.user-message-navigation');
+      await rail.waitFor();
+      await page.locator('.timeline').evaluate(el=>{el.scrollTop=0;});
+      await page.locator('textarea').evaluate(el=>el.style.height='320px');
+      assert.deepEqual(await pet.boundingBox(),dock);
+      const nav=await rail.boundingBox();
+      assert(nav.y+nav.height<=dock.y || nav.x+nav.width<=dock.x);
       await page.getByText('桌面悬浮').click();
       await pet.waitFor({state:'detached'});
       await page.getByText('窗口内').click();
       await pet.waitFor();
+      await page.evaluate(()=>window.mount('main'));
+      await page.locator('.conversation-empty .pet-player').waitFor();
+      assert.deepEqual(await pet.boundingBox(),before);
     }
   }
   await page.getByText('桌面悬浮').click();

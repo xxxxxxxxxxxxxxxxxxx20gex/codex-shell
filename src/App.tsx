@@ -47,6 +47,7 @@ import { WorkspaceSelector } from "./features/workspaces/WorkspaceSelector";
 import { WindowTitleBar } from "./features/window/WindowTitleBar";
 import { ContextMenuPolicy } from "./features/window/ContextMenuPolicy";
 import { EmptyWorkspace } from "./features/layout/EmptyWorkspace";
+import { WorkspacePlugins } from "./plugins/registry";
 import { CompactIconButton } from "./shared/CompactIconButton";
 import { TransientNotice } from "./shared/TransientNotice";
 import { QueuedMessageList } from "./features/composer/QueuedMessageList";
@@ -351,6 +352,7 @@ function App() {
           ) : (
             <div className="timeline"><EmptyWorkspace intent={composerIntent} onSelect={!session.thread && !session.running ? setComposerIntent : undefined} /></div>
           )}
+          {session.turns.length > 0 && <WorkspacePlugins />}
           <div className="composer-wrap">
             <RuntimeNoticeBanner
               store={session.runtimeNoticeStore}
