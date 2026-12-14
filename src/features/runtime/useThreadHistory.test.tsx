@@ -40,6 +40,37 @@ it("keeps newer read notifications across delayed page and write responses", asy
   expect(result.current.readStates.get("t")).toEqual(newer);
 });
 
+it("keeps receipts for the off-page active thread and ancestors but prunes discarded rows", async () => {
+  const { result, receipt, listThreads } = setup();
+  listThreads.mockResolvedValueOnce({ data: [{ id: "parent", name: "old" }], nextCursor: "next" })
+    .mockResolvedValueOnce({ data: [{ id: "t" }, { id: "ancestor" }, { id: "discard" }],
+      readStates: { t: receipt, ancestor: receipt, discard: receipt }, nextCursor: null })
+    .mockResolvedValueOnce({ data: [{ id: "child", forkedFromId: "parent" }, { id: "parent", name: "new", forkedFromId: "ancestor" }], nextCursor: null });
+  await act(async () => { await result.current.refresh(); await result.current.loadMore(); });
+  const newer = { revision: "newer", firstUnread: null };
+  await act(async () => {
+    const refresh = result.current.refresh();
+    result.current.onReadStateChanged({ threadId: "ancestor", readState: newer });
+    await refresh;
+  });
+  expect(result.current.threads).toMatchObject([{ id: "t" }, { id: "child" }, { id: "parent", name: "new" }, { id: "ancestor" }]);
+  expect(result.current.readStates).toEqual(new Map<string, typeof receipt | typeof newer>([["t", receipt], ["ancestor", newer]]));
+  act(() => {
+    for (const threadId of ["t", "child", "discard"]) result.current.onReadStateChanged({ threadId, readState: newer });
+  });
+  expect(result.current.readStates.get("t")).toEqual(newer);
+  expect(result.current.readStates.get("child")).toEqual(newer);
+  expect(result.current.readStates.has("discard")).toBe(false);
+});
+
+it("drops a stale receipt when Core no longer lists one for the row", async () => {
+  const { result, listThreads, page } = setup();
+  await act(async () => { await result.current.refresh(); });
+  listThreads.mockResolvedValueOnce({ ...page, readStates: {} });
+  await act(async () => { await result.current.refresh(); });
+  expect(result.current.readStates.size).toBe(0);
+});
+
 it("refreshes after a revision conflict without repeating the write", async () => {
   const { result, receipt, updateReadState, listThreads } = setup();
   updateReadState.mockRejectedValueOnce(new Error("conflict"));

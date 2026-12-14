@@ -24,7 +24,7 @@ beforeEach(() => {
 function destroyed() {
   act(() => vi.mocked(listen).mock.calls[0][1]({ event: TauriEvent.WINDOW_DESTROYED, id: 1, payload: null }));
 }
-afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks(); vi.mocked(invoke).mockReset(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.mocked(invoke).mockReset(); });
 
 const key = "xizhou.desktop-pet";
 const clips = ["one", "two"].map(name => ({ name, src: `${name}.gif` }));
@@ -388,6 +388,33 @@ it("never starts the workbench or a second overlay in the plugin window", async 
   await screen.findByLabelText("切换桌宠动作");
   expect(screen.queryByText("main")).toBeNull();
   expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+it("discards unfinished GIF decoding when leaving the page so it cannot replace a newer pack", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockResolvedValue(null);
+  vi.stubGlobal("confirm", () => true);
+  let finish!: () => void;
+  const decode = vi.fn().mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; })).mockResolvedValue(undefined);
+  vi.stubGlobal("Image", class { decode = decode; });
+  const host = (open: boolean) => <PluginHost label="main"><WorkspacePlugins />{open && <Panel {...pageProps} />}</PluginHost>;
+  const view = render(host(true));
+  await screen.findByText(/2 个动作/);
+  const select = (name: string) => {
+    const gif = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="), c => c.charCodeAt(0));
+    fireEvent.change(screen.getByLabelText("选择表情文件"), { target: { files: [new File([gif], `${name}.gif`)] } });
+  };
+  select("old");
+  await waitFor(() => expect(decode).toHaveBeenCalledOnce());
+  view.rerender(host(false));
+  view.rerender(host(true));
+  select("new");
+  await screen.findByText(/1 个动作/);
+  fireEvent.change(screen.getByLabelText("轮播间隔（秒）"), { target: { value: "120" } });
+  fireEvent.click(screen.getByText("应用规则"));
+  await act(async () => finish());
+  expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === "save_desktop_pet_pack"))
+    .toEqual([["save_desktop_pet_pack", { clips: [{ name: "new", src: expect.any(String) }] }]]);
+  expect(localStorage.getItem(rulesKey(true))).toContain('"intervalSeconds":120');
 });
 
 it("ignores late assets after unmount", async () => {

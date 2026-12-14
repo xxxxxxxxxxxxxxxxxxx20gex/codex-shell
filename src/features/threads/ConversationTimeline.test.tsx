@@ -4,6 +4,7 @@ import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import { buildUserInput } from "../runtime/sessionInput";
 import { ConversationTurn } from "./ConversationTurn";
+import { lastVisibleReply } from "./agentMessagePresentation";
 import { formatMessageTimestamp, formatTurnDuration, turnDurationMs } from "./conversationTiming";
 
 function completedTurn(): Turn {
@@ -58,11 +59,26 @@ describe("conversation timing", () => {
     item.moderation = { moderated: true, promptWellbeingResults: null, display: mode === "hide"
       ? { version: 1, mode, replacement: { kind: "wellbeingPromptHelpline" } }
       : { version: 1, mode, reason: { kind: "protection", protectionType: "test" } } };
+    expect(lastVisibleReply([completedTurn(), turn])).toBe("");
     for (const active of [true, false]) {
       const html = renderTurn(turn, active);
       expect(html).not.toMatch(/private|hidden-file|hidden question/);
       expect(html).toContain(mode === "hide" ? "回复已隐藏" : "回复无法显示");
     }
+  });
+
+  it("only exposes the last finished visible answer to plugins, without UI annotations", () => {
+    const turn = completedTurn();
+    const item = turn.items[1];
+    if (item.type !== "agentMessage") throw new Error("expected answer");
+    turn.items.push({ ...item, id: "last", text: "{}", moderation: { moderated: true, promptWellbeingResults: null, display: null } });
+    expect(lastVisibleReply([turn])).toBe("");
+    turn.items.push({ ...item, id: "shown", text: '{"automatic":true}', moderation: { moderated: true, promptWellbeingResults: null,
+      display: { version: 1, mode: "show", trustedContacts: "skip", annotation: { kind: "wellbeingHelpline", subject: "answer" } } } },
+      { ...item, id: "status", phase: "commentary" });
+    expect(lastVisibleReply([turn])).toBe('{"automatic":true}');
+    expect(renderTurn(turn)).toContain("当地心理援助热线");
+    expect(lastVisibleReply([turn, { ...turn, status: "inProgress" }])).toBe("");
   });
 
   it("renders pending steering immediately without claiming model receipt", () => {
@@ -325,12 +341,12 @@ describe("conversation timing", () => {
     expect(markup).not.toContain("加载了工具");
   });
 
-  it("shows pre-turn compaction between the initial user message and final answer", () => {
+  it.each([null, "initial-uuid"])("shows pre-turn compaction after initial user message (clientId %s)", clientId => {
     const compaction: ThreadItem = { type: "contextCompaction", id: "compact-before-user" };
     const user: ThreadItem = {
       type: "userMessage",
       id: "user-after-compaction",
-      clientId: null,
+      clientId,
       content: [{ type: "text", text: "当前是什么模型", text_elements: [] }],
     };
     const answer: ThreadItem = {
@@ -432,6 +448,7 @@ describe("conversation timing", () => {
 
     expect((markup.match(/正在处理/g) ?? []).length).toBe(1);
     expect((markup.match(/class="turn-activity-stream/g) ?? []).length).toBe(2);
+    expect(markup.indexOf("正在检查")).toBeLessThan(markup.indexOf("继续检查测试"));
   });
 
   it("groups commentary and reasoning outside the final answer", () => {

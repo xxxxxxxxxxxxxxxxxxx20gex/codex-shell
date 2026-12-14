@@ -15,6 +15,7 @@ import { userMessagePresentation } from "../runtime/userMessagePresentation";
 import type { ThreadProcessEvent } from "../runtime/sessionState";
 import { TurnResourceOutputs } from "./TurnResourceOutputs";
 import { AsyncQuestionCard } from "./AsyncQuestionCard";
+import { presentedItem } from "./agentMessagePresentation";
 
 interface Props {
   turn: Turn;
@@ -42,21 +43,6 @@ type TurnBlock =
   | { type: "user"; item: UserMessageItem }
   | { type: "answer"; item: AgentMessageItem }
   | { type: "activity"; items: ThreadItem[] };
-
-// Apply Core's display decision before grouping, copying or extracting links.
-function presentedItem(item: ThreadItem): ThreadItem {
-  if (item.type !== "agentMessage" || !item.moderation) return item;
-  const { display, moderated } = item.moderation;
-  if (display?.mode === "show") {
-    if (!display.annotation) return item;
-    return { ...item, text: `${item.text}\n\n如需帮助，可以联系信任的人或当地心理援助热线。` };
-  }
-  if (!display && !moderated) return item;
-  const text = display?.mode === "hide"
-    ? "这条回复已隐藏。如需帮助，可以联系信任的人或当地心理援助热线。"
-    : "这条回复无法显示。";
-  return { ...item, text, questions: null, memoryCitation: null };
-}
 
 function hasVisibleContent(item: ThreadItem) {
   if (item.type === "reasoning") {
@@ -93,13 +79,10 @@ function orderedTurnBlocks(items: ThreadItem[]) {
   });
   flushActivity();
 
-  const initialUserIndex = blocks.findIndex(
-    (block) => block.type === "user" && block.item.clientId === null,
-  );
-  if (initialUserIndex <= 0) return blocks;
-  const leadingBlocks = blocks.slice(0, initialUserIndex);
-  if (leadingBlocks.every((block) => block.type === "activity")) {
-    return [blocks[initialUserIndex], ...leadingBlocks, ...blocks.slice(initialUserIndex + 1)];
+  const [first, second] = blocks;
+  if (first?.type === "activity" && second?.type === "user"
+    && first.items.every(item => item.type === "contextCompaction")) {
+    return [second, first, ...blocks.slice(2)];
   }
   return blocks;
 }

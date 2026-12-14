@@ -8,8 +8,10 @@ import { errorMessage } from "../../shared/errors";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction } from "./sessionState";
 
+type ThreadPatch = Partial<Pick<Thread, "section" | "sectionEnteredAt" | "name" | "status">>;
+
 interface PendingPage {
-  fields: Map<string, Partial<Pick<Thread, "section" | "sectionEnteredAt" | "name" | "status">>>;
+  fields: Map<string, ThreadPatch>;
   receipts: Map<string, ThreadReadState>;
   removed: Set<string>;
 }
@@ -30,9 +32,7 @@ function retainBranchAncestors(listedThreads: Thread[], currentThreads: Thread[]
   const retained = new Map(listedThreads.map((thread) => [thread.id, thread]));
   for (const thread of listedThreads) {
     let parentId = thread.forkedFromId;
-    const visited = new Set<string>();
-    while (parentId && !visited.has(parentId)) {
-      visited.add(parentId);
+    while (parentId && !retained.has(parentId)) {
       const parent = currentById.get(parentId);
       if (!parent) break;
       retained.set(parent.id, parent);
@@ -45,12 +45,13 @@ function retainBranchAncestors(listedThreads: Thread[], currentThreads: Thread[]
 export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, enabled = true }: Props) {
   const initialLoadStartedRef = useRef(false);
   const pendingPage = useRef<PendingPage | null>(null);
-  const [readStates, setReadStates] = useState<ReadonlyMap<string, ThreadReadState>>(new Map());
+  const [{ threads, readStates }, setHistory] = useState<{ threads: Thread[]; readStates: ReadonlyMap<string, ThreadReadState> }>(
+    () => ({ threads: [], readStates: new Map() }),
+  );
   const pendingWrites = useRef(new Map<string, symbol>());
   const sectionRequests = useRef(new Map<string, symbol>());
   const nextCursorRef = useRef<string | null>(null);
   const archivedRef = useRef(false);
-  const [threads, setThreads] = useState<Thread[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(false);
@@ -74,29 +75,26 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
       if (pendingPage.current !== page) return;
       const listedThreads = response.data.filter(thread => !thread.ephemeral && !page.removed.has(thread.id))
         .map(thread => page.fields.has(thread.id) ? { ...thread, ...page.fields.get(thread.id) } : thread);
-      const active = listedThreads.find((thread) => thread.id === currentThreadId());
-      setReadStates(current => {
-        const next = append ? new Map(current) : new Map<string, ThreadReadState>();
-        for (const thread of listedThreads) {
-          const receipt = page.receipts.get(thread.id) ?? response.readStates?.[thread.id];
-          if (receipt) next.set(thread.id, receipt);
-          else next.delete(thread.id);
-        }
-        return next;
-      });
+      const activeId = currentThreadId();
+      const listed = new Map(listedThreads.map(thread => [thread.id, thread]));
+      const active = activeId ? listed.get(activeId) : undefined;
       if (active) dispatch({ type: "updateThread", thread: active });
-      setThreads((current) => {
+      setHistory(current => {
+        let rows = listedThreads;
         if (append) {
-          const byId = new Map(current.map((thread) => [thread.id, thread]));
-          listedThreads.forEach((thread) => byId.set(thread.id, thread));
-          return [...byId.values()];
+          const byId = new Map(current.threads.map(thread => [thread.id, thread]));
+          listed.forEach((thread, id) => byId.set(id, thread));
+          rows = [...byId.values()];
+        } else if (!archivedView) {
+          const retainedActive = !active && current.threads.find(thread => thread.id === activeId);
+          rows = retainBranchAncestors(retainedActive ? [retainedActive, ...rows] : rows, current.threads);
         }
-        if (archivedView) return listedThreads;
-        const withAncestors = retainBranchAncestors(listedThreads, current);
-        const currentActive = current.find((thread) => thread.id === currentThreadId());
-        return currentActive && !active
-          ? [currentActive, ...withAncestors.filter((thread) => thread.id !== currentActive.id)]
-          : withAncestors;
+        const receipts = new Map<string, ThreadReadState>();
+        for (const { id } of rows) {
+          const receipt = page.receipts.get(id) ?? (listed.has(id) ? response.readStates?.[id] : current.readStates.get(id));
+          if (receipt) receipts.set(id, receipt);
+        }
+        return { threads: rows, readStates: receipts };
       });
       nextCursorRef.current = response.nextCursor;
       setHasMore(response.nextCursor !== null);
@@ -120,7 +118,8 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
 
   const onReadStateChanged = useCallback(({ threadId, readState }: ThreadReadStateChangedNotification) => {
     pendingPage.current?.receipts.set(threadId, readState);
-    setReadStates(current => current.has(threadId) ? new Map(current).set(threadId, readState) : current);
+    setHistory(current => current.threads.some(thread => thread.id === threadId)
+      ? { ...current, readStates: new Map(current.readStates).set(threadId, readState) } : current);
   }, []);
 
   const markRead = useCallback(async (threadId: string, receipt: ThreadReadState, read: boolean) => {
@@ -138,7 +137,8 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
       // A later notification can precede this response. Revisions are opaque.
       const receipts = pendingPage.current?.receipts;
       if (receipts && !receipts.has(threadId)) receipts.set(threadId, readState);
-      setReadStates(current => current.get(threadId)?.revision === receipt.revision ? new Map(current).set(threadId, readState) : current);
+      setHistory(current => current.readStates.get(threadId)?.revision === receipt.revision
+        ? { ...current, readStates: new Map(current.readStates).set(threadId, readState) } : current);
     } catch (cause) {
       if (pendingWrites.current.get(threadId) !== token) return;
       const updated = await refresh();
@@ -153,7 +153,7 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
     setLoading(false);
     pendingWrites.current.clear();
     sectionRequests.current.clear();
-    setReadStates(new Map());
+    setHistory(current => ({ ...current, readStates: new Map() }));
   }, []);
 
   useEffect(() => {
@@ -169,13 +169,19 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
     nextCursorRef.current = null;
     setArchived(nextArchived);
     setHasMore(false);
-    setThreads([]);
+    setHistory({ threads: [], readStates: new Map() });
     clearReceipts();
     void load(false, nextArchived);
   }, [clearReceipts, load]);
 
   const upsert = useCallback((thread: Thread) => {
-    setThreads((current) => mergeThread(current, thread));
+    setHistory(current => ({ ...current, threads: mergeThread(current.threads, thread) }));
+  }, []);
+
+  const patchThread = useCallback((threadId: string, patch: ThreadPatch) => {
+    const fields = pendingPage.current?.fields;
+    fields?.set(threadId, { ...fields.get(threadId), ...patch });
+    setHistory(current => ({ ...current, threads: current.threads.map(t => t.id === threadId ? { ...t, ...patch } : t) }));
   }, []);
 
   const onSectionChanged = useCallback(async ({ threadId }: ThreadSectionChangedNotification) => {
@@ -187,43 +193,32 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
       const { data } = await client.listThreads({ includedThreadIds: [threadId], archived: archivedRef.current, limit: 1 });
       if (sectionRequests.current.get(threadId) !== token || data[0]?.id !== threadId) return;
       const { section, sectionEnteredAt } = data[0];
-      const fields = pendingPage.current?.fields;
-      fields?.set(threadId, { ...fields.get(threadId), section, sectionEnteredAt });
-      setThreads(current => current.map(t => t.id === threadId ? { ...t, section, sectionEnteredAt } : t));
+      patchThread(threadId, { section, sectionEnteredAt });
       dispatch({ type: "threadSectionChanged", threadId, section, sectionEnteredAt });
     } catch (cause) {
       if (sectionRequests.current.get(threadId) === token) setError(`同步会话分组失败：${errorMessage(cause)}`);
     } finally {
       if (sectionRequests.current.get(threadId) === token) sectionRequests.current.delete(threadId);
     }
-  }, [dispatch, ensureConnected]);
+  }, [dispatch, ensureConnected, patchThread]);
 
   const rename = useCallback((threadId: string, name: string | null) => {
-    const fields = pendingPage.current?.fields;
-    fields?.set(threadId, { ...fields.get(threadId), name });
-    setThreads((current) => current.map((thread) => thread.id === threadId
-      ? { ...thread, name }
-      : thread));
-  }, []);
+    patchThread(threadId, { name });
+  }, [patchThread]);
 
   const updateStatus = useCallback((threadId: string, status: ThreadStatus) => {
-    const fields = pendingPage.current?.fields;
-    fields?.set(threadId, { ...fields.get(threadId), status });
-    setThreads((current) => current.map((thread) => thread.id === threadId
-      ? { ...thread, status }
-      : thread));
-  }, []);
+    patchThread(threadId, { status });
+  }, [patchThread]);
 
   const remove = useCallback((threadId: string) => {
     pendingPage.current?.removed.add(threadId);
     sectionRequests.current.delete(threadId);
     pendingWrites.current.delete(threadId);
-    setReadStates(current => {
-      const next = new Map(current);
+    setHistory(current => {
+      const next = new Map(current.readStates);
       next.delete(threadId);
-      return next;
+      return { threads: current.threads.filter(thread => thread.id !== threadId), readStates: next };
     });
-    setThreads((current) => current.filter((thread) => thread.id !== threadId));
   }, []);
 
   const showActiveWith = useCallback((thread: Thread) => {
@@ -235,7 +230,7 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
     setArchived(false);
     setLoading(false);
     setHasMore(false);
-    setThreads((current) => wasArchived ? [thread] : mergeThread(current, thread));
+    setHistory(current => ({ ...current, threads: wasArchived ? [thread] : mergeThread(current.threads, thread) }));
   }, [clearReceipts]);
 
   return {

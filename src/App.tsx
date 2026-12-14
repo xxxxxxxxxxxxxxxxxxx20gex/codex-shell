@@ -16,6 +16,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
+import { lastVisibleReply } from "./features/threads/agentMessagePresentation";
 import { AttachmentGallery, AttachmentPreviewDialog } from "./features/attachments/AttachmentGallery";
 import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationContext";
 import { McpStatusPanel } from "./features/commands/McpStatusPanel";
@@ -339,12 +340,7 @@ function App() {
           {page ? <page.Panel onClose={() => setMainView("conversation")}
             prepareDraft={draft || images.length || skills.length || mentions.length || editingMessage || composerIntent !== "default" || session.submitting || session.openingThreadId
               ? undefined : text => { setDraft(text); setMainView("conversation"); }}
-            readLastReply={() => {
-              const turn = session.turns[session.turns.length - 1];
-              if (turn?.status !== "completed") return "";
-              const reply = [...turn.items].reverse().find(item => item.type === "agentMessage" && item.phase !== "commentary");
-              return reply?.type === "agentMessage" ? reply.text : "";
-            }} /> : mainView === "skills" ? <SkillManagementPage loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
+            readLastReply={() => lastVisibleReply(session.turns)} /> : mainView === "skills" ? <SkillManagementPage loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
           {session.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}

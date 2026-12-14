@@ -37,10 +37,14 @@ export function PetPage({ pet, onClose, ...ai }: PluginPageProps & { pet: PetSta
     setImporting(true);
     try {
       const clips: Clip[] = [];
-      for (const file of files) clips.push(await readGif(file));
+      for (const file of files) {
+        clips.push(await readGif(file));
+        // The controller survives navigation; only the originating page may submit this pack.
+        if (!picker.current) return;
+      }
       await pet.switchPack(true, clips);
-    } catch (reason) { setError(errorMessage(reason)); }
-    finally { setImporting(false); }
+    } catch (reason) { if (picker.current) setError(errorMessage(reason)); }
+    finally { if (picker.current) setImporting(false); }
   }
   return <section className="pet-page" aria-label="桌宠管理">
     <header><button onClick={onClose}><ArrowLeft />返回会话</button>
