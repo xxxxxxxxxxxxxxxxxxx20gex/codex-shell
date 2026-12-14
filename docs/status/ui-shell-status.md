@@ -23,7 +23,8 @@
 - 提示规则：普通信息／弃用提示 5 秒，一般警告 8 秒，安全提示持续到关闭或解除；普通重复提示刷新计时，MCP 同一可见启动失败不延长计时。沙箱准备完成清理旧提示，设置入口使用管理员模式。MCP 启动提示与模型安全缓冲的具体生命周期分别由 [扩展能力](agent-capabilities-status.md) 和 [客户端](app-server-client-status.md) 维护。
 - 草图：共享图片预览支持本地图片编辑和 `/绘图` 空白画布，纯黑工作面、顶部浮动工具胶囊、左侧笔触粗细轨道和底部色板。支持添加／粘贴图片、画笔、直线、矩形、橡皮擦、颜色、大小、撤销／重做；取消指针恢复绘制前状态，保留最近 30 步。保存通过 Tauri `save_pasted_image` 生成独立 PNG 并附加到草稿，不自动发送；失败显示错误。托管 `fileId` 只读；空白画布取消关闭整个窗口，从已有图片进入则返回预览。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 已知问题：运行中发送方式菜单由 hover／focus-within 控制，缺少 Escape 关闭和方向键导航；文件／会话完整键盘导航、分栏拖拽键盘调宽、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。附件和提及标签的移除按钮尚未全部收敛到契约；`App.css` 的部分多规则单行及未引用 `.inspector-tab*` 待独立代码健康审查。
+- 代码审查：输入提交、引导、斜杠命令与编辑由 [useComposerSubmission](../../src/features/composer/useComposerSubmission.ts) 协调，草稿版本仍由 `useComposerDraft` 管理。已移除无引用的 Inspector 标签样式和发送路径未使用的停止回调参数。
+- 已知问题：运行中发送方式菜单由 hover／focus-within 控制，缺少 Escape 关闭和方向键导航；文件／会话完整键盘导航、分栏拖拽键盘调宽、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。附件和提及标签的移除按钮尚未全部收敛到契约；`App.css` 仍有部分多规则单行。
 - 下一步：补齐上述键盘与播报边界；验收真实 WebView2 手写触控、长期动画性能和跨实体显示器行为，不将浏览器夹具结果视作完整桌面验收。
 - HIG 复审（2026-12-03）：按 `layout.md › Visual hierarchy` 保留单一主标题与三种输入模式；按 `accessibility.md › Vision` 检查键盘焦点与颜色。弱文字对画布对比度浅色 5.32:1、深色 7.62:1；修正发送悬停底色与主题单选键盘交互。真实 Debug 窗口经 Windows UI Automation 打开技能、返回工作台、打开外观并关闭设置。
 - 验证证据：2026-12-14，桌宠停靠、浏览器和既有 Debug 模式切换的覆盖范围见[测试与发布](testing-release-status.md)。

@@ -175,7 +175,6 @@ export function useThreadController(props: Props) {
     getRunningTurn: getRunningTurn,
     isThreadRunning: isThreadRunning,
     markThreadRunning: markThreadRunning,
-    markThreadStopped: markThreadStopped,
     showActiveWith,
   });
 

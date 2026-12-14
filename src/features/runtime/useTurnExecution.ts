@@ -37,7 +37,6 @@ interface Props {
   getRunningTurn: (threadId: string) => RunningTurn | undefined;
   isThreadRunning: (threadId: string) => boolean;
   markThreadRunning: (threadId: string, turnId: string | null, kind: RunningTurnKind) => void;
-  markThreadStopped: (threadId: string) => void;
   showActiveWith: (thread: Thread) => void;
   onThreadCreated?: (threadId: string) => void;
 }
