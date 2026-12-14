@@ -399,6 +399,11 @@ function App() {
                     onOpen={() => { setModelPickerOpen(false); setCommandPanel(null); setSlashMenuDismissed(true); }}
                   />
                   <PermissionModeSelector
+                    key={JSON.stringify([session.thread?.id, currentProjectPath, session.codexHome])}
+                    loadProfiles={session.listPermissionProfiles}
+                    onError={setUiError}
+                    disabled={Boolean(session.openingThreadId || session.threadActionId || session.submitting)}
+                    canReview={session.threadSettings ? session.threadSettings.approvalPolicy !== "never" : permissionMode !== "full"}
                     value={permissionMode}
                     reviewer={approvalReviewer}
                     onChange={changePermissionMode}

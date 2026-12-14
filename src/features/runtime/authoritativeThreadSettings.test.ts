@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ThreadSettings } from "../../generated/app-server/v2/ThreadSettings";
 import type { ModelSettings, ProviderSettings } from "../models/types";
 import {
-  approvalReviewerFromThread,
   modelSettingsFromThread,
   permissionModeFromThread,
   providerSettingsFromThread,
@@ -78,12 +77,12 @@ describe("authoritative Thread settings", () => {
     });
   });
 
-  it("maps sandbox and reviewer settings to the Composer controls conservatively", () => {
+  it("prefers profile provenance and never mislabels external or custom policies as read-only", () => {
     expect(permissionModeFromThread(threadSettings())).toBe("workspace");
     expect(permissionModeFromThread(threadSettings({ sandboxPolicy: { type: "dangerFullAccess" } }))).toBe("full");
-    expect(permissionModeFromThread(threadSettings({ sandboxPolicy: { type: "externalSandbox", networkAccess: "restricted" } }))).toBe("read");
-    expect(approvalReviewerFromThread(threadSettings())).toBe("auto_review");
-    expect(approvalReviewerFromThread(threadSettings({ approvalsReviewer: "guardian_subagent" }))).toBe("user");
+    expect(permissionModeFromThread(threadSettings({ sandboxPolicy: { type: "externalSandbox", networkAccess: "restricted" } }))).toBe("custom");
+    expect(permissionModeFromThread(threadSettings({ activePermissionProfile: { id: "team", extends: ":workspace" } }))).toBe("custom");
+    expect(permissionModeFromThread(threadSettings({ sandboxPolicy: { type: "readOnly", networkAccess: true } }))).toBe("custom");
   });
 
   it("falls back to the standard service tier when Core reports no supported override", () => {

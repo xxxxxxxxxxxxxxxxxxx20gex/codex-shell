@@ -667,6 +667,12 @@ describe("agentSessionReducer", () => {
     expect(withSettings.threadSettings).toEqual(threadSettings);
     expect(withSettings.thread?.cwd).toBe("C:\\work");
     expect(withGoal.threadGoal).toEqual(goal);
+    const refreshed = agentSessionReducer(withGoal, { type: "loadThread", thread: thread() });
+    expect(refreshed.threadSettings).toBe(threadSettings);
+    expect(refreshed.threadGoal).toBe(goal);
+    const switched = agentSessionReducer(refreshed, { type: "loadThread", thread: { ...thread(), id: "thread-other" } });
+    expect(switched.threadSettings).toBeNull();
+    expect(switched.threadGoal).toBeNull();
     expect(cleared.threadGoal).toBeNull();
   });
 

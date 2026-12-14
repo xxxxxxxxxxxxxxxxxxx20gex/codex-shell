@@ -56,7 +56,7 @@ try {
         React.createElement("div",{className:"composer-toolbar"},
           React.createElement("div",{className:"composer-tools"},
             React.createElement(ComposerAddMenu,{hasThread:true,running:true,onSelectPaths:()=>{},onCommand:()=>{},onError:()=>{},onOpen:()=>{}}),
-            React.createElement(PermissionModeSelector,{value:"workspace",reviewer:"user",onChange:()=>{},onReviewerChange:()=>{}})),
+            React.createElement(PermissionModeSelector,{loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:"workspace",reviewer:"user",onChange:()=>{},onReviewerChange:()=>{}})),
           React.createElement("div",{className:"composer-actions"},
             React.createElement("button",{className:"model-button"},"GPT-6",React.createElement("small",null,"high")),
             React.createElement(SendModeControl,{canSteer:true,hasDraft:false,running:true,onQueue:()=>{},onSteer:()=>{}})))))); }

@@ -87,9 +87,16 @@ function setup() {
     listThreadTurns: vi.fn(async () => ({ data: [turn("last", "completed")], nextCursor: null, backwardsCursor: null })),
     revertThread: vi.fn(async () => ({ thread: thread("thread-a"), turnsBackwardsCursor: "retained", itemsBackwardsCursor: null })),
     hydrateThreadHistory: vi.fn(async (value: Thread) => ({ thread: value })),
-    resumeThread: vi.fn(async ({ threadId }: { threadId: string }) => ({ thread: threads.get(threadId)! })),
+    resumeThread: vi.fn(async ({ threadId }: { threadId: string }) => ({
+      thread: threads.get(threadId)!, initialTurnsPage: { data: [] as Turn[], nextCursor: null },
+      activePermissionProfile: { id: ":read-only", extends: null }, sandbox: { type: "readOnly", networkAccess: false },
+      approvalPolicy: "on-request", approvalsReviewer: "user",
+    })),
+    updateThreadSettings: vi.fn(async () => ({})),
     unsubscribeThread: vi.fn(async () => ({})),
-    startThread: vi.fn(async () => ({ thread: thread("thread-new") })),
+    startThread: vi.fn(async ({ permissions, approvalPolicy }: { permissions: string; approvalPolicy: string }) => ({
+      thread: thread("thread-new"), activePermissionProfile: { id: permissions, extends: null }, approvalPolicy,
+    })),
     forkThread: vi.fn(async ({ threadId, lastTurnId }: { threadId: string; lastTurnId?: string }) => ({
       thread: thread("thread-fork", {
         forkedFromId: threadId,
@@ -255,17 +262,17 @@ describe("useThreadController", () => {
     dispatch.mockClear();
     await act(async () => { await expect(result.current.revertLastMessage("thread-a", "last")).rejects.toThrow("Core revert failed"); });
     expect(dispatch.mock.calls.some(([action]) => action.type === "loadThread")).toBe(false);
-    expect(client.readThreadWithHistory).toHaveBeenCalledTimes(1);
+    expect(client.resumeThread).toHaveBeenCalledTimes(1);
     expect(props.setSubmitting).toHaveBeenLastCalledWith(false);
   });
 
   it("keeps pagination transport failures visible instead of falling back to full history", async () => {
     const { client, props } = setup();
-    client.readThreadWithHistory.mockRejectedValueOnce(new Error("connection lost"));
+    client.resumeThread.mockRejectedValueOnce(new Error("connection lost"));
     const { result } = renderHook(() => useThreadController(props));
     await act(async () => { expect(await result.current.openThread("thread-a")).toBe(false); });
     expect(client.readThread).not.toHaveBeenCalled();
-    expect(client.resumeThread).not.toHaveBeenCalled();
+    expect(client.resumeThread).toHaveBeenCalledTimes(1);
     expect(props.setError).toHaveBeenCalledWith("connection lost");
   });
   it("coalesces notifications during a queue refresh and discards its stale result", async () => {
@@ -319,43 +326,24 @@ describe("useThreadController", () => {
     await waitFor(() => expect(client.listThreads).toHaveBeenCalled());
   });
 
-  it("reads a Session without subscribing and resumes only when sending", async () => {
+  it("restores permissions with history once and never applies the previous draft to a resumed turn", async () => {
     const { client, props, dispatch } = setup();
+    props.permissionMode = "full";
     const { result } = renderHook(() => useThreadController(props));
-    await waitFor(() => expect(client.listThreads).toHaveBeenCalled());
-
     await act(async () => {
       await result.current.openThread("thread-a");
-    });
-    expect(client.readThreadWithHistory).toHaveBeenCalledWith("thread-a");
-    expect(client.resumeThread).not.toHaveBeenCalled();
-
-    await act(async () => {
       expect(await result.current.send("continue")).toBe(true);
     });
-    expect(client.resumeThread).toHaveBeenCalledWith({ threadId: "thread-a", excludeTurns: true });
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
-      type: "updateThread",
-      thread: expect.objectContaining({ id: "thread-a" }),
-    }));
-    expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({
-      threadId: "thread-a",
-      summary: "auto",
-      serviceTier: "default",
-      approvalPolicy: "on-request",
-      approvalsReviewer: "user",
-      sandboxPolicy: {
-        type: "workspaceWrite",
-        writableRoots: [],
-        networkAccess: false,
-        excludeTmpdirEnvVar: false,
-        excludeSlashTmp: false,
-      },
-    }), undefined);
+    expect(client.resumeThread).toHaveBeenCalledExactlyOnceWith({ threadId: "thread-a", excludeTurns: true,
+      initialTurnsPage: { sortDirection: "desc", itemsView: "full", limit: 200 } });
+    expect(client.listThreadTurns).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "loadThread",
+      permissions: expect.objectContaining({ activePermissionProfile: { id: ":read-only", extends: null } }) }));
+    const params = client.startTurn.mock.calls[0][0];
+    expect(params).toMatchObject({ threadId: "thread-a", summary: "auto", serviceTier: "default" });
+    for (const key of ["permissions", "approvalPolicy", "approvalsReviewer", "sandboxPolicy"]) expect(params).not.toHaveProperty(key);
     expect(props.markThreadRunning).toHaveBeenCalledWith("thread-a", "turn-a", "regular");
-    expect(client.resumeThread.mock.invocationCallOrder[0]).toBeLessThan(client.startTurn.mock.invocationCallOrder[0]);
   });
-
   it("continues the same Session after a runtime reset", async () => {
     const { client, props } = setup();
     const { result } = renderHook(() => useThreadController(props));
@@ -377,44 +365,36 @@ describe("useThreadController", () => {
     }), undefined);
   });
 
-  it("keeps full access overrides on every Turn", async () => {
+  it.each([["full", ":danger-full-access", "never"], ["read", ":read-only", "on-request"], ["workspace", ":workspace", "on-request"]] as const)("only sets %s on creation", async (mode, permissions, approvalPolicy) => {
     const { client, props } = setup();
-    props.permissionMode = "full";
+    props.permissionMode = mode;
     const { result } = renderHook(() => useThreadController(props));
-    await waitFor(() => expect(client.listThreads).toHaveBeenCalled());
-
-    await act(async () => {
-      expect(await result.current.send("run unrestricted")).toBe(true);
-    });
-
-    expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({
-      approvalPolicy: "never",
-      approvalsReviewer: "user",
-      sandboxPolicy: { type: "dangerFullAccess" },
-    }), undefined);
+    await act(async () => { expect(await result.current.send("new")).toBe(true); });
+    expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({ permissions, approvalPolicy, approvalsReviewer: "user" }));
+    expect(client.startThread.mock.calls[0][0]).not.toHaveProperty("sandbox");
+    expect(client.startTurn.mock.calls[0][0]).not.toHaveProperty("sandboxPolicy");
+  });
+  it("discards a resume result after runtime reset", async () => {
+    const { client, dispatch, props } = setup();
+    const { result } = renderHook(() => useThreadController(props));
+    const response = await client.resumeThread({ threadId: "thread-a" });
+    let finish!: (value: typeof response) => void;
+    client.resumeThread.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    let pending!: Promise<boolean>;
+    await act(async () => { pending = result.current.openThread("thread-a"); });
+    await act(async () => { result.current.reset(); finish(response); expect(await pending).toBe(false); });
+    expect(result.current.currentThreadId()).toBeNull();
+    expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "loadThread" }));
   });
 
-  it("maps read-only access to native Thread and Turn sandbox fields", async () => {
+  it("stops before submitting input when Core returns a different permission profile", async () => {
     const { client, props } = setup();
-    props.permissionMode = "read";
     const { result } = renderHook(() => useThreadController(props));
-    await waitFor(() => expect(client.listThreads).toHaveBeenCalled());
-
-    await act(async () => {
-      expect(await result.current.send("inspect without writing")).toBe(true);
-    });
-
-    expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({
-      approvalPolicy: "on-request",
-      approvalsReviewer: "user",
-      sandbox: "read-only",
-      developerInstructions: expect.stringContaining("你当前运行于栖舟"),
-    }));
-    expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({
-      approvalPolicy: "on-request",
-      approvalsReviewer: "user",
-      sandboxPolicy: { type: "readOnly", networkAccess: false },
-    }), undefined);
+    client.startThread.mockResolvedValueOnce({ thread: thread("unexpected"), activePermissionProfile: { id: ":danger-full-access", extends: null }, approvalPolicy: "never" });
+    await act(async () => { expect(await result.current.send("keep draft")).toBe(false); });
+    expect(client.startTurn).not.toHaveBeenCalled();
+    expect(client.unsubscribeThread).toHaveBeenCalledWith({ threadId: "unexpected" });
+    expect(result.current.currentThreadId()).toBeNull();
   });
 
   it("passes custom instructions only when creating a new Session", async () => {
@@ -449,32 +429,27 @@ describe("useThreadController", () => {
       expect(await result.current.send("edit the workspace")).toBe(true);
     });
 
-    expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({
-      approvalPolicy: "on-request",
-      approvalsReviewer: "auto_review",
-      sandboxPolicy: expect.objectContaining({ type: "workspaceWrite" }),
-    }), undefined);
+    expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({
+      approvalPolicy: "on-request", approvalsReviewer: "auto_review", permissions: ":workspace",
+    }));
   });
 
-  it("explicitly tightens the Turn sandbox after leaving full access", async () => {
-    const { client, props } = setup();
-    props.permissionMode = "workspace";
+  it("blocks sending during a permission change and keeps the confirmed state on rejection", async () => {
+    const { client, props, dispatch } = setup();
     const { result } = renderHook(() => useThreadController(props));
-    await waitFor(() => expect(client.listThreads).toHaveBeenCalled());
-
+    await act(async () => { await result.current.openThread("thread-a"); });
+    dispatch.mockClear();
+    client.updateThreadSettings.mockRejectedValueOnce(new Error("denied"));
     await act(async () => {
-      await result.current.openThread("thread-a");
-      expect(await result.current.send("continue with workspace access")).toBe(true);
+      const change = result.current.changePermissions({ permissions: ":workspace" });
+      expect(await result.current.send("must wait")).toBe(false);
+      await change;
     });
-
-    expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({
-      threadId: "thread-a",
-      approvalPolicy: "on-request",
-      sandboxPolicy: expect.objectContaining({ type: "workspaceWrite" }),
-    }), undefined);
-    expect(client.startThread).not.toHaveBeenCalled();
+    expect(client.updateThreadSettings).toHaveBeenCalledWith({ threadId: "thread-a", permissions: ":workspace" });
+    expect(props.setError).toHaveBeenCalledWith(expect.stringContaining("denied"));
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(client.startTurn).not.toHaveBeenCalled();
   });
-
   it("keeps explicit same-Turn steering available", async () => {
     const { client, props } = setup();
     const { result } = renderHook(() => useThreadController(props));
@@ -710,7 +685,7 @@ describe("useThreadController", () => {
 
   it("falls back to resume when a paginated rollout cannot be read with turns", async () => {
     const { client, props, dispatch } = setup();
-    client.readThreadWithHistory.mockRejectedValueOnce(new Error("list_turns is not supported yet"));
+    client.resumeThread.mockRejectedValueOnce(new Error("list_turns is not supported yet"));
     client.readThread.mockRejectedValueOnce(new Error(
       "paginated threads do not support thread/read(includeTurns=true)",
     ));
@@ -778,11 +753,11 @@ describe("useThreadController", () => {
 
   it("restores an active Session as unknown instead of promising steering", async () => {
     const { client, props } = setup();
-    client.readThreadWithHistory.mockResolvedValueOnce({
-      thread: thread("thread-a", {
-        status: { type: "active", activeFlags: [] },
-        turns: [turn("turn-running")],
-      }),
+    client.resumeThread.mockResolvedValueOnce({
+      thread: thread("thread-a", { status: { type: "active", activeFlags: [] } }),
+      activePermissionProfile: { id: ":read-only", extends: null }, sandbox: { type: "readOnly", networkAccess: false },
+      approvalPolicy: "on-request", approvalsReviewer: "user",
+      initialTurnsPage: { data: [turn("turn-running")], nextCursor: null },
     });
     const { result } = renderHook(() => useThreadController(props));
     await waitFor(() => expect(client.listThreads).toHaveBeenCalled());

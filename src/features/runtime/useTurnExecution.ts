@@ -5,9 +5,8 @@ import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import { errorMessage } from "../../shared/errors";
 import { assertModelVisibleInput } from "../../shared/modelVisibleInput";
 import {
-  getApprovalsReviewer,
-  getPermissionMode,
-  getTurnSandboxPolicy,
+  permissionParams,
+  threadPermissions,
   type ApprovalReviewerMode,
   type PermissionMode,
 } from "../approvals/permissionModes";
@@ -50,10 +49,7 @@ function startTurn(
   clientUserMessageId: string,
   collaborationMode: ModeKind,
   settings: ModelSettings,
-  permissionMode: PermissionMode,
-  approvalReviewer: ApprovalReviewerMode,
 ) {
-  const permissions = getPermissionMode(permissionMode);
   const collaboration = collaborationMode === "plan" ? {
     mode: collaborationMode,
     settings: {
@@ -70,9 +66,6 @@ function startTurn(
     effort: settings.reasoningEffort,
     summary: settings.reasoningSummary,
     serviceTier: settings.serviceTier,
-    approvalPolicy: permissions.approvalPolicy,
-    approvalsReviewer: getApprovalsReviewer(permissionMode, approvalReviewer),
-    sandboxPolicy: getTurnSandboxPolicy(permissionMode),
   }, collaboration);
 }
 
@@ -104,33 +97,40 @@ export function useTurnExecution(props: Props) {
       || (activeThreadId !== null && props.isThreadRunning(activeThreadId))) return false;
 
     const clientId = crypto.randomUUID();
+    const subscriptions = props.subscribedThreadIdsRef.current;
+    const isCurrent = () => props.subscribedThreadIdsRef.current === subscriptions;
     props.threadOperationRef.current = true;
     props.setSubmitting(true);
     props.setError("");
     try {
       const input = validatedUserInput(message, mentions, skills, images, "消息和附件路径");
       const client = await props.ensureConnected();
+      if (!isCurrent()) return false;
       let threadId = props.threadIdRef.current;
       if (!threadId) {
-        const permissions = getPermissionMode(props.permissionMode);
+        const permissions = permissionParams(props.permissionMode, props.approvalReviewer);
         const response = await client.startThread({
           model: props.settings.modelId,
           cwd: props.projectCwd,
-          approvalPolicy: permissions.approvalPolicy,
-          approvalsReviewer: getApprovalsReviewer(props.permissionMode, props.approvalReviewer),
-          sandbox: permissions.sandbox,
+          ...permissions,
           developerInstructions: buildHostInstructions(props.personalization?.customInstructions),
           ephemeral: false,
         });
+        if (!isCurrent()) return false;
+        if (response.activePermissionProfile?.id !== permissions.permissions || response.approvalPolicy !== permissions.approvalPolicy) {
+          await client.unsubscribeThread({ threadId: response.thread.id });
+          subscriptions.delete(response.thread.id);
+          throw new Error("内核返回的权限与选择不一致，请确认权限后重新发送。");
+        }
         threadId = response.thread.id;
         props.threadIdRef.current = threadId;
-        props.subscribedThreadIdsRef.current.add(threadId);
+        subscriptions.add(threadId);
         const preview = message || mentions[0]?.name || images[0]?.name || "附件";
         const optimisticThread = { ...response.thread, preview: response.thread.preview || preview };
         props.onThreadCreated?.(threadId);
-        props.dispatch({ type: "loadThread", thread: optimisticThread });
+        props.dispatch({ type: "loadThread", thread: optimisticThread, permissions: threadPermissions(response) });
         props.showActiveWith(optimisticThread);
-      } else if (!props.subscribedThreadIdsRef.current.has(threadId)) {
+      } else if (!subscriptions.has(threadId)) {
         await props.ensureActiveThread();
       }
 
@@ -146,6 +146,7 @@ export function useTurnExecution(props: Props) {
         });
       }
 
+      if (!isCurrent()) return false;
       const submittedAt = Date.now() / 1_000;
       props.dispatch({ type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
       const response = await startTurn(
@@ -155,22 +156,23 @@ export function useTurnExecution(props: Props) {
         clientId,
         collaborationMode,
         props.settings,
-        props.permissionMode,
-        props.approvalReviewer,
       );
-      if (props.threadIdRef.current !== threadId || props.clientRef.current !== client) return true;
+      if (!isCurrent() || props.threadIdRef.current !== threadId) return true;
       if (props.completedTurnIdRef.current !== response.turn.id && response.turn.status === "inProgress") {
         props.markThreadRunning(threadId, response.turn.id, "regular");
       }
       props.dispatch({ type: "turnSubmitted", turn: response.turn, clientId, userInput: input, submittedAt });
       return true;
     } catch (sendError) {
+      if (!isCurrent()) return false;
       props.dispatch({ type: "turnSubmissionFailed", clientId });
       props.setError(errorMessage(sendError));
       return false;
     } finally {
-      props.threadOperationRef.current = false;
-      props.setSubmitting(false);
+      if (isCurrent()) {
+        props.threadOperationRef.current = false;
+        props.setSubmitting(false);
+      }
     }
   }, [props]);
 

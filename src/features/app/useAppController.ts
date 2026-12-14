@@ -4,9 +4,7 @@ import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFile
 import {
   DEFAULT_APPROVAL_REVIEWER,
   DEFAULT_PERMISSION_MODE,
-  getApprovalsReviewer,
-  getPermissionMode,
-  getTurnSandboxPolicy,
+  permissionParams,
   type ApprovalReviewerMode,
   type PermissionMode,
 } from "../approvals/permissionModes";
@@ -49,7 +47,6 @@ import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import { userMessagePresentation } from "../runtime/userMessagePresentation";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import {
-  approvalReviewerFromThread,
   permissionModeFromThread,
   providerSettingsFromThread,
 } from "../runtime/authoritativeThreadSettings";
@@ -76,8 +73,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [modelDisplayName, setModelDisplayName] = useState<string | null>(null);
   const { draft, setDraft, mentions, setMentions, images, setImages, skills, setSkills, clearSubmitted, restoreQueued } = useComposerDraft();
   const [editingMessage, setEditingMessage] = useState<{ threadId: string; turnId: string } | null>(null);
-  const [permissionMode, setPermissionMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
-  const [approvalReviewer, setApprovalReviewer] = useState<ApprovalReviewerMode>(DEFAULT_APPROVAL_REVIEWER);
+  const [draftMode, setDraftMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
+  const [draftReviewer, setDraftReviewer] = useState<ApprovalReviewerMode>(DEFAULT_APPROVAL_REVIEWER);
   const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null);
   const [defaultProjectDirectory, setDefaultProjectDirectory] = useState<DefaultProjectDirectory | null>(null);
   const [workspaceExplorerInitialPath, setWorkspaceExplorerInitialPath] = useState<string | null>(null);
@@ -95,7 +92,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const panels = useResizablePanels();
   const newThreadCwd = pendingProjectPath ?? defaultProjectDirectory?.path ?? null;
   const conversation = activeConversation(settings);
-  const session = useAgentSession(conversation, permissionMode, approvalReviewer, newThreadCwd, personalization, settingsReady);
+  const session = useAgentSession(conversation, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady);
   const sidebarProjects = useSidebarProjects(session.codexHome ?? "");
   const listAvailableSkills = session.listSkills;
   useEffect(() => {
@@ -115,6 +112,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const slashCommands = slashQuery === null ? [] : matchingSlashCommands(slashQuery);
   const slashMenuVisible = commandPanel === null && slashQuery !== null;
   const authoritativeThreadSettings = session.threadSettings;
+  const permissionMode = authoritativeThreadSettings ? permissionModeFromThread(authoritativeThreadSettings) : draftMode;
+  const approvalReviewer = authoritativeThreadSettings?.approvalsReviewer ?? draftReviewer;
   const activeThreadId = session.thread?.id ?? null;
   const readAuthoritativeGoal = session.getThreadGoal;
   const providerSave = useProviderSettingsSave(settings, setSettings, session, settingsReady, async (next) => {
@@ -123,9 +122,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     await session.updateThreadSettings({
       model: model.modelId || null, effort: model.reasoningEffort, summary: model.reasoningSummary,
       serviceTier: model.serviceTier === "default" ? null : model.serviceTier,
-      approvalPolicy: getPermissionMode(permissionMode).approvalPolicy,
-      approvalsReviewer: getApprovalsReviewer(permissionMode, approvalReviewer),
-      sandboxPolicy: getTurnSandboxPolicy(permissionMode),
     });
   });
   async function changeModelSettings(next: ModelSettings) {
@@ -185,10 +181,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   }, [persistedSettings]);
 
   useEffect(() => {
-    if (!authoritativeThreadSettings || providerSave.saving.current) return;
+    if (!authoritativeThreadSettings || !("model" in authoritativeThreadSettings) || providerSave.saving.current) return;
     setSettings((current) => providerSettingsFromThread(current, authoritativeThreadSettings));
-    setPermissionMode(permissionModeFromThread(authoritativeThreadSettings));
-    setApprovalReviewer(approvalReviewerFromThread(authoritativeThreadSettings));
     setModelDisplayName(null);
   }, [authoritativeThreadSettings, providerSave.saving]);
 
@@ -418,28 +412,14 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
 
   function changePermissionMode(next: PermissionMode) {
     if (next === permissionMode) return;
-    setPermissionMode(next);
-    setCommandNotice("权限设置将在当前 Session 的下一条消息生效。");
-    if (session.thread) {
-      const mode = getPermissionMode(next);
-      void session.updateThreadSettings({
-        approvalPolicy: mode.approvalPolicy,
-        approvalsReviewer: getApprovalsReviewer(next, approvalReviewer),
-        sandboxPolicy: getTurnSandboxPolicy(next),
-      }).catch((error) => setUiError(`权限设置未能同步到 app-server：${errorMessage(error)}`));
-    }
+    if (!session.thread) return setDraftMode(next);
+    void session.changePermissions(permissionParams(next, approvalReviewer));
   }
 
   function changeApprovalReviewer(next: ApprovalReviewerMode) {
     if (next === approvalReviewer) return;
-    setApprovalReviewer(next);
-    setCommandNotice(next === "auto_review"
-      ? "自动风险审查将在下一条消息生效。"
-      : "受保护操作将在下一条消息起由你审批。");
-    if (session.thread) {
-      void session.updateThreadSettings({ approvalsReviewer: getApprovalsReviewer(permissionMode, next) })
-        .catch((error) => setUiError(`审批策略未能同步到 app-server：${errorMessage(error)}`));
-    }
+    if (!session.thread) return setDraftReviewer(next);
+    void session.changePermissions({ approvalsReviewer: next });
   }
 
   function changeProject(path: string | null) {
@@ -574,12 +554,6 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     await session.removeQueued(turn.id);
     restoreQueued(turn);
     if (turn.addFailure) return;
-    const channel = activeChannel(settings);
-    if (channel) {
-      const restored = replaceChannel(settings, { ...channel, conversation: turn.settings });
-      void saveProviderSettings(restored).catch((error) => setUiError(errorMessage(error)));
-    }
-    setPermissionMode(turn.permissionMode); setApprovalReviewer(turn.approvalReviewer);
     setComposerIntent(turn.collaborationMode === "plan" ? "plan" : "default");
   }
 

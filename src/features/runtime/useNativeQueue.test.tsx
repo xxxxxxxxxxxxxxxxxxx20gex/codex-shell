@@ -6,9 +6,7 @@ import type { ThreadQueueListResponse } from "../../generated/app-server/v2/Thre
 import { useNativeQueue } from "./useNativeQueue";
 
 afterEach(cleanup);
-const input = { text: "keep me", mentions: [], skills: [], collaborationMode: "default" as const,
-  settings: { modelId: "test", reasoningEffort: null, reasoningSummary: null, verbosity: null, serviceTier: "default" as const },
-  permissionMode: "read" as const, approvalReviewer: "user" as const };
+const input = { text: "keep me", mentions: [], skills: [], collaborationMode: "default" as const };
 
 function setup() {
   let finishAdd!: () => void;
@@ -25,7 +23,7 @@ function setup() {
     startQueuedSubmission: vi.fn(async () => ({})),
   };
   const setError = vi.fn();
-  const hook = renderHook((codexHome: string) => useNativeQueue({ codexHome, ensureConnected: async () => client as unknown as AppServerClient, defaults: input, setError }), { initialProps: "home-a" });
+  const hook = renderHook((codexHome: string) => useNativeQueue({ codexHome, ensureConnected: async () => client as unknown as AppServerClient, setError }), { initialProps: "home-a" });
   return { ...hook, client, setError, finishAdd: () => finishAdd() };
 }
 

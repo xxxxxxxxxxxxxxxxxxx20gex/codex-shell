@@ -10,6 +10,8 @@ export const settings: ModelSettings = {
   serviceTier: "default",
 };
 
+export const sidePermissions = { sandbox: { type: "readOnly", networkAccess: false }, approvalPolicy: "never" } as const;
+
 export function fakeThread(): Thread {
   return {
     id: "side-thread",

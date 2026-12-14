@@ -1,29 +1,31 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PermissionModeSelector } from "./PermissionModeSelector";
 
 afterEach(cleanup);
 
-function renderSelector(value: "read" | "workspace" | "full" = "workspace") {
+async function renderSelector(value: "read" | "workspace" | "full" = "workspace", denied = "") {
   const onChange = vi.fn();
   const onReviewerChange = vi.fn();
   render(
     <PermissionModeSelector
+      loadProfiles={async () => [":read-only", ":workspace", ":danger-full-access"].map(id => ({ id, allowed: id !== denied, description: null }))}
+      onError={vi.fn()}
       value={value}
       reviewer="user"
       onChange={onChange}
       onReviewerChange={onReviewerChange}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(value === "read" ? "只读" : value === "workspace" ? "工作区写入" : "完全访问") }));
+  await act(async () => { fireEvent.click(screen.getByRole("button")); });
   return { onChange, onReviewerChange };
 }
 
 describe("PermissionModeSelector", () => {
-  it("shows the three native sandbox access levels", () => {
-    renderSelector();
+  it("shows the three native sandbox access levels", async () => {
+    await renderSelector();
 
     expect(screen.getByRole("menuitemradio", { name: /只读/ })).toBeTruthy();
     expect(screen.getByRole("menuitemradio", { name: /工作区写入/ })).toBeTruthy();
@@ -32,15 +34,23 @@ describe("PermissionModeSelector", () => {
     expect(screen.queryByText("替我审批")).toBeNull();
   });
 
-  it("selects a sandbox level independently", () => {
-    const { onChange } = renderSelector();
+  it("skips profiles denied by Core for pointer and keyboard selection", async () => {
+    const { onChange } = await renderSelector("workspace", ":danger-full-access");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /完全访问/ }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("menuitemcheckbox"));
+  });
+
+  it("selects a sandbox level independently", async () => {
+    const { onChange } = await renderSelector();
 
     fireEvent.click(screen.getByRole("menuitemradio", { name: /只读/ }));
     expect(onChange).toHaveBeenCalledWith("read");
   });
 
-  it("focuses the current mode and supports arrow navigation and focus return", () => {
-    const { onChange } = renderSelector();
+  it("focuses the current mode and supports arrow navigation and focus return", async () => {
+    const { onChange } = await renderSelector();
     const trigger = screen.getByRole("button", { name: /工作区写入/ });
     const menu = screen.getByRole("menu");
     expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: /工作区写入/ }));
@@ -56,14 +66,14 @@ describe("PermissionModeSelector", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("offers automatic review only when approvals can occur", () => {
-    const { onReviewerChange } = renderSelector();
+  it("offers automatic review only when approvals can occur", async () => {
+    const { onReviewerChange } = await renderSelector();
 
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /自动风险审查/ }));
     expect(onReviewerChange).toHaveBeenCalledWith("auto_review");
 
     cleanup();
-    renderSelector("full");
+    await renderSelector("full");
     expect(screen.queryByRole("menuitemcheckbox", { name: /自动风险审查/ })).toBeNull();
   });
 });

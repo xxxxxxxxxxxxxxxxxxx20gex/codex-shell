@@ -46,9 +46,6 @@ function sideTurnStart(client: AppServerClient, threadId: string, input: UserInp
     effort: settings.reasoningEffort,
     summary: settings.reasoningSummary,
     serviceTier: settings.serviceTier,
-    approvalPolicy: "never",
-    approvalsReviewer: "user",
-    sandboxPolicy: { type: "readOnly", networkAccess: false },
   });
 }
 
@@ -147,24 +144,23 @@ export function useSideChat({
       const client = await ensureConnected();
       if (!isRetained(entry)) return false;
       entry.client = client;
-      const permissions = { approvalPolicy: "never" as const, sandbox: "read-only" as const };
+      const options = {
+        approvalPolicy: "never", approvalsReviewer: "user", permissions: ":read-only",
+        model: settings.modelId, serviceTier: settings.serviceTier, cwd: mainThread ? String(mainThread.cwd) : null,
+        developerInstructions: buildHostInstructions(personalization?.customInstructions),
+        ephemeral: true, threadSource: "codex-shell-side-chat",
+      } as const;
       const lastTurnId = lastForkableTurn(mainTurns);
       const response = mainThread && lastTurnId
-        ? await client.forkThread({
-            threadId: mainThread.id, lastTurnId, model: settings.modelId,
-            serviceTier: settings.serviceTier, cwd: String(mainThread.cwd), ...permissions,
-            developerInstructions: buildHostInstructions(personalization?.customInstructions),
-            ephemeral: true, excludeTurns: true, threadSource: "codex-shell-side-chat",
-          })
-        : await client.startThread({
-            model: settings.modelId, serviceTier: settings.serviceTier,
-            cwd: mainThread ? String(mainThread.cwd) : null, ...permissions,
-            developerInstructions: buildHostInstructions(personalization?.customInstructions),
-            ephemeral: true, threadSource: "codex-shell-side-chat",
-          });
+        ? await client.forkThread({ ...options, threadId: mainThread.id, lastTurnId, excludeTurns: true })
+        : await client.startThread(options);
       if (!isRetained(entry)) {
         await releaseSideThread(client, response.thread.id);
         return false;
+      }
+      if (response.sandbox.type !== "readOnly" || response.sandbox.networkAccess || response.approvalPolicy !== "never") {
+        await releaseSideThread(client, response.thread.id);
+        throw new Error("内核未确认侧边聊天的只读权限，已停止打开。");
       }
       // Inherited parent turns are context, not messages in the side timeline.
       apply(entry, { type: "loadThread", thread: { ...response.thread, turns: [] } });

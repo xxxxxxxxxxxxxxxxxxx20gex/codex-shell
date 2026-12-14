@@ -8,12 +8,10 @@ interface Props {
   codexHome?: string;
   ensureConnected: () => Promise<AppServerClient>;
   setError: (message: string) => void;
-  defaults: Pick<QueuedTurnInput, "settings" | "permissionMode" | "approvalReviewer">;
 }
 
-export function useNativeQueue({ ensureConnected, setError, defaults, codexHome }: Props) {
+export function useNativeQueue({ ensureConnected, setError, codexHome }: Props) {
   const { queuedTurns, get, enqueue, setServerId, remove: removeItem, replaceThread, clear: clearStored, clearThread } = useQueuedTurns();
-  const { settings, permissionMode, approvalReviewer } = defaults;
   const pendingAdds = useRef(new Map<string, Promise<string>>());
   const pendingDeletes = useRef(new Map<string, Promise<void>>());
   const pendingStarts = useRef(new Set<string>());
@@ -61,7 +59,7 @@ export function useNativeQueue({ ensureConnected, setError, defaults, codexHome 
               name: input.type === "localImage" ? input.path : "url" in input ? input.url : "托管图片",
               ...(input.type === "localImage" ? { path: input.path } : "url" in input ? { url: input.url } : { fileId: input.fileId }),
             })),
-            collaborationMode: "default", settings, permissionMode, approvalReviewer,
+            collaborationMode: "default",
           };
         });
         // A snapshot taken before add/delete acknowledgement cannot discard
@@ -73,7 +71,7 @@ export function useNativeQueue({ ensureConnected, setError, defaults, codexHome 
     } finally {
       if (refreshes.current.get(threadId) === operation) refreshes.current.delete(threadId);
     }
-  }, [approvalReviewer, ensureConnected, get, permissionMode, replaceThread, settings, threadGeneration]);
+  }, [ensureConnected, get, replaceThread, threadGeneration]);
 
   const add = useCallback((threadId: string, input: Omit<QueuedTurnInput, "id">) => {
     const id = `queued-turn-${crypto.randomUUID()}`;

@@ -1,7 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 import type { ModeKind } from "../../generated/app-server/ModeKind";
-import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
-import type { ModelSettings } from "../models/types";
 import type { FileMention, ImageAttachment, SkillMention } from "./sessionInput";
 
 export const MAX_QUEUED_TURNS_PER_THREAD = 10;
@@ -16,16 +14,6 @@ export interface QueuedTurnInput {
   skills: SkillMention[];
   images?: ImageAttachment[];
   collaborationMode: ModeKind;
-  settings: ModelSettings;
-  permissionMode: PermissionMode;
-  approvalReviewer: ApprovalReviewerMode;
-}
-
-let nextQueuedTurnId = 0;
-
-function queuedTurnId() {
-  nextQueuedTurnId += 1;
-  return `queued-turn-${Date.now()}-${nextQueuedTurnId}`;
 }
 
 export function useQueuedTurns() {
@@ -42,7 +30,7 @@ export function useQueuedTurns() {
   const enqueue = useCallback((
     threadId: string,
     input: Omit<QueuedTurnInput, "id">,
-    id = queuedTurnId(),
+    id: string,
   ) => {
     const current = queuedTurnsRef.current.get(threadId) ?? [];
     if (current.length >= MAX_QUEUED_TURNS_PER_THREAD) return false;

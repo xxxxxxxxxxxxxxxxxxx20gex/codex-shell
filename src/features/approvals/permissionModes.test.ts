@@ -1,42 +1,12 @@
-import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_PERMISSION_MODE,
-  getApprovalsReviewer,
-  getPermissionMode,
-  getTurnSandboxPolicy,
-} from "./permissionModes";
+import { expect, it } from "vitest";
+import { DEFAULT_PERMISSION_MODE, permissionParams } from "./permissionModes";
 
-describe("default permission mode", () => {
-  it("starts new sessions with unrestricted local access and no approval prompts", () => {
-    expect(getPermissionMode(DEFAULT_PERMISSION_MODE)).toMatchObject({
-      id: "full",
-      approvalPolicy: "never",
-      sandbox: "danger-full-access",
-    });
+it("keeps full access as the new draft default without automatic approvals", () => {
+  expect(permissionParams(DEFAULT_PERMISSION_MODE, "auto_review")).toEqual({
+    permissions: ":danger-full-access", approvalPolicy: "never", approvalsReviewer: "user",
   });
+});
 
-  it("maps every UI mode to an explicit app-server Turn sandbox policy", () => {
-    expect({
-      read: getTurnSandboxPolicy("read"),
-      workspace: getTurnSandboxPolicy("workspace"),
-      full: getTurnSandboxPolicy("full"),
-    }).toEqual({
-      read: { type: "readOnly", networkAccess: false },
-      workspace: {
-        type: "workspaceWrite",
-        writableRoots: [],
-        networkAccess: false,
-        excludeTmpdirEnvVar: false,
-        excludeSlashTmp: false,
-      },
-      full: { type: "dangerFullAccess" },
-    });
-  });
-
-  it("keeps approval routing independent from sandbox access", () => {
-    expect(getApprovalsReviewer("read", "auto_review")).toBe("auto_review");
-    expect(getApprovalsReviewer("workspace", "auto_review")).toBe("auto_review");
-    expect(getApprovalsReviewer("workspace", "user")).toBe("user");
-    expect(getApprovalsReviewer("full", "auto_review")).toBe("user");
-  });
+it.each([["read", ":read-only"], ["workspace", ":workspace"]] as const)("uses the native %s profile independently of review routing", (mode, permissions) => {
+  expect(permissionParams(mode, "auto_review")).toEqual({ permissions, approvalPolicy: "on-request", approvalsReviewer: "auto_review" });
 });

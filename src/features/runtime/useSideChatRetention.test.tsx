@@ -2,10 +2,9 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AppServerClient } from "./appServerClient";
-import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import { useSideChat } from "./useSideChat";
-import { settings, fakeThread, fakeTurn } from "./sideChatTestFixtures";
+import { settings, fakeThread, fakeTurn, sidePermissions } from "./sideChatTestFixtures";
 
 afterEach(cleanup);
 
@@ -13,7 +12,7 @@ function setup() {
   let nextId = 0;
   const client = {
     connectionStatus: "ready",
-    startThread: vi.fn(async () => ({ thread: { ...fakeThread(), id: `side-${++nextId}` } })),
+    startThread: vi.fn(async () => ({ thread: { ...fakeThread(), id: `side-${++nextId}` }, ...sidePermissions })),
     startTurn: vi.fn(async () => ({ turn: fakeTurn("inProgress") })),
     interruptTurn: vi.fn(async () => ({})),
     unsubscribeThread: vi.fn(async () => ({ status: "unsubscribed" })),
@@ -63,14 +62,14 @@ it("restores each parent's messages and draft, including background deltas and c
 
 it("retains a late-created chat without navigating the newly selected parent", async () => {
   const { client, result, rerender } = setup();
-  let finish!: (response: { thread: Thread }) => void;
+  let finish!: (response: Awaited<ReturnType<typeof client.startThread>>) => void;
   client.startThread.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   let opening!: Promise<boolean>;
   await act(async () => { opening = result.current.openChat(); });
   rerender({ parentId: "main-b" });
   expect(result.current.submitting).toBe(false);
   expect(result.current.anySubmitting).toBe(true);
-  await act(async () => { finish({ thread: { ...fakeThread(), id: "late-a" } }); expect(await opening).toBe(false); });
+  await act(async () => { finish({ thread: { ...fakeThread(), id: "late-a" }, ...sidePermissions }); expect(await opening).toBe(false); });
   expect(result.current.thread).toBeNull();
   expect(result.current.anySubmitting).toBe(false);
   rerender({ parentId: "main-a" });
@@ -186,7 +185,7 @@ it.each(["new", "history"])("discards an abandoned unnamed side chat when openin
 it("keeps a pending creation attached to its adopted parent and cleans it if deleted", async () => {
   const { result, rerender, client } = setup();
   rerender({ parentId: null });
-  let finish!: (response: { thread: Thread }) => void;
+  let finish!: (response: Awaited<ReturnType<typeof client.startThread>>) => void;
   client.startThread.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   let opening!: Promise<boolean>;
   await act(async () => { opening = result.current.openChat(); });
@@ -195,7 +194,7 @@ it("keeps a pending creation attached to its adopted parent and cleans it if del
   expect(result.current.submitting).toBe(true);
   rerender({ parentId: "other" });
   await act(async () => { await result.current.closeForParent("created-main"); });
-  await act(async () => { finish({ thread: fakeThread() }); expect(await opening).toBe(false); });
+  await act(async () => { finish({ thread: fakeThread(), ...sidePermissions }); expect(await opening).toBe(false); });
   expect(client.unsubscribeThread).toHaveBeenCalledWith({ threadId: "side-thread" });
   expect(result.current.anySubmitting).toBe(false);
 });

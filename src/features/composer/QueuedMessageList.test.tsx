@@ -8,8 +8,6 @@ afterEach(cleanup);
 
 const item: QueuedTurnInput = {
   id: "queued-1", text: "检查最近的改动", mentions: [], skills: [], images: [], collaborationMode: "default",
-  settings: { modelId: "test", reasoningEffort: null, reasoningSummary: null, verbosity: null, serviceTier: "default" },
-  permissionMode: "workspace", approvalReviewer: "user",
 };
 function props() {
   return { items: [item], running: true, canSteer: true, readFile: vi.fn(async () => ""), onEdit: vi.fn(), onSteer: vi.fn(async () => {}), onRemove: vi.fn(), onResume: vi.fn(), onError: vi.fn() };

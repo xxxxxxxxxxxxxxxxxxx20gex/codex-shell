@@ -89,6 +89,25 @@ describe("AppServerClient", () => {
     await expect(responsePromise).resolves.toEqual({ ok: true });
   });
 
+  it("uses the resume page first and only requests the remaining history from its cursor", async () => {
+    const { resumeWithHistory } = await import("./threadHistoryClient");
+    const transport = new FakeTransport();
+    const client = new AppServerClient(transport);
+    await client.start();
+    const pending = resumeWithHistory(client, "thread-1");
+    const request = transport.sent[transport.sent.length - 1];
+    expect(request.params).toEqual({ threadId: "thread-1", excludeTurns: true,
+      initialTurnsPage: { sortDirection: "desc", itemsView: "full", limit: 200 } });
+    transport.emit({ id: request.id, result: { thread: { id: "thread-1" }, activePermissionProfile: { id: ":workspace" },
+      initialTurnsPage: { data: [{ id: "new" }], nextCursor: "older" } } });
+    await Promise.resolve();
+    const next = transport.sent[transport.sent.length - 1];
+    expect(next.params).toMatchObject({ cursor: "older", limit: 199 });
+    transport.emit({ id: next.id, result: { data: [{ id: "old" }], nextCursor: null } });
+    await expect(pending).resolves.toMatchObject({ thread: { turns: [{ id: "old" }, { id: "new" }] },
+      permissions: { activePermissionProfile: { id: ":workspace" } } });
+  });
+
   it("hydrates the newest history and restores chronological order", async () => {
     const transport = new FakeTransport();
     const client = new AppServerClient(transport);

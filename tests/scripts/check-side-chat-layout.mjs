@@ -26,7 +26,7 @@ const {fakeThread,fakeTurn,settings}=await import('/src/features/runtime/sideCha
 const h=React.createElement, noop=()=>{};
 let next=0;
 window.released=[]; window.interrupted=[];
-const client={connectionStatus:'ready', startThread:async()=>({thread:{...fakeThread(),id:'side-'+(++next)}}),
+const client={connectionStatus:'ready', startThread:async()=>({thread:{...fakeThread(),id:'side-'+(++next)},sandbox:{type:'readOnly',networkAccess:false},approvalPolicy:'never'}),
  startTurn:async()=>({turn:fakeTurn('inProgress')}),
  unsubscribeThread:async({threadId})=>{window.released.push(threadId);return {status:'unsubscribed'}},
  interruptTurn:async({threadId})=>{window.interrupted.push(threadId);return {}}};

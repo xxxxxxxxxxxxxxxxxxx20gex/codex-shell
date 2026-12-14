@@ -43,6 +43,8 @@ const providerArgs = [
   "-c", "model_providers.upgrade_probe.requires_openai_auth=false",
 ];
 const env = { ...process.env, CODEX_HOME: home, OPENAI_API_KEY: "local-probe-only" };
+delete env.CODEX_WINDOWS_REGISTERED_CORE;
+const initialTurnsPage = { itemsView: "full", sortDirection: "desc", limit: 200 };
 let client;
 async function connect(binary, overrides = []) {
   const migrationArgs = binary === runtime ? ["-c", "features.background_paginated_rollout_migration=true"] : [];
@@ -130,7 +132,8 @@ try {
   }
   await connect(runtime);
   if (defaultThreadId) {
-    await client.rpc("thread/resume", { threadId: defaultThreadId, excludeTurns: true });
+    const resumed = await client.rpc("thread/resume", { threadId: defaultThreadId, excludeTurns: true, initialTurnsPage });
+    assert.equal(resumed.initialTurnsPage.data.length, 1);
     const previous = await history(defaultThreadId);
     assert.equal(previous.length, 1);
     assert(previous[0].items.some((item) => item.type === "userMessage" && item.content.some((content) => content.type === "text" && content.text === "Previous runtime default history")));
@@ -162,7 +165,23 @@ try {
     assert.equal((await history(oldThreadId)).length, 2);
     console.log("PASS migrated legacy resume, pagination, revert and replacement");
   }
-  const { thread } = await client.rpc("thread/start", { cwd: home, approvalPolicy: "never", sandbox: "read-only", historyMode: "paginated" });
+  const profiles = await client.rpc("permissionProfile/list", { cwd: home, cursor: null, limit: 100 });
+  for (const [permissions, type] of [[":read-only", "readOnly"], [":workspace", "workspaceWrite"], [":danger-full-access", "dangerFullAccess"]]) {
+    assert(profiles.data.some(profile => profile.id === permissions && profile.allowed));
+    const approvalPolicy = type === "dangerFullAccess" ? "never" : "on-request";
+    const created = await client.rpc("thread/start", { cwd: home, ephemeral: true, permissions, approvalPolicy, approvalsReviewer: "user" });
+    assert.equal(created.activePermissionProfile.id, permissions);
+    assert.equal(created.sandbox.type, type);
+    assert.equal(created.approvalPolicy, approvalPolicy);
+    await client.rpc("thread/unsubscribe", { threadId: created.thread.id });
+  }
+  const { thread } = await client.rpc("thread/start", { cwd: home, approvalPolicy: "on-request", approvalsReviewer: "user", permissions: ":workspace", historyMode: "paginated" });
+  await client.rpc("thread/settings/update", { threadId: thread.id, permissions: ":read-only", approvalPolicy: "on-request", approvalsReviewer: "user" });
+  await waitEvent("thread/settings/updated", p => p.threadId === thread.id && p.threadSettings.activePermissionProfile?.id === ":read-only");
+  await client.rpc("thread/settings/update", { threadId: thread.id, model: "gpt-6.1-sol" });
+  const switched = await waitEvent("thread/settings/updated", p => p.threadId === thread.id && p.threadSettings.model === "gpt-6.1-sol");
+  assert.equal(switched.threadSettings.activePermissionProfile.id, ":read-only");
+  console.log("PASS native permission profiles, settings notification and model-only change");
   assert.equal(thread.historyMode, "paginated");
   const providers = await client.rpc("modelProvider/list", {});
   const metadata = await client.rpc("fs/getMetadata", { path: runtime });
@@ -205,11 +224,13 @@ try {
   await turn(thread.id, "Replacement input");
   const fork = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, excludeTurns: true });
   assert.equal((await history(fork.thread.id)).length, 1);
-  const side = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, ephemeral: true, excludeTurns: true, sandbox: "read-only", approvalPolicy: "never", threadSource: "codex-shell-side-chat" });
+  const side = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, ephemeral: true, excludeTurns: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "codex-shell-side-chat" });
+  assert.deepEqual(side.sandbox, { type: "readOnly", networkAccess: false });
+  assert.equal(side.approvalPolicy, "never");
   assert.equal(side.thread.ephemeral, true);
   assert.deepEqual(side.thread.turns, []);
   await turn(side.thread.id, "Side chat input");
-  const otherSide = await client.rpc("thread/start", { cwd: home, ephemeral: true, sandbox: "read-only", approvalPolicy: "never", threadSource: "codex-shell-side-chat" });
+  const otherSide = await client.rpc("thread/start", { cwd: home, ephemeral: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "codex-shell-side-chat" });
   await client.rpc("thread/unsubscribe", { threadId: thread.id });
   await turn(otherSide.thread.id, "Other side chat input");
   await turn(side.thread.id, "Side chat second input");
@@ -242,8 +263,11 @@ try {
   hold = false;
   await client.stop();
   await connect(runtime);
-  await client.rpc("thread/resume", { threadId: thread.id, excludeTurns: true });
-  assert.equal((await history(thread.id)).length, 3);
+  const cold = await client.rpc("thread/resume", { threadId: thread.id, excludeTurns: true, initialTurnsPage });
+  assert.equal(cold.activePermissionProfile.id, ":read-only");
+  assert.equal(cold.approvalPolicy, "on-request");
+  assert.equal(cold.initialTurnsPage.data.length, 3);
+  assert.deepEqual(cold.initialTurnsPage.data.map(t => t.id), (await history(thread.id)).map(t => t.id));
   const review = await client.rpc("review/start", { threadId: thread.id, target: { type: "custom", instructions: "Review only the input text." } });
   assert.equal(review.reviewThreadId, thread.id);
   await waitEvent("turn/completed", p => p.threadId === thread.id && p.turn.id === review.turn.id && p.turn.status === "completed");

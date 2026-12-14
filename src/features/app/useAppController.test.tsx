@@ -23,6 +23,7 @@ const channelSettings: ProviderSettings = {
 };
 
 const session = vi.hoisted(() => ({
+  threadSettings: null as import("../approvals/permissionModes").ThreadPermissions | null,
   thread: { id: "thread-1", cwd: "C:/work" } as { id: string; cwd: string } | null,
   codexHome: "C:/CS",
   turns: [{ id: "t", status: "completed", items: [{ type: "userMessage", id: "u" }] }],
@@ -230,8 +231,9 @@ it.each(["queue", "steer"] as const)("preserves newer text and attachments after
 
 it("keeps both messages if typing begins during withdrawal", async () => {
   const { result } = renderHook(useAppController);
+  act(() => result.current.setSettings(channelSettings));
   const queued = { id: "queued", text: "original", mentions: [], images: [], skills: [], collaborationMode: "default" as const,
-    settings: channelSettings.channels[0].conversation, permissionMode: "read" as const, approvalReviewer: "user" as const };
+    settings: { ...channelSettings.channels[0].conversation, modelId: "old" }, permissionMode: "read" as const, approvalReviewer: "user" as const };
   await act(async () => {
     const done = result.current.editQueuedTurn(queued);
     result.current.setDraft("new");
@@ -239,29 +241,31 @@ it("keeps both messages if typing begins during withdrawal", async () => {
   });
   expect(result.current.draft).toContain("original");
   expect(result.current.draft).toContain("new");
+  expect(result.current.conversation.modelId).toBe("gpt-test");
+  expect(session.updateThreadSettings).not.toHaveBeenCalled();
+  expect(result.current.permissionMode).toBe("full");
 });
 
 it("does not move a queued message into the draft when native cancellation fails", async () => {
   session.removeQueued.mockRejectedValueOnce(new Error("cannot cancel"));
   const { result } = renderHook(useAppController);
-  const queued = { id: "queued", text: "original", mentions: [], images: [], skills: [], collaborationMode: "default" as const,
-    settings: channelSettings.channels[0].conversation, permissionMode: "read" as const, approvalReviewer: "user" as const };
+  const queued = { id: "queued", text: "original", mentions: [], images: [], skills: [], collaborationMode: "default" as const };
   await act(async () => { await expect(result.current.editQueuedTurn(queued)).rejects.toThrow("cannot cancel"); });
   expect(result.current.draft).toBe("");
 });
 
 it.each(["full", "workspace", "read"] as const)("preserves %s permission when switching model and effort", async (mode) => {
+  session.threadSettings = {
+    activePermissionProfile: { id: { full: ":danger-full-access", workspace: ":workspace", read: ":read-only" }[mode], extends: null },
+    sandboxPolicy: { type: "readOnly", networkAccess: false }, approvalPolicy: "never", approvalsReviewer: "user",
+  };
   const { result } = renderHook(useAppController);
   act(() => result.current.setSettings(channelSettings));
-  act(() => result.current.changePermissionMode(mode));
   session.updateThreadSettings.mockClear();
   await act(() => result.current.changeModelSettings({ ...result.current.conversation, modelId: "other-model", reasoningEffort: "high" }));
   expect(result.current.permissionMode).toBe(mode);
-  expect(session.updateThreadSettings).toHaveBeenCalledWith(expect.objectContaining({
-    model: "other-model", effort: "high",
-    approvalPolicy: mode === "full" ? "never" : "on-request",
-    sandboxPolicy: expect.objectContaining({ type: mode === "full" ? "dangerFullAccess" : mode === "workspace" ? "workspaceWrite" : "readOnly" }),
-  }));
+  expect(session.updateThreadSettings).toHaveBeenCalledWith({ model: "other-model", effort: "high", summary: null, serviceTier: null });
+  session.threadSettings = null;
 });
 it("does not clear identical text retyped while the first send is pending", async () => {
   const { result } = renderHook(useAppController);

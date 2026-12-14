@@ -8,7 +8,7 @@ import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { TurnStartedNotification } from "../../generated/app-server/v2/TurnStartedNotification";
 import { useSideChat } from "./useSideChat";
 
-import { settings, fakeThread, fakeTurn } from "./sideChatTestFixtures";
+import { settings, fakeThread, fakeTurn, sidePermissions } from "./sideChatTestFixtures";
 
 function setup() {
   const markThreadRunning = vi.fn();
@@ -16,7 +16,7 @@ function setup() {
   const unsubscribeThread = vi.fn(async () => ({ status: "unsubscribed" }));
   const client = {
     connectionStatus: "ready",
-    startThread: vi.fn(async () => ({ thread: fakeThread() })),
+    startThread: vi.fn(async () => ({ thread: fakeThread(), ...sidePermissions })),
     interruptTurn,
     unsubscribeThread,
   } as unknown as AppServerClient;
@@ -37,7 +37,7 @@ function setup() {
 it("forks paginated side chat without requesting copied history", async () => {
   const forkThread = vi.fn(async (params: { excludeTurns?: boolean }) => {
     if (!params.excludeTurns) throw new Error("ephemeral paginated thread/fork requires excludeTurns");
-    return { thread: fakeThread() };
+    return { thread: fakeThread(), ...sidePermissions };
   });
   const client = { forkThread } as unknown as AppServerClient;
   const { result } = renderHook(() => useSideChat({
@@ -153,7 +153,8 @@ describe("useSideChat", () => {
     expect(client.steerTurn).toHaveBeenLastCalledWith(expect.objectContaining({ threadId: "side-thread", expectedTurnId: "turn-1" }));
     act(() => result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-thread", turn: fakeTurn("completed") }));
     await act(async () => { expect(await result.current.answerQuestions("next answer")).toBe(true); });
-    expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({ threadId: "side-thread", sandboxPolicy: { type: "readOnly", networkAccess: false } }));
+    expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({ permissions: ":read-only", approvalPolicy: "never" }));
+    expect(vi.mocked(client.startTurn).mock.calls[0][0]).not.toHaveProperty("sandboxPolicy");
   });
   it("provides host context when creating a side chat without personalization", async () => {
     const { client, result } = setup();
@@ -165,7 +166,7 @@ describe("useSideChat", () => {
 
   it("includes host context and personalization when forking a side chat", async () => {
     const client = {
-      forkThread: vi.fn(async () => ({ thread: fakeThread() })),
+      forkThread: vi.fn(async () => ({ thread: fakeThread(), ...sidePermissions })),
     } as unknown as AppServerClient;
     const { result } = renderHook(() => useSideChat({
       clientRef: { current: client },
@@ -181,7 +182,7 @@ describe("useSideChat", () => {
     expect(client.forkThread).toHaveBeenCalledWith(expect.objectContaining({
       developerInstructions: expect.stringContaining("</cs_host_context>\n\n先给结论"),
       ephemeral: true,
-      sandbox: "read-only",
+      permissions: ":read-only",
     }));
   });
 
@@ -230,7 +231,7 @@ describe("useSideChat", () => {
       const unsubscribeThread = vi.fn(async () => ({ status: "unsubscribed" }));
       const client = {
         connectionStatus: "ready",
-        startThread: vi.fn(async () => ({ thread: fakeThread() })),
+        startThread: vi.fn(async () => ({ thread: fakeThread(), ...sidePermissions })),
         interruptTurn,
         unsubscribeThread,
       } as unknown as AppServerClient;

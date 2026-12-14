@@ -23,6 +23,7 @@ import type { TurnDiffUpdatedNotification } from "../../generated/app-server/v2/
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import { userMessagePresentation } from "./userMessagePresentation";
+import type { ThreadPermissions } from "../approvals/permissionModes";
 
 const MAX_VISIBLE_TURNS = 200;
 const LOCAL_USER_PREFIX = "local-user:";
@@ -35,7 +36,7 @@ export interface AgentSessionState {
   activeItemTurnIds: Record<string, string>;
   mcpProgressByItemId: Record<string, McpToolCallProgressNotification>;
   tokenUsage: ThreadTokenUsage | null;
-  threadSettings: ThreadSettings | null;
+  threadSettings: ThreadSettings | ThreadPermissions | null;
   threadGoal: ThreadGoal | null;
   processEventsByTurnId: Record<string, ThreadProcessEvent[]>;
 }
@@ -63,8 +64,8 @@ export type ThreadProcessEvent =
 export type AgentSessionAction =
   | { type: "clear" }
   | { type: "clearLiveProgress" }
-  | { type: "loadThread"; thread: Thread }
-  | { type: "updateThread"; thread: Thread }
+  | { type: "loadThread"; thread: Thread; permissions?: ThreadPermissions }
+  | { type: "updateThread"; thread: Thread; permissions?: ThreadPermissions }
   | { type: "threadSectionChanged"; threadId: string; section: Thread["section"]; sectionEnteredAt: Thread["sectionEnteredAt"] }
   | { type: "renameThread"; threadId: string; name: string | null }
   | { type: "threadStatusChanged"; threadId: string; status: ThreadStatus }
@@ -414,14 +415,14 @@ export function agentSessionReducer(
         activeItemTurnIds: {},
         mcpProgressByItemId: {},
         tokenUsage: null,
-        threadSettings: null,
-        threadGoal: null,
+        threadSettings: action.permissions ?? (state.thread?.id === action.thread.id ? state.threadSettings : null),
+        threadGoal: state.thread?.id === action.thread.id ? state.threadGoal : null,
         processEventsByTurnId: {},
       };
     }
     case "updateThread":
       return state.thread?.id === action.thread.id
-        ? { ...state, thread: { ...action.thread, turns: [] } }
+        ? { ...state, thread: { ...action.thread, turns: [] }, threadSettings: action.permissions ?? state.threadSettings }
         : state;
     case "threadSectionChanged":
       return state.thread?.id === action.threadId

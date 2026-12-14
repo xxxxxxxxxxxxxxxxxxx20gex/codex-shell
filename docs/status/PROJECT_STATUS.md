@@ -3,7 +3,7 @@
 - 当前阶段：Milestone 2 - P0 桌面编程工作台。开发版使用 Core 0.177.4，公开 v0.3.2 仍使用 0.160.1。
 - 总体状态：核心对话、Session、工具活动、审批、文件、Diff 和模型配置可用；已发布带 minisign 更新签名的 NSIS Windows 安装包，Windows Authenticode 代码签名、CI 与 Runtime 恢复能力尚未完成。
 - 文档边界：本文件只记录跨模块当前快照、项目级风险、下一里程碑和完整验证基线。模块行为和定向证据以 [模块状态索引](../README.md#当前状态) 为准，历史由 Git 保留。
-- 最后更新：2026-12-13
+- 最后更新：2026-12-14
 
 ## 跨模块当前快照
 
@@ -15,7 +15,7 @@
 
 - 产品使用 Tauri 2、React、TypeScript 与 Rust 构建，以原版 `codex app-server` 为唯一执行核心，通过 stdio JSON-RPC 通信；`v0.3.2` 分发安装器、minisign 签名和 updater manifest，沿用 Core 0.160.1 和既有签名公钥。具体能力和限制见 [协议状态](protocol-status.md)。升级遵循 [ADR-003](../decisions/ADR-003-compatible-runtime-updates.md)，历史迁移使用 [ADR-005](../decisions/ADR-005-native-history-migration.md) 的原生方案。
 - 核心工作流已形成闭环：用户可以选择项目、创建和恢复多个 Session、发送文本/文件/图片、查看结构化执行时间线、处理审批、审查实时与历史 Diff，并按完成 Turn 分叉会话。
-- Composer 已统一模型、推理强度、权限、Goal、Plan、Review、Skills、MCP 和压缩入口；Thread 的模型、权限、审批者和 Goal 状态以 Core 权威通知及查询结果为准，不在 Shell 维护第二套执行状态。
+- 主会话权限从 Core 创建、恢复、分叉回执与设置通知读取。模型切换和排队编辑不再重写权限；恢复会话合并首屏历史读取。见[审批](approvals-status.md)和[项目与线程](workspace-thread-status.md)。
 - Windows 工作台采用 Studio Notebook；开发版桌宠由内置 UI 插件注册，独立于智能体扩展。设置分类和窗口边界见[桌面 UI 壳](ui-shell-status.md)。
 - 多渠道按厂商分组，单一激活渠道驱动共享 Core。配置和切换约束见[模型配置](model-config-status.md)。
 - Codex Shell 的配置、凭据、Session、SQLite、Skills、日志和缓存与官方 Codex 隔离；对话渠道 API Key 只保存在 Windows Credential Manager。可选凭证 Skill 使用独立明文文件，边界见 [凭据安全](credentials-status.md)。默认项目按日期创建于系统文档目录。参见 [ADR-002](../decisions/ADR-002-isolated-runtime-data.md)。
@@ -49,5 +49,5 @@
 
 ## 完整验证基线
 
-- 2026-12-13，`pnpm test:quality` 通过：84 个前端测试文件共 607 项、34 项高德离线、53 项 Rust（另 1 项交互测试忽略），以及类型、静态分析和生产前端构建检查。
+- 2026-12-14，`pnpm test:quality` 通过：84 个前端测试文件共 613 项、34 项高德离线、53 项 Rust（另 1 项交互测试忽略），以及类型、静态分析和生产前端构建检查。
 - v0.3.2 发布基线、四尺寸浏览器专项、桌面验证边界及签名发布资产见 [测试与发布状态](testing-release-status.md)。

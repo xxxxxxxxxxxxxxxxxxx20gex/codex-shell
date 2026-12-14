@@ -28,7 +28,7 @@
 - `check-async-question-layout.mjs <playwright/index.mjs绝对路径> <浏览器exe绝对路径> [Vite端口=1436]`：挂载真实异步问答卡片，验证四尺寸深浅主题、选项题自由输入、键盘焦点、非模态草稿保留、发送中锁定和完成状态，以及当前会话代码审查的目标选择与提交。只模拟发送回调，不访问模型或用户历史。
 - `check-rust.ps1`：加载 Windows C++ 编译环境，在独立临时 target 目录中依次执行 `src-tauri` 的 `cargo check`、`cargo test --lib` 和严格 Clippy（警告视为错误）。
 - `run-quality-gates.ps1`：依次运行类型检查、ESLint、Vitest、高德 Bun 离线测试、生产构建、Knip、完整 Rust 质量检查和 `git diff --check`。完整门禁需要 Bun，高德测试不访问真实 API。
-- `probe-runtime-upgrade.mjs [候选 exe] [旧版 exe]`：默认验证暂存 Runtime 的提供方与内置 DeepSeek 目录、文件大小、当前会话审查、消息 ID、已读版本冲突与通知、置顶分组、分页、回退替换、分叉、归档、设置、队列和冷恢复，以及父会话退订后两个临时侧聊独立续聊与上下文隔离；提供旧版 exe 时在隔离目录生成 legacy 历史，验证官方 CLI 及启动后台迁移。仅调用本机模拟 Responses 网关，不访问用户会话或真实模型服务。
+- `probe-runtime-upgrade.mjs [候选 exe] [旧版 exe]`：验证三档原生权限、切换模型后保留权限、首屏分页与冷恢复、提供方与 DeepSeek 目录、文件大小、当前会话审查、消息 ID、已读冲突、分组、回退、分叉、归档、队列和只读侧聊隔离。提供旧版 exe 时在隔离目录生成旧历史，验证官方 CLI 及启动后台迁移。仅使用本机模拟 Responses，不访问用户会话或真实模型服务，不执行提权或文件写入工具。
 - `check-terminal-interaction-layout.mjs`：挂载真实终端交互组件，在四种窗口尺寸下检查默认折叠、键盘切换、字号和横向溢出。
 
 ## 调用

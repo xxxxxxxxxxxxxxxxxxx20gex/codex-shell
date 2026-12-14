@@ -1,8 +1,41 @@
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import type { ThreadTurnsListParams } from "../../generated/app-server/v2/ThreadTurnsListParams";
 import type { ThreadTurnsListResponse } from "../../generated/app-server/v2/ThreadTurnsListResponse";
+import type { AppServerClient } from "./appServerClient";
+import { errorMessage } from "../../shared/errors";
+import { threadPermissions } from "../approvals/permissionModes";
 
 type ListTurns = (params: ThreadTurnsListParams) => Promise<ThreadTurnsListResponse>;
+
+function historyUnavailable(error: unknown) {
+  const message = errorMessage(error);
+  return message.includes("paginated threads do not support thread/read(includeTurns=true)")
+    || message.includes("includeTurns is unavailable before first user message")
+    || message.includes("ephemeral threads do not support includeTurns");
+}
+
+export async function resumeWithHistory(client: AppServerClient, threadId: string) {
+  const params = { threadId, excludeTurns: true };
+  const limit = 200;
+  let response;
+  try {
+    response = await client.resumeThread({ ...params, initialTurnsPage: { limit, sortDirection: "desc", itemsView: "full" } });
+  } catch (error) {
+    if (!historyUnavailable(error) && !errorMessage(error).includes("list_turns is not supported yet")) throw error;
+    // An unpersisted first turn cannot be paged. Keep the live metadata and settings.
+    response = await client.resumeThread(params);
+    let thread = response.thread;
+    try {
+      thread = (await client.readThread({ threadId, includeTurns: true })).thread;
+    } catch (readError) {
+      if (!historyUnavailable(readError)) throw readError;
+    }
+    return { thread, permissions: threadPermissions(response) };
+  }
+  const page = response.initialTurnsPage;
+  const { thread } = await hydrateThreadHistory(client.listThreadTurns.bind(client), response.thread, page?.nextCursor, limit, page?.data);
+  return { thread, permissions: threadPermissions(response) };
+}
 
 /**
  * Reads Core's paginated history without adding a second history format in CS.
@@ -13,10 +46,10 @@ export async function hydrateThreadHistory(
   thread: Thread,
   cursor: string | null | undefined,
   limit = 200,
+  initial: Thread["turns"] = [],
 ) {
-  if (cursor === null) return { thread: { ...thread, turns: [] } };
-  const turns: ThreadTurnsListResponse["data"] = [];
-  do {
+  const turns = initial.slice(0, limit);
+  while (cursor !== null && turns.length < limit) {
     const page = await listTurns({
       threadId: thread.id,
       cursor: cursor ?? null,
@@ -24,8 +57,9 @@ export async function hydrateThreadHistory(
       sortDirection: "desc",
       itemsView: "full",
     });
+    if (page.nextCursor && (!page.data.length || page.nextCursor === cursor)) throw new Error("历史分页未前进，请重新打开会话。");
     turns.push(...page.data);
     cursor = page.nextCursor;
-  } while (cursor !== null && turns.length < limit);
+  }
   return { thread: { ...thread, turns: turns.slice(0, limit).reverse() } };
 }

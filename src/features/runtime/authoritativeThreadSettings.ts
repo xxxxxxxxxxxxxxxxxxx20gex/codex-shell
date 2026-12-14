@@ -1,5 +1,5 @@
 import type { ThreadSettings } from "../../generated/app-server/v2/ThreadSettings";
-import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
+import { PERMISSION_MODES, type ThreadPermissions, type PermissionMode } from "../approvals/permissionModes";
 import { activeChannel, replaceChannel } from "../models/channels";
 import type { ModelSettings, ProviderSettings, ServiceTier } from "../models/types";
 
@@ -33,14 +33,15 @@ export function providerSettingsFromThread(
   const conversation = modelSettingsFromThread(channel.conversation, authoritative);
   return replaceChannel(current, { ...channel, conversation });
 }
-export function permissionModeFromThread(authoritative: ThreadSettings): PermissionMode {
-  if (authoritative.sandboxPolicy.type === "dangerFullAccess") return "full";
-  if (authoritative.sandboxPolicy.type === "workspaceWrite") return "workspace";
-  return "read";
-}
-
-export function approvalReviewerFromThread(
-  authoritative: ThreadSettings,
-): ApprovalReviewerMode {
-  return authoritative.approvalsReviewer === "auto_review" ? "auto_review" : "user";
+export function permissionModeFromThread({ activePermissionProfile, sandboxPolicy }: ThreadPermissions): PermissionMode | "custom" {
+  if (activePermissionProfile) {
+    return PERMISSION_MODES.find(mode => mode.permissions === activePermissionProfile.id)?.id ?? "custom";
+  }
+  // Older sessions may only carry an effective policy, without profile provenance.
+  switch (sandboxPolicy.type) {
+    case "dangerFullAccess": return "full";
+    case "workspaceWrite": return sandboxPolicy.networkAccess || sandboxPolicy.writableRoots.length ? "custom" : "workspace";
+    case "readOnly": return sandboxPolicy.networkAccess ? "custom" : "read";
+    case "externalSandbox": return "custom";
+  }
 }

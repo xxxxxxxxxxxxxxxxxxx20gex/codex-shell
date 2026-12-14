@@ -16,7 +16,8 @@ import type { TurnStartedNotification } from "../../generated/app-server/v2/Turn
 import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/ThreadSettingsUpdateParams";
 import type { TurnSettingsUpdateParams } from "../../generated/app-server/v2/TurnSettingsUpdateParams";
 import { errorMessage } from "../../shared/errors";
-import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
+import { threadPermissions, type ApprovalReviewerMode, type PermissionMode } from "../approvals/permissionModes";
+import { resumeWithHistory } from "./threadHistoryClient";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction } from "./sessionState";
@@ -60,13 +61,6 @@ function activeTurn(thread: Thread) {
   return [...thread.turns].reverse().find((turn) => turn.status === "inProgress");
 }
 
-function canResumeAfterReadError(error: unknown) {
-  const message = errorMessage(error);
-  return message.includes("paginated threads do not support thread/read(includeTurns=true)")
-    || message.includes("includeTurns is unavailable before first user message")
-    || message.includes("ephemeral threads do not support includeTurns");
-}
-
 export function useThreadController(props: Props) {
   const {
     approvalReviewer,
@@ -95,7 +89,7 @@ export function useThreadController(props: Props) {
   const subscribedThreadIdsRef = useRef(new Set<string>());
   const [openingThreadId, setOpeningThreadId] = useState<string | null>(null);
   const { queuedTurns: queuedTurnsByThread, get: getQueued, clearThread: clearQueuedThread, clear: clearQueued, add: addQueued, remove: removeNativeQueued, start: startQueued, refresh: refreshNativeQueue } = useNativeQueue({
-    codexHome: props.codexHome, ensureConnected, setError, defaults: { settings, permissionMode, approvalReviewer },
+    codexHome: props.codexHome, ensureConnected, setError,
   });
 
   const currentThreadId = useCallback(() => threadIdRef.current, []);
@@ -129,15 +123,15 @@ export function useThreadController(props: Props) {
   }, [markThreadRunning, markThreadStatus]);
 
   const unsubscribeIfIdle = useCallback(async (threadId: string | null) => {
-    if (!threadId || isThreadRunning(threadId) || !subscribedThreadIdsRef.current.has(threadId)) {
-      return;
-    }
-    subscribedThreadIdsRef.current.delete(threadId);
+    const subscriptions = subscribedThreadIdsRef.current;
+    if (!threadId || isThreadRunning(threadId) || !subscriptions.delete(threadId)) return;
     try {
       const client = await ensureConnected();
+      if (subscriptions !== subscribedThreadIdsRef.current) return;
       await client.unsubscribeThread({ threadId });
     } catch (unsubscribeError) {
-      subscribedThreadIdsRef.current.add(threadId);
+      if (subscriptions !== subscribedThreadIdsRef.current) return;
+      subscriptions.add(threadId);
       setError(errorMessage(unsubscribeError));
     }
   }, [ensureConnected, isThreadRunning, setError]);
@@ -145,13 +139,16 @@ export function useThreadController(props: Props) {
   const ensureActiveThread = useCallback(async () => {
     const threadId = threadIdRef.current;
     if (!threadId) throw new Error("请先发送一条消息创建 Session");
+    const subscriptions = subscribedThreadIdsRef.current;
     const client = await ensureConnected();
-    if (!subscribedThreadIdsRef.current.has(threadId)) {
+    if (subscriptions !== subscribedThreadIdsRef.current || threadId !== threadIdRef.current) throw new Error("当前会话已切换");
+    if (!subscriptions.has(threadId)) {
       const response = await client.resumeThread({ threadId, excludeTurns: true });
-      subscribedThreadIdsRef.current.add(threadId);
+      if (subscriptions !== subscribedThreadIdsRef.current || threadId !== threadIdRef.current) throw new Error("当前会话已切换");
+      subscriptions.add(threadId);
       // History is already paged into the reducer. A metadata-only resume must
       // not clear it by dispatching loadThread with an empty turns array.
-      dispatch({ type: "updateThread", thread: response.thread });
+      dispatch({ type: "updateThread", thread: response.thread, permissions: threadPermissions(response) });
       applyThreadRuntimeState(response.thread);
     }
     return { client, threadId };
@@ -188,21 +185,14 @@ export function useThreadController(props: Props) {
    * consumed by the session reducer. When a live turn supports publication,
    * also publish the same model controls to that turn.
    */
-  const updateThreadSettings = useCallback(async (params: Omit<ThreadSettingsUpdateParams, "threadId">) => {
+  const updateThreadSettings = useCallback(async (params: Pick<ThreadSettingsUpdateParams, "model" | "effort" | "summary" | "serviceTier">) => {
     const threadId = threadIdRef.current;
     if (!threadId) return false;
     const { client } = await ensureActiveThread();
     await client.updateThreadSettings({ threadId, ...params });
     const runningTurn = getRunningTurn(threadId);
-    if (runningTurn?.turnId && (params.model !== undefined || params.effort !== undefined || params.summary !== undefined || params.serviceTier !== undefined)) {
-      const turnParams: TurnSettingsUpdateParams = {
-        threadId,
-        turnId: runningTurn.turnId,
-        model: params.model,
-        effort: params.effort,
-        summary: params.summary,
-        serviceTier: params.serviceTier,
-      };
+    if (runningTurn?.turnId) {
+      const turnParams: TurnSettingsUpdateParams = { threadId, turnId: runningTurn.turnId, ...params };
       await client.updateTurnSettings(turnParams);
     }
     return true;
@@ -218,12 +208,12 @@ export function useThreadController(props: Props) {
     const message = text.trim();
     const threadId = threadIdRef.current;
     if ((!message && mentions.length === 0 && images.length === 0)
-      || !threadId || (!submitting && !isThreadRunning(threadId))) return false;
+      || !threadId || (threadOperationRef.current && !submitting) || (!submitting && !isThreadRunning(threadId))) return false;
     return addQueued(threadId, {
       text: message, mentions: [...mentions], skills: [...skills], images: [...images],
-      collaborationMode, settings: { ...settings }, permissionMode, approvalReviewer,
+      collaborationMode,
     });
-  }, [addQueued, approvalReviewer, isThreadRunning, permissionMode, settings, submitting]);
+  }, [addQueued, isThreadRunning, submitting]);
 
   const { revertLastMessage, onThreadReverted, invalidate: invalidateRevert, reset: resetRevert } = useThreadRevert({
     threadIdRef, threadOperationRef, ensureActiveThread, ensureConnected, isThreadRunning,
@@ -244,6 +234,7 @@ export function useThreadController(props: Props) {
 
   const {
     threadActionId,
+    changePermissions,
     isActionInProgress,
     invalidateActions,
     renameThread,
@@ -253,6 +244,7 @@ export function useThreadController(props: Props) {
     deleteThread,
     forkThread,
   } = useThreadActions({
+    ensureActiveThread,
     onThreadDeleted,
     threadIdRef,
     threadOperationRef,
@@ -278,36 +270,34 @@ export function useThreadController(props: Props) {
     setOpeningThreadId(threadId);
     setError("");
     const previousThreadId = threadIdRef.current;
+    const subscriptions = subscribedThreadIdsRef.current;
+    const isCurrent = () => subscriptions === subscribedThreadIdsRef.current;
     try {
-      await unsubscribeIfIdle(previousThreadId);
       const client = await ensureConnected();
-      let openedThread: Thread;
-      try {
-        // Prefer the paginated history contract so opening a large session
-        // does not block the renderer with one unbounded payload.
-        openedThread = (await client.readThreadWithHistory(threadId)).thread;
-      } catch (historyError) {
-        if (!errorMessage(historyError).includes("list_turns is not supported yet") && !canResumeAfterReadError(historyError)) throw historyError;
-        try {
-          openedThread = (await client.readThread({ threadId, includeTurns: true })).thread;
-        } catch (readError) {
-          if (!canResumeAfterReadError(readError)) throw historyError;
-          openedThread = (await client.resumeThread({ threadId, excludeTurns: true })).thread;
-          subscribedThreadIdsRef.current.add(threadId);
-        }
-      }
+      if (!isCurrent()) return false;
+      const { thread: openedThread, permissions } = await resumeWithHistory(client, threadId);
+      if (!isCurrent()) return false;
+      subscriptions.add(openedThread.id);
       threadIdRef.current = openedThread.id;
       applyThreadRuntimeState(openedThread);
       setSubmitting(false);
-      dispatch({ type: "loadThread", thread: openedThread });
-      void refreshNativeQueue(openedThread.id).catch(() => undefined);
-      return true;
+      dispatch({ type: "loadThread", thread: openedThread, permissions });
+      void refreshNativeQueue(openedThread.id).catch(error => {
+        if (isCurrent() && threadIdRef.current === openedThread.id) setError(`队列状态同步失败：${errorMessage(error)}`);
+      });
+      await unsubscribeIfIdle(previousThreadId);
+      return isCurrent();
     } catch (readError) {
-      setError(errorMessage(readError));
+      if (isCurrent()) {
+        setError(errorMessage(readError));
+        await unsubscribeIfIdle(threadId);
+      }
       return false;
     } finally {
-      threadOperationRef.current = false;
-      setOpeningThreadId(null);
+      if (isCurrent()) {
+        threadOperationRef.current = false;
+        setOpeningThreadId(null);
+      }
     }
   }, [
     applyThreadRuntimeState,
@@ -427,7 +417,9 @@ export function useThreadController(props: Props) {
     clearReceipts();
     invalidateActions();
     threadIdRef.current = null;
-    subscribedThreadIdsRef.current.clear();
+    // The set's identity scopes outstanding starts/resumes to this runtime.
+    subscribedThreadIdsRef.current = new Set();
+    setOpeningThreadId(null);
     resetRevert();
     queueRemovalRef.current = null;
     threadOperationRef.current = false;
@@ -455,7 +447,7 @@ export function useThreadController(props: Props) {
 
   const resumeQueued = useCallback(async () => {
     const threadId = threadIdRef.current;
-    if (!threadId || submitting || isThreadRunning(threadId)) return false;
+    if (!threadId || threadOperationRef.current || submitting || isThreadRunning(threadId)) return false;
     return startQueued(threadId);
   }, [isThreadRunning, submitting, startQueued]);
 
@@ -485,6 +477,7 @@ export function useThreadController(props: Props) {
     resumeQueued,
     steer,
     interrupt,
+    changePermissions,
     updateThreadSettings,
     openThread,
     startNewTask,

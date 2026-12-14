@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { Thread } from "../../generated/app-server/v2/Thread";
+import type { ThreadSettingsUpdateParams } from "../../generated/app-server/v2/ThreadSettingsUpdateParams";
 import { errorMessage } from "../../shared/errors";
+import { threadPermissions } from "../approvals/permissionModes";
 import type { AppServerClient } from "./appServerClient";
 import type { AgentSessionAction } from "./sessionState";
 import { isThreadPinned, PINNED_THREAD_SECTION_ID } from "../threads/threadPresentation";
@@ -11,6 +13,7 @@ interface Props {
   threadOperationRef: MutableRefObject<boolean>;
   subscribedThreadIdsRef: MutableRefObject<Set<string>>;
   ensureConnected: () => Promise<AppServerClient>;
+  ensureActiveThread: () => Promise<{ client: AppServerClient; threadId: string }>;
   isThreadRunning: (threadId: string) => boolean;
   setError: Dispatch<SetStateAction<string>>;
   dispatch: Dispatch<AgentSessionAction>;
@@ -29,6 +32,7 @@ export function useThreadActions({
   threadOperationRef,
   subscribedThreadIdsRef,
   ensureConnected,
+  ensureActiveThread,
   isThreadRunning,
   setError,
   dispatch,
@@ -68,6 +72,23 @@ export function useThreadActions({
     actionRef.current = null;
     setThreadActionId(null);
   }, [threadOperationRef]);
+
+  const changePermissions = useCallback(async (params: Pick<ThreadSettingsUpdateParams, "permissions" | "approvalPolicy" | "approvalsReviewer">) => {
+    const threadId = threadIdRef.current;
+    if (!threadId) return;
+    const token = beginAction(threadId);
+    if (!token) return setError("会话正在处理其他操作，请稍后再修改权限。");
+    try {
+      const { client } = await ensureActiveThread();
+      if (!isCurrent(token)) return;
+      // The acknowledgement is empty. Only thread/settings/updated changes the displayed selection.
+      await client.updateThreadSettings({ ...params, threadId });
+    } catch (error) {
+      if (isCurrent(token)) setError(`权限设置未能同步：${errorMessage(error)}`);
+    } finally {
+      finishAction(token);
+    }
+  }, [beginAction, ensureActiveThread, finishAction, isCurrent, setError, threadIdRef]);
 
   const renameThread = useCallback(async (threadId: string, name: string) => {
     const normalizedName = name.trim();
@@ -180,14 +201,14 @@ export function useThreadActions({
       if (!isCurrent(token)) return false;
       const response = await client.forkThread({ threadId, lastTurnId, ephemeral: false, excludeTurns: true });
       if (!isCurrent(token)) return false;
-      const { thread } = await client.readThreadWithHistory(response.thread.id);
+      const { thread } = await client.hydrateThreadHistory(response.thread, undefined);
       if (!isCurrent(token)) return false;
       await unsubscribeIfIdle(threadIdRef.current);
       if (!isCurrent(token)) return false;
       threadIdRef.current = thread.id;
       subscribedThreadIdsRef.current.add(thread.id);
       applyThreadRuntimeState(thread);
-      dispatch({ type: "loadThread", thread });
+      dispatch({ type: "loadThread", thread, permissions: threadPermissions(response) });
       showActiveWith(thread);
       return true;
     } catch (forkError) {
@@ -200,6 +221,7 @@ export function useThreadActions({
 
   return {
     threadActionId,
+    changePermissions,
     isActionInProgress,
     invalidateActions,
     renameThread,
