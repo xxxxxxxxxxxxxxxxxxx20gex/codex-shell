@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile, realpath } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -313,6 +313,15 @@ try {
       assert.deepEqual(await readFile(saved.path), before);
       assert((await stat(local)).size > before.length);
       console.log("PASS verified copy, attachments, cold resume and writes confined to new home");
+      // Simulate cleaned files without removing the fixture's original data.
+      for (const dir of ["sessions", "attachments"]) await rename(join(home, dir), join(home, `${dir}-backup`));
+      await connect(runtime);
+      const reopened = await client.rpc("thread/resume", { threadId: sample.id, excludeTurns: true, initialTurnsPage });
+      assert.equal(reopened.initialTurnsPage.data.length, 2);
+      assert.equal(await realpath(reopened.thread.path), local);
+      await turn(sample.id, "Continue without the source files");
+      await client.stop();
+      console.log("PASS cold resume and follow-up without original sessions or pasted images");
     } finally {
       await client?.stop();
       await rm(parent, { recursive: true, force: true, maxRetries: 3 });

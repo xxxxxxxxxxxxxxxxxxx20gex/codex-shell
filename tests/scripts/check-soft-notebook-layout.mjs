@@ -31,8 +31,12 @@ const skills=['image-gen','amap','project-management-docs','cs-docs','code-revie
 ['Image Gen - Tuzi','高德地图','项目文档管理','栖舟文档'].forEach((displayName,i)=>{skills[i].interface={displayName}});
 skills.push({name:'project-skill-with-a-very-long-name-for-narrow-windows',description:'项目范围的工具。',path:'C:/project/skills/tool/SKILL.md',enabled:true,scope:'repo'});
 const loadSkills=async()=>skills;
-window.__TAURI_INTERNALS__={invoke:async command=>{
-  if(command==='storage_info')return {path:'C:/fixture',defaultPath:'C:/default',conversations:1024,attachments:2048,other:512};
+window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
+  if(command==='storage_info')return {path:'C:/fixture',defaultPath:'C:/default',conversations:1024,attachments:2048,other:512,canClean:true};
+  if(command==='cleanup_storage'){
+    if(args.confirmation)window.cleaned=true;
+    return {source:'C:/'+ 'long-source-'.repeat(10),files:3,bytes:2048,skipped:2,confirmation:args.confirmation?null:'preview'};
+  }
   if(command==='plugin:dialog|open')return 'D:/'+ 'long-path-'.repeat(9);
   if(command==='builtin_skill_updates')return {
     'image-gen':{state:'available',installed:'old',bundled:'new'},
@@ -174,8 +178,22 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
         if (view === "runtime") {
           const choose=page.getByRole('button',{name:'更改位置'});
           await page.getByText('附件 2.0 KB').waitFor();
+          const cleanup=page.getByRole('button',{name:'清理原目录'});
+          const preview=page.getByRole('dialog',{name:'清理原目录'});
+          await page.evaluate(()=>window.cleaned=false);
+          await cleanup.click();
+          await preview.getByText(/可清理 3 个/).waitFor();
+          assert(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=innerHeight));
+          await page.keyboard.press('Escape');
+          await preview.waitFor({state:'hidden'});
+          assert(!await page.evaluate(()=>window.cleaned));
+          assert(await cleanup.evaluate(el=>el===document.activeElement));
+          await cleanup.click();
+          await preview.getByText('永久清理').click();
+          await preview.getByText(/已清理 3 个/).waitFor();
+          await preview.getByText('关闭').click();
           await choose.click();
-          const dialog=page.locator('.storage-dialog');
+          const dialog=page.locator('.storage-dialog[aria-labelledby="storage-title"]');
           await dialog.waitFor({timeout:3000});
           assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=innerHeight));
           assert(await dialog.getByRole('radio',{name:/迁移现有/}).isChecked());
@@ -192,6 +210,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.evaluate(()=>window.storageChange.path),null);
           await page.getByRole('button',{name:'使用管理员权限配置'}).click();
           assert(await choose.isDisabled());
+          assert(await cleanup.isDisabled());
           assert(await page.getByRole('button',{name:'正在配置…'}).isDisabled());
           await page.evaluate(()=>window.failSetup());
           await page.getByRole('alert').filter({hasText:'沙箱配置服务不可用'}).waitFor();

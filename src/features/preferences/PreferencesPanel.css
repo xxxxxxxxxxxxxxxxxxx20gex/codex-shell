@@ -40,6 +40,7 @@
 .storage-dialog label { display: flex; align-items: center; gap: 8px; font-size: var(--text-ui); cursor: pointer; }
 .storage-dialog input { margin: 0; accent-color: var(--accent-action); }
 .storage-dialog p { margin: 10px 0 0; font-size: var(--text-label); line-height: 20px; color: var(--text-secondary); }
+.storage-dialog .danger-button { color: var(--accent-danger); }
 .storage-dialog .codex-home-actions { justify-content: end; margin-top: 20px; }
 .preferences-diagnostics .runtime-log-empty { border: 0; padding: var(--space-4); border-radius: var(--radius-control); background: var(--surface-input); }
 .preferences-field { display: flex; flex-direction: column; gap: 7px; }

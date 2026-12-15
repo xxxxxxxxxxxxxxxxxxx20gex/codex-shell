@@ -4,6 +4,7 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
+mod cleanup;
 mod index;
 mod storage;
 pub(crate) use storage::previous_homes;
@@ -18,6 +19,8 @@ const LEGACY_DIRECTORY_NAME: &str = "codex-home";
 #[serde(rename_all = "camelCase")]
 struct RuntimeSettings {
     codex_home: Option<PathBuf>,
+    #[serde(default)]
+    cleanup_source: cleanup::Source,
 }
 
 fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -247,7 +250,44 @@ fn resolve_default(app: &AppHandle, home: &Path, official_home: &Path) -> Result
 pub async fn storage_info(app: AppHandle) -> Result<storage::Usage, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let path = resolve_codex_home(&app)?;
-        storage::usage(&path, &user_home(&app)?.join(DEFAULT_DIRECTORY_NAME))
+        let home = user_home(&app)?;
+        let mut info = storage::usage(&path, &home.join(DEFAULT_DIRECTORY_NAME))?;
+        info.can_clean = cleanup::source(&read_settings(&app)?, &home, &path)?.is_some();
+        Ok(info)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn lock_storage(app: &AppHandle) -> Result<fs::File, String> {
+    let path = settings_path(app)?.with_extension("lock");
+    fs::create_dir_all(path.parent().ok_or("缺少配置目录")?).map_err(|e| e.to_string())?;
+    let lock = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)
+        .map_err(|e| format!("无法打开数据目录锁：{e}"))?;
+    lock.try_lock()
+        .map_err(|_| "正在切换或清理数据目录，请稍后重试")?;
+    Ok(lock)
+}
+
+#[tauri::command]
+pub async fn cleanup_storage(
+    app: AppHandle,
+    expected: String,
+    confirmation: Option<String>,
+) -> Result<cleanup::Summary, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _lock = lock_storage(&app)?;
+        let active = resolve_codex_home(&app)?;
+        if storage::display(&active) != expected {
+            return Err("数据目录已变化，请重新打开设置".into());
+        }
+        let source = cleanup::source(&read_settings(&app)?, &user_home(&app)?, &active)?
+            .ok_or("无法确认迁移来源，未清理")?;
+        cleanup::run(&source, &active, confirmation.as_deref())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -274,6 +314,7 @@ fn change_home(
     migrate: bool,
     expected: Option<PathBuf>,
 ) -> Result<(), String> {
+    let _lock = lock_storage(app)?;
     let home = user_home(app)?;
     let official_home = home.join(OFFICIAL_DIRECTORY_NAME);
     let source = if let Some(expected) = expected {
@@ -290,12 +331,17 @@ fn change_home(
         None if migrate => return Err("恢复默认目录不支持合并数据".into()),
         None => resolve_default(app, &home, &official_home)?,
     };
-    let target = if migrate {
-        storage::migrate(source.as_deref().ok_or("请先确认原目录")?, &target)?
+    let (target, cleanup_source) = if migrate {
+        let source = source.ok_or("请先确认原目录")?;
+        (
+            storage::migrate(&source, &target)?,
+            cleanup::Source::Migrated(source),
+        )
     } else {
-        target
+        (target, cleanup::Source::Disabled)
     };
     let settings = RuntimeSettings {
+        cleanup_source,
         codex_home: (home
             .join(DEFAULT_DIRECTORY_NAME)
             .canonicalize()

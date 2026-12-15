@@ -17,6 +17,7 @@ pub(super) fn display(path: &Path) -> String {
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
+    pub(super) can_clean: bool,
     path: String,
     default_path: String,
     conversations: u64,
@@ -25,7 +26,7 @@ pub struct Usage {
     partial: bool,
 }
 
-fn is_link(meta: &fs::Metadata) -> bool {
+pub(super) fn is_link(meta: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -53,7 +54,7 @@ fn transient(relative: &Path) -> bool {
 }
 
 // Only traverse the active home. Usage is best-effort; copying must fail closed.
-fn walk(
+pub(super) fn walk(
     root: &Path,
     copying: bool,
     mut visit: impl FnMut(&Path, &fs::Metadata) -> io::Result<()>,
@@ -177,7 +178,7 @@ fn copy_verified(from: &Path, to: &Path, size: u64, buffer: &mut [u8]) -> io::Re
     Ok(())
 }
 
-const ORIGINS: &str = ".xizhou-storage-origins.json";
+pub(super) const ORIGINS: &str = ".xizhou-storage-origins.json";
 
 pub(crate) fn previous_homes(root: &Path) -> Result<Vec<String>, String> {
     let path = root.join(ORIGINS);

@@ -2,7 +2,7 @@
 
 - 模块职责：选择、验证和启动原版 `codex.exe` 及其同源配套程序，隔离运行目录和子进程环境。
 - 当前状态：开发版暂存版本和四个文件的 SHA-256 以 [Runtime 清单](../../bundled/runtime-manifest.json) 为准。二进制不进入 Git；公开包版本见[最近发布](testing-release-status.md#最近发布)。
-- 最近变更：切换目录前等待确认来源，读取失败仍可仅切换。已连接时独占停机和重连，复制失败不改设置，新连接或历史读取失败尝试切回原目录。离线切换不启动 Core，见[历史重置](workspace-thread-status.md#目录与历史)。
+- 最近变更：迁移后默认保留原目录，可预览并确认清理重复历史和粘贴图片。仅切换和恢复默认不授予清理权限。
 - 最后更新：2026-12-15
 
 ## 内核来源
@@ -22,7 +22,8 @@
 
 - [进程入口](../../src-tauri/src/app_server/mod.rs)：`app_server_start` / `app_server_stop` 管理进程身份，连接按代际隔离。无激活渠道或缺少该渠道密钥时不启动。`app_server_arguments` 使用 `codex_shell_gateway` 和 Responses，密钥由系统凭据注入子进程 `OPENAI_API_KEY`。切换与失败恢复见[模型配置](model-config-status.md)。
 - 仅 DeepSeek 渠道由 [materialize_catalog](../../src-tauri/src/catalog.rs) 写入 `<CODEX_HOME>/codex-shell/deepseek-models.json`，指定 `model_catalog_json` 并禁用 `web_search`。
-- [目录解析](../../src-tauri/src/codex_home/mod.rs)：默认 `%USERPROFILE%\.codex-shell`，不能与官方 `.codex` 重叠。`storage_info` 只扫描当前目录；`set_codex_home` 在执行核心停止期间独占切换，原子替换 `runtime-settings.json`。仅切换和恢复默认都不合并。
+- [目录解析](../../src-tauri/src/codex_home/mod.rs)：默认 `%USERPROFILE%\.codex-shell`，不能与官方 `.codex` 重叠。`storage_info` 统计当前目录并检查清理资格。`set_codex_home` 在执行核心停止期间独占切换，原子替换 `runtime-settings.json`。读取失败仍可仅切换，不合并；已连接时重连失败尝试切回，离线切换不启动 Core，见[历史重置](workspace-thread-status.md#目录与历史)。
+- [可选清理](../../src-tauri/src/codex_home/cleanup.rs)：Windows `cleanup_storage` 与切库共用文件锁。来源取自应用设置，旧版仅接受默认目录，另核对当前目录和迁移记录。只处理 `sessions`、`archived_sessions` 的 `rollout-*.jsonl` 和 `attachments` 的粘贴图片。预览不删除，确认时重算两端 SHA-256 和批次指纹；不同则整批停止。每批最多 1,024 对，保持句柄锁定，按句柄永久删除旧文件，失败单独计数，已删除项不回滚。保留索引、配置、技能及其他文件，清理后不能依靠切回原目录恢复完整历史。
 - [迁移](../../src-tauri/src/codex_home/storage.rs)：空目录下新建 `Xizhou`，保留原目录。跳过沙箱、临时文件夹、运行锁及 SQLite 共享内存，复制 WAL，拒绝链接；逐文件 SHA-256 校验，复查目录快照。未完成标记清除前禁止启用。扫描限制为 20 万项、64 层，统计超时显示部分结果。
 - [索引定位](../../src-tauri/src/codex_home/index.rs)：0.177.4 列表路径正确不代表恢复会写新位置。仅在副本事务中重定位 `state_5.sqlite` 的 `threads.rollout_path` 并执行 `quick_check`，未知版本或越界路径阻止迁移。此处不转换历史格式、不改 JSONL；升级 Core 时重跑跨盘探针。历史粘贴图片见[客户端](app-server-client-status.md)。
 - 从旧应用本地数据目录的 `codex-home` 迁移到默认目录使用同卷 `rename`，两边都有数据时拒绝合并。此操作与 Core 迁移历史格式是两件事。默认项目由系统文档目录解析为 `Codex-Shell/YYYY-MM-DD`，不决定 `CODEX_HOME`。
