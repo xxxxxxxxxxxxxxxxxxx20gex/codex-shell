@@ -58,7 +58,7 @@ function Host({view}) {
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
- return h(PreferencesPanel,{initialSection:view,settings:{customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:false,windowsSandboxReadiness:sandboxReadiness,sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用',detail:'orchestrator_helper_exit_nonzero: '+'long'.repeat(100)});return true},onChangeHome:async change=>{window.storageChange=change;if(change.migrate)throw Error('请选择空目录')},onClose:close,onSave:async()=>{}});
+ return h(PreferencesPanel,{initialSection:view,settings:{smartTitles:true,customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:false,windowsSandboxReadiness:sandboxReadiness,sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用',detail:'orchestrator_helper_exit_nonzero: '+'long'.repeat(100)});return true},onChangeHome:async change=>{window.storageChange=change;if(change.migrate)throw Error('请选择空目录')},onClose:close,onSave:async()=>{}});
 }
 window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('skills');
 </script></body></html>` }));
@@ -226,6 +226,16 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.evaluate(()=>window.readySetup());
           await sandbox.getByText('已就绪').waitFor();
           assert.equal(await sandbox.locator('button,details,[role="alert"]').count(),0);
+        }
+        if (view === "personalization") {
+          const toggle=page.getByRole('switch',{name:'智能命名'});
+          await toggle.focus();
+          assert.equal(await toggle.getAttribute('aria-checked'),'true');
+          await page.keyboard.press('Space');
+          assert.equal(await toggle.getAttribute('aria-checked'),'false');
+          assert(await toggle.evaluate(el=>el.getBoundingClientRect().width>=28 && el.getBoundingClientRect().bottom<=innerHeight));
+          await toggle.click();
+          assert.equal(await toggle.getAttribute('aria-checked'),'true');
         }
         if (view === "appearance") {
           await page.keyboard.press('Tab');

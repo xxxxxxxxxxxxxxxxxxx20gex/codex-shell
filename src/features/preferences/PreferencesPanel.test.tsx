@@ -29,7 +29,7 @@ const providerSettings: ProviderSettings = {
 
 function panelProps() {
   return {
-    settings: { customInstructions: "", theme: "dark" as const, contentWidth: "standard" as const },
+    settings: { customInstructions: "", theme: "dark" as const, contentWidth: "standard" as const, smartTitles: true },
     providerSettings,
     onSaveProviderSettings: vi.fn(async () => undefined),
     codexHome: "C:\\Users\\example\\.codex-shell",
@@ -119,7 +119,10 @@ describe("PreferencesPanel", () => {
     const onSave = vi.fn(async () => undefined);
     render(<PreferencesPanel {...panelProps()} onSave={onSave} />);
 
-    expect(screen.getByRole("button", { name: "个性化提示词" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "个性化" })).toBeTruthy();
+    const toggle = screen.getByRole("switch", { name: "智能命名" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
     expect(screen.getByRole("button", { name: "外观" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "运行环境" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "诊断" })).toBeTruthy();
@@ -131,6 +134,7 @@ describe("PreferencesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
       customInstructions: "先给结论",
+      smartTitles: false,
       theme: "dark",
     }));
   });

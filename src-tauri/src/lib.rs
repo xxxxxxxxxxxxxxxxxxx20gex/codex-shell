@@ -44,6 +44,7 @@ pub fn run() {
             app_server::app_server_send,
             app_server::app_server_start,
             app_server::app_server_stop,
+            app_server::thread_title::generate_thread_title,
             attachments::save_pasted_image,
             codex_home::set_codex_home,
             codex_home::storage_info,

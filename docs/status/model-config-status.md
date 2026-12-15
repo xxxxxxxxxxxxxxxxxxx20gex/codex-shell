@@ -4,10 +4,11 @@
 - 当前状态：OpenAI、DeepSeek 按厂商分组。渠道可增删、编辑、激活及测试连接，所有会话共用一个 `activeChannelId`。高级设置区分模型连接与回答偏好；视觉规范见 [DESIGN.md](../../DESIGN.md)。
 - 最近变更：模型同步不再附带沙箱或审批参数；撤回编辑排队消息不写渠道配置。权限回显见[审批](approvals-status.md)。
 - 当前接口：`ModelSettingsPanel`、`ProviderChannelsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence` 和 `test_channel_connection`。
-- 最后更新：2026-12-14
+- 最后更新：2026-12-16
 
 ## 目录与参数
 
+- [智能命名](../../src-tauri/src/app_server/thread_title.rs)仅为标题生成文本，不执行工具。`thread/sample` 会带上原会话上下文，因此由 Rust 对当前进程绑定的渠道单发 `/responses`，使用首轮模型、简短指令和首条消息最多 160 个字符，`max_output_tokens=96`，15 秒超时，不重试。密钥仅在后端读取。渠道不支持该请求或未返回完整标题时保留原预览。
 - OpenAI 使用 Core 目录，DeepSeek 使用随包目录。通过 `modelProvider/list` 找到默认提供方，固定其 ID 分页读取 `model/list`（每页 100 项，最多 10 页）。默认提供方缺失或超限时报错，不用部分结果校准。目录接口不负责切换渠道或写入密钥。
 - 快捷 ID 及排序以 [channels.ts](../../src/features/models/channels.ts) 为准。按 `id` 或 `model` 忽略大小写匹配，优先保留 Core 元数据及 `hidden`；无原生条目时使用内置参数，不声明服务层级。列表仅隐藏已知旧系列，不删除已有配置或阻止手动输入。
 - 空选择才采用目录默认项；目录外自定义 ID 保留原值。已知模型按目标能力校准推理强度和服务层级，不支持的 `priority`／`flex` 回退到 `default`。未取得目标目录时不清空层级、不展示其他渠道能力。无可选层级但已存非标准值时仍可重置。

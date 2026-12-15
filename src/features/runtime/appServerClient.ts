@@ -178,6 +178,10 @@ export class AppServerClient {
     return this.initializeResponse;
   }
 
+  get generation() {
+    return this.activeProcess?.generation;
+  }
+
   async start(source: "automatic" | "switch" = "automatic") {
     if (this.status === "ready") return;
     if (this.executionPaused && source !== "switch") throw new Error("运行环境正在切换，请稍后重试");

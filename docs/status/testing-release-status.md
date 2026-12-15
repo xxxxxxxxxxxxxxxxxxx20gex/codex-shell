@@ -5,7 +5,7 @@
 - 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。专项入口见 [测试脚本说明](../../tests/scripts/README.md)。
 - 已知问题：缺少 CI、Windows Authenticode、超长活动虚拟化和三栏拖拽端到端覆盖。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：真实系统凭据、多渠道对话、第三方 MCP OAuth、干净 Windows 安装升级、大型历史迁移，以及生图参考图编辑的真实服务验收。
-- 最后更新：2026-12-15
+- 最后更新：2026-12-16
 
 ## 当前验证基线
 
@@ -19,6 +19,7 @@
 
 | 范围 | 验证依据 | 已验证与限制 |
 | --- | --- | --- |
+| 智能命名 | 2026-12-16，Vitest、Rust、Chrome、`runtime:probe-upgrade` | 首轮提前完成、重复通知、手动改名、开关关闭、失败及迟到响应通过。回环 HTTP 验证输入截取、输出上限与流式解析。真实 0.177.4 验证名称通知、读取及冷恢复；四尺寸双主题验证开关和键盘。未使用收费渠道或实测 WebView2 端到端命名。 |
 | PDF 内部预览 | 2026-11-05，`test:pdf-preview` 与真实 Debug WebView2 | 指定两页 PDF 在四尺寸浏览器中像素非空、翻页／键盘、损坏输入和卸载通过；打包后在真实 WebView2 从原会话链接打开同一 PDF，两页内容与翻页正常，无 CSP／Worker／渲染错误。未覆盖所有 PDF 编码、加密文件输入或交互表单。 |
 | 文件引用 | 2026-11-05，`test:file-citation-layout` | 四尺寸深浅主题通过正文链接、回复附件、键盘激活与溢出检查；29 项定向测试覆盖指令解析、特殊路径、代码保护、非法地址与资源去重。模拟打开回调，未验证系统 PDF 阅读器。 |
 | 侧聊长回复布局 | 2026-11-11，`test:side-chat-layout` | 原实现因可选错误提示缺席而错排行，新增长回复测试在修复前失败；修复后四尺寸深浅主题通过消息区内部滚动、错误显隐、输入框边界、关闭按钮命中与实际关闭。使用真实组件／模拟 IPC，不宣称完整 WebView2 验收。 |

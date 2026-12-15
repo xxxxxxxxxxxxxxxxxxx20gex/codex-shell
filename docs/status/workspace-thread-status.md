@@ -2,15 +2,17 @@
 
 - 模块职责：管理项目目录、历史列表、主会话与侧聊的生命周期，以及项目文件浏览。
 - 当前状态：主会话与历史由 Core 持久化；侧栏展示偏好保存在本机，侧聊与未确认入队副本仅在内存保留。
-- 最近变更：切换数据目录后清空旧列表、回执、归档视图和分页游标；离线切换在下次连接后加载首页。普通内核重启保留列表和会话恢复逻辑。
+- 最近变更：新主会话可在首轮成功后后台生成一次短标题，用户改名优先，不补跑历史会话。
 - 当前接口：`get_default_project_directory`、`useSidebarProjects`、`ThreadHistoryList`、`useThreadController`、`useThreadActions`、`useWorkspaceFiles`、`WorkspaceExplorer`。
-- 最后更新：2026-12-15
+- 最后更新：2026-12-16
 
 ## 目录与历史
 
 - `thread/start.cwd` 取发送前选择的目录，未选时用[系统默认目录](../../README.md#默认路径与隔离)。新建对话不继承上次选择。已有会话以 Core 返回的 `cwd` 为准，项目变更事件通过 `thread/read` 同步。文件树、附件与相对路径共用该根目录。
 - 新主会话、独立侧聊和侧聊分叉通过 `developerInstructions` 拼接宿主说明与用户个性化指令，不覆盖 Core 基础提示。恢复不重写指令，普通分叉沿用父会话指令。
-- 历史按活跃时间每页 30 条。标题优先 Core 名称，否则取首条预览的 Markdown 纯文本，再回退到“未命名会话”。显示上限 60 个字素，不截断写回、不调用模型。列表加载期间合并改名、分组、运行和已读通知，排除已删除行。
+- 切换数据目录后清空旧列表、回执、归档视图和分页游标；离线切换在下次连接后加载首页。普通内核重启保留列表和会话恢复逻辑。
+- 历史按活跃时间每页 30 条。标题优先 Core 名称，否则取首条预览的 Markdown 纯文本，再回退到“未命名会话”。显示上限 60 个字素，不截断写回。列表加载期间合并改名、分组、运行和已读通知，排除已删除行。
+- [智能命名](../../src/features/runtime/firstTurnTitles.ts)：仅在创建主会话且有首条文本时登记，首轮成功后最多触发一次[轻量请求](model-config-status.md#目录与参数)，不追加对话回合。写入前用 `thread/read` 复核名称，复用 `thread/name/set` 和 `thread/name/updated`。失败、中断、编辑重发或恢复不补跑。手动改名、回退、归档、删除及内核停止会使待处理结果失效。
 - `thread/resume` 同时恢复权限与 `initialTurnsPage`，按游标补齐最近 200 轮。切换成功后再退订上一空闲会话；重置使在途响应失效。普通分叉使用 `thread/fork(lastTurnId, excludeTurns: true)`，再分页读取历史。旧会话保留原生读取／恢复路径，不能假定[后台迁移](../decisions/ADR-005-native-history-migration.md)已经完成。
 - `thread/list.readStates` 与 `thread/readState/changed` 驱动蓝点。打开成功时标为已读；前台自动已读还要求窗口聚焦、页面可见、时间线到底且显示匹配的最新完成回合。手动未读 `threadStart` 不因聚焦清除。更新带 `expectedRevision`，冲突刷新，不盲重试。无回执或归档时不提供操作。
 

@@ -30,7 +30,7 @@ interface Props {
   onSetupWindowsSandbox: (mode: WindowsSandboxSetupMode) => Promise<boolean>;
   onChangeHome: (change: import("../runtime/changeStorage").StorageChange) => Promise<void>;
   onClose: () => void;
-  onSave: (settings: Pick<PersonalizationSettings, "theme" | "customInstructions">) => Promise<void>;
+  onSave: (settings: Omit<PersonalizationSettings, "contentWidth">) => Promise<void>;
 }
 
 export type PreferencesSection = "personalization" | "appearance" | "providers" | "runtime" | "diagnostics" | "about";
@@ -61,7 +61,7 @@ export function PreferencesPanel({
   onSave,
 }: Props) {
   const [section, setSection] = useState<PreferencesSection>(initialSection);
-  const [draft, setDraft] = useState({ theme: settings.theme, customInstructions: settings.customInstructions });
+  const [draft, setDraft] = useState({ theme: settings.theme, customInstructions: settings.customInstructions, smartTitles: settings.smartTitles });
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const dialogRef = useSettingsDialog(onClose);
@@ -90,7 +90,7 @@ export function PreferencesPanel({
         <div className="preferences-layout">
           <nav className="preferences-nav" aria-label="设置分类">
             <span className="settings-group-label">偏好</span>
-            <button aria-current={section === "personalization" ? "page" : undefined} className={section === "personalization" ? "active" : ""} onClick={() => setSection("personalization")}><UserRound aria-hidden="true" /><span>个性化提示词</span></button>
+            <button aria-current={section === "personalization" ? "page" : undefined} className={section === "personalization" ? "active" : ""} onClick={() => setSection("personalization")}><UserRound aria-hidden="true" /><span>个性化</span></button>
             <button aria-current={section === "appearance" ? "page" : undefined} className={section === "appearance" ? "active" : ""} onClick={() => setSection("appearance")}><Palette aria-hidden="true" /><span>外观</span></button>
             <span className="settings-group-label">连接与系统</span>
             <button aria-current={section === "providers" ? "page" : undefined} className={section === "providers" ? "active" : ""} onClick={() => setSection("providers")}><Waypoints aria-hidden="true" /><span>模型渠道</span></button>
@@ -101,9 +101,13 @@ export function PreferencesPanel({
           <div className="preferences-content" key={section}>
             {section === "personalization" && (
               <div className="preferences-section">
-                <h3>个性化提示词</h3>
+                <h3>个性化</h3>
                 <label className="preferences-field"><span>自定义提示词</span><textarea value={draft.customInstructions} onChange={(event) => setDraft({ ...draft, customInstructions: event.target.value })} placeholder="例如：回答时优先给出结论，代码改动前先说明风险。" rows={8} /></label>
                 <small className="preferences-hint">保存后仅对新对话生效。</small>
+                <div className="preferences-smart-titles">
+                  <div>智能命名<small className="preferences-hint" id="title-cost">新会话首轮完成后，用首条消息生成标题。最多额外调用一次模型，可能计费。</small></div>
+                  <button type="button" role="switch" className="skill-enable-switch" aria-label="智能命名" aria-describedby="title-cost" aria-checked={draft.smartTitles} onClick={() => setDraft({ ...draft, smartTitles: !draft.smartTitles })}><span /></button>
+                </div>
               </div>
             )}
             {section === "appearance" && (

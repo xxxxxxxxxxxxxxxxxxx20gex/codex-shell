@@ -11,6 +11,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter, State};
 
+pub mod thread_title;
+
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
@@ -20,6 +22,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 struct AppServerSession {
     child: Child,
     stdin: ChildStdin,
+    channel: Channel,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -187,7 +190,7 @@ pub fn app_server_start(
         }
     });
 
-    *session = Some(AppServerSession { child, stdin });
+    *session = Some(AppServerSession { child, stdin, channel });
     Ok(StartedServer { process, previous_homes })
 }
 

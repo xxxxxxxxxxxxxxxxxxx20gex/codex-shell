@@ -4,7 +4,7 @@
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页，右栏在项目文件与只读侧聊间切换。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
 - 最近变更：运行环境的“数据存储”展示路径和分类占用，提供打开、更改位置和恢复默认。选择目标后确认迁移或仅切换，任务或沙箱配置期间禁用切换。目录语义见[Runtime](runtime-status.md)。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-15
+- 最后更新：2026-12-16
 
 ## 内置 UI 插件与桌宠
 
@@ -16,6 +16,7 @@
 
 ## 窗口与设置
 
+- 「个性化」提供[智能命名](workspace-thread-status.md#目录与历史)开关，提示额外模型调用可能计费。`smartTitles` 缺省为开启，随偏好保存，新主会话创建时读取。
 - 默认窗口：启动最大化；标题栏还原按钮和双击共用 `toggle_window_maximized`，按当前显示器工作区宽、高的 85% 居中。最小外框为 900×640 逻辑像素，换算 DPI 并受工作区上限约束。普通窗口跨显示器、DPI 或工作区变化时只校正不再适配的边界，最大化／最小化时暂缓；不保存退出位置和大小。原生拖拽／快捷键还原沿用 Windows 保存位置。自绘标题栏不保证 Windows 11 Snap Layout 悬停菜单。
 - 设置：提供个性化、外观、模型渠道、运行环境、诊断、关于六类；侧栏分为偏好／连接与系统。个性化与外观显示共享保存动作，其他分类仅关闭或执行本页操作；高级设置和主设置均支持焦点循环和 Escape。渠道编辑替换列表；切换分类或关闭设置会丢弃未保存的渠道草稿。模型与凭据事务见 [模型配置](model-config-status.md)。
 - 沙箱配置：已就绪时隐藏管理员配置入口和旧错误；未配置或需要更新时才显示入口。提交后禁止重复操作，以 Runtime 完成通知为准，关闭设置不丢进度。失败时提供重试和可展开的错误详情；状态查询失败显示“未确认”。

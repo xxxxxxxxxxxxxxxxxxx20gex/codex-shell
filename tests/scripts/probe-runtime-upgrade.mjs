@@ -217,6 +217,9 @@ try {
   const { turn: started } = await client.rpc("turn/start", { threadId: thread.id, clientUserMessageId: "first-message", input: input("First input") });
   const first = started.id;
   await waitEvent("turn/completed", p => p.threadId === thread.id && p.turn.id === first);
+  await client.rpc("thread/name/set", { threadId: thread.id, name: "首轮测试标题" });
+  await waitEvent("thread/name/updated", p => p.threadId === thread.id && p.threadName === "首轮测试标题");
+  assert.equal((await client.rpc("thread/read", { threadId: thread.id, includeTurns: false })).thread.name, "首轮测试标题");
   const saved = (await history(thread.id))[0];
   assert.equal(saved.rootTurnId, first);
   assert(saved.items.some(item => item.type === "userMessage" && item.clientId === "first-message"));
@@ -288,6 +291,8 @@ try {
   await client.stop();
   await connect(runtime);
   const cold = await client.rpc("thread/resume", { threadId: thread.id, excludeTurns: true, initialTurnsPage });
+  assert.equal(cold.thread.name, "首轮测试标题");
+  console.log("PASS native thread name notification, persistence and cold resume");
   assert.equal(cold.activePermissionProfile.id, ":read-only");
   assert.equal(cold.approvalPolicy, "on-request");
   assert.equal(cold.initialTurnsPage.data.length, 3);

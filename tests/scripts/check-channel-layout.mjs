@@ -123,7 +123,7 @@ try {
           await page.getByRole("button", { name: "取消", exact: true }).click();
           await page.getByRole("button", { name: "关闭设置", exact: true }).focus();
           await page.keyboard.press("Tab");
-          assert.equal(await page.getByRole("button", { name: "个性化提示词" }).evaluate(el => el === document.activeElement), true);
+          assert.equal(await page.getByRole("button", { name: "个性化" }).evaluate(el => el === document.activeElement), true);
           assert.equal(await page.locator('.preferences-modal > footer').count(), 0);
           await page.keyboard.press("Shift+Tab");
           await page.keyboard.press("Shift+Tab");

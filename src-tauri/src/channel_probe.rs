@@ -59,7 +59,7 @@ fn describe_probe(status: u16, model_count: Option<usize>) -> String {
 }
 
 /// rustls 需要进程级加密后端；Updater 使用 ring，这里保持同一后端。
-fn install_crypto_provider() {
+pub(crate) fn install_crypto_provider() {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         let _ = rustls::crypto::ring::default_provider().install_default();
     }

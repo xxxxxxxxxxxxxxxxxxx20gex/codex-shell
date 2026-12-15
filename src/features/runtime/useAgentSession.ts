@@ -9,6 +9,7 @@ import { ServerInteractionStore as InteractionStore } from "../interactions/serv
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
 import { AppServerClient } from "./appServerClient";
+import { FirstTurnTitles } from "./firstTurnTitles";
 import { changeStorage, type StorageChange } from "./changeStorage";
 import { RuntimeLogStore } from "./runtimeLogStore";
 import { RuntimeNoticeStore } from "./runtimeNoticeStore";
@@ -100,6 +101,7 @@ export function useAgentSession(
   const currentModelIdRef = useRef(settings.modelId);
   currentModelIdRef.current = settings.modelId;
   const runtimeLogStore = useStableStore(() => new RuntimeLogStore());
+  const titles = useStableStore(() => new FirstTurnTitles(runtimeLogStore.enqueue));
   const runtimeNoticeStore = useStableStore(() => new RuntimeNoticeStore());
   const interactionStore: ServerInteractionStore = useStableStore(() => new InteractionStore());
   const sandboxCheck = useRef<symbol | null>(null);
@@ -162,6 +164,7 @@ export function useAgentSession(
   const closeSideChatForParent = sideChat.closeForParent;
   const closeDeletedSideChat = useCallback((id: string) => { void closeSideChatForParent(id); }, [closeSideChatForParent]);
   const threads = useThreadController({
+    titles,
     codexHome,
     onThreadCreated: sideChat.adoptDraft,
     onThreadDeleted: closeDeletedSideChat,
@@ -214,8 +217,12 @@ export function useAgentSession(
       onSkillsChanged: () => setSkillsRevision((value) => value + 1),
       sideChat: sideChatSubscriptionHandlers,
       dispatch,
-      onTurnStarted,
+      onTurnStarted: (notification) => {
+        titles.started(notification.threadId, notification.turn.id);
+        onTurnStarted(notification);
+      },
       onTurnCompleted: (notification) => {
+        void titles.complete(client, notification);
         runtimeNoticeStore.dismissWhere((notice) => notice.category === "modelBuffering"
           && notice.threadId === notification.threadId && notice.turnId === notification.turn.id);
         // The side-chat handler owns its ephemeral turn; it has no history row to refresh.
@@ -235,6 +242,7 @@ export function useAgentSession(
           }
         }
         if (!notification.willRetry) {
+          titles.cancel(notification.threadId);
           runtimeNoticeStore.dismissWhere((notice) => notice.category === "modelBuffering"
             && notice.threadId === notification.threadId && notice.turnId === notification.turnId);
           dispatchRetryingError({ type: "settled", threadId: notification.threadId });
@@ -242,7 +250,10 @@ export function useAgentSession(
           if (notification.threadId === currentThreadId()) setSubmitting(false);
         }
       },
-      onThreadName,
+      onThreadName: (notification) => {
+        titles.cancel(notification.threadId);
+        onThreadName(notification);
+      },
       onReadStateChanged,
       onSectionChanged,
       onThreadSettings: (notification) => dispatch({ type: "threadSettingsUpdated", notification }),
@@ -250,13 +261,18 @@ export function useAgentSession(
       onThreadGoalCleared: (notification) => dispatch({ type: "threadGoalCleared", threadId: notification.threadId }),
       onThreadStarted,
       onThreadStatus,
-      onThreadArchived: (notification) => removeThread(notification.threadId),
+      onThreadArchived: (notification) => {
+        titles.cancel(notification.threadId);
+        removeThread(notification.threadId);
+      },
       onThreadDeleted: (notification) => {
+        titles.cancel(notification.threadId);
         closeDeletedSideChat(notification.threadId);
         removeThread(notification.threadId);
       },
       onThreadUnarchived: (notification) => onThreadUnarchived(notification.threadId),
       onThreadClosed: (notification) => {
+        titles.closed(notification.threadId);
         runtimeNoticeStore.dismissWhere((notice) => notice.category === "modelBuffering" && notice.threadId === notification.threadId);
         onThreadClosed(notification.threadId);
       },
@@ -271,7 +287,10 @@ export function useAgentSession(
           .then(({ thread }) => dispatch({ type: "updateThread", thread }))
           .catch((readError) => setError(`项目目录同步失败：${errorMessage(readError)}`));
       },
-      onThreadReverted,
+      onThreadReverted: (notification) => {
+        titles.cancel(notification.threadId);
+        onThreadReverted(notification);
+      },
       onThreadQueueChanged,
       onServerRequestResolved: (notification) => interactionStore.dismiss(notification.requestId),
       onWarning: (notification) => {
@@ -369,6 +388,7 @@ export function useAgentSession(
         runtimeNoticeStore.updateMcpStartup(notification);
       },
       onStopped: () => {
+        titles.clear();
         runtimeNoticeStore.dismissWhere((notice) => Boolean(notice.threadId) || notice.category === "mcpStartup");
         dispatchRetryingError({ type: "clear" });
         setCodexHome("");
@@ -410,13 +430,15 @@ export function useAgentSession(
     runtimeNoticeStore,
     resetSideChat,
     sideChatSubscriptionHandlers,
+    titles,
   ]);
 
   useEffect(() => () => {
+    titles.clear();
     runtimeLogStore.dispose();
     runtimeNoticeStore.dispose();
     interactionStore.dispose();
-  }, [interactionStore, runtimeLogStore, runtimeNoticeStore]);
+  }, [interactionStore, runtimeLogStore, runtimeNoticeStore, titles]);
 
   const activeProjectCwd = sessionState.thread?.cwd
     ? String(sessionState.thread.cwd)
@@ -563,6 +585,10 @@ export function useAgentSession(
     pathExists,
     watchWorkspacePath,
     ...threads,
+    renameThread: (threadId: string, name: string) => {
+      titles.cancel(threadId);
+      return threads.renameThread(threadId, name);
+    },
     ...agentCommands,
     extensions,
     getThreadGoal,

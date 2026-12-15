@@ -152,6 +152,7 @@ function setup() {
       serviceTier: "default" as const,
     },
     personalization: {
+      smartTitles: true,
       customInstructions: "",
       theme: "dark" as const,
       contentWidth: "standard" as const,
@@ -401,6 +402,7 @@ describe("useThreadController", () => {
   it("passes custom instructions only when creating a new Session", async () => {
     const { client, props } = setup();
     props.personalization = {
+      smartTitles: true,
       customInstructions: "Answer with the conclusion first.",
       theme: "dark",
       contentWidth: "standard",

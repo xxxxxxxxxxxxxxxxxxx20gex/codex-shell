@@ -18,6 +18,7 @@ import type { AgentSessionAction } from "./sessionState";
 import { canSteerRunningTurn, type RunningTurn, type RunningTurnKind } from "./useRunningTurns";
 
 interface Props {
+  titles?: import("./firstTurnTitles").FirstTurnTitles;
   completedTurnIdRef: MutableRefObject<string | null>;
   clientRef: MutableRefObject<AppServerClient | null>;
   threadIdRef: MutableRefObject<string | null>;
@@ -96,6 +97,7 @@ export function useTurnExecution(props: Props) {
       || (activeThreadId !== null && props.isThreadRunning(activeThreadId))) return false;
 
     const clientId = crypto.randomUUID();
+    let firstModel: string | undefined;
     const subscriptions = props.subscribedThreadIdsRef.current;
     const isCurrent = () => props.subscribedThreadIdsRef.current === subscriptions;
     props.threadOperationRef.current = true;
@@ -122,6 +124,9 @@ export function useTurnExecution(props: Props) {
           throw new Error("内核返回的权限与选择不一致，请确认权限后重新发送。");
         }
         threadId = response.thread.id;
+        if (props.personalization?.smartTitles && !response.thread.name && message) {
+          firstModel = props.settings.modelId || response.model;
+        }
         props.threadIdRef.current = threadId;
         subscriptions.add(threadId);
         const preview = message || mentions[0]?.name || images[0]?.name || "附件";
@@ -148,6 +153,10 @@ export function useTurnExecution(props: Props) {
       if (!isCurrent()) return false;
       const submittedAt = Date.now() / 1_000;
       props.dispatch({ type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
+      // A fast completion notification can precede the turn/start acknowledgement.
+      if (firstModel && client.generation !== undefined) {
+        props.titles?.prepare(threadId, client.generation, firstModel, message);
+      }
       const response = await startTurn(
         client,
         threadId,
@@ -156,6 +165,7 @@ export function useTurnExecution(props: Props) {
         collaborationMode,
         props.settings,
       );
+      if (isCurrent() && firstModel) props.titles?.started(threadId, response.turn.id);
       if (!isCurrent() || props.threadIdRef.current !== threadId) return true;
       if (props.completedTurnIdRef.current !== response.turn.id && response.turn.status === "inProgress") {
         props.markThreadRunning(threadId, response.turn.id, "regular");
@@ -164,6 +174,7 @@ export function useTurnExecution(props: Props) {
       return true;
     } catch (sendError) {
       if (!isCurrent()) return false;
+      if (firstModel && props.threadIdRef.current) props.titles?.cancel(props.threadIdRef.current);
       props.dispatch({ type: "turnSubmissionFailed", clientId });
       props.setError(errorMessage(sendError));
       return false;

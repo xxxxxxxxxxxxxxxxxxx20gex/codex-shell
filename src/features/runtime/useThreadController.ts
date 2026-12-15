@@ -34,6 +34,7 @@ import { useTurnExecution } from "./useTurnExecution";
 type EnsureConnected = () => Promise<AppServerClient>;
 
 interface Props {
+  titles?: import("./firstTurnTitles").FirstTurnTitles;
   codexHome?: string;
   onThreadCreated?: (threadId: string) => void;
   onThreadDeleted?: (threadId: string) => void;
@@ -156,6 +157,7 @@ export function useThreadController(props: Props) {
   }, [applyThreadRuntimeState, dispatch, ensureConnected]);
 
   const { send, steer, interrupt } = useTurnExecution({
+    titles: props.titles,
     completedTurnIdRef,
     onThreadCreated,
     clientRef: clientRef,

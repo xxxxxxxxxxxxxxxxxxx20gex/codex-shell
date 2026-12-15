@@ -41,6 +41,7 @@ const initialProviderSettings: ProviderSettings = {
 };
 
 const initialPersonalization: PersonalizationSettings = {
+  smartTitles: true,
   customInstructions: "",
   theme: "light",
   contentWidth: "standard",

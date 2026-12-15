@@ -175,7 +175,7 @@ it("saves header width and settings edits without resetting each other", async (
   const { result } = renderHook(useAppController);
   await act(() => result.current.savePersonalization({ theme: "dark", customInstructions: "keep" }));
   await act(() => result.current.savePersonalization({ contentWidth: "wide" }));
-  expect(result.current.personalization).toEqual({ theme: "dark", customInstructions: "keep", contentWidth: "wide" });
+  expect(result.current.personalization).toEqual({ theme: "dark", customInstructions: "keep", contentWidth: "wide", smartTitles: true });
   await act(() => result.current.savePersonalization({ theme: "light", customInstructions: "edited" }));
   expect(result.current.personalization.contentWidth).toBe("wide");
 });

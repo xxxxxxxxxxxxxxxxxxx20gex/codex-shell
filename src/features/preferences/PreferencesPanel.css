@@ -10,6 +10,7 @@
 .preferences-nav svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.75; }
 .preferences-content { min-width: 0; overflow-y: auto; padding: clamp(var(--space-5), 4vw, 3rem); scrollbar-gutter: stable; }
 .preferences-section { max-width: 39rem; margin-inline: auto; }
+.preferences-smart-titles { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); color: var(--text-primary); font-size: var(--text-ui); }
 .preferences-section h3 { margin: 0 0 var(--space-5); color: var(--text-primary); font-size: var(--text-page-title); font-weight: 600; line-height: 24px; }
 .preferences-section > p { margin: 0 0 20px; color: var(--text-muted); font-size: var(--text-ui); line-height: 20px; }
 .preferences-runtime-card { margin-top: 0; padding: var(--space-5) 0; border: 0; border-radius: var(--radius-control); background: transparent; }
