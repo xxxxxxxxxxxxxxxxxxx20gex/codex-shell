@@ -24,7 +24,7 @@ describe("AppServerClient", () => {
     const client = new AppServerClient(transport);
     await client.start();
     const release = client.pauseExecution();
-    await expect(client.request("turn/start", {})).rejects.toThrow("渠道正在切换");
+    await expect(client.request("turn/start", {})).rejects.toThrow("运行环境正在切换");
     release();
     const pending = client.request("turn/start", {});
     expect(() => client.pauseExecution()).toThrow("正在提交");
@@ -54,6 +54,17 @@ describe("AppServerClient", () => {
     expect(transport.sent.filter((message) => message.method === "initialized")).toHaveLength(1);
     expect(client.connectionStatus).toBe("ready");
     expect(client.serverInfo?.codexHome).toBe("C:\\app\\codex-home");
+  });
+
+  it("does not stop a process when startup was denied before acquiring it", async () => {
+    const transport = new FakeTransport();
+    vi.spyOn(transport, "start").mockRejectedValueOnce(new Error("执行核心正忙"));
+    const client = new AppServerClient(transport);
+    await expect(client.start()).rejects.toThrow("执行核心正忙");
+    expect(transport.stopCount).toBe(0);
+    await client.start();
+    await client.stop();
+    expect(transport.stopCount).toBe(1);
   });
 
   it("returns to stopped after transport listener setup fails", async () => {

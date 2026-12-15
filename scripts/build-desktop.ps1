@@ -76,6 +76,8 @@ try {
         }
     }
     Write-Output "Debug Runtime and all companions verified against staged manifest: $($manifest.version)"
+    node (Join-Path $PSScriptRoot "sync-debug-skills.mjs")
+    if ($LASTEXITCODE -ne 0) { throw "Debug skill resource verification failed" }
 }
 finally {
     Pop-Location

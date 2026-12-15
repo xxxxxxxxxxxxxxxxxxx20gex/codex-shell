@@ -2,14 +2,14 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill 和用户级 MCP 配置，不管理 Core 插件市场或安装生命周期。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：通用生图保留 `image-gen` 安装路径，支持按渠道选择模型和 Images／Chat 接口。技能内只保留入口与调用指南。
+- 最近变更：管理页、详情和 `/skills` 使用已安装副本的名称和说明。可按随包名称搜索旧副本；改名时更新按钮显示目标名称。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-15
 
 ## 技能来源与能力边界
 
 - [资源解析](../../src-tauri/src/builtin_skills.rs)依次检查资源目录下的 `_up_/bundled/skills` 和 `bundled/skills`，以目标技能存在 `SKILL.md` 为准。只有 Debug 可再回退到源码。安装不覆盖已有目录，依赖、重装与恢复见[技能说明](../../README.md#技能)。
-- 进入页面、扩展 revision 变化和安装／更新／卸载后刷新列表。随包技能新装后请求默认关闭；启停写入 `skills/config/write`，以 `effectiveEnabled` 为准。管理页与 `/skills` 共用名称、ID、摘要和描述搜索；管理页另查内置别名，选择器仅列启用项，提交使用 Core 返回的名称与路径。
+- 安装、更新和卸载通过扩展 revision 刷新列表。随包技能新装后请求默认关闭；启停写入 `skills/config/write`，以 `effectiveEnabled` 为准。管理页另查内置别名，选择器仅列启用项，提交使用 Core 返回的名称与路径。
 - `builtin_skill_updates` 只在技能页比较固定的五个用户目录。新装和更新时在目录内记录 `.xizhou-builtin.sha256`，用相对路径和内容判定变化。没有基线且内容不同须确认；本地已修改或校验失败不提供覆盖。`update_builtin_skill` 暂存随包副本，核对数据目录和两侧指纹，备份后复核，再原位替换；失败尝试回移，恢复失败提示备份路径。断电可能中断两次移动，恢复见[技能说明](../../README.md#技能)。不修改官方系统技能或其他目录。
 - 内置组按通用生图、高德、项目文档管理、凭证管理排列；系统组 `cs-docs` 置前，支持安装、启停和卸载。其余按名称和路径排序，不随安装、启停或 Core 返回顺序改变。可卸载项的按钮在开关左侧；项目与管理员技能仅标注来源，不提供卸载。
 - `cs-docs` 区分安装版与源码，无仓库时按版本和界面排查。`project-management-docs` 沿用已有导航，区分只读审查和变更同步。`local-credential-memory` 的授权边界见[凭据安全](credentials-status.md)。

@@ -33,7 +33,7 @@ export function CodexHomeCard({ path, disabled, onChangeHome }: Props) {
   const [changing, setChanging] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const current = path.replace(/^\\\\\?\\/, "") || usage?.path || "";
-  const unavailable = disabled || changing;
+  const unavailable = disabled || changing || (!current && !scanError);
 
   useEffect(() => {
     if (changing) return;
@@ -67,6 +67,7 @@ export function CodexHomeCard({ path, disabled, onChangeHome }: Props) {
     try {
       await onChangeHome(change);
       setUsage(undefined);
+      setScanError("");
       dialog.current?.close();
       setChange(null);
     } catch (reason) { setError(errorMessage(reason)); }
@@ -88,7 +89,7 @@ export function CodexHomeCard({ path, disabled, onChangeHome }: Props) {
           setError("");
           void invoke("reveal_path_in_explorer", { path: current }).catch(reason => setError(errorMessage(reason)));
         }}>打开目录</button>
-        <button className="secondary-button" disabled={unavailable} onClick={() => void choosePath()}>更改位置</button>
+        <button className="secondary-button" disabled={unavailable} onClick={() => void choosePath()}>{!current && scanError ? "仅切换目录" : "更改位置"}</button>
         {current !== usage?.defaultPath && <button className="secondary-button" disabled={unavailable} onClick={() => confirm(null)}>恢复默认</button>}
       </div>
       {disabled && <small className="codex-home-note">请等待任务完成后再切换目录。</small>}

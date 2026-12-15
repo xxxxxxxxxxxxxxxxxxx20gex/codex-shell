@@ -484,6 +484,13 @@ export function useAgentSession(
     }
   }, [activeProjectCwd, ensureConnected]);
 
+  const reconnect = useCallback(async () => {
+    const client = clientRef.current;
+    if (!client) throw new Error("app-server 客户端尚未初始化");
+    await client.start("switch");
+    if (await refreshHistory() === false) throw new Error("重启后历史列表读取失败");
+  }, [refreshHistory]);
+
   const restart = useCallback(async (connect = true) => {
     const threadIdToRestore = currentThreadId() ?? restartThreadRef.current;
     restartThreadRef.current = threadIdToRestore;
@@ -498,8 +505,7 @@ export function useAgentSession(
     try {
       await clientRef.current?.stop();
       if (!connect) return true;
-      await ensureConnected();
-      if (await refreshHistory() === false) throw new Error("重启后历史列表读取失败");
+      await reconnect();
       if (threadIdToRestore && await openThread(threadIdToRestore) === false) throw new Error("重启后恢复 Session 失败");
       restartThreadRef.current = null;
       return true;
@@ -507,7 +513,7 @@ export function useAgentSession(
       setError(errorMessage(restartError));
       return false;
     }
-  }, [clearRunningTurns, currentThreadId, ensureConnected, interactionStore, openThread, refreshHistory]);
+  }, [clearRunningTurns, currentThreadId, interactionStore, openThread, reconnect]);
 
   const currentRunningTurn = sessionState.thread
     ? runningTurns.get(sessionState.thread.id)
@@ -572,10 +578,7 @@ export function useAgentSession(
       }
       const client = clientRef.current;
       if (!client || client.connectionStatus === "starting") throw new Error("执行核心正在初始化");
-      await changeStorage(client, change, async () => {
-        await ensureConnected();
-        if (await refreshHistory() === false) throw new Error("读取历史列表失败");
-      });
+      await changeStorage(client, change, reconnect, threads.resetHistory);
       restartThreadRef.current = null;
     },
     sideChat,

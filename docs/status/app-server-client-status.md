@@ -2,7 +2,7 @@
 
 - 模块职责：维护双向 JSON-RPC 请求、响应、通知和反向请求。
 - 当前状态：主会话和临时侧聊复用同一连接。业务接口按[协议与生成类型](protocol-status.md)适配；有生成类型不代表存在业务调用。
-- 最近变更：从 Tauri 启动结果获取已迁移的来源目录，恢复、读取和分页加载历史时仅重定位原 `attachments/pasted-时间戳` 图片。项目引用与磁盘消息不变。
+- 最近变更：渠道和数据目录切换共用重连入口，切换中禁止业务组件自行启动 Core。启动失败仅在已取得进程时请求停止。
 - 当前接口：Tauri Transport、Thread／Turn、文件读写与监听、Skills、MCP、模型、Review、压缩、目标、Windows 沙箱和 Item 事件。反向请求按[审批](approvals-status.md)分派。
 - 最后更新：2026-12-15
 
@@ -11,7 +11,7 @@
 - 连接按进程代际隔离。发送 `initialized` 后复核进程身份与连接状态；握手期间退出则启动失败，保持停止，下次显式启动重新握手。`RpcResponseError` 表示收到拒绝，传输失败则不能推断请求未执行。
 - 普通分叉先取元数据再分页，回退复用响应和游标并合并通知加载。旧历史例外见[协议状态](protocol-status.md)，消息 ID、占位和编辑见[时间线](timeline-status.md#输入确认与历史编辑)。
 - `codex-shell-side-chat` 不加入主会话自动退订集合，但参与全局运行状态跟踪。按 Thread ID 将增量、过程与生命周期事件分发到保留的侧聊，包括隐藏侧聊。完成不刷新主历史；删除通知与 RPC 回调幂等清理。保留和释放条件见[项目与线程](workspace-thread-status.md#排队引导与临时侧聊)。
-- 剪贴板图片经 `save_pasted_image` 存到隔离的 `CODEX_HOME/attachments`，以 `localImage` 发送；预览按需用 `fs/readFile`。历史或队列恢复的托管图片保留 `fileId`，原样发送，不下载到本地。
+- 剪贴板图片经 `save_pasted_image` 存到 `CODEX_HOME/attachments`，以 `localImage` 发送，预览按需用 `fs/readFile`。恢复、读取和分页时仅重定位已迁移来源下的 `attachments/pasted-时间戳` 图片，不改项目引用或磁盘消息。托管图片保留 `fileId`，不下载到本地。
 
 ## 模型提示
 

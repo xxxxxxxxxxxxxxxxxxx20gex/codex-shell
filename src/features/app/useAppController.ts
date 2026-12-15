@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFileSearchResult";
 import {
@@ -80,14 +80,15 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const { commandPanel, setCommandPanel, setCommandNotice, setComposerIntent, composerRef, runSlashCommand, submitWithMode } = submission;
   const sidebarProjects = useSidebarProjects(session.codexHome ?? "");
   const listAvailableSkills = session.listSkills;
+  const hasSelectedSkills = useEffectEvent(() => skills.length > 0);
   useEffect(() => {
-    if (!session.skillsRevision) return;
+    if (!session.codexHome || !hasSelectedSkills()) return;
     let active = true;
     void listAvailableSkills(true).then((items) => {
       if (active) setSkills((selected) => selected.filter((skill) => items.some((item) => item.path === skill.path && item.enabled)));
     }).catch((error) => { if (active) setUiError(errorMessage(error)); });
     return () => { active = false; };
-  }, [session.skillsRevision, listAvailableSkills, setSkills]);
+  }, [session.skillsRevision, session.codexHome, listAvailableSkills, setSkills]);
   const searchFiles = session.searchFiles;
   const currentProjectPath = session.thread?.cwd ? String(session.thread.cwd) : newThreadCwd;
   const mentionQuery = activeFileMentionQuery(draft);

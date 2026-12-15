@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { invoke } from "@tauri-apps/api/core";
+import { useState, type ComponentProps } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
-import { SkillManagementPage } from "./SkillManagementPage";
+import { SkillManagementPage as Page } from "./SkillManagementPage";
 import { SkillPicker } from "./SkillPicker";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -12,13 +13,22 @@ beforeEach(() => { vi.mocked(invoke).mockResolvedValue({}); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 const path = "C:/cs-home/skills/project-management-docs/SKILL.md";
+function SkillManagementPage({ onChanged, ...props }: Omit<ComponentProps<typeof Page>, "onChanged" | "revision"> & { onChanged?: () => void }) {
+  const [revision, setRevision] = useState(0);
+  return <Page {...props} revision={revision} onChanged={() => { onChanged?.(); setRevision(value => value + 1); }} />;
+}
+
+function metadata(displayName: string, shortDescription = `已安装的${displayName}技能`) {
+  return { displayName, shortDescription, iconSmallUrl: null, iconLargeUrl: null };
+}
 const skill = (overrides: Partial<SkillMetadata> = {}): SkillMetadata => ({
   name: "project-management-docs", path, description: "项目文档管理", enabled: false,
+  interface: metadata("项目文档管理"),
   scope: "user", pluginId: null,
   ...overrides,
 });
 const defaults = () => ({
-  codexHome: "C:/cs-home", revision: 0, onClose: vi.fn(),
+  codexHome: "C:/cs-home", onClose: vi.fn(),
   loadSkills: vi.fn(async (): Promise<SkillMetadata[]> => []),
   setEnabled: vi.fn(async (_path: string, enabled: boolean) => enabled),
 });
@@ -35,7 +45,7 @@ it("finds enabled skills by the displayed title, summary or ID and submits the o
     } });
   const disabled = { ...docs, enabled: false, path: "C:/other/SKILL.md" };
   const onToggle = vi.fn();
-  render(<SkillPicker selected={[]} revision={0} loadSkills={async () => [docs, credentials, disabled]}
+  render(<SkillPicker codexHome="C:/cs-home" selected={[]} revision={0} loadSkills={async () => [docs, credentials, disabled]}
     onToggle={onToggle} onClose={vi.fn()} />);
   await screen.findByText("凭证管理");
   const input = screen.getByRole("textbox");
@@ -49,11 +59,29 @@ it("finds enabled skills by the displayed title, summary or ID and submits the o
   expect(onToggle).toHaveBeenCalledWith({ name: credentials.name, path: credentials.path });
 });
 
+it("shows the installed skill in both views and searches by its update target without claiming new capabilities", async () => {
+  const props = defaults();
+  const old = skill({ name: "image-gen", enabled: true, path: String.raw`\\?\C:\cs-home\skills\image-gen\SKILL.md`,
+    interface: metadata("Image Gen - Tuzi", "旧渠道生图") });
+  props.loadSkills.mockResolvedValue([old]);
+  vi.mocked(invoke).mockResolvedValue({ "image-gen": { state: "untracked", installed: "a", bundled: "b" } });
+  const view = render(<SkillManagementPage {...props} readSkillContent={async () => "旧版"} />);
+  await screen.findByText("Image Gen - Tuzi");
+  expect(screen.queryByText(/通过自选渠道/)).toBeNull();
+  screen.getByRole("button", { name: "更新为通用生图" });
+  fireEvent.click(screen.getByText("Image Gen - Tuzi"));
+  expect((await screen.findByRole("dialog")).textContent).toContain("旧渠道生图");
+  view.unmount();
+  render(<SkillPicker {...props} revision={0} selected={[]} onToggle={vi.fn()} />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "通用生图" } });
+  await screen.findByText("Image Gen - Tuzi");
+});
+
 it("installs credential instructions disabled in a stable slot and keeps the plaintext notice in details", async () => {
   const props = defaults();
   const credentialPath = "C:/cs-home/skills/local-credential-memory/SKILL.md";
   let installed = false;
-  props.loadSkills.mockImplementation(async () => installed ? [skill({ name: "local-credential-memory", path: credentialPath })] : []);
+  props.loadSkills.mockImplementation(async () => installed ? [skill({ name: "local-credential-memory", path: credentialPath, interface: metadata("凭证管理") })] : []);
   vi.mocked(invoke).mockImplementation(async (command) => {
     if (command === "builtin_skill_updates") return {};
     installed = command === "install_builtin_credentials";
@@ -170,7 +198,7 @@ it("does not treat a same-name skill outside the CS user directory as bundled", 
   const props = defaults();
   props.loadSkills.mockResolvedValue([
     skill({ path: "C:/official/skills/project-management-docs/SKILL.md" }),
-    skill({ name: "amap", path: "C:\\CS-home\\skills\\amap\\SKILL.md" }),
+    skill({ name: "amap", path: "C:\\CS-home\\skills\\amap\\SKILL.md", interface: metadata("高德地图") }),
     skill({ name: "nested", path: "C:/cs-home/skills/tools/nested/SKILL.md" }),
     skill({ name: "system", path: "C:/cs-home/skills/.system/SKILL.md" }),
     skill({ name: "policy", path: "C:/cs-home/skills/policy/SKILL.md", scope: "admin" }),

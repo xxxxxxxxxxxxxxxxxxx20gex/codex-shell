@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, KeyRound, MapPin, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { Plus, Search, Trash2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
@@ -9,33 +9,7 @@ import "./CommandPanels.css";
 import "./ExtensionManagement.css";
 import { SkillDetailDialog } from "./SkillDetailDialog";
 import { SkillUpdateAction, type SkillUpdate } from "./SkillUpdateAction";
-import { matchesSkillQuery } from "./skillSearch";
-
-const builtins = [
-  { id: "image-gen", title: "通用生图", Icon: Sparkles, command: "install_builtin_skill", group: "栖舟内置",
-    description: "通过自选渠道生成或编辑图片，支持参考图和本地纯色背景抠图。", aliases: "文生图 图生图 中转站" },
-  { id: "amap", title: "高德地图", Icon: MapPin, command: "install_builtin_amap", group: "栖舟内置",
-    description: "查询地点、路线和天气，绘制带时间表的真实地图行程图。", aliases: "测量距离" },
-  { id: "project-management-docs", title: "项目文档管理", Icon: BookOpen, command: "install_builtin_project_docs", group: "栖舟内置",
-    description: "整理项目文档与交接资料，核对代码变更，修正过期说明。", aliases: "AGENTS.md 索引 文档审查" },
-  { id: "local-credential-memory", title: "凭证管理", Icon: KeyRound, command: "install_builtin_credentials", group: "栖舟内置",
-    description: "使用独立的明文凭证文件，按授权查找、保存和更新任务凭证。", aliases: "复用 导入 删除 API Key SSH" },
-  { id: "cs-docs", title: "栖舟文档", Icon: BookOpen, command: "install_builtin_cs_docs", group: "系统",
-    description: "说明栖舟当前实现、配置、开发流程和能力边界。", aliases: "CS 文档 Codex Shell 文档 实现 开发" },
-] as const;
-
-type Builtin = typeof builtins[number];
-
-function skillInfo(skill: SkillMetadata) {
-  if (skill.name === "openai-docs") {
-    return { title: "OpenAI 官方文档", description: "查询官方 OpenAI、Codex 和 API 文档，不代表栖舟当前实现。", Icon: BookOpen };
-  }
-  return {
-    title: skill.interface?.displayName || skill.name,
-    description: skill.interface?.shortDescription || skill.shortDescription || skill.description,
-    Icon: Sparkles,
-  };
-}
+import { builtins, localFolder, matchesSkillQuery, skillInfo, type Builtin } from "./skillCatalog";
 
 interface Props {
   loadSkills: (forceReload?: boolean) => Promise<SkillMetadata[]>;
@@ -43,7 +17,7 @@ interface Props {
   codexHome: string;
   setEnabled: (path: string, enabled: boolean) => Promise<boolean>;
   onClose: () => void;
-  onChanged?: () => void;
+  onChanged: () => void;
   readSkillContent?: (path: string) => Promise<string>;
   onOpenSkillPath?: (path: string) => Promise<void>;
 }
@@ -54,7 +28,6 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [refresh, setRefresh] = useState(0);
   const [updates, setUpdates] = useState<Record<string, SkillUpdate>>({});
   const [checkError, setCheckError] = useState("");
   const [updated, setUpdated] = useState("");
@@ -66,7 +39,7 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
     let active = true;
     void loadSkills(true).then((items) => { if (active) { setSkills(items); setLoadError(""); } }).catch((value) => { if (active) setLoadError(errorMessage(value)); });
     return () => { active = false; };
-  }, [loadSkills, revision, refresh]);
+  }, [loadSkills, revision]);
   useEffect(() => {
     if (!codexHome) return;
     let active = true;
@@ -80,7 +53,7 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
       setCheckError(`无法检查技能更新：${errorMessage(value)}`);
     });
     return () => { active = false; };
-  }, [codexHome, refresh, revision]);
+  }, [codexHome, revision]);
   useEffect(() => {
     if (!selected?.path || !readSkillContent) return;
     let active = true;
@@ -96,7 +69,6 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
     try {
       const enabled = await setEnabled(skill.path, !skill.enabled);
       setSkills((items) => items.map((item) => item.path === skill.path ? { ...item, enabled } : item));
-      setSkills(await loadSkills(true));
       if (enabled === skill.enabled) setError("配置已保存，但有效状态受上层策略限制。");
     } catch (value) { setError(errorMessage(value)); }
     finally { setBusy(false); }
@@ -107,7 +79,7 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
       const selected = await open({ directory: true, multiple: false, title: "选择包含 SKILL.md 的 Skill 目录" });
       if (typeof selected !== "string") return;
       await invoke("install_local_skill", { source: selected });
-      onChanged?.(); setRefresh((value) => value + 1);
+      onChanged();
     }
     catch (value) { setError(errorMessage(value)); }
     finally { setBusy(false); }
@@ -121,7 +93,7 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
       } catch (value) {
         setError(`技能已安装，但默认关闭失败，请检查开关状态：${errorMessage(value)}`);
       }
-      onChanged?.(); setRefresh((value) => value + 1);
+      onChanged();
     } catch (value) { setError(errorMessage(value)); }
     finally { setBusy(false); }
   }
@@ -131,39 +103,32 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
       await invoke("update_builtin_skill", { codexHome, name, expected });
       setUpdates((items) => ({ ...items, [name]: { state: "current" } }));
       setUpdated(name);
-      onChanged?.();
     } catch (value) { setError(errorMessage(value)); }
-    finally { setRefresh((value) => value + 1); setBusy(false); }
+    finally { onChanged(); setBusy(false); }
   }
   async function uninstall(skill: SkillMetadata) {
     if (skill.scope !== "user" || skill.pluginId) return;
     setBusy(true); setError(""); setUpdated("");
     try {
       await invoke<string>("uninstall_local_skill", { path: skill.path });
-      onChanged?.(); setRefresh((value) => value + 1);
+      onChanged();
     }
     catch (value) { setError(errorMessage(value)); }
     finally { setBusy(false); }
-  }
-  const root = `${codexHome.split("\\").join("/").replace(/\/$/, "").toLowerCase()}/skills/`;
-  function localFolder(skill: SkillMetadata) {
-    if (!codexHome || skill.pluginId || skill.scope !== "user") return null;
-    const path = skill.path.split("\\").join("/").toLowerCase();
-    return path.startsWith(root) ? /^([^/.][^/]*)\/skill\.md$/.exec(path.slice(root.length))?.[1] : null;
   }
 
   const installed = new Map<string, SkillMetadata>();
   const others: SkillMetadata[] = [];
   for (const skill of skills) {
     if (skill.pluginId) continue;
-    const folder = localFolder(skill);
+    const folder = localFolder(skill, codexHome);
     if (folder && builtins.some(item => item.id === folder)) installed.set(folder, skill);
     else others.push(skill);
   }
   others.sort((a, b) => a.name.localeCompare(b.name, "zh-CN") || a.path.localeCompare(b.path, "en"));
   const normalized = query.trim().toLocaleLowerCase();
   const selectedState = skills.find(skill => skill.path === selected?.path) || selected;
-  const detail = selectedState && (builtins.find(item => item.id === localFolder(selectedState)) ?? skillInfo(selectedState));
+  const detail = selectedState && skillInfo(selectedState, builtins.find(item => installed.get(item.id) === selectedState));
 
   function enableSwitch(skill: SkillMetadata) {
     return <button type="button" className="skill-enable-switch" role="switch" aria-label={skill.name + " 启用状态"}
@@ -195,7 +160,8 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
         return <section className="skill-management-section" aria-label={group} key={group}>
           <h2>{group}</h2>
           {rows.map(row => {
-            const { skill, title, description, Icon } = row;
+            const { skill } = row;
+            const { title, description, Icon } = skill && "command" in row ? skillInfo(skill, row) : row;
             const update = "command" in row && skill ? updates[row.id] : undefined;
             const scope = skill?.scope === "repo" ? "项目" : skill?.scope === "admin" ? "管理员" : null;
             const summary = <>
@@ -213,9 +179,9 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
               <div className="skill-management-actions">
                 {skill ? <>
                   {updated === row.id && update?.state === "current" && <span role="status" className="skill-scope-badge">已更新</span>}
-                  {update && "command" in row && <SkillUpdateAction title={title} update={update}
+                  {update && "command" in row && <SkillUpdateAction title={row.title} installedTitle={title} update={update}
                     busy={busy} onUpdate={() => void updateBuiltin(row.id, update)} />}
-                  {localFolder(skill) && <CompactIconButton className="skill-management-remove" icon={<Trash2 aria-hidden="true" />}
+                  {localFolder(skill, codexHome) && <CompactIconButton className="skill-management-remove" icon={<Trash2 aria-hidden="true" />}
                     label={"卸载" + title} title={"卸载" + title + "（可恢复）"} disabled={busy} onClick={() => void uninstall(skill)} />}
                   {enableSwitch(skill)}
                 </> : "command" in row && <button type="button" className="skill-management-install" aria-label={"安装" + title}

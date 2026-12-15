@@ -275,6 +275,22 @@ class ImageSkillTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 skill.image_item({"choices": [{"message": {"content": content}}]}, "chat")
 
+    def test_chat_rejects_distinct_images_across_all_fields(self):
+        a, b = "https://cdn.example.test/a.png", "https://cdn.example.test/b.png"
+        image = {"type": "image_url", "image_url": {"url": a}}
+        for message in ({"images": [image], "content": f"![]({b})"},
+                        {"content": f"![]({a})![]({b})"},
+                        {"content": [image, {"type": "text", "text": f"![]({b})"}]}):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, "单张"):
+                skill.image_item({"choices": [{"message": message}]}, "chat")
+
+    def test_chat_accepts_the_same_image_in_multiple_fields(self):
+        url = "https://cdn.example.test/a(1).png"
+        image = {"type": "image_url", "image_url": url}
+        for content in ([image], f"![preview]({url})"):
+            result = {"choices": [{"message": {"images": [image], "content": content}}]}
+            self.assertEqual(skill.image_item(result, "chat"), {"url": url})
+
     def test_download_rejects_insecure_redirect_before_following_it(self):
         calls = []
 

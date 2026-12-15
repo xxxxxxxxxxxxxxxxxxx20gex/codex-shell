@@ -147,7 +147,7 @@ export class AppServerClient {
 
   pauseExecution() {
     if (this.executionPaused || [...this.pending.values()].some((request) => EXECUTION_METHODS.has(request.method))) {
-      throw new Error("执行请求正在提交，请稍后切换渠道");
+      throw new Error("运行环境正在切换或执行请求正在提交，请稍后重试");
     }
     this.executionPaused = true;
     return () => { this.executionPaused = false; };
@@ -178,8 +178,9 @@ export class AppServerClient {
     return this.initializeResponse;
   }
 
-  async start() {
+  async start(source: "automatic" | "switch" = "automatic") {
     if (this.status === "ready") return;
+    if (this.executionPaused && source !== "switch") throw new Error("运行环境正在切换，请稍后重试");
     if (this.startPromise) return this.startPromise;
     this.startPromise = this.startConnection();
     try {
@@ -201,7 +202,7 @@ export class AppServerClient {
   }
 
   request<T>(method: string, params?: unknown) {
-    if (this.executionPaused && EXECUTION_METHODS.has(method)) return Promise.reject<T>(new Error("渠道正在切换，请稍后发送"));
+    if (this.executionPaused && EXECUTION_METHODS.has(method)) return Promise.reject<T>(new Error("运行环境正在切换，请稍后发送"));
     if (this.status !== "ready") {
       return Promise.reject(new Error("app-server 尚未完成初始化"));
     }
@@ -464,7 +465,7 @@ export class AppServerClient {
       this.status = "ready";
     } catch (error) {
       const connectionError = asError(error);
-      await this.transport.stop().catch(() => undefined);
+      if (this.activeProcess) await this.transport.stop().catch(() => undefined);
       this.handleStopped(connectionError);
       throw connectionError;
     }

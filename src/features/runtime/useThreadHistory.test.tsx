@@ -18,6 +18,25 @@ function setup() {
   return { result, page, receipt, listThreads, updateReadState, dispatch };
 }
 
+it("drops rows and cursors on an offline switch, then loads the new home once", async () => {
+  const listThreads = vi.fn().mockResolvedValueOnce({ data: [{ id: "old" }], nextCursor: "old-page" })
+    .mockResolvedValue({ data: [{ id: "new" }], nextCursor: null });
+  const ensureConnected = async () => ({ listThreads }) as unknown as AppServerClient;
+  const props = { ensureConnected, currentThreadId: () => null, dispatch: vi.fn() };
+  const { result, rerender } = renderHook((codexHome: string) => useThreadHistory({ ...props, codexHome }), { initialProps: "old-home" });
+  await act(async () => {});
+  expect(result.current.hasMore).toBe(true);
+  rerender("");
+  act(() => result.current.resetHistory());
+  expect(result.current.threads).toEqual([]);
+  expect(result.current.hasMore).toBe(false);
+  expect(listThreads).toHaveBeenCalledOnce();
+  await act(async () => { rerender("new-home"); });
+  expect(listThreads).toHaveBeenCalledTimes(2);
+  expect(listThreads).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null, archived: false }));
+  expect(result.current.threads).toEqual([{ id: "new" }]);
+});
+
 it("keeps newer read notifications across delayed page and write responses", async () => {
   const { result, page, listThreads, receipt, updateReadState } = setup();
   await act(async () => { await result.current.refresh(); });

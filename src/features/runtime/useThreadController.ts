@@ -94,6 +94,7 @@ export function useThreadController(props: Props) {
 
   const currentThreadId = useCallback(() => threadIdRef.current, []);
   const threadHistory = useThreadHistory({
+    codexHome: props.codexHome,
     ensureConnected: ensureConnected,
     dispatch: dispatch,
     currentThreadId,
@@ -461,6 +462,7 @@ export function useThreadController(props: Props) {
     historyError,
     historyHasMore,
     historyReadStates: threadHistory.readStates,
+    resetHistory: threadHistory.resetHistory,
     markThreadRead: threadHistory.markRead,
     onReadStateChanged: threadHistory.onReadStateChanged,
     onSectionChanged: threadHistory.onSectionChanged,

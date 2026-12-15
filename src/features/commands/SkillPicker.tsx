@@ -3,10 +3,11 @@ import { Check, Search, Sparkles, X } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { errorMessage } from "../../shared/errors";
 import type { SkillMention } from "../runtime/useAgentSession";
-import { matchesSkillQuery } from "./skillSearch";
+import { builtins, localFolder, matchesSkillQuery, skillInfo } from "./skillCatalog";
 import "./CommandPanels.css";
 
 interface Props {
+  codexHome: string;
   selected: SkillMention[];
   revision: number;
   loadSkills: (forceReload?: boolean) => Promise<SkillMetadata[]>;
@@ -14,7 +15,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function SkillPicker({ selected, revision, loadSkills, onToggle, onClose }: Props) {
+export function SkillPicker({ codexHome, selected, revision, loadSkills, onToggle, onClose }: Props) {
   const [skills, setSkills] = useState<SkillMetadata[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -28,8 +29,12 @@ export function SkillPicker({ selected, revision, loadSkills, onToggle, onClose 
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    return skills.filter((skill) => skill.enabled && matchesSkillQuery(normalized, skill));
-  }, [query, skills]);
+    return skills.filter(skill => skill.enabled).map(skill => {
+      const folder = localFolder(skill, codexHome);
+      const builtin = builtins.find(item => item.id === folder);
+      return { skill, builtin, ...skillInfo(skill, builtin) };
+    }).filter(row => matchesSkillQuery(normalized, row.skill, row.title, row.description, row.builtin?.title ?? ""));
+  }, [codexHome, query, skills]);
 
   return <div className="agent-command-panel skill-picker">
     <header><div><strong>Skills</strong><small>选择后会附加到下一条消息</small></div><button onClick={onClose} aria-label="关闭 Skills"><X aria-hidden="true" /></button></header>
@@ -37,10 +42,10 @@ export function SkillPicker({ selected, revision, loadSkills, onToggle, onClose 
     <div className="command-panel-list">
       {loading && <p>正在读取 Skills…</p>}{error && <p className="error">{error}</p>}
       {!loading && !error && filtered.length === 0 && <p>没有可用的 Skill。</p>}
-      {filtered.map((skill) => {
+      {filtered.map(({ skill, title, description }) => {
         const active = selected.some((item) => item.path === skill.path);
         return <button key={skill.path} className={active ? "active" : ""} onClick={() => onToggle({ name: skill.name, path: skill.path })}>
-          <i><Sparkles aria-hidden="true" /></i><span><strong>{skill.interface?.displayName || skill.name}</strong><small>{skill.pluginId ? `${skill.pluginId.split("@")[0]} · ` : ""}{skill.interface?.shortDescription || skill.shortDescription || skill.description}</small></span><em>{active ? <Check aria-label="已选择" /> : "可用"}</em>
+          <i><Sparkles aria-hidden="true" /></i><span><strong>{title}</strong><small>{skill.pluginId ? `${skill.pluginId.split("@")[0]} · ` : ""}{description}</small></span><em>{active ? <Check aria-label="已选择" /> : "可用"}</em>
         </button>;
       })}
     </div>

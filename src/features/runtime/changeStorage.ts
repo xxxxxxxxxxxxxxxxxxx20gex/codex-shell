@@ -8,6 +8,7 @@ export async function changeStorage(
   client: Pick<AppServerClient, "pauseExecution" | "stop" | "connectionStatus">,
   change: StorageChange,
   reconnect: () => Promise<void>,
+  resetHistory: () => void,
 ) {
   const release = client.pauseExecution();
   const connected = client.connectionStatus !== "stopped";
@@ -16,6 +17,7 @@ export async function changeStorage(
     await client.stop();
     await invoke("set_codex_home", change);
     changed = true;
+    resetHistory();
     if (connected) await reconnect();
   } catch (error) {
     if (!connected) throw error;
@@ -24,6 +26,7 @@ export async function changeStorage(
         await client.stop();
         if (!change.expected) throw new Error("原目录未知");
         await invoke("set_codex_home", { path: change.expected, migrate: false, expected: null });
+        resetHistory();
       }
       await reconnect();
     } catch (recoveryError) {

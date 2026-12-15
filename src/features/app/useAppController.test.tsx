@@ -26,6 +26,8 @@ const session = vi.hoisted(() => ({
   threadSettings: null as import("../approvals/permissionModes").ThreadPermissions | null,
   thread: { id: "thread-1", cwd: "C:/work" } as { id: string; cwd: string } | null,
   codexHome: "C:/CS",
+  skillsRevision: 0,
+  listSkills: vi.fn(async () => []),
   turns: [{ id: "t", status: "completed", items: [{ type: "userMessage", id: "u" }] }],
   revertLastMessage: vi.fn(async () => {}),
   send: vi.fn(async () => true),
@@ -103,6 +105,19 @@ it("does not save a project against an unknown runtime home", () => {
   expect(result.current.pendingProjectPath).toBeNull();
   expect(result.current.uiError).toContain("运行环境尚未准备好");
   expect(result.current.sidebarProjects.added).toEqual([]);
+});
+
+it("only revalidates selected skills when their source changes", async () => {
+  const { result, rerender } = renderHook(useAppController);
+  session.skillsRevision++;
+  rerender();
+  act(() => result.current.toggleSkill({ name: "image-gen", path: "C:/CS/skills/image-gen/SKILL.md" }));
+  expect(session.listSkills).not.toHaveBeenCalled();
+  session.codexHome = "D:/new";
+  await act(async () => { rerender(); });
+  expect(session.listSkills).toHaveBeenCalledOnce();
+  expect(result.current.skills).toEqual([]);
+  session.skillsRevision = 0;
 });
 
 it.each(["click", "Enter"])("preserves text, image annotations and attachments when selecting /skills via %s", async (method) => {

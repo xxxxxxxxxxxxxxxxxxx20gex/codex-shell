@@ -29,26 +29,55 @@ def legacy_api(model, editing):
     raise ValueError("请核对模型协议后指定 --api images 或 --api chat。")
 
 
+MARKDOWN_IMAGE = re.compile(r"!\[[^\]\r\n]*\]\(((?:https://|data:image/)[^\s<>()]+(?:\([^\s<>()]*\)[^\s<>()]*)*)\)")
+
+
+def chat_image_url(message):
+    invalid = "未收到单张可识别的 Chat 图片。"
+    if not isinstance(message, dict):
+        raise ValueError(invalid)
+    images = message.get("images") or []
+    if not isinstance(images, list):
+        raise ValueError(invalid)
+    content = message.get("content")
+    parts = list(images)
+    texts = []
+    if isinstance(content, str):
+        texts.append(content)
+    elif isinstance(content, list):
+        for part in content:
+            if not isinstance(part, dict):
+                raise ValueError(invalid)
+            if part.get("type") == "image_url":
+                parts.append(part)
+            elif isinstance(part.get("text"), str):
+                texts.append(part["text"])
+
+    urls = set()
+    for part in parts:
+        image = part.get("image_url") if isinstance(part, dict) else None
+        url = image.get("url") if isinstance(image, dict) else image
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError(invalid)
+        urls.add(url.strip())
+    for text in texts:
+        urls.update(MARKDOWN_IMAGE.findall(text))
+        if not parts and MARKDOWN_IMAGE.sub("", text).strip():
+            raise ValueError(invalid)
+    if len(urls) != 1:
+        raise ValueError(invalid)
+    return urls.pop()
+
+
 def image_item(result, api):
     if not isinstance(result, dict):
         raise ValueError("生图响应不是 JSON 对象。")
     if api == "chat":
         choices = result.get("choices", [])
-        if not isinstance(choices, list) or len(choices) != 1 or choices[0].get("finish_reason") in ("length", "content_filter"):
+        if (not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict)
+                or choices[0].get("finish_reason") in ("length", "content_filter")):
             raise ValueError("Expected one complete Chat image response.")
-        message = choices[0].get("message", {})
-        content = message.get("content")
-        parts = message.get("images") or []
-        if isinstance(content, list):
-            parts = [*parts, *(p for p in content if p.get("type") == "image_url")]
-        if len(parts) == 1:
-            image = parts[0].get("image_url")
-            return {"url": image.get("url") if isinstance(image, dict) else image}
-        if not parts and isinstance(content, str):
-            match = re.fullmatch(r"\s*!\[[^\]\r\n]*\]\(((?:https://|data:image/)[^\s<>]+)\)\s*", content)
-            if match:
-                return {"url": match.group(1)}
-        raise ValueError("未收到单张可识别的 Chat 图片。")
+        return {"url": chat_image_url(choices[0].get("message"))}
     items = result.get("data")
     if not isinstance(items, list) or len(items) != 1 or not isinstance(items[0], dict):
         raise ValueError("Expected exactly one image in response.data.")

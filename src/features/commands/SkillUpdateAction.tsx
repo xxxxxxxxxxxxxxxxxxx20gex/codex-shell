@@ -7,20 +7,22 @@ export type SkillUpdate =
 
 interface Props {
   title: string;
+  installedTitle: string;
   update: SkillUpdate;
   busy: boolean;
   onUpdate: () => void;
 }
 
-export function SkillUpdateAction({ title, update, busy, onUpdate }: Props) {
+export function SkillUpdateAction({ title, installedTitle, update, busy, onUpdate }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   if (update.state === "current" || update.state === "failed") return null;
   if (update.state === "modified") return <span className="skill-scope-badge">本地已修改</span>;
 
   const untracked = update.state === "untracked";
+  const label = installedTitle === title ? "更新" : `更新为${title}`;
   return <>
-    <button type="button" className="skill-management-install" disabled={busy} aria-label={`更新${title}`}
-      onClick={() => untracked ? dialog.current?.showModal() : onUpdate()}>{untracked ? "更新…" : "更新"}</button>
+    <button type="button" className="skill-management-install" disabled={busy} aria-label={installedTitle === title ? `更新${title}` : label}
+      onClick={() => untracked ? dialog.current?.showModal() : onUpdate()}>{label}{untracked && "…"}</button>
     {untracked && <dialog ref={dialog} className="skill-update-confirm" aria-label={`更新${title}？`}
       onKeyDown={(event) => event.stopPropagation()}>
       <h2>更新{title}？</h2>

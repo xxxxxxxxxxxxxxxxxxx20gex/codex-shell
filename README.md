@@ -109,7 +109,7 @@ CS 不修改 Codex Core，也不在前端复制一套 Agent 执行循环。所�
 
 | 随包技能 | 使用条件 |
 | --- | --- |
-| 通用生图 `image-gen` | Python 3.11+、httpx 和 Pillow。用 `IMAGE_GEN_BASE_URL`、`IMAGE_GEN_API_KEY`、`IMAGE_GEN_MODEL` 配置默认渠道；协议和多渠道切换见[配置与调用](bundled/skills/image-gen/references/cli.md)。支持参考图，不支持遮罩；[纯色背景抠图](bundled/skills/image-gen/references/cli.md#本地透明处理)无需密钥。 |
+| 通用生图 `image-gen`（开发版） | Python 3.11+、httpx 和 Pillow。安装或更新为「通用生图」后，用 `IMAGE_GEN_BASE_URL`、`IMAGE_GEN_API_KEY`、`IMAGE_GEN_MODEL` 配置默认渠道；协议和多渠道切换见[配置与调用](bundled/skills/image-gen/references/cli.md)。支持参考图，不支持遮罩；[纯色背景抠图](bundled/skills/image-gen/references/cli.md#本地透明处理)无需密钥。 |
 | 高德地图 `amap` | [地点和路线](bundled/skills/amap/references/examples.md)需要 PATH 中的 Bun 和高德 Web 服务变量 `AMAP_MAPS_API_KEY`，配置后重启应用。[行程图](bundled/skills/amap/references/travel-map.md)另需 Python 3、Pillow 和中文字体。 |
 | 项目文档管理 `project-management-docs` | 可先要求“只审查文档与代码的差异”，再按需整理交接资料、同步变更。沿用项目已有入口，不在后台自动同步。 |
 | 凭证管理 `local-credential-memory` | 按授权使用独立的**明文文件** `%USERPROFILE%\.codex-shell-credentials\credentials.toml`，可用 `CS_CREDENTIAL_MEMORY_PATH` 指定位置。请限制文件访问权限。临时使用不等于保存；删除本地记录不会撤销服务端密钥。不会导出渠道密钥或自动读取官方 Codex 凭证。 |
@@ -161,7 +161,7 @@ MCP 的 reload、OAuth 和已配置服务器可能主动连接各自服务端；
 或工具操作，都属于原任务的后续处理，可能继续产生发往所选模型服务的请求。具体请求的保留、
 日志和处理方式取决于用户配置的模型服务或网关及其隐私政策，CS 无法替代该服务提供方作出承诺。
 
-对话渠道 API Key 仅保存到 Windows Credential Manager，不写入仓库、Session 文件、普通配置文件或应用日志。通用生图使用独立的环境变量，向所选渠道提交提示词和指定的参考图，输出图片旁的 JSON 会记录提示词和输入路径，分享前请检查内容。已安装旧版的用户请在技能页更新；未指定渠道且未设置任何默认生图变量时，仍沿用原 `TUZI_API_KEY` 和可选 `TUZI_BASE_URL`。
+对话渠道 API Key 仅保存到 Windows Credential Manager，不写入仓库、Session 文件、普通配置文件或应用日志。生图使用独立的环境变量，向所选渠道提交提示词和指定的参考图，输出图片旁的 JSON 会记录提示词和输入路径，分享前请检查内容。v0.3.2 随包的旧生图技能只读取 `TUZI_API_KEY` 和可选的 `TUZI_BASE_URL`。开发版「通用生图」未指定渠道且未配置默认生图变量时仍兼容这组配置。
 
 ## 模型、权限与工作区
 

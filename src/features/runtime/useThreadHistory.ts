@@ -17,6 +17,7 @@ interface PendingPage {
 }
 
 interface Props {
+  codexHome?: string;
   ensureConnected: () => Promise<AppServerClient>;
   dispatch: Dispatch<AgentSessionAction>;
   currentThreadId: () => string | null;
@@ -42,7 +43,7 @@ function retainBranchAncestors(listedThreads: Thread[], currentThreads: Thread[]
   return [...retained.values()];
 }
 
-export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, enabled = true }: Props) {
+export function useThreadHistory({ codexHome, ensureConnected, dispatch, currentThreadId, enabled = true }: Props) {
   const initialLoadStartedRef = useRef(false);
   const pendingPage = useRef<PendingPage | null>(null);
   const [{ threads, readStates }, setHistory] = useState<{ threads: Thread[]; readStates: ReadonlyMap<string, ThreadReadState> }>(
@@ -58,6 +59,7 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
   const [archived, setArchived] = useState(false);
 
   const load = useCallback(async (append: boolean, archivedView: boolean) => {
+    initialLoadStartedRef.current = true;
     const page: PendingPage = { fields: new Map(), receipts: new Map(), removed: new Set() };
     pendingPage.current = page;
     setLoading(true);
@@ -156,23 +158,27 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
     setHistory(current => ({ ...current, readStates: new Map() }));
   }, []);
 
-  useEffect(() => {
-    if (!enabled) return;
-    if (initialLoadStartedRef.current) return;
-    initialLoadStartedRef.current = true;
-    void refresh();
-  }, [enabled, refresh]);
-
-  const showArchived = useCallback((nextArchived: boolean) => {
-    if (nextArchived === archivedRef.current) return;
+  const resetHistory = useCallback((nextArchived = false) => {
+    clearReceipts();
+    initialLoadStartedRef.current = false;
     archivedRef.current = nextArchived;
     nextCursorRef.current = null;
+    setError("");
     setArchived(nextArchived);
     setHasMore(false);
     setHistory({ threads: [], readStates: new Map() });
-    clearReceipts();
+  }, [clearReceipts]);
+
+  useEffect(() => {
+    // A directory switched offline needs its first page on the next connection.
+    if (enabled && !initialLoadStartedRef.current) void refresh();
+  }, [codexHome, enabled, refresh]);
+
+  const showArchived = useCallback((nextArchived: boolean) => {
+    if (nextArchived === archivedRef.current) return;
+    resetHistory(nextArchived);
     void load(false, nextArchived);
-  }, [clearReceipts, load]);
+  }, [resetHistory, load]);
 
   const upsert = useCallback((thread: Thread) => {
     setHistory(current => ({ ...current, threads: mergeThread(current.threads, thread) }));
@@ -239,6 +245,7 @@ export function useThreadHistory({ ensureConnected, dispatch, currentThreadId, e
     markRead,
     onReadStateChanged,
     clearReceipts,
+    resetHistory,
     archived,
     loading,
     error,
