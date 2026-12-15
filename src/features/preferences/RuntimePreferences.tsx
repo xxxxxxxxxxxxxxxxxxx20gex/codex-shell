@@ -5,6 +5,7 @@ import { APP_VERSION } from "../../appVersion";
 import type { WindowsSandboxReadiness } from "../../generated/app-server/v2/WindowsSandboxReadiness";
 import type { WindowsSandboxSetupMode } from "../../generated/app-server/v2/WindowsSandboxSetupMode";
 import { CodexHomeCard } from "../runtime/CodexHomeCard";
+import type { SandboxSetup } from "../runtime/windowsSandbox";
 import { errorMessage } from "../../shared/errors";
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
   codexHome: string;
   codexHomeDisabled: boolean;
   windowsSandboxReadiness: WindowsSandboxReadiness | null;
-  sandboxSetup?: { pending: boolean; error: string };
+  sandboxSetup?: SandboxSetup;
   onSetupWindowsSandbox: (mode: WindowsSandboxSetupMode) => Promise<boolean>;
   onChangeHome: (change: import("../runtime/changeStorage").StorageChange) => Promise<void>;
 }
@@ -67,13 +68,17 @@ export function RuntimePreferences({
       <section className="preferences-runtime-card sandbox-preferences-card">
         <header>
           <span><ShieldCheck aria-hidden="true" />Windows Sandbox</span>
-          <i data-state={windowsSandboxReadiness ?? "checking"} role="status">{sandboxSetup?.pending ? "配置中" : windowsSandboxReadiness ? SANDBOX_LABELS[windowsSandboxReadiness] : "检查中"}</i>
+          <i data-state={windowsSandboxReadiness ?? "checking"} role="status">{sandboxSetup?.pending ? "配置中" : windowsSandboxReadiness ? SANDBOX_LABELS[windowsSandboxReadiness] : sandboxSetup?.error ? "未确认" : "检查中"}</i>
         </header>
-        <p>沙箱降低本地命令和文件操作的风险；配置需要管理员权限。</p>
         {windowsSandboxReadiness && windowsSandboxReadiness !== "ready" && (
           <button className="secondary-button" disabled={sandboxSetup?.pending} onClick={() => void onSetupWindowsSandbox("elevated")}>{sandboxSetup?.pending ? "正在配置…" : sandboxSetup?.error ? "重新配置" : "使用管理员权限配置"}</button>
         )}
-        {sandboxSetup?.error && <small className="update-preferences-error" role="alert">{sandboxSetup.error}</small>}
+        {windowsSandboxReadiness !== "ready" && sandboxSetup?.error && (
+          <>
+            <small className="update-preferences-error" role="alert">{sandboxSetup.error}</small>
+            {sandboxSetup.detail && <details><summary>错误详情</summary>{sandboxSetup.detail}</details>}
+          </>
+        )}
       </section>
       <section className="preferences-runtime-card update-preferences-card">
         <header>

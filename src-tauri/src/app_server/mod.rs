@@ -211,6 +211,9 @@ fn app_server_arguments(
         "-c".to_string(),
         "features.background_paginated_rollout_migration=true".to_string(),
     ];
+    // Let Core choose MXC when available, including for migrated elevated homes.
+    #[cfg(windows)]
+    arguments.extend(["-c".to_string(), "features.prefer_mxc=true".to_string()]);
     if let Some(encoded_model) = encoded_model {
         arguments.extend(["-c".to_string(), format!("model={encoded_model}")]);
     }

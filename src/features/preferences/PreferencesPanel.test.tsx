@@ -209,4 +209,8 @@ it("shows sandbox progress and a retryable failure inside runtime settings", () 
   expect(screen.getByRole("alert").textContent).toContain("沙箱配置服务不可用");
   fireEvent.click(screen.getByRole("button", {name:"重新配置"}));
   expect(props.onSetupWindowsSandbox).toHaveBeenCalledWith("elevated");
+  view.rerender(<PreferencesPanel {...props} onSave={vi.fn()} initialSection="runtime" windowsSandboxReadiness="ready" sandboxSetup={{pending:false,error:"旧错误"}} />);
+  expect(screen.getByText("已就绪")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(/管理员权限|重新配置/)).toBeNull();
 });

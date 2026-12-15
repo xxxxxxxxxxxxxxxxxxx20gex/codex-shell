@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile, realpath } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -10,6 +10,7 @@ import { createInterface } from "node:readline";
 const root = resolve(import.meta.dirname, "../..");
 const runtime = resolve(process.argv[2] ?? join(root, "src-tauri/binaries/codex-x86_64-pc-windows-msvc.exe"));
 const legacyRuntime = process.argv[3] && resolve(process.argv[3]);
+const testMxc = process.env.XIZHOU_TEST_MXC === "1";
 const home = await mkdtemp(join(tmpdir(), "cs-runtime-upgrade-"));
 const requests = [];
 let hold = false;
@@ -47,8 +48,9 @@ delete env.CODEX_WINDOWS_REGISTERED_CORE;
 const initialTurnsPage = { itemsView: "full", sortDirection: "desc", limit: 200 };
 let client;
 async function connect(binary, overrides = []) {
-  const migrationArgs = binary === runtime ? ["-c", "features.background_paginated_rollout_migration=true"] : [];
-  const child = spawn(binary, ["app-server", "--stdio", ...providerArgs, ...migrationArgs, ...overrides], { cwd: home, env, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
+  const features = binary === runtime ? ["-c", "features.code_mode_host=true", "-c", "features.background_paginated_rollout_migration=true"] : [];
+  if (binary === runtime && process.platform === "win32") features.push("-c", "features.prefer_mxc=true");
+  const child = spawn(binary, ["app-server", "--stdio", ...providerArgs, ...features, ...overrides], { cwd: home, env, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
   const pending = new Map();
   const events = [];
   let nextId = 0;
@@ -102,6 +104,27 @@ async function turn(threadId, text) {
 async function history(threadId) {
   return (await client.rpc("thread/turns/list", { threadId, sortDirection: "desc", itemsView: "full", limit: 200 })).data;
 }
+async function verifyMxc(label) {
+  assert.equal((await client.rpc("windowsSandbox/readiness", {})).status, "ready", label);
+  const folder = join(env.CODEX_HOME, ".sandbox");
+  const logs = (await readdir(folder)).filter(name => /^sandbox\..*\.log$/.test(name)).sort();
+  const log = await readFile(join(folder, logs.at(-1)), "utf8");
+  assert.equal(log.match(/Windows sandbox selection: \w+/g)?.at(-1), "Windows sandbox selection: mxc");
+  const cwd = await mkdtemp(join(root, ".xizhou-mxc-probe-"));
+  try {
+    const mkdirInSandbox = permissionProfile => client.rpc("command/exec", {
+      command: [join(process.env.SystemRoot, "System32", "cmd.exe"), "/d", "/c", "mkdir", "sample"],
+      cwd, permissionProfile, timeoutMs: 5000,
+    });
+    assert.notEqual((await mkdirInSandbox(":read-only")).exitCode, 0);
+    await assert.rejects(stat(join(cwd, "sample")), { code: "ENOENT" });
+    assert.equal((await mkdirInSandbox(":workspace")).exitCode, 0);
+    assert((await stat(join(cwd, "sample"))).isDirectory());
+    console.log(`PASS MXC ${label}: ready, read-only denied, workspace write succeeded`);
+  } finally {
+    await rm(cwd, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
 try {
   let oldThreadId;
   let backgroundThreadId;
@@ -131,6 +154,7 @@ try {
     console.log("PASS native legacy migration (isolated fixture)");
   }
   await connect(runtime);
+  if (testMxc) await verifyMxc("initial home");
   if (defaultThreadId) {
     const resumed = await client.rpc("thread/resume", { threadId: defaultThreadId, excludeTurns: true, initialTurnsPage });
     assert.equal(resumed.initialTurnsPage.data.length, 1);
@@ -297,11 +321,17 @@ try {
       const { thread: saved } = await client.rpc("thread/read", { threadId: sample.id, includeTurns: false });
       await client.stop();
       const before = await readFile(saved.path);
+      const elevated = '[windows]\nsandbox = "elevated"\n';
+      if (testMxc) await writeFile(join(home, "config.toml"), elevated);
       execFileSync(process.env.XIZHOU_STORAGE_TEST_BIN, ["--exact", "codex_home::tests::migrate_probe_fixture", "--ignored"], {
         env: { ...env, XIZHOU_PROBE_SOURCE: home, XIZHOU_PROBE_PARENT: parent }, timeout: 30000, stdio: "inherit",
       });
       env.CODEX_HOME = join(parent, "Xizhou");
       await connect(runtime);
+      if (testMxc) {
+        await verifyMxc("migrated elevated home");
+        assert.equal(await readFile(join(env.CODEX_HOME, "config.toml"), "utf8"), elevated);
+      }
       const opened = await client.rpc("thread/resume", { threadId: sample.id, excludeTurns: true, initialTurnsPage });
       assert.equal(opened.initialTurnsPage.data.length, 1);
       const local = await realpath(opened.thread.path);

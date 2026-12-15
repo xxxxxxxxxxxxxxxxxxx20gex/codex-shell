@@ -38,6 +38,10 @@ fn builds_environment_authenticated_gateway_provider() {
             "features.code_mode_host=true",
             "-c",
             "features.background_paginated_rollout_migration=true",
+            #[cfg(windows)]
+            "-c",
+            #[cfg(windows)]
+            "features.prefer_mxc=true",
             "-c",
             "model=\"model-id\"",
             "-c",
@@ -98,6 +102,10 @@ fn injects_the_deepseek_catalog_and_disables_web_search() {
         Some("\"deepseek-flash\""),
     )
     .expect("deepseek arguments should be encoded");
+
+    #[cfg(windows)]
+    assert!(arguments.windows(2).any(|pair| pair == ["-c", "features.prefer_mxc=true"]));
+    assert!(!arguments.iter().any(|arg| arg.starts_with("windows.sandbox=")));
 
     assert!(
         arguments.contains(&"model_catalog_json=\"C:/data/deepseek-models.json\"".to_string()),

@@ -6,8 +6,8 @@ import {
   sendOrQueue,
   updateRetryingError,
   visibleRetryingMessage,
-  windowsSandboxSetupMessage,
 } from "./useAgentSession";
+import { windowsSandboxSetupMessage } from "./windowsSandbox";
 
 describe("model metadata fallback warning", () => {
   it.each([

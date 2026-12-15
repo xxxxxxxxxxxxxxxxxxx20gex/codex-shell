@@ -108,6 +108,47 @@ it("waits for sandbox completion, reports service failure, and permits retry", a
   } finally { start.mockRestore(); }
 });
 
+it("uses the new Core's readiness after a storage switch, ignoring a late reply from the old Core", async () => {
+  const { result } = renderHook(() => useAgentSession(settings, "full", "user", null, undefined, false));
+  const [client, handlers] = vi.mocked(subscribeToSessionEvents).mock.lastCall!;
+  vi.spyOn(client, "connectionStatus", "get").mockReturnValue("ready");
+  vi.spyOn(client, "readDirectory").mockResolvedValue({ entries: [] });
+  const start = vi.spyOn(client, "startWindowsSandboxSetup");
+  let late!: () => void;
+  const check = vi.spyOn(client, "readWindowsSandboxReadiness")
+    .mockImplementationOnce(() => new Promise(resolve => { late = () => resolve({ status: "updateRequired" }); }))
+    .mockResolvedValue({ status: "ready" });
+  await act(async () => { await result.current.readWorkspaceDirectory("C:/old"); });
+  act(() => handlers.onStopped());
+  await act(async () => { await result.current.readWorkspaceDirectory("D:/new"); late(); });
+  expect(result.current.windowsSandboxReadiness).toBe("ready");
+  expect(result.current.runtimeNoticeStore.getSnapshot()).toEqual([]);
+  await act(async () => { await result.current.setupWindowsSandbox("elevated"); });
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(start).not.toHaveBeenCalled();
+});
+
+it("keeps the helper exit detail out of the banner and clears the failure when ready again", async () => {
+  const { result } = renderHook(() => useAgentSession(settings, "full", "user", null, undefined, false));
+  const [client, handlers] = vi.mocked(subscribeToSessionEvents).mock.lastCall!;
+  vi.spyOn(client, "connectionStatus", "get").mockReturnValue("ready");
+  vi.spyOn(client, "readDirectory").mockResolvedValue({ entries: [] });
+  vi.spyOn(client, "readWindowsSandboxReadiness").mockResolvedValueOnce({ status: "updateRequired" }).mockResolvedValue({ status: "ready" });
+  vi.spyOn(client, "startWindowsSandboxSetup").mockResolvedValue({ started: true });
+  await act(async () => { await result.current.setupWindowsSandbox("elevated"); });
+  const detail = "orchestrator_helper_exit_nonzero: setup helper exited with status Some(1)";
+  act(() => handlers.onSandboxSetupCompleted({ mode: "elevated", success: false, error: detail }));
+  expect(result.current.sandboxSetup.detail).toBe(detail);
+  const notices = result.current.runtimeNoticeStore.getSnapshot();
+  expect(notices).toHaveLength(1);
+  expect(notices[0].message).toContain("未返回具体原因");
+  expect(notices[0].message).not.toContain("orchestrator");
+  act(() => handlers.onStopped());
+  await act(async () => { await result.current.readWorkspaceDirectory("D:/new"); });
+  expect(result.current.sandboxSetup).toEqual({ pending: false, error: "" });
+  expect(result.current.runtimeNoticeStore.getSnapshot()).toEqual([]);
+});
+
 it("keeps Core metadata fallback out of the banner and count after a model switch", () => {
   const { store, handlers } = setup();
   const warn = (message: string) => act(() => handlers().onWarning({threadId: "other", message}));

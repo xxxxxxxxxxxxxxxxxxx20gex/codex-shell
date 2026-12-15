@@ -12,6 +12,7 @@ import { AppServerClient } from "./appServerClient";
 import { changeStorage, type StorageChange } from "./changeStorage";
 import { RuntimeLogStore } from "./runtimeLogStore";
 import { RuntimeNoticeStore } from "./runtimeNoticeStore";
+import { sandboxSetupFailure, windowsSandboxSetupMessage, type SandboxSetup } from "./windowsSandbox";
 import { agentSessionReducer, initialAgentSessionState } from "./sessionState";
 import type { FileMention, ImageAttachment, SkillMention } from "./sessionInput";
 import { subscribeToSessionEvents } from "./sessionSubscriptions";
@@ -66,14 +67,6 @@ export function isExpectedDevelopmentFeatureWarning(message: string) {
   return /^Under-development features enabled:\s*background_paginated_rollout_migration\.?/i.test(message.trim());
 }
 
-export function windowsSandboxSetupMessage(
-  status: Exclude<WindowsSandboxReadiness, "ready">,
-) {
-  return status === "notConfigured"
-    ? "请前往“设置 → 运行环境”，点击“使用管理员权限配置”。"
-    : "Windows Sandbox 需要更新。请前往“设置 → 运行环境”，点击“使用管理员权限配置”。";
-}
-
 function clearSandboxNotices(store: RuntimeNoticeStore) {
   store.dismissWhere((notice) => notice.destination === "runtime" && notice.title.startsWith("Windows Sandbox"));
 }
@@ -102,14 +95,14 @@ export function useAgentSession(
   const [error, setError] = useState("");
   const [retryingError, dispatchRetryingError] = useReducer(updateRetryingError, null);
   const [windowsSandboxReadiness, setWindowsSandboxReadiness] = useState<WindowsSandboxReadiness | null>(null);
-  const [sandboxSetup, setSandboxSetup] = useState<{ pending: boolean; error: string }>({ pending: false, error: "" });
+  const [sandboxSetup, setSandboxSetup] = useState<SandboxSetup>({ pending: false, error: "" });
   const sandboxAttempt = useRef<symbol | null>(null);
   const currentModelIdRef = useRef(settings.modelId);
   currentModelIdRef.current = settings.modelId;
   const runtimeLogStore = useStableStore(() => new RuntimeLogStore());
   const runtimeNoticeStore = useStableStore(() => new RuntimeNoticeStore());
   const interactionStore: ServerInteractionStore = useStableStore(() => new InteractionStore());
-  const sandboxReadinessCheckedRef = useRef(false);
+  const sandboxCheck = useRef<symbol | null>(null);
   const restartThreadRef = useRef<string | null>(null);
   const {
     runningTurns,
@@ -123,14 +116,16 @@ export function useAgentSession(
   } = useRunningTurns();
 
   const readSandboxReadiness = useCallback(async (client: AppServerClient) => {
-    if (sandboxReadinessCheckedRef.current) return;
-    sandboxReadinessCheckedRef.current = true;
+    if (sandboxCheck.current) return;
+    const check = Symbol();
+    sandboxCheck.current = check;
     try {
       const response = await client.readWindowsSandboxReadiness();
+      if (sandboxCheck.current !== check) return;
       setWindowsSandboxReadiness(response.status);
-      if (response.status === "ready") {
-        clearSandboxNotices(runtimeNoticeStore);
-      } else {
+      if (!sandboxAttempt.current) setSandboxSetup({ pending: false, error: "" });
+      clearSandboxNotices(runtimeNoticeStore);
+      if (response.status !== "ready") {
         runtimeNoticeStore.push({
           kind: "security",
           destination: "runtime",
@@ -138,8 +133,10 @@ export function useAgentSession(
           message: windowsSandboxSetupMessage(response.status),
         });
       }
-    } catch {
-      sandboxReadinessCheckedRef.current = false;
+    } catch (reason) {
+      if (sandboxCheck.current !== check) return;
+      sandboxCheck.current = null;
+      if (!sandboxAttempt.current) setSandboxSetup({ pending: false, error: "无法确认沙箱状态，请重新连接运行环境。", detail: errorMessage(reason) });
     }
   }, [runtimeNoticeStore]);
 
@@ -317,17 +314,16 @@ export function useAgentSession(
       }),
       onSandboxSetupCompleted: (notification) => {
         sandboxAttempt.current = null;
-        const failure = notification.error || "沙箱配置未完成，请重试。";
-        const message = /app runtime provisioning service is unavailable/i.test(failure)
-          ? "沙箱配置服务不可用。请确认使用的是与当前 Runtime 配套的安装包。" : failure;
-        setSandboxSetup({ pending: false, error: notification.success ? "" : message });
+        sandboxCheck.current = Symbol(); // A pending readiness reply predates this result.
+        const setup = notification.success ? { pending: false, error: "" } : sandboxSetupFailure(notification.error);
+        setSandboxSetup(setup);
         if (notification.success) setWindowsSandboxReadiness("ready");
-        if (notification.success) clearSandboxNotices(runtimeNoticeStore);
+        clearSandboxNotices(runtimeNoticeStore);
         runtimeNoticeStore.push({
           kind: notification.success ? "info" : "security",
           destination: "runtime",
           title: notification.success ? "Windows Sandbox 已就绪" : "Windows Sandbox 设置失败",
-          message: notification.success ? "沙箱已可用。" : message,
+          message: notification.success ? "沙箱已可用。" : setup.error,
         });
       },
       onModelRerouted: (notification) => runtimeNoticeStore.push({
@@ -379,7 +375,8 @@ export function useAgentSession(
         sandboxAttempt.current = null;
         setSandboxSetup(previous => ({ pending: false, error: previous.pending ? "运行环境已停止，配置结果未确认。" : "" }));
         setWindowsSandboxReadiness(null);
-        sandboxReadinessCheckedRef.current = false;
+        sandboxCheck.current = null;
+        clearSandboxNotices(runtimeNoticeStore);
         clearRunningTurns();
         interactionStore.clear();
         resetThreads();
@@ -465,7 +462,7 @@ export function useAgentSession(
   }, [currentThreadId, removeThreadGoal]);
 
   const setupWindowsSandbox = useCallback(async (mode: WindowsSandboxSetupMode) => {
-    if (sandboxAttempt.current) return false;
+    if (sandboxAttempt.current || windowsSandboxReadiness === "ready") return false;
     const attempt = Symbol();
     sandboxAttempt.current = attempt;
     setSandboxSetup({ pending: true, error: "" });
@@ -478,11 +475,11 @@ export function useAgentSession(
     } catch (setupError) {
       if (sandboxAttempt.current === attempt) {
         sandboxAttempt.current = null;
-        setSandboxSetup({ pending: false, error: errorMessage(setupError) });
+        setSandboxSetup(sandboxSetupFailure(errorMessage(setupError)));
       }
       return false;
     }
-  }, [activeProjectCwd, ensureConnected]);
+  }, [activeProjectCwd, ensureConnected, windowsSandboxReadiness]);
 
   const reconnect = useCallback(async () => {
     const client = clientRef.current;
@@ -498,7 +495,7 @@ export function useAgentSession(
     setSubmitting(false);
     clearRunningTurns();
     interactionStore.clear();
-    sandboxReadinessCheckedRef.current = false;
+    sandboxCheck.current = null;
     sandboxAttempt.current = null;
     setSandboxSetup({ pending: false, error: "" });
     setWindowsSandboxReadiness(null);

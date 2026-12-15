@@ -50,13 +50,15 @@ function Host({view}) {
  const [selected,setSelected]=React.useState('');
  const [closed,setClosed]=React.useState(false);
  const [sandboxSetup,setSandboxSetup]=React.useState({pending:false,error:''});
+ const [sandboxReadiness,setSandboxReadiness]=React.useState('notConfigured');
+ window.readySetup=()=>{setSandboxReadiness('ready');setSandboxSetup({pending:false,error:''})};
  if(closed)return h('button',{id:'reopen',onClick:()=>setClosed(false)},'重新打开');
  const close=()=>{window.closedCount=(window.closedCount||0)+1;setClosed(true)};
  if(view==='skills')return h('div',{style:{height:'100%',display:'grid',gridTemplateRows:'0 minmax(0,1fr) 0',gridTemplateColumns:'minmax(0,1fr)'}},h(SkillManagementPage,{loadSkills,revision:0,codexHome:'C:/fixture',setEnabled:async()=>true,onChanged:noop,onClose:close,readSkillContent:async()=> '# 使用说明\\n\\n维护项目文档与当前实现。',onOpenSkillPath:noop}));
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
- return h(PreferencesPanel,{initialSection:view,settings:{customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:false,windowsSandboxReadiness:'notConfigured',sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用'});return true},onChangeHome:async change=>{window.storageChange=change;if(change.migrate)throw Error('请选择空目录')},onClose:close,onSave:async()=>{}});
+ return h(PreferencesPanel,{initialSection:view,settings:{customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:false,windowsSandboxReadiness:sandboxReadiness,sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用',detail:'orchestrator_helper_exit_nonzero: '+'long'.repeat(100)});return true},onChangeHome:async change=>{window.storageChange=change;if(change.migrate)throw Error('请选择空目录')},onClose:close,onSave:async()=>{}});
 }
 window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('skills');
 </script></body></html>` }));
@@ -215,6 +217,15 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.evaluate(()=>window.failSetup());
           await page.getByRole('alert').filter({hasText:'沙箱配置服务不可用'}).waitFor();
           assert(await page.getByRole('button',{name:'重新配置'}).isEnabled());
+          const sandbox = page.locator('.sandbox-preferences-card');
+          const details = sandbox.locator('details');
+          assert.equal(await details.evaluate(el=>el.open),false);
+          await details.locator('summary').focus();
+          await page.keyboard.press('Enter');
+          assert(await details.evaluate(el=>el.open && el.scrollWidth<=el.clientWidth));
+          await page.evaluate(()=>window.readySetup());
+          await sandbox.getByText('已就绪').waitFor();
+          assert.equal(await sandbox.locator('button,details,[role="alert"]').count(),0);
         }
         if (view === "appearance") {
           await page.keyboard.press('Tab');

@@ -8,6 +8,7 @@ import { ProviderChannelsPanel } from "../models/ProviderChannelsPanel";
 import type { ChannelSecretChange, PersonalizationSettings, ProviderSettings, ThemePreference } from "../models/types";
 import type { RuntimeLogStore } from "../runtime/runtimeLogStore";
 import type { RuntimeNoticeStore } from "../runtime/runtimeNoticeStore";
+import type { SandboxSetup } from "../runtime/windowsSandbox";
 import { DiagnosticsPreferences } from "./DiagnosticsPreferences";
 import { RuntimePreferences } from "./RuntimePreferences";
 import "./PreferencesPanel.css";
@@ -25,7 +26,7 @@ interface Props {
   windowsSandboxReadiness: WindowsSandboxReadiness | null;
   noticeStore: RuntimeNoticeStore;
   logStore: RuntimeLogStore;
-  sandboxSetup?: { pending: boolean; error: string };
+  sandboxSetup?: SandboxSetup;
   onSetupWindowsSandbox: (mode: WindowsSandboxSetupMode) => Promise<boolean>;
   onChangeHome: (change: import("../runtime/changeStorage").StorageChange) => Promise<void>;
   onClose: () => void;

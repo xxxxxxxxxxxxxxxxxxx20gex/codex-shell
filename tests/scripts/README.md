@@ -22,6 +22,8 @@
 
 跨盘迁移专项：先运行 `pnpm rust:check`，将当前进程的 `XIZHOU_STORAGE_TEST_BIN` 指向本次 `Running unittests src\lib.rs` 打印的可信测试程序，再运行 `pnpm runtime:probe-upgrade`。测试从系统临时目录复制到仓库内独立临时子目录，只有两者在不同磁盘时才覆盖跨盘。检查历史恢复、附件副本和原会话未被追加；两个临时目录在结束时清理。
 
+Windows MXC 专项：在支持 MXC 的机器上为 `pnpm runtime:probe-upgrade` 设置进程变量 `XIZHOU_TEST_MXC=1`。检查就绪状态、Core 选择日志，并在仓库独立临时目录验证只读拒绝、工作区允许创建目录。与跨盘迁移专项一起启用时，还会在临时源库写入 `elevated` 配置，验证迁移后配置内容不变并重复沙箱检查。
+
 **以下两项会请求真实上游，可能计费。** `pnpm runtime:probe-model-parameters` 验证参数传递，`pnpm runtime:probe-local-tool` 涉及本地工具执行。仅在明确授权后运行，在当前进程提供 `CODEX_SHELL_PROBE_BASE_URL`、`OPENAI_API_KEY` 并确认 `CODEX_SHELL_PROBE_MODEL`。不要将实际凭据写入命令示例、仓库或测试日志。
 
 ## 浏览器专项
