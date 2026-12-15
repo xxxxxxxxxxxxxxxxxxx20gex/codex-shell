@@ -523,13 +523,13 @@ function App() {
         providerSwitchBlocked={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting}
         initialSection={preferencesSection}
         codexHome={session.codexHome}
-        codexHomeDisabled={session.runningThreadCount > 0 || session.submitting}
+        codexHomeDisabled={session.runningThreadCount > 0 || session.submitting || session.sideChat.anySubmitting}
         windowsSandboxReadiness={session.windowsSandboxReadiness}
         noticeStore={session.runtimeNoticeStore}
         logStore={session.runtimeLogStore}
         sandboxSetup={session.sandboxSetup}
         onSetupWindowsSandbox={session.setupWindowsSandbox}
-        onRestart={async () => { if (!await session.restart()) throw new Error("执行核心重启失败"); }}
+        onChangeHome={session.changeHome}
         onClose={() => setPreferencesOpen(false)}
         onSave={async (next) => { await savePersonalization(next); setPreferencesOpen(false); }}
       />}

@@ -7,6 +7,20 @@ import { threadPermissions } from "../approvals/permissionModes";
 
 type ListTurns = (params: ThreadTurnsListParams) => Promise<ThreadTurnsListResponse>;
 
+// Adapt fresh RPC responses only. Never rewrite saved turns or project references.
+export function relocatePastedImages(turns: Thread["turns"], origins: string[], home: string) {
+  const normalize = (path: string) => path.replace(/^\\\\\?\\/, "").replace(/\//g, "\\").toLowerCase();
+  const previous = new Set(origins.map(normalize));
+  for (const turn of turns) for (const item of turn.items) {
+    if (item.type !== "userMessage") continue;
+    for (const input of item.content) {
+      if (input.type !== "localImage") continue;
+      const match = /^(.*)\\attachments\\(pasted-\d+\.(?:png|jpe?g|gif|webp|bmp|avif))$/.exec(normalize(input.path));
+      if (match && previous.has(match[1])) input.path = `${home}\\attachments\\${match[2]}`;
+    }
+  }
+}
+
 function historyUnavailable(error: unknown) {
   const message = errorMessage(error);
   return message.includes("paginated threads do not support thread/read(includeTurns=true)")

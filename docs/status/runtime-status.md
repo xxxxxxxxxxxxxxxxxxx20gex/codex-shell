@@ -2,8 +2,8 @@
 
 - 模块职责：选择、验证和启动原版 `codex.exe` 及其同源配套程序，隔离运行目录和子进程环境。
 - 当前状态：开发版暂存版本和四个文件的 SHA-256 以 [Runtime 清单](../../bundled/runtime-manifest.json) 为准。二进制不进入 Git；公开包版本见[最近发布](testing-release-status.md#最近发布)。
-- 最近变更：升级到 `codex-cli 0.177.4`。暂存时检查退出码和版本前缀，避免将 PowerShell 捕获的 stderr 警告误判为不可读。启动时启用 Core 后台历史迁移，壳子不改写旧会话文件。
-- 最后更新：2026-12-14
+- 最近变更：数据目录支持分类用量、仅切换及校验复制。停止核心后切换，重新连接只刷新历史，不强行恢复原会话。复制失败不改设置，新连接或历史读取失败尝试切回原目录。
+- 最后更新：2026-12-15
 
 ## 内核来源
 
@@ -22,12 +22,14 @@
 
 - [进程入口](../../src-tauri/src/app_server/mod.rs)：`app_server_start` / `app_server_stop` 管理进程身份，连接按代际隔离。无激活渠道或缺少该渠道密钥时不启动。`app_server_arguments` 使用 `codex_shell_gateway` 和 Responses，密钥由系统凭据注入子进程 `OPENAI_API_KEY`。切换与失败恢复见[模型配置](model-config-status.md)。
 - 仅 DeepSeek 渠道由 [materialize_catalog](../../src-tauri/src/catalog.rs) 写入 `<CODEX_HOME>/codex-shell/deepseek-models.json`，指定 `model_catalog_json` 并禁用 `web_search`。
-- [目录解析](../../src-tauri/src/codex_home/mod.rs)：`resolve_codex_home` / `set_codex_home` 使用应用配置目录下的 `runtime-settings.json`。默认 `%USERPROFILE%\.codex-shell`，不能与官方 `.codex` 重叠。自选绝对路径后重启，不复制或合并已有数据。
+- [目录解析](../../src-tauri/src/codex_home/mod.rs)：默认 `%USERPROFILE%\.codex-shell`，不能与官方 `.codex` 重叠。`storage_info` 只扫描当前目录；`set_codex_home` 在执行核心停止期间独占切换，原子替换 `runtime-settings.json`。仅切换和恢复默认都不合并。
+- [迁移](../../src-tauri/src/codex_home/storage.rs)：空目录下新建 `Xizhou`，保留原目录。跳过沙箱、临时文件夹、运行锁及 SQLite 共享内存，复制 WAL，拒绝链接；逐文件 SHA-256 校验，复查目录快照。未完成标记清除前禁止启用。扫描限制为 20 万项、64 层，统计超时显示部分结果。
+- [索引定位](../../src-tauri/src/codex_home/index.rs)：0.177.4 列表路径正确不代表恢复会写新位置。仅在副本事务中重定位 `state_5.sqlite` 的 `threads.rollout_path` 并执行 `quick_check`，未知版本或越界路径阻止迁移。此处不转换历史格式、不改 JSONL；升级 Core 时重跑跨盘探针。历史粘贴图片见[客户端](app-server-client-status.md)。
 - 从旧应用本地数据目录的 `codex-home` 迁移到默认目录使用同卷 `rename`，两边都有数据时拒绝合并。此操作与 Core 迁移历史格式是两件事。默认项目由系统文档目录解析为 `Codex-Shell/YYYY-MM-DD`，不决定 `CODEX_HOME`。
 
 ## 风险与验证
 
-- 已知问题：旧目录跨卷迁移没有自动复制方案；进程崩溃后不会自动恢复任务。实时 stderr 只保留在窗口的有界内存，退出后排查需查 Core 日志。
+- 已知问题：旧应用目录的自动迁移仍仅支持同卷。手动迁移非全局事务，需关闭其他实例；异常退出或切回可能留下副本。沙箱和绑定目录的 MCP 凭据不复制，用户配置中的绝对路径不改写。进程崩溃后不会自动恢复任务。
 - 下一步：验证真实旧库迁移、沙箱管理员配置和干净 Windows 环境下的启动恢复。
-- 验证证据：2026-12-13，`pnpm runtime:stage -Source`、隔离历史迁移及协议探针通过。Debug 哈希及后续探针见[测试与发布](testing-release-status.md#当前验证基线)，不等于真实模型或完整用户库验收。
+- 验证证据：2026-12-15，0.177.4 临时库跨盘迁移、恢复、续聊和附件校验通过。Debug 哈希及探针范围见[测试与发布](testing-release-status.md#当前验证基线)，不等于真实模型或完整用户库验收。
 - 相关决策：[原版 Core](../decisions/ADR-001-unmodified-codex-app-server.md) · [数据隔离](../decisions/ADR-002-isolated-runtime-data.md) · [兼容更新](../decisions/ADR-003-compatible-runtime-updates.md) · [模型路由](../decisions/ADR-004-model-provider-channels.md) · [历史迁移](../decisions/ADR-005-native-history-migration.md)。

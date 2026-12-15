@@ -1,9 +1,39 @@
-use super::{prepare_default_path, validate_isolated_path};
+use super::{prepare_default_path, storage, validate_isolated_path};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static NEXT_TEST_DIRECTORY: AtomicUsize = AtomicUsize::new(0);
+
+#[test]
+#[ignore = "invoked by the isolated Core storage probe"]
+fn migrate_probe_fixture() {
+    let source = PathBuf::from(std::env::var_os("XIZHOU_PROBE_SOURCE").unwrap())
+        .canonicalize()
+        .unwrap();
+    let parent = PathBuf::from(std::env::var_os("XIZHOU_PROBE_PARENT").unwrap())
+        .canonicalize()
+        .unwrap();
+    assert_eq!(
+        source.parent(),
+        Some(std::env::temp_dir().canonicalize().unwrap().as_path())
+    );
+    assert!(
+        source
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("cs-runtime-upgrade-")
+    );
+    assert!(
+        parent
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with(".xizhou-storage-probe-")
+    );
+    storage::migrate(&source, &parent).unwrap();
+}
 
 struct TestDirectory(PathBuf);
 
@@ -32,6 +62,84 @@ fn rejects_paths_that_overlap_official_codex_home() {
     assert!(validate_isolated_path(&official_home.join("nested"), &official_home).is_err());
     assert!(validate_isolated_path(&user_home, &official_home).is_err());
     assert!(validate_isolated_path(&user_home.join(".codex-shell"), &official_home).is_ok());
+    assert!(
+        validate_isolated_path(
+            &PathBuf::from(r"\\?\C:\Users\example\.codex\data"),
+            &official_home
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn migrates_only_the_copy_including_archives_and_attachments() {
+    let source = tempfile::tempdir().unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    let root = source.path().canonicalize().unwrap();
+    for folder in [
+        "sessions",
+        "archived_sessions",
+        "attachments",
+        "skills",
+        ".tmp",
+    ] {
+        fs::create_dir(root.join(folder)).unwrap();
+        fs::write(root.join(folder).join("fixture"), b"test").unwrap();
+    }
+    let usage = serde_json::to_value(storage::usage(&root, &root).unwrap()).unwrap();
+    assert_eq!(usage["conversations"], 8);
+    assert_eq!(usage["other"], 8);
+    assert_eq!(usage["attachments"], 4);
+    let db = rusqlite::Connection::open(root.join("state_5.sqlite")).unwrap();
+    db.execute_batch("CREATE TABLE threads(id TEXT PRIMARY KEY, rollout_path TEXT)")
+        .unwrap();
+    for dir in ["sessions", "archived_sessions"] {
+        db.execute(
+            "INSERT INTO threads VALUES (?1,?2)",
+            (dir, root.join(dir).join("fixture").to_string_lossy()),
+        )
+        .unwrap();
+    }
+    drop(db);
+    let target = storage::migrate(&root, &dest.path().canonicalize().unwrap()).unwrap();
+    assert!(!target.join(".tmp").exists());
+    assert_eq!(
+        storage::previous_homes(&target).unwrap(),
+        vec![storage::display(&root)]
+    );
+    for path in [&root, &target] {
+        assert_eq!(fs::read(path.join("attachments/fixture")).unwrap(), b"test");
+        assert_eq!(fs::read(path.join("skills/fixture")).unwrap(), b"test");
+        let db = rusqlite::Connection::open(path.join("state_5.sqlite")).unwrap();
+        for dir in ["sessions", "archived_sessions"] {
+            let value: String = db
+                .query_row(
+                    "SELECT rollout_path FROM threads WHERE id = ?1",
+                    [dir],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                PathBuf::from(value).canonicalize().unwrap(),
+                path.join(dir).join("fixture")
+            );
+        }
+    }
+}
+
+#[test]
+fn migration_rejects_overlap_nonempty_and_corrupt_indexes_without_publishing() {
+    let source = tempfile::tempdir().unwrap();
+    let nested = tempfile::tempdir_in(source.path()).unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    assert!(storage::migrate(source.path(), nested.path()).is_err());
+    assert!(storage::migrate(dest.path(), source.path()).is_err());
+    for db in ["state_5.sqlite", "state_6.sqlite"] {
+        fs::write(source.path().join(db), b"bad").unwrap();
+        assert!(storage::migrate(source.path(), dest.path()).is_err());
+        assert!(super::directory_is_empty(dest.path()).unwrap());
+        assert_eq!(fs::read(source.path().join(db)).unwrap(), b"bad");
+    }
 }
 
 #[test]

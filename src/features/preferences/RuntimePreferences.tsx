@@ -15,7 +15,7 @@ interface Props {
   windowsSandboxReadiness: WindowsSandboxReadiness | null;
   sandboxSetup?: { pending: boolean; error: string };
   onSetupWindowsSandbox: (mode: WindowsSandboxSetupMode) => Promise<boolean>;
-  onRestart: () => Promise<void>;
+  onChangeHome: (change: import("../runtime/changeStorage").StorageChange) => Promise<void>;
 }
 
 const SANDBOX_LABELS: Record<WindowsSandboxReadiness, string> = {
@@ -32,7 +32,7 @@ export function RuntimePreferences({
   windowsSandboxReadiness,
   sandboxSetup,
   onSetupWindowsSandbox,
-  onRestart,
+  onChangeHome,
 }: Props) {
   const [updateError, setUpdateError] = useState("");
   const [updateState, setUpdateState] = useState<"idle" | "checking" | "installing" | "current">("idle");
@@ -88,7 +88,7 @@ export function RuntimePreferences({
 
         {updateError && <small className="update-preferences-error" role="alert">{updateError}</small>}
       </section>
-      <CodexHomeCard path={codexHome} disabled={codexHomeDisabled} onRestart={onRestart} />
+      <CodexHomeCard path={codexHome} disabled={codexHomeDisabled || !!sandboxSetup?.pending || updateState === "installing"} onChangeHome={onChangeHome} />
     </div>
   );
 }

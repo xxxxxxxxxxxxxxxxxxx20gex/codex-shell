@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -281,6 +281,43 @@ try {
   const deepseek = await client.rpc("model/list", { modelProvider: provider.defaultProviderId, limit: 100 });
   assert.deepEqual(deepseek.data.map(model => model.id).sort(), ids.sort());
   console.log("PASS bundled DeepSeek catalog after switching runtime configuration");
+  if (process.env.XIZHOU_STORAGE_TEST_BIN) {
+    await client.stop();
+    const parent = await mkdtemp(join(root, ".xizhou-storage-probe-"));
+    try {
+      await connect(runtime);
+      const { thread: sample } = await client.rpc("thread/start", { cwd: root, approvalPolicy: "never", sandbox: "read-only", historyMode: "paginated" });
+      await mkdir(join(home, "attachments"), { recursive: true });
+      const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+      const imagePath = join(home, "attachments/pasted-123.png");
+      await writeFile(imagePath, image);
+      const { turn: start } = await client.rpc("turn/start", { threadId: sample.id, input: [...input("Storage fixture"), { type: "localImage", path: imagePath }] });
+      const finished = await waitEvent("turn/completed", p => p.turn.id === start.id);
+      assert.equal(finished.turn.status, "completed");
+      const { thread: saved } = await client.rpc("thread/read", { threadId: sample.id, includeTurns: false });
+      await client.stop();
+      const before = await readFile(saved.path);
+      execFileSync(process.env.XIZHOU_STORAGE_TEST_BIN, ["--exact", "codex_home::tests::migrate_probe_fixture", "--ignored"], {
+        env: { ...env, XIZHOU_PROBE_SOURCE: home, XIZHOU_PROBE_PARENT: parent }, timeout: 30000, stdio: "inherit",
+      });
+      env.CODEX_HOME = join(parent, "Xizhou");
+      await connect(runtime);
+      const opened = await client.rpc("thread/resume", { threadId: sample.id, excludeTurns: true, initialTurnsPage });
+      assert.equal(opened.initialTurnsPage.data.length, 1);
+      const local = await realpath(opened.thread.path);
+      assert(local.startsWith(await realpath(env.CODEX_HOME)));
+      assert.deepEqual(await readFile(join(env.CODEX_HOME, "attachments/pasted-123.png")), image);
+      assert.deepEqual(JSON.parse(await readFile(join(env.CODEX_HOME, ".xizhou-storage-origins.json"), "utf8")), [await realpath(home)]);
+      await turn(sample.id, "New location");
+      await client.stop();
+      assert.deepEqual(await readFile(saved.path), before);
+      assert((await stat(local)).size > before.length);
+      console.log("PASS verified copy, attachments, cold resume and writes confined to new home");
+    } finally {
+      await client?.stop();
+      await rm(parent, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
   console.log(`Local mock Responses requests: ${requests.length}; no real model credentials or user sessions used.`);
 } catch (error) {
   console.error(error);

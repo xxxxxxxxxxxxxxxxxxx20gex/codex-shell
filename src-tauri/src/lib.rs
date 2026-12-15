@@ -46,6 +46,7 @@ pub fn run() {
             app_server::app_server_stop,
             attachments::save_pasted_image,
             codex_home::set_codex_home,
+            codex_home::storage_info,
             channel_probe::test_channel_connection,
             config::load_model_settings,
             config::save_model_settings,

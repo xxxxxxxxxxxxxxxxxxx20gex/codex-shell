@@ -1,9 +1,15 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
+mod index;
+mod storage;
+pub(crate) use storage::previous_homes;
+
 const SETTINGS_FILE_NAME: &str = "runtime-settings.json";
+const INCOMPLETE: &str = ".xizhou-incomplete";
 const DEFAULT_DIRECTORY_NAME: &str = ".codex-shell";
 const OFFICIAL_DIRECTORY_NAME: &str = ".codex";
 const LEGACY_DIRECTORY_NAME: &str = "codex-home";
@@ -40,7 +46,13 @@ fn write_settings(app: &AppHandle, settings: &RuntimeSettings) -> Result<(), Str
     fs::create_dir_all(directory).map_err(|error| format!("创建配置目录失败：{error}"))?;
     let contents = serde_json::to_string_pretty(settings)
         .map_err(|error| format!("序列化 CODEX_HOME 配置失败：{error}"))?;
-    fs::write(&path, contents).map_err(|error| format!("写入 CODEX_HOME 配置失败：{error}"))
+    let mut file = tempfile::NamedTempFile::new_in(directory).map_err(|e| e.to_string())?;
+    file.write_all(contents.as_bytes())
+        .and_then(|_| file.as_file().sync_all())
+        .map_err(|e| format!("写入数据目录配置失败：{e}"))?;
+    file.persist(&path)
+        .map_err(|e| format!("保存数据目录配置失败：{e}"))?;
+    Ok(())
 }
 
 fn user_home(app: &AppHandle) -> Result<PathBuf, String> {
@@ -68,10 +80,12 @@ fn path_is_same_or_descendant(path: &Path, parent: &Path) -> bool {
     let path = normalized(path)
         .to_string_lossy()
         .replace('/', "\\")
+        .trim_start_matches(r"\\?\")
         .to_lowercase();
     let parent = normalized(parent)
         .to_string_lossy()
         .replace('/', "\\")
+        .trim_start_matches(r"\\?\")
         .trim_end_matches('\\')
         .to_lowercase();
     path == parent
@@ -108,6 +122,13 @@ fn prepare_custom_path(path: &Path, official_home: &Path) -> Result<PathBuf, Str
         .canonicalize()
         .unwrap_or_else(|_| normalized(official_home));
     validate_isolated_path(&resolved, &resolved_official)?;
+    if resolved
+        .join(INCOMPLETE)
+        .try_exists()
+        .map_err(|e| e.to_string())?
+    {
+        return Err("此目录包含未完成的迁移，请选择原目录或新的空目录".into());
+    }
     Ok(resolved)
 }
 
@@ -209,48 +230,81 @@ pub fn resolve_codex_home(app: &AppHandle) -> Result<PathBuf, String> {
         return prepare_custom_path(&custom_home, &official_home);
     }
 
+    resolve_default(app, &home, &official_home)
+}
+
+fn resolve_default(app: &AppHandle, home: &Path, official_home: &Path) -> Result<PathBuf, String> {
     let default_home = home.join(DEFAULT_DIRECTORY_NAME);
     let legacy_home = app
         .path()
         .app_local_data_dir()
         .map_err(|error| format!("无法解析 栖舟 旧数据目录：{error}"))?
         .join(LEGACY_DIRECTORY_NAME);
-    prepare_default_path(&default_home, &legacy_home, &official_home)
+    prepare_default_path(&default_home, &legacy_home, official_home)
 }
 
 #[tauri::command]
-pub fn set_codex_home(app: AppHandle, path: Option<String>) -> Result<String, String> {
-    let home = user_home(&app)?;
+pub async fn storage_info(app: AppHandle) -> Result<storage::Usage, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = resolve_codex_home(&app)?;
+        storage::usage(&path, &user_home(&app)?.join(DEFAULT_DIRECTORY_NAME))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn set_codex_home(
+    app: AppHandle,
+    path: Option<PathBuf>,
+    migrate: bool,
+    expected: Option<PathBuf>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<crate::app_server::AppServerState>()
+            .while_stopped(|| change_home(&app, path, migrate, expected))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn change_home(
+    app: &AppHandle,
+    path: Option<PathBuf>,
+    migrate: bool,
+    expected: Option<PathBuf>,
+) -> Result<(), String> {
+    let home = user_home(app)?;
     let official_home = home.join(OFFICIAL_DIRECTORY_NAME);
-    let codex_home = match path
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
-        Some(path) => prepare_custom_path(Path::new(path), &official_home)?,
-        None => {
-            let default_home = home.join(DEFAULT_DIRECTORY_NAME);
-            let legacy_home = app
-                .path()
-                .app_local_data_dir()
-                .map_err(|error| format!("无法解析 栖舟 旧数据目录：{error}"))?
-                .join(LEGACY_DIRECTORY_NAME);
-            prepare_default_path(&default_home, &legacy_home, &official_home)?
+    let source = if let Some(expected) = expected {
+        let active = resolve_codex_home(app)?;
+        if expected.canonicalize().ok().as_ref() != Some(&active) {
+            return Err("当前数据目录已变化，请重新打开设置".into());
         }
-    };
-    let default_home = home.join(DEFAULT_DIRECTORY_NAME);
-    let codex_home_setting = if normalized(&codex_home) == normalized(&default_home) {
-        None
+        Some(active)
     } else {
-        Some(codex_home.clone())
+        None
     };
-    write_settings(
-        &app,
-        &RuntimeSettings {
-            codex_home: codex_home_setting,
-        },
-    )?;
-    Ok(codex_home.to_string_lossy().into_owned())
+    let target = match path {
+        Some(path) => prepare_custom_path(&path, &official_home)?,
+        None if migrate => return Err("恢复默认目录不支持合并数据".into()),
+        None => resolve_default(app, &home, &official_home)?,
+    };
+    let target = if migrate {
+        storage::migrate(source.as_deref().ok_or("请先确认原目录")?, &target)?
+    } else {
+        target
+    };
+    let settings = RuntimeSettings {
+        codex_home: (home
+            .join(DEFAULT_DIRECTORY_NAME)
+            .canonicalize()
+            .ok()
+            .as_ref()
+            != Some(&target))
+        .then_some(target),
+    };
+    write_settings(app, &settings)
 }
 
 #[cfg(test)]

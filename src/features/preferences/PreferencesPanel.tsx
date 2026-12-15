@@ -27,7 +27,7 @@ interface Props {
   logStore: RuntimeLogStore;
   sandboxSetup?: { pending: boolean; error: string };
   onSetupWindowsSandbox: (mode: WindowsSandboxSetupMode) => Promise<boolean>;
-  onRestart: () => Promise<void>;
+  onChangeHome: (change: import("../runtime/changeStorage").StorageChange) => Promise<void>;
   onClose: () => void;
   onSave: (settings: Pick<PersonalizationSettings, "theme" | "customInstructions">) => Promise<void>;
 }
@@ -55,7 +55,7 @@ export function PreferencesPanel({
   logStore,
   sandboxSetup,
   onSetupWindowsSandbox,
-  onRestart,
+  onChangeHome,
   onClose,
   onSave,
 }: Props) {
@@ -114,7 +114,7 @@ export function PreferencesPanel({
               </div>
             )}
             {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={onSaveProviderSettings} switchDisabled={providerSwitchBlocked} />}
-            {section === "runtime" && <RuntimePreferences availableVersion={availableVersion} onUpdateChecked={onUpdateChecked} codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox} onRestart={onRestart} />}
+            {section === "runtime" && <RuntimePreferences availableVersion={availableVersion} onUpdateChecked={onUpdateChecked} codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox} onChangeHome={onChangeHome} />}
             {section === "about" && <AboutPreferences />}
             {section === "diagnostics" && <DiagnosticsPreferences noticeStore={noticeStore} logStore={logStore} />}
             {draftPage && status && <div role="status" className="form-status">{status}</div>}

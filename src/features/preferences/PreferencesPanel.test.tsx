@@ -38,7 +38,7 @@ function panelProps() {
     noticeStore: new RuntimeNoticeStore(),
     logStore: new RuntimeLogStore(),
     onSetupWindowsSandbox: vi.fn(async () => true),
-    onRestart: vi.fn(async () => undefined),
+    onChangeHome: vi.fn(async () => undefined),
     onClose: vi.fn(),
   };
 }
@@ -162,7 +162,7 @@ describe("PreferencesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "运行环境" }));
     expect(screen.getByText("Windows Sandbox")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
-    expect(screen.getByText("CODEX_HOME")).toBeTruthy();
+    expect(screen.getByText("数据存储")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "使用管理员权限配置" }));
     expect(props.onSetupWindowsSandbox).toHaveBeenCalledWith("elevated");
 

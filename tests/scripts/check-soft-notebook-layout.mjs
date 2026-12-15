@@ -31,6 +31,8 @@ const skills=['image-gen','amap','project-management-docs','cs-docs','code-revie
 skills.push({name:'project-skill-with-a-very-long-name-for-narrow-windows',description:'项目范围的工具。',path:'C:/project/skills/tool/SKILL.md',enabled:true,scope:'repo'});
 const loadSkills=async()=>skills;
 window.__TAURI_INTERNALS__={invoke:async command=>{
+  if(command==='storage_info')return {path:'C:/fixture',defaultPath:'C:/default',conversations:1024,attachments:2048,other:512};
+  if(command==='plugin:dialog|open')return 'D:/'+ 'long-path-'.repeat(9);
   if(command==='builtin_skill_updates')return {
     'image-gen':{state:'available',installed:'old',bundled:'new'},
     amap:{state:'untracked',installed:'old',bundled:'new'},
@@ -49,7 +51,7 @@ function Host({view}) {
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
- return h(PreferencesPanel,{initialSection:view,settings:{customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:true,windowsSandboxReadiness:'notConfigured',sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用'});return true},onRestart:async()=>{},onClose:close,onSave:async()=>{}});
+ return h(PreferencesPanel,{initialSection:view,settings:{customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:false,windowsSandboxReadiness:'notConfigured',sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用'});return true},onChangeHome:async change=>{window.storageChange=change;if(change.migrate)throw Error('请选择空目录')},onClose:close,onSave:async()=>{}});
 }
 window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('skills');
 </script></body></html>` }));
@@ -169,7 +171,26 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.evaluate(()=>window.selectedCommand),'skills');
         }
         if (view === "runtime") {
+          const choose=page.getByRole('button',{name:'更改位置'});
+          await page.getByText('附件 2.0 KB').waitFor();
+          await choose.click();
+          const dialog=page.locator('.storage-dialog');
+          await dialog.waitFor({timeout:3000});
+          assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=innerHeight));
+          assert(await dialog.getByRole('radio',{name:/迁移现有/}).isChecked());
+          await page.keyboard.press('Escape');
+          await dialog.waitFor({state:'hidden'});
+          await choose.click();
+          await dialog.getByText('迁移并切换').click();
+          await dialog.getByText('请选择空目录').waitFor();
+          await dialog.getByText('仅切换目录').click();
+          await dialog.getByText('确认切换').click();
+          assert.equal(await page.evaluate(()=>window.storageChange.migrate),false);
+          await page.getByRole('button',{name:'恢复默认'}).click();
+          await dialog.getByText('确认切换').click();
+          assert.equal(await page.evaluate(()=>window.storageChange.path),null);
           await page.getByRole('button',{name:'使用管理员权限配置'}).click();
+          assert(await choose.isDisabled());
           assert(await page.getByRole('button',{name:'正在配置…'}).isDisabled());
           await page.evaluate(()=>window.failSetup());
           await page.getByRole('alert').filter({hasText:'沙箱配置服务不可用'}).waitFor();

@@ -1,6 +1,6 @@
 import { APP_VERSION } from "../../appVersion";
 import { ExtensionClient } from "./extensionClient";
-import { hydrateThreadHistory as hydratePaginatedThreadHistory } from "./threadHistoryClient";
+import { hydrateThreadHistory as hydratePaginatedThreadHistory, relocatePastedImages } from "./threadHistoryClient";
 import type { SkillsConfigWriteParams } from "../../generated/app-server/v2/SkillsConfigWriteParams";
 import type { SkillsConfigWriteResponse } from "../../generated/app-server/v2/SkillsConfigWriteResponse";
 import type { InitializeResponse } from "../../generated/app-server/InitializeResponse";
@@ -244,11 +244,21 @@ export class AppServerClient {
   }
 
   resumeThread(params: ThreadResumeParams) {
-    return this.request<ThreadResumeResponse>("thread/resume", params);
+    return this.withStoredImages(this.request<ThreadResumeResponse>("thread/resume", params), r => r.initialTurnsPage?.data ?? r.thread.turns);
+  }
+
+  private withStoredImages<T>(request: Promise<T>, turns: (result: T) => ThreadReadResponse["thread"]["turns"]) {
+    const origins = this.activeProcess?.previousHomes;
+    const home = this.serverInfo?.codexHome;
+    if (!origins?.length || !home) return request;
+    return request.then(result => {
+      relocatePastedImages(turns(result), origins, home);
+      return result;
+    });
   }
 
   readThread(params: ThreadReadParams) {
-    return this.request<ThreadReadResponse>("thread/read", params);
+    return this.withStoredImages(this.request<ThreadReadResponse>("thread/read", params), r => r.thread.turns);
   }
 
   /**
@@ -264,7 +274,7 @@ export class AppServerClient {
   }
 
   listThreadTurns(params: ThreadTurnsListParams) {
-    return this.request<ThreadTurnsListResponse>("thread/turns/list", params);
+    return this.withStoredImages(this.request<ThreadTurnsListResponse>("thread/turns/list", params), r => r.data);
   }
 
   listPermissionProfiles(params: PermissionProfileListParams) {

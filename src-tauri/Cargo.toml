@@ -36,6 +36,7 @@ keyring = { version = "3", features = ["windows-native"] }
 chrono = "0.4"
 base64 = "0.22"
 sha2 = "0.10"
+rusqlite = { version = "0.37", features = ["bundled"] }
 # 连接测试需要发起 HTTPS 请求。Tauri Updater 已经引入 reqwest 与 rustls，
 # 这里复用同一份依赖与 ring 后端，不新增第三方 crate。
 reqwest = { version = "0.13", default-features = false, features = ["json"] }

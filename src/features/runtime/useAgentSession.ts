@@ -9,6 +9,7 @@ import { ServerInteractionStore as InteractionStore } from "../interactions/serv
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
 import { AppServerClient } from "./appServerClient";
+import { changeStorage, type StorageChange } from "./changeStorage";
 import { RuntimeLogStore } from "./runtimeLogStore";
 import { RuntimeNoticeStore } from "./runtimeNoticeStore";
 import { agentSessionReducer, initialAgentSessionState } from "./sessionState";
@@ -565,6 +566,18 @@ export function useAgentSession(
     setThreadGoal,
     clearThreadGoal,
     restart,
+    changeHome: async (change: StorageChange) => {
+      if (hasRunningTurns() || submitting || sideChat.anySubmitting || sandboxAttempt.current) {
+        throw new Error("请等待任务和沙箱配置完成");
+      }
+      const client = clientRef.current;
+      if (!client || client.connectionStatus === "starting") throw new Error("执行核心正在初始化");
+      await changeStorage(client, change, async () => {
+        await ensureConnected();
+        if (await refreshHistory() === false) throw new Error("读取历史列表失败");
+      });
+      restartThreadRef.current = null;
+    },
     sideChat,
   };
 }

@@ -20,6 +20,8 @@
 | `pnpm runtime:probe-upgrade [候选 exe] [旧版 exe]` | 权限、恢复、模型目录、审查、已读、分组、分叉、队列与侧聊等。提供旧版时生成隔离旧历史并验证 CLI 和后台迁移。 |
 | `pnpm runtime:probe-tools [程序目录]` | 默认使用已构建的 Debug 目录，隔离 PATH 后检查随包 `rg`。 |
 
+跨盘迁移专项：先运行 `pnpm rust:check`，将当前进程的 `XIZHOU_STORAGE_TEST_BIN` 指向本次 `Running unittests src\lib.rs` 打印的可信测试程序，再运行 `pnpm runtime:probe-upgrade`。测试从系统临时目录复制到仓库内独立临时子目录，只有两者在不同磁盘时才覆盖跨盘。检查历史恢复、附件副本和原会话未被追加；两个临时目录在结束时清理。
+
 **以下两项会请求真实上游，可能计费。** `pnpm runtime:probe-model-parameters` 验证参数传递，`pnpm runtime:probe-local-tool` 涉及本地工具执行。仅在明确授权后运行，在当前进程提供 `CODEX_SHELL_PROBE_BASE_URL`、`OPENAI_API_KEY` 并确认 `CODEX_SHELL_PROBE_MODEL`。不要将实际凭据写入命令示例、仓库或测试日志。
 
 ## 浏览器专项

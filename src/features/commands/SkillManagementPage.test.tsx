@@ -113,7 +113,7 @@ it.each([true, false])("updates at the same path without resetting enabled=%s", 
   await screen.findByText("已更新");
   expect(invoke).toHaveBeenCalledWith("update_builtin_skill", { codexHome: props.codexHome, name: "project-management-docs", expected });
   expect(props.setEnabled).not.toHaveBeenCalled();
-  expect(props.loadSkills).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(props.loadSkills).toHaveBeenCalledTimes(2));
   expect(onChanged).toHaveBeenCalledOnce();
   expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(String(enabled));
 });

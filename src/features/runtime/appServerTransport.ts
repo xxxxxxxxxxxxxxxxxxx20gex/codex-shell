@@ -6,6 +6,7 @@ export type DisposeListener = () => void;
 export interface AppServerProcess {
   processId: number;
   generation: number;
+  previousHomes?: string[];
 }
 
 export interface AppServerOutput extends AppServerProcess {

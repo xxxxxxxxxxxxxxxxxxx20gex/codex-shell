@@ -29,6 +29,14 @@ pub struct AppServerProcess {
     generation: u64,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartedServer {
+    #[serde(flatten)]
+    process: AppServerProcess,
+    previous_homes: Vec<String>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AppServerOutput {
@@ -53,6 +61,16 @@ pub struct AppServerState {
     next_generation: AtomicU64,
 }
 
+impl AppServerState {
+    pub fn while_stopped<T>(&self, action: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        let session = self.session.try_lock().map_err(|_| "执行核心正忙，请稍后重试")?;
+        if session.is_some() {
+            return Err("请先停止执行核心再切换数据目录".into());
+        }
+        action()
+    }
+}
+
 impl Drop for AppServerState {
     fn drop(&mut self) {
         let Ok(session) = self.session.get_mut() else {
@@ -69,11 +87,11 @@ impl Drop for AppServerState {
 pub fn app_server_start(
     app: AppHandle,
     state: State<'_, AppServerState>,
-) -> Result<AppServerProcess, String> {
+) -> Result<StartedServer, String> {
     let mut session = state
         .session
-        .lock()
-        .map_err(|_| "app-server 状态锁已损坏".to_string())?;
+        .try_lock()
+        .map_err(|_| "执行核心正忙，请稍后重试".to_string())?;
     if let Some(current) = session.as_mut() {
         match current.child.try_wait() {
             Ok(Some(_)) => *session = None,
@@ -91,6 +109,7 @@ pub fn app_server_start(
         .ok_or_else(|| format!("渠道「{}」尚未保存 API Key", channel.name))?;
     let executable = resolve_codex_executable()?;
     let codex_home = resolve_codex_home(&app)?;
+    let previous_homes = crate::codex_home::previous_homes(&codex_home)?;
     let catalog_path = crate::catalog::materialize_catalog(&codex_home, &channel.vendor)?;
     let default_project_directory = resolve_default_project_directory(&app)?.path;
     let model = match channel.conversation.model_id.as_deref() {
@@ -169,7 +188,7 @@ pub fn app_server_start(
     });
 
     *session = Some(AppServerSession { child, stdin });
-    Ok(process)
+    Ok(StartedServer { process, previous_homes })
 }
 
 /// 把激活渠道翻译成 app-server 启动参数。
