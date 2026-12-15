@@ -30,6 +30,14 @@ const h=React.createElement, noop=()=>{}, root=ReactDOM.createRoot(document.getE
 const skills=['image-gen','amap','project-management-docs','cs-docs','code-review'].map((name,i)=>({name,description:'提供清楚的操作说明，保持控件与文档一致。',path:'C:/fixture/skills/'+name+'/SKILL.md',enabled:i!==1,scope:'user'}));
 skills.push({name:'project-skill-with-a-very-long-name-for-narrow-windows',description:'项目范围的工具。',path:'C:/project/skills/tool/SKILL.md',enabled:true,scope:'repo'});
 const loadSkills=async()=>skills;
+window.__TAURI_INTERNALS__={invoke:async command=>{
+  if(command==='builtin_skill_updates')return {
+    'image-gen':{state:'available',installed:'old',bundled:'new'},
+    amap:{state:'untracked',installed:'old',bundled:'new'},
+    'project-management-docs':{state:'modified'},
+  };
+  throw Error('Unexpected IPC: '+command);
+}};
 const logStore=new RuntimeLogStore(), noticeStore=new RuntimeNoticeStore();
 function Host({view}) {
  const [selected,setSelected]=React.useState('');
@@ -98,6 +106,17 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
         }
         if (view === "skills") {
           await page.getByText("兔子生图", { exact: true }).waitFor();
+          const update = locator.getByRole('button',{name:'更新兔子生图'});
+          await update.waitFor();
+          await locator.getByText('本地已修改').waitFor();
+          const legacy = locator.getByRole('button',{name:'更新高德地图'});
+          await legacy.click();
+          const confirm = page.getByRole('dialog',{name:'更新高德地图？'});
+          await confirm.waitFor();
+          assert(await confirm.getByText('取消').evaluate(el => el === document.activeElement));
+          await page.keyboard.press('Escape');
+          await confirm.waitFor({state:'hidden'});
+          assert(await legacy.evaluate(el => el === document.activeElement));
           assert.equal(await page.locator('.skill-management-icon svg').first().evaluate(el => el.getBoundingClientRect().width), 16);
           assert.equal(await page.locator('.skill-management-card').first().evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
           const content = locator.locator('.workspace-page-content');
@@ -123,6 +142,8 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await content.evaluate(el => el.style.removeProperty('width'));
           const first = locator.locator('article').first();
           await first.locator('.skill-management-main').focus();
+          await page.keyboard.press('Tab');
+          assert(await update.evaluate(el => el.matches(':focus-visible')));
           await page.keyboard.press('Tab');
           const remove = first.getByRole('button', { name: '卸载兔子生图' });
           assert(await remove.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));

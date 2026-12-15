@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { invoke } from "@tauri-apps/api/core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 import { SkillManagementPage } from "./SkillManagementPage";
 import { SkillPicker } from "./SkillPicker";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
+beforeEach(() => { vi.mocked(invoke).mockResolvedValue({}); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 const path = "C:/cs-home/skills/project-management-docs/SKILL.md";
@@ -54,6 +55,7 @@ it("installs credential instructions disabled in a stable slot and keeps the pla
   let installed = false;
   props.loadSkills.mockImplementation(async () => installed ? [skill({ name: "local-credential-memory", path: credentialPath })] : []);
   vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "builtin_skill_updates") return {};
     installed = command === "install_builtin_credentials";
     return credentialPath;
   });
@@ -76,6 +78,7 @@ it("keeps the builtin slot stable across installation, toggling and uninstall", 
   props.loadSkills.mockImplementation(async () => installed ? [skill({ enabled })] : []);
   props.setEnabled.mockImplementation(async (_path, next) => { enabled = next; return next; });
   vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "builtin_skill_updates") return {};
     installed = command === "install_builtin_project_docs";
     return path;
   });
@@ -96,6 +99,41 @@ it("keeps the builtin slot stable across installation, toggling and uninstall", 
   await waitFor(() => expect(installButton()).toBeTruthy());
   expect(invoke).toHaveBeenCalledWith("uninstall_local_skill", { path });
   expect(titles()).toEqual(initial);
+});
+
+it.each([true, false])("updates at the same path without resetting enabled=%s", async (enabled) => {
+  const props = defaults();
+  const onChanged = vi.fn();
+  props.loadSkills.mockResolvedValue([skill({ enabled })]);
+  const expected = { state: "available", installed: "old", bundled: "new" };
+  vi.mocked(invoke).mockResolvedValueOnce({ "project-management-docs": expected })
+    .mockResolvedValueOnce(undefined).mockResolvedValue({ "project-management-docs": { state: "current" } });
+  render(<SkillManagementPage {...props} onChanged={onChanged} />);
+  fireEvent.click(await screen.findByRole("button", { name: "更新项目文档管理" }));
+  await screen.findByText("已更新");
+  expect(invoke).toHaveBeenCalledWith("update_builtin_skill", { codexHome: props.codexHome, name: "project-management-docs", expected });
+  expect(props.setEnabled).not.toHaveBeenCalled();
+  expect(props.loadSkills).toHaveBeenCalledTimes(2);
+  expect(onChanged).toHaveBeenCalledOnce();
+  expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(String(enabled));
+});
+
+it("requires legacy confirmation and rechecks after a rejected update", async () => {
+  const props = defaults();
+  props.loadSkills.mockResolvedValue([skill()]);
+  vi.mocked(invoke).mockResolvedValueOnce({ "project-management-docs": { state: "untracked", installed: "old", bundled: "new" } })
+    .mockRejectedValueOnce(new Error("内容已变化")).mockResolvedValue({ "project-management-docs": { state: "modified" } });
+  render(<SkillManagementPage {...props} />);
+  const button = await screen.findByRole("button", { name: "更新项目文档管理" });
+  fireEvent.click(button);
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("取消"));
+  expect(invoke).toHaveBeenCalledTimes(1);
+  fireEvent.click(button);
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("备份并更新"));
+  expect((await screen.findByRole("alert")).textContent).toContain("内容已变化");
+  await screen.findByText("本地已修改");
+  expect(screen.queryByRole("button", { name: "更新项目文档管理" })).toBeNull();
+  expect(props.setEnabled).not.toHaveBeenCalled();
 });
 
 it.each(["reject", "policy"])("reports an unsuccessful default disable: %s", async (failure) => {

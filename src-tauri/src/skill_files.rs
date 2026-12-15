@@ -2,14 +2,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::AppHandle;
 
-fn plain_directory(path: &Path) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(path).map_err(|e| format!("无法读取技能目录：{e}"))?;
+fn plain_metadata(path: &Path) -> Result<fs::Metadata, String> {
+    let metadata = fs::symlink_metadata(path).map_err(|e| format!("无法读取技能文件信息：{e}"))?;
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
-        if metadata.file_attributes() & 0x400 != 0 { return Err("技能目录不能是链接或联接点".into()); }
+        if metadata.file_attributes() & 0x400 != 0 { return Err("技能不能包含链接或联接点".into()); }
     }
-    if !metadata.is_dir() || metadata.file_type().is_symlink() { return Err("技能路径必须是普通目录".into()); }
+    if !metadata.is_dir() && !metadata.is_file() { return Err("技能仅支持普通文件和目录".into()); }
+    Ok(metadata)
+}
+
+pub(crate) fn plain_directory(path: &Path) -> Result<(), String> {
+    if !plain_metadata(path)?.is_dir() { return Err("技能路径必须是普通目录".into()); }
     Ok(())
 }
 
@@ -26,27 +31,36 @@ fn owned_skill(root: &Path, skill_path: &Path) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
-fn copy_skill(source: &Path, destination: &Path, count: &mut usize, bytes: &mut u64) -> Result<(), String> {
+pub(crate) fn skill_entries(source: &Path) -> Result<Vec<(PathBuf, bool)>, String> {
     plain_directory(source)?;
-    fs::create_dir(destination).map_err(|e| format!("创建安装目录失败：{e}"))?;
-    for item in fs::read_dir(source).map_err(|e| e.to_string())? {
-        let item = item.map_err(|e| e.to_string())?;
-        *count += 1;
-        if *count > 1000 { return Err("技能目录超过 1000 个文件或目录".into()); }
-        let metadata = fs::symlink_metadata(item.path()).map_err(|e| e.to_string())?;
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            if metadata.file_attributes() & 0x400 != 0 { return Err("不支持安装包含链接或联接点的技能".into()); }
+    let mut entries = Vec::new();
+    let mut directories = vec![PathBuf::new()];
+    let mut bytes_left = 20 * 1024 * 1024u64;
+    while let Some(dir) = directories.pop() {
+        for item in fs::read_dir(source.join(&dir)).map_err(|e| e.to_string())? {
+            let item = item.map_err(|e| e.to_string())?;
+            if entries.len() >= 1000 { return Err("技能目录超过 1000 个文件或目录".into()); }
+            let relative = dir.join(item.file_name());
+            let metadata = plain_metadata(&item.path())?;
+            if metadata.is_dir() {
+                directories.push(relative.clone());
+            } else {
+                bytes_left = bytes_left.checked_sub(metadata.len()).ok_or("技能内容超过 20 MiB")?;
+            }
+            entries.push((relative, metadata.is_dir()));
         }
-        if metadata.file_type().is_symlink() { return Err("不支持安装包含链接的技能".into()); }
-        let target = destination.join(item.file_name());
-        if metadata.is_dir() { copy_skill(&item.path(), &target, count, bytes)?; }
-        else if metadata.is_file() {
-            *bytes += metadata.len();
-            if *bytes > 20 * 1024 * 1024 { return Err("技能安装内容超过 20 MiB".into()); }
-            fs::copy(item.path(), target).map_err(|e| e.to_string())?;
-        } else { return Err("技能目录包含不支持的文件类型".into()); }
+    }
+    entries.sort_unstable();
+    Ok(entries)
+}
+
+pub(crate) fn copy_skill(source: &Path, destination: &Path) -> Result<(), String> {
+    let entries = skill_entries(source)?;
+    fs::create_dir(destination).map_err(|e| format!("创建安装目录失败：{e}"))?;
+    for (relative, directory) in entries {
+        let target = destination.join(&relative);
+        if directory { fs::create_dir(target).map_err(|e| e.to_string())?; }
+        else { fs::copy(source.join(relative), target).map_err(|e| e.to_string())?; }
     }
     Ok(())
 }
@@ -64,7 +78,7 @@ pub fn install_local_skill(app: AppHandle, source: PathBuf) -> Result<(), String
     let destination = root.join(name);
     if destination.exists() { return Err("同名技能已存在，请先卸载或使用其他目录名".into()); }
     let staging = home.join(format!("skill-install-{}", chrono::Utc::now().timestamp_nanos_opt().ok_or("无法生成安装标识")?));
-    if let Err(error) = copy_skill(&source, &staging, &mut 0, &mut 0) {
+    if let Err(error) = copy_skill(&source, &staging) {
         return Err(format!("安装失败：{error}。临时内容保留在 {}，可手动删除。", staging.display()));
     }
     if destination.exists() { return Err("安装期间出现同名技能，未覆盖现有内容".into()); }
@@ -75,12 +89,16 @@ pub fn install_local_skill(app: AppHandle, source: PathBuf) -> Result<(), String
 pub fn uninstall_local_skill(app: AppHandle, path: PathBuf) -> Result<String, String> {
     let home = crate::codex_home::resolve_codex_home(&app)?;
     let directory = owned_skill(&home.join("skills"), &path)?;
+    backup_skill(&home, &directory).map(|path| path.to_string_lossy().into_owned())
+}
+
+pub(crate) fn backup_skill(home: &Path, directory: &Path) -> Result<PathBuf, String> {
     let trash = home.join("uninstalled-skills");
     fs::create_dir_all(&trash).map_err(|e| e.to_string())?;
     plain_directory(&trash)?;
     let target = trash.join(format!("{}-{}", directory.file_name().ok_or("技能名称无效")?.to_string_lossy(), chrono::Utc::now().timestamp_nanos_opt().ok_or("无法生成卸载标识")?));
-    fs::rename(&directory, &target).map_err(|e| format!("卸载技能失败：{e}"))?;
-    Ok(target.to_string_lossy().into_owned())
+    fs::rename(directory, &target).map_err(|e| format!("备份技能失败：{e}"))?;
+    Ok(target)
 }
 
 #[cfg(test)]

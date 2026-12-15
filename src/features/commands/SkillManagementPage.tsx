@@ -8,6 +8,7 @@ import { errorMessage } from "../../shared/errors";
 import "./CommandPanels.css";
 import "./ExtensionManagement.css";
 import { SkillDetailDialog } from "./SkillDetailDialog";
+import { SkillUpdateAction, type SkillUpdate } from "./SkillUpdateAction";
 import { matchesSkillQuery } from "./skillSearch";
 
 const builtins = [
@@ -54,6 +55,9 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [updates, setUpdates] = useState<Record<string, SkillUpdate>>({});
+  const [checkError, setCheckError] = useState("");
+  const [updated, setUpdated] = useState("");
   const [selected, setSelected] = useState<SkillMetadata | null>(null);
   const [content, setContent] = useState("");
   const [contentError, setContentError] = useState("");
@@ -63,6 +67,20 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
     void loadSkills(true).then((items) => { if (active) { setSkills(items); setLoadError(""); } }).catch((value) => { if (active) setLoadError(errorMessage(value)); });
     return () => { active = false; };
   }, [loadSkills, revision, refresh]);
+  useEffect(() => {
+    if (!codexHome) return;
+    let active = true;
+    void invoke<Record<string, SkillUpdate>>("builtin_skill_updates", { codexHome }).then((result) => {
+      if (!active) return;
+      setUpdates(result);
+      setCheckError("");
+    }).catch((value) => {
+      if (!active) return;
+      setUpdates({});
+      setCheckError(`无法检查技能更新：${errorMessage(value)}`);
+    });
+    return () => { active = false; };
+  }, [codexHome, refresh, revision]);
   useEffect(() => {
     if (!selected?.path || !readSkillContent) return;
     let active = true;
@@ -95,7 +113,7 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
     finally { setBusy(false); }
   }
   async function installBuiltin(command: Builtin["command"]) {
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setUpdated("");
     try {
       const path = await invoke<string>(command);
       try {
@@ -107,9 +125,19 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
     } catch (value) { setError(errorMessage(value)); }
     finally { setBusy(false); }
   }
+  async function updateBuiltin(name: Builtin["id"], expected: SkillUpdate) {
+    setBusy(true); setError(""); setUpdated("");
+    try {
+      await invoke("update_builtin_skill", { codexHome, name, expected });
+      setUpdates((items) => ({ ...items, [name]: { state: "current" } }));
+      setUpdated(name);
+      onChanged?.();
+    } catch (value) { setError(errorMessage(value)); }
+    finally { setRefresh((value) => value + 1); setBusy(false); }
+  }
   async function uninstall(skill: SkillMetadata) {
     if (skill.scope !== "user" || skill.pluginId) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setUpdated("");
     try {
       await invoke<string>("uninstall_local_skill", { path: skill.path });
       onChanged?.(); setRefresh((value) => value + 1);
@@ -155,6 +183,7 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
       <div className="skill-management-search"><Search aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索技能" /></div>
       {error && !selectedState && <p className="error" role="alert">{error}</p>}
       {loadError && <p className="error" role="alert">{loadError}</p>}
+      {checkError && <p className="error" role="alert">{checkError}</p>}
       {["栖舟内置", "个人", "系统"].map(group => {
         const rows = [
           ...builtins.filter(item => item.group === group).map(item => ({ ...item, skill: installed.get(item.id) })),
@@ -167,12 +196,14 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
           <h2>{group}</h2>
           {rows.map(row => {
             const { skill, title, description, Icon } = row;
+            const update = "command" in row && skill ? updates[row.id] : undefined;
             const scope = skill?.scope === "repo" ? "项目" : skill?.scope === "admin" ? "管理员" : null;
             const summary = <>
               <span className="skill-management-icon"><Icon aria-hidden="true" /></span>
               <span className="skill-management-copy">
                 <span className="skill-management-title"><strong>{title}</strong>{scope && <em className="skill-scope-badge">{scope}</em>}</span>
-                <span className="skill-management-description">{description}</span>
+                {update?.state === "failed" ? <span className="error" role="alert">无法检查更新：{update.error}</span>
+                  : <span className="skill-management-description">{description}</span>}
               </span>
             </>;
             return <article key={row.id} className="skill-management-card">
@@ -181,6 +212,9 @@ export function SkillManagementPage({ loadSkills, revision, codexHome, setEnable
                 : <div className="skill-management-main">{summary}</div>}
               <div className="skill-management-actions">
                 {skill ? <>
+                  {updated === row.id && update?.state === "current" && <span role="status" className="skill-scope-badge">已更新</span>}
+                  {update && "command" in row && <SkillUpdateAction title={title} update={update}
+                    busy={busy} onUpdate={() => void updateBuiltin(row.id, update)} />}
                   {localFolder(skill) && <CompactIconButton className="skill-management-remove" icon={<Trash2 aria-hidden="true" />}
                     label={"卸载" + title} title={"卸载" + title + "（可恢复）"} disabled={busy} onClick={() => void uninstall(skill)} />}
                   {enableSwitch(skill)}
