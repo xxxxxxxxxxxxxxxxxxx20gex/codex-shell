@@ -95,8 +95,8 @@ async function waitEvent(method, predicate) {
   throw new Error(`Timeout waiting for ${method}`);
 }
 const input = (text) => [{ type: "text", text, text_elements: [] }];
-async function turn(threadId, text) {
-  const { turn: started } = await client.rpc("turn/start", { threadId, input: input(text) });
+async function turn(threadId, text, options = {}) {
+  const { turn: started } = await client.rpc("turn/start", { threadId, input: input(text), ...options });
   const completed = await waitEvent("turn/completed", (p) => p.threadId === threadId && p.turn.id === started.id);
   assert.equal(completed.turn.status, "completed");
   return started.id;
@@ -248,7 +248,7 @@ try {
   await client.rpc("thread/settings/update", { threadId: thread.id, effort: "high" });
   await client.rpc("thread/revert", { threadId: thread.id, beforeTurnId: last });
   assert.deepEqual((await history(thread.id)).map((entry) => entry.id), [first]);
-  await turn(thread.id, "Replacement input");
+  const replacement = await turn(thread.id, "Replacement input");
   const fork = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, excludeTurns: true });
   assert.equal((await history(fork.thread.id)).length, 1);
   const side = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, ephemeral: true, excludeTurns: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "codex-shell-side-chat" });
@@ -256,13 +256,20 @@ try {
   assert.equal(side.approvalPolicy, "never");
   assert.equal(side.thread.ephemeral, true);
   assert.deepEqual(side.thread.turns, []);
-  await turn(side.thread.id, "Side chat input");
+  await turn(side.thread.id, "Side chat input", { model: "gpt-6.2-sol", effort: "high" });
+  assert.equal(requests.at(-1).model, "gpt-6.2-sol");
+  assert.equal(requests.at(-1).reasoning?.effort, "high");
+  const checkMain = await turn(thread.id, "Check main model");
+  assert.equal(requests.at(-1).model, "gpt-6.1-sol");
   const otherSide = await client.rpc("thread/start", { cwd: home, ephemeral: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "codex-shell-side-chat" });
   await client.rpc("thread/unsubscribe", { threadId: thread.id });
   await turn(otherSide.thread.id, "Other side chat input");
-  await turn(side.thread.id, "Side chat second input");
+  await turn(side.thread.id, "Side chat second input", { model: "gpt-6.1-sol", effort: "medium" });
+  assert.equal(requests.at(-1).model, "gpt-6.1-sol");
+  assert.equal(requests.at(-1).reasoning?.effort, "medium");
   const retainedInput = JSON.stringify(requests[requests.length - 1].input);
   assert(retainedInput.includes("Side chat input"), "Retained side chat must keep its earlier model context");
+  assert(!retainedInput.includes("Check main model"), "Side chat must not inherit later main messages");
   assert(!retainedInput.includes("Other side chat input"), "Side chats must not mix context");
   await client.rpc("thread/unsubscribe", { threadId: otherSide.thread.id });
   await client.rpc("thread/unsubscribe", { threadId: side.thread.id });
@@ -295,7 +302,7 @@ try {
   console.log("PASS native thread name notification, persistence and cold resume");
   assert.equal(cold.activePermissionProfile.id, ":read-only");
   assert.equal(cold.approvalPolicy, "on-request");
-  assert.equal(cold.initialTurnsPage.data.length, 3);
+  assert.deepEqual(cold.initialTurnsPage.data.map(t => t.id), [active.turn.id, checkMain, replacement, first]);
   assert.deepEqual(cold.initialTurnsPage.data.map(t => t.id), (await history(thread.id)).map(t => t.id));
   const review = await client.rpc("review/start", { threadId: thread.id, target: { type: "custom", instructions: "Review only the input text." } });
   assert.equal(review.reviewThreadId, thread.id);

@@ -510,7 +510,13 @@ function App() {
             <div className="inspector-heading inspector-detail-heading"><CompactIconButton onClick={() => setInspectorView("home")} label="返回功能区" icon={<ChevronLeft aria-hidden="true" />} /><strong>项目文件</strong></div>
             <div className="inspector-project-empty">项目路径尚未准备好。选择项目或等待默认工作区加载后，再从功能区打开项目文件。</div>
           </>}
-          {inspectorView === "chat" && <SideChatPanel key={session.sideChat.thread?.id ?? session.thread?.id ?? "new"} chat={session.sideChat} maximized={sideChatMaximized} onToggleMaximize={toggleInspectorMaximized} onBack={() => setInspectorView("home")} onClose={() => { setSideChatMaximized(false); void session.sideChat.close(); setInspectorView("home"); }} />}
+          {inspectorView === "chat" && <SideChatPanel
+            key={session.sideChat.thread?.id ?? session.thread?.id ?? "new"}
+            chat={session.sideChat} loadModels={loadModels} maximized={sideChatMaximized}
+            onToggleMaximize={toggleInspectorMaximized}
+            onBack={() => { setSideChatMaximized(false); setInspectorView("home"); }}
+            onClose={() => { setSideChatMaximized(false); void session.sideChat.close(); setInspectorView("home"); }}
+          />}
         </aside>
       </section>
 

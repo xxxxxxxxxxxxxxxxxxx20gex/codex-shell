@@ -20,12 +20,57 @@ function setup() {
   const clientRef = { current: client as unknown as AppServerClient };
   const ensureConnected = vi.fn(async () => clientRef.current);
   const markThreadStopped = vi.fn();
-  const hook = renderHook(({ parentId }) => useSideChat({
+  const initialProps: { parentId: string | null; mainModel?: string } = { parentId: "main-a" };
+  const hook = renderHook(({ parentId, mainModel }) => useSideChat({
     clientRef, ensureConnected, mainThread: parentId === null ? null : { ...fakeThread(), id: parentId }, mainTurns: [],
-    settings, markThreadRunning: vi.fn(), markThreadStopped,
-  }), { initialProps: { parentId: "main-a" as string | null } });
+    projectCwd: "C:\\selected", settings: mainModel ? { ...settings, modelId: mainModel } : settings, markThreadRunning: vi.fn(), markThreadStopped,
+  }), { initialProps });
   return { ...hook, client, ensureConnected, markThreadStopped };
 }
+
+it("follows the main model until locally overridden, retains per parent and forgets on close", async () => {
+  const { result, rerender, client } = setup();
+  await act(async () => { await result.current.openChat(); });
+  rerender({ parentId: "main-a", mainModel: "main-new" });
+  expect(result.current.modelSettings.modelId).toBe("main-new");
+  const selected = { ...settings, modelId: "side-only", reasoningEffort: "high" };
+  act(() => result.current.setModelOverride(selected));
+  rerender({ parentId: "main-b" });
+  await act(async () => { await result.current.openChat(); });
+  expect(result.current.followsMain).toBe(true);
+  rerender({ parentId: "main-a", mainModel: "main-better" });
+  expect(result.current.modelSettings).toEqual(selected);
+  await act(async () => {
+    const pending = result.current.send("using override");
+    result.current.setModelOverride(null);
+    await pending;
+  });
+  expect(client.startTurn).toHaveBeenCalledWith(expect.objectContaining({ threadId: "side-1", model: "side-only", effort: "high" }));
+  expect(client.interruptTurn).not.toHaveBeenCalled();
+  act(() => result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-1", turn: fakeTurn("completed") }));
+  await act(async () => { await result.current.answerQuestions("using main"); });
+  expect(client.startTurn).toHaveBeenLastCalledWith(expect.objectContaining({ model: "main-better", effort: "medium" }));
+  act(() => result.current.setModelOverride(selected));
+  await act(async () => { await result.current.close(); await result.current.openChat(); });
+  expect(result.current.followsMain).toBe(true);
+  expect(result.current.modelSettings.modelId).toBe("main-better");
+});
+
+it("opens at the selected project before a parent exists and clears retry notices on completion", async () => {
+  const { result, rerender, client } = setup();
+  rerender({ parentId: null });
+  await act(async () => { await result.current.openChat(); await result.current.send("hello"); });
+  expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({ cwd: "C:\\selected" }));
+  expect(result.current.inheritedContext).toBe(false);
+  const retry = { threadId: "side-1", turnId: "turn-1", willRetry: true,
+    error: { message: "reconnecting", codexErrorInfo: null, additionalDetails: null, misalignment: null } };
+  act(() => result.current.subscriptionHandlers.onError(retry));
+  expect(result.current.retryingMessage).toBe("reconnecting");
+  expect(result.current.running).toBe(true);
+  act(() => result.current.subscriptionHandlers.onTurnCompleted({ threadId: "side-1", turn: fakeTurn("completed") }));
+  act(() => result.current.subscriptionHandlers.onError(retry));
+  expect(result.current.retryingMessage).toBeNull();
+});
 
 it("restores each parent's messages and draft, including background deltas and completion", async () => {
   const { result, rerender, client } = setup();

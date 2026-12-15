@@ -156,6 +156,7 @@ export function useAgentSession(
     ensureConnected,
     mainThread: sessionState.thread,
     mainTurns: sessionState.turns,
+    projectCwd,
     settings,
     personalization,
     markThreadRunning,

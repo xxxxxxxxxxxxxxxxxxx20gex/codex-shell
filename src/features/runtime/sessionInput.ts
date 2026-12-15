@@ -1,4 +1,14 @@
 import type { UserInput } from "../../generated/app-server/v2/UserInput";
+import type { ModelSettings } from "../models/types";
+
+export function turnModelParams(settings: ModelSettings) {
+  return {
+    model: settings.modelId,
+    effort: settings.reasoningEffort,
+    summary: settings.reasoningSummary,
+    serviceTier: settings.serviceTier,
+  };
+}
 
 export const ATTACHED_FILES_HEADING = "Attached files:";
 

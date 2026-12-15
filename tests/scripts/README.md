@@ -51,7 +51,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:history-order-layout` | 1436 | 会话拖拽与键盘排序、未读菜单、取消、焦点与边缘滚动。 |
 | `pnpm test:composer-layout` | 1435 | 输入区缩放、队列、附件、权限、菜单与焦点。 |
 | `pnpm test:composer-timeline-layout` | 固定 1436 | 三档宽度下输入框与回合对齐，拖高输入框后的导航命中、滚动轨道、最新回复避让与历史锚点。 |
-| `pnpm test:side-chat-layout` | 1436 | 切换保留、后台回复、独立草稿、关闭／重置、滚动和错误提示。 |
+| `pnpm test:side-chat-layout` | 1436 | 侧聊选模、推理强度、恢复跟随、焦点、切换保留、草稿、后台回复、关闭／重置、滚动和错误提示。 |
 | `pnpm test:async-question-layout` | 1436 | 选项、自由输入、提交锁定和键盘操作。 |
 | `pnpm test:terminal-layout` | 1435 | 折叠、键盘、字号与溢出。 |
 | `pnpm test:markdown-code-layout` | 1435 | 长行滚动、换行、复制与焦点。 |

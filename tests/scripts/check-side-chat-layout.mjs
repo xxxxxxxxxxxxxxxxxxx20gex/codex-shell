@@ -20,11 +20,13 @@ await import('/src/styles/tokens.css'); await import('/src/App.css');
 const {useSideChat}=await import('/src/features/runtime/useSideChat.ts');
 const {SideChatPanel}=await import('/src/features/runtime/SideChatPanel.tsx');
 const {fakeThread,fakeTurn,settings}=await import('/src/features/runtime/sideChatTestFixtures.ts');
+const {appendOpenAiBuiltinModels}=await import('/src/features/models/channels.ts');
+const loadModels=async()=>appendOpenAiBuiltinModels([]);
 const h=React.createElement, noop=()=>{};
 let next=0;
 window.released=[]; window.interrupted=[];
 const client={connectionStatus:'ready', startThread:async()=>({thread:{...fakeThread(),id:'side-'+(++next)},sandbox:{type:'readOnly',networkAccess:false},approvalPolicy:'never'}),
- startTurn:async()=>({turn:fakeTurn('inProgress')}),
+ startTurn:async(params)=>{window.sent=params;return {turn:fakeTurn('inProgress')}},
  unsubscribeThread:async({threadId})=>{window.released.push(threadId);return {status:'unsubscribed'}},
  interruptTurn:async({threadId})=>{window.interrupted.push(threadId);return {}}};
 const clientRef={current:client}, ensureConnected=async()=>client;
@@ -41,7 +43,7 @@ function Host(){
  return h('div',{style:{height:'100vh',display:'grid',gridTemplateRows:'40px minmax(0,1fr)'}},
   h('nav',null,...['A','B'].map(id=>h('button',{key:id,onClick:()=>{setParentId(id);setVisible(true)}},'主会话 '+id)),h('button',{onClick:()=>chat.reset()},'模拟 Runtime 重置')),
   h('aside',{style:{width:maximized?'100%':'288px',maxWidth:'100%',justifySelf:'end',minHeight:0}},
-   chat.thread && visible ? h(SideChatPanel,{key:chat.thread.id,chat:{...chat,error},maximized,onToggleMaximize:()=>setMaximized(v=>!v),onBack:()=>setVisible(false),onClose:()=>chat.close()})
+   chat.thread && visible ? h(SideChatPanel,{key:chat.thread.id,chat:{...chat,error},loadModels,maximized,onToggleMaximize:()=>setMaximized(v=>!v),onBack:()=>setVisible(false),onClose:()=>chat.close()})
     : h('button',{onClick:async()=>{await chat.openChat();setVisible(true)}},'打开侧聊')));
 }
 ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
@@ -54,12 +56,29 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
       await page.getByRole("button", { name: "打开侧聊" }).click();
       await page.getByRole("textbox").fill("问题 A");
+      const picker = page.getByRole("button", { name: /^侧聊模型：/ });
+      await picker.click();
+      const menu = page.getByRole("dialog", { name: "侧聊模型选择" });
+      await menu.getByText("gpt-6.2-sol", { exact: true }).click();
+      await menu.getByText("high", { exact: true }).click();
+      assert.equal(await page.evaluate(() => Boolean(window.sent)), false);
+      assert.equal(await page.getByRole("textbox").inputValue(), "问题 A");
+      const popup = await menu.boundingBox();
+      assert(popup.x >= width - 288 && popup.x + popup.width <= width && popup.y >= 88);
+      assert(popup.y + popup.height <= (await page.locator('.side-chat-composer').boundingBox()).y);
+      await screenshot(page.locator('.side-chat-panel'), `model-${theme}-${width}.png`);
+      await page.keyboard.press("Escape");
+      await menu.waitFor({state:"hidden"});
+      assert(await picker.evaluate(el => el === document.activeElement));
       await page.getByRole("textbox").press("Enter");
       await page.getByRole("button", { name: "停止侧边聊天" }).waitFor();
+      const sent = await page.evaluate(() => window.sent);
+      assert.deepEqual([sent.model, sent.effort, sent.threadId], ["gpt-6.2-sol", "high", "side-1"]);
       await page.getByRole("textbox").fill("草稿 A");
       await page.getByRole("button", { name: "主会话 B" }).click();
       await page.getByRole("button", { name: "打开侧聊" }).click();
       assert.equal(await page.getByRole("textbox").inputValue(), "");
+      assert.match(await picker.getAttribute("aria-label"), /跟随主对话.*gpt-test/);
       await page.getByRole("textbox").fill("草稿 B");
       await page.evaluate(() => window.finishA());
       assert.equal(await page.getByText("后台回答 A", { exact: true }).count(), 0);
@@ -73,7 +92,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       assert.equal(await page.getByRole("textbox").inputValue(), "草稿 A");
       const panel = page.getByRole("region", { name: "侧边聊天" });
       await page.evaluate(() => window.finishA(true));
-      for (const error of ["", "连接失败，请重试", ""]) {
+      assert.match(await picker.getAttribute("aria-label"), /gpt-6.2-sol.*high/);
+      for (const error of ["", "连接失败，请重试", "error".repeat(1000), ""]) {
         await page.evaluate(error => window.setSideError(error), error);
         await page.getByRole("textbox").focus();
         const geometry = await panel.evaluate(el => {
@@ -102,6 +122,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       const small = await panel.locator('button,small,strong,textarea').evaluateAll(elements => elements.filter(el => el.getClientRects().length && parseFloat(getComputedStyle(el).fontSize)<11).length);
       assert.equal(small, 0, await panel.locator('button,small,strong,textarea').evaluateAll(elements => JSON.stringify(elements.filter(el => el.getClientRects().length && parseFloat(getComputedStyle(el).fontSize)<11).map(el => ({html:el.outerHTML,font:getComputedStyle(el).fontSize})))));
       await page.getByRole("textbox").focus();
+      await page.keyboard.press("Tab");
+      assert(await picker.evaluate(el => el === document.activeElement));
+      await page.keyboard.press("Enter");
+      await menu.getByText("跟随主对话").click();
+      assert.match(await picker.getAttribute("aria-label"), /跟随主对话.*gpt-test/);
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), "发送");
       await page.keyboard.press("Escape");

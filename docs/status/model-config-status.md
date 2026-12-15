@@ -2,7 +2,7 @@
 
 - 模块职责：管理厂商渠道、模型目录、路由与对话参数；[凭据安全](credentials-status.md)负责密钥与配置失败补偿。
 - 当前状态：OpenAI、DeepSeek 按厂商分组。渠道可增删、编辑、激活及测试连接，所有会话共用一个 `activeChannelId`。高级设置区分模型连接与回答偏好；视觉规范见 [DESIGN.md](../../DESIGN.md)。
-- 最近变更：模型同步不再附带沙箱或审批参数；撤回编辑排队消息不写渠道配置。权限回显见[审批](approvals-status.md)。
+- 最近变更：主对话和[临时侧聊](workspace-thread-status.md#排队引导与临时侧聊)共用模型目录、快捷选择器与回合参数映射。侧聊选择仅存内存，不调用渠道保存或主会话设置更新，不改变权限。
 - 当前接口：`ModelSettingsPanel`、`ProviderChannelsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence` 和 `test_channel_connection`。
 - 最后更新：2026-12-16
 

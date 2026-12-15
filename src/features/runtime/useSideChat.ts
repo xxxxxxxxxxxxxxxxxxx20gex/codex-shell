@@ -4,9 +4,8 @@ import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { TurnCompletedNotification } from "../../generated/app-server/v2/TurnCompletedNotification";
 import type { TurnStartedNotification } from "../../generated/app-server/v2/TurnStartedNotification";
 import type { ErrorNotification } from "../../generated/app-server/v2/ErrorNotification";
-import type { UserInput } from "../../generated/app-server/v2/UserInput";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
-import { buildUserInput, type FileMention, type ImageAttachment, type SkillMention } from "./sessionInput";
+import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type SkillMention } from "./sessionInput";
 import type { AppServerClient } from "./appServerClient";
 import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction, type AgentSessionState } from "./sessionState";
 import { errorMessage } from "../../shared/errors";
@@ -17,6 +16,7 @@ interface Props {
   ensureConnected: () => Promise<AppServerClient>;
   mainThread: Thread | null;
   mainTurns: Turn[];
+  projectCwd?: string | null;
   settings: ModelSettings;
   personalization?: PersonalizationSettings;
   markThreadRunning: (threadId: string, turnId: string | null, kind: "regular" | "unknown") => void;
@@ -24,7 +24,7 @@ interface Props {
 }
 
 function lastForkableTurn(turns: Turn[]) {
-  return [...turns].reverse().find((turn) => turn.status !== "inProgress")?.id ?? null;
+  return [...turns].reverse().find((turn) => turn.status === "completed")?.id ?? null;
 }
 
 async function releaseSideThread(client: AppServerClient | null, threadId: string, turnId?: string) {
@@ -35,18 +35,6 @@ async function releaseSideThread(client: AppServerClient | null, threadId: strin
   }
   try { await client.unsubscribeThread({ threadId }); }
   catch { /* Cleanup must not restart Runtime or affect the main conversation. */ }
-}
-
-function sideTurnStart(client: AppServerClient, threadId: string, input: UserInput[], settings: ModelSettings, clientUserMessageId: string) {
-  return client.startTurn({
-    threadId,
-    clientUserMessageId,
-    input,
-    model: settings.modelId,
-    effort: settings.reasoningEffort,
-    summary: settings.reasoningSummary,
-    serviceTier: settings.serviceTier,
-  });
 }
 
 const MAX_SIDE_CHATS = 10;
@@ -61,10 +49,13 @@ interface SideChatEntry {
   draft: string;
   draftVersion: number;
   completedTurnId: string | null;
+  modelOverride: ModelSettings | null;
+  inheritedContext: boolean;
+  retryingMessage: string | null;
 }
 
 export function useSideChat({
-  clientRef, ensureConnected, mainThread, mainTurns, settings, personalization,
+  clientRef, ensureConnected, mainThread, mainTurns, projectCwd, settings, personalization,
   markThreadRunning, markThreadStopped,
 }: Props) {
   const entries = useRef(new Map<string | null, SideChatEntry>());
@@ -133,9 +124,11 @@ export function useSideChat({
       setOpenError({ parentId, message: `最多保留 ${MAX_SIDE_CHATS} 个侧聊，请先返回已有会话关闭一个侧聊。` });
       return false;
     }
+    const lastTurnId = mainThread && lastForkableTurn(mainTurns);
     const entry: SideChatEntry = {
       parentId, state: initialAgentSessionState, client: null, submitting: true, running: false,
       error: "", draft: "", draftVersion: 0, completedTurnId: null,
+      modelOverride: null, inheritedContext: Boolean(lastTurnId), retryingMessage: null,
     };
     entries.current.set(parentId, entry);
     setOpenError(null);
@@ -146,11 +139,10 @@ export function useSideChat({
       entry.client = client;
       const options = {
         approvalPolicy: "never", approvalsReviewer: "user", permissions: ":read-only",
-        model: settings.modelId, serviceTier: settings.serviceTier, cwd: mainThread ? String(mainThread.cwd) : null,
+        model: settings.modelId, serviceTier: settings.serviceTier, cwd: mainThread ? String(mainThread.cwd) : projectCwd ?? null,
         developerInstructions: buildHostInstructions(personalization?.customInstructions),
         ephemeral: true, threadSource: "codex-shell-side-chat",
       } as const;
-      const lastTurnId = lastForkableTurn(mainTurns);
       const response = mainThread && lastTurnId
         ? await client.forkThread({ ...options, threadId: mainThread.id, lastTurnId, excludeTurns: true })
         : await client.startThread(options);
@@ -175,7 +167,14 @@ export function useSideChat({
       if (isRetained(entry)) entry.submitting = false;
       refresh();
     }
-  }, [apply, ensureConnected, isRetained, mainThread, mainTurns, parentId, personalization?.customInstructions, settings.modelId, settings.serviceTier]);
+  }, [apply, ensureConnected, isRetained, mainThread, mainTurns, parentId, personalization?.customInstructions, projectCwd, settings.modelId, settings.serviceTier]);
+
+  const setModelOverride = useCallback((model: ModelSettings | null) => {
+    const entry = entries.current.get(parentId);
+    if (!entry?.state.thread) return;
+    entry.modelOverride = model;
+    refresh();
+  }, [parentId]);
 
   const send = useCallback(async (
     text: string, mentions: FileMention[] = [], skills: SkillMention[] = [], images: ImageAttachment[] = [],
@@ -185,15 +184,17 @@ export function useSideChat({
     const message = text.trim();
     if (!entry || !threadId || (!message && mentions.length === 0 && images.length === 0) || entry.submitting || entry.running) return false;
     const clientId = crypto.randomUUID();
+    const model = entry.modelOverride ?? settings;
     entry.submitting = true;
     entry.error = "";
+    entry.retryingMessage = null;
     try {
       const input = buildUserInput(message, mentions, skills, images);
       const submittedAt = Date.now() / 1_000;
       apply(entry, { type: "optimisticTurnSubmitted", clientId, userInput: input, submittedAt });
       const client = await ensureConnected();
       if (!isRetained(entry)) return false;
-      const response = await sideTurnStart(client, threadId, input, settings, clientId);
+      const response = await client.startTurn({ threadId, input, clientUserMessageId: clientId, ...turnModelParams(model) });
       if (!isRetained(entry)) {
         await releaseSideThread(client, threadId, response.turn.id);
         return false;
@@ -281,15 +282,23 @@ export function useSideChat({
     const entry = findThread(notification.threadId);
     if (!entry) return;
     entry.completedTurnId = notification.turn.id;
+    entry.retryingMessage = null;
     entry.running = false;
     markThreadStopped(notification.threadId);
-    if (notification.turn.error) entry.error = notification.turn.error.message;
+    // A completed turn renders its own error in the timeline.
+    if (notification.turn.error) entry.error = "";
     apply(entry, { type: "turnCompleted", notification, completedAt: Date.now() / 1_000 });
   }, [apply, findThread, markThreadStopped]);
 
   const onError = useCallback((notification: ErrorNotification) => {
     const entry = findThread(notification.threadId);
-    if (!entry || notification.willRetry) return;
+    if (!entry || entry.completedTurnId === notification.turnId) return;
+    if (notification.willRetry) {
+      entry.retryingMessage = notification.error.message;
+      refresh();
+      return;
+    }
+    entry.retryingMessage = null;
     entry.running = false;
     markThreadStopped(notification.threadId);
     entry.error = notification.error.message;
@@ -313,6 +322,8 @@ export function useSideChat({
   const state = entry?.state ?? initialAgentSessionState;
   return {
     thread: state.thread, turns: state.turns,
+    modelSettings: entry?.modelOverride ?? settings, followsMain: !entry?.modelOverride, setModelOverride,
+    inheritedContext: entry?.inheritedContext ?? false, retryingMessage: entry?.retryingMessage ?? null,
     running: entry?.running ?? false, submitting: entry?.submitting ?? false,
     anySubmitting: [...entries.current.values()].some((item) => item.submitting),
     error: entry?.error || (openError?.parentId === parentId ? openError.message : ""),

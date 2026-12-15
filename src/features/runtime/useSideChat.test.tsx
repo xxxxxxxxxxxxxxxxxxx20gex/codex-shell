@@ -43,10 +43,12 @@ it("forks paginated side chat without requesting copied history", async () => {
   const { result } = renderHook(() => useSideChat({
     clientRef: { current: client }, ensureConnected: async () => client,
     mainThread: { ...fakeThread(), id: "main", historyMode: "paginated", ephemeral: false },
-    mainTurns: [fakeTurn("completed")], settings, markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
+    mainTurns: [fakeTurn("completed"), { ...fakeTurn("failed"), id: "failed" }, { ...fakeTurn("inProgress"), id: "active" }],
+    settings, markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
   }));
   await act(async () => { expect(await result.current.openChat()).toBe(true); });
-  expect(forkThread).toHaveBeenCalledWith(expect.objectContaining({ threadId: "main", ephemeral: true, excludeTurns: true }));
+  expect(forkThread).toHaveBeenCalledWith(expect.objectContaining({ threadId: "main", lastTurnId: "turn-1", ephemeral: true, excludeTurns: true }));
+  expect(result.current.inheritedContext).toBe(true);
   expect(result.current.thread?.id).toBe("side-thread");
 });
 

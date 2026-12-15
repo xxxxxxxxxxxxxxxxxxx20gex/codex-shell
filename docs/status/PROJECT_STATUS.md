@@ -9,7 +9,7 @@
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
-| 源码基线 | 0.4.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。包含尚未发布的[首轮智能命名](workspace-thread-status.md#目录与历史)。 |
+| 源码基线 | 0.4.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。包含尚未发布的[首轮智能命名](workspace-thread-status.md#目录与历史)和[侧聊独立换模](workspace-thread-status.md#排队引导与临时侧聊)。 |
 | 最近发布 | v0.4.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.4.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 - **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。所有会话共用一个[激活渠道](model-config-status.md)，切换时重启内核；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
@@ -31,5 +31,5 @@
 
 ## 完整验证基线
 
-- 2026-12-16，`pnpm test:quality` 通过：87 个前端测试文件共 671 项、34 项高德离线、67 项 Rust（另 2 项按需运行），以及类型、静态分析和生产前端构建检查。
+- 2026-12-16，`pnpm test:quality` 通过：87 个前端测试文件共 674 项、34 项高德离线、67 项 Rust（另 2 项按需运行），以及类型、静态分析和生产前端构建检查。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

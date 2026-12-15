@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页，右栏在项目文件与只读侧聊间切换。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：运行环境的“数据存储”展示路径和分类占用，提供打开、更改位置和恢复默认。选择目标后确认迁移或仅切换，任务或沙箱配置期间禁用切换。目录语义见[Runtime](runtime-status.md)。
+- 最近变更：侧聊输入区复用模型快捷选择、发送和停止控件。链接图标表示跟随主对话，菜单可恢复跟随。空白页区分独立对话和已继承上下文；重连提示随回合显示，长错误在提示区内滚动。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-16
 
@@ -15,6 +15,8 @@
 - 悬浮窗：主窗口在创建悬浮窗前订阅其原生销毁事件，单独关窗才记为关闭；切回窗口内、退出栖舟和失败请求不误写关闭偏好。插件卸载会解除监听并丢弃迟到结果。
 
 ## 窗口与设置
+
+- 「运行环境 → 数据存储」可打开、更改或恢复默认目录，提供仅切换与校验复制后切换。任务或沙箱配置期间禁用切换，详见[Runtime](runtime-status.md)。
 
 - 「个性化」提供[智能命名](workspace-thread-status.md#目录与历史)开关，提示额外模型调用可能计费。`smartTitles` 缺省为开启，随偏好保存，新主会话创建时读取。
 - 默认窗口：启动最大化；标题栏还原按钮和双击共用 `toggle_window_maximized`，按当前显示器工作区宽、高的 85% 居中。最小外框为 900×640 逻辑像素，换算 DPI 并受工作区上限约束。普通窗口跨显示器、DPI 或工作区变化时只校正不再适配的边界，最大化／最小化时暂缓；不保存退出位置和大小。原生拖拽／快捷键还原沿用 Windows 保存位置。自绘标题栏不保证 Windows 11 Snap Layout 悬停菜单。

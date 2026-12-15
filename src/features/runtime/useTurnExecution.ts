@@ -12,7 +12,7 @@ import {
 } from "../approvals/permissionModes";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { AppServerClient } from "./appServerClient";
-import { buildUserInput, type FileMention, type ImageAttachment, type SkillMention } from "./sessionInput";
+import { buildUserInput, turnModelParams, type FileMention, type ImageAttachment, type SkillMention } from "./sessionInput";
 import { buildHostInstructions } from "./hostInstructions";
 import type { AgentSessionAction } from "./sessionState";
 import { canSteerRunningTurn, type RunningTurn, type RunningTurnKind } from "./useRunningTurns";
@@ -62,10 +62,7 @@ function startTurn(
     threadId,
     clientUserMessageId,
     input,
-    model: settings.modelId,
-    effort: settings.reasoningEffort,
-    summary: settings.reasoningSummary,
-    serviceTier: settings.serviceTier,
+    ...turnModelParams(settings),
   }, collaboration);
 }
 
