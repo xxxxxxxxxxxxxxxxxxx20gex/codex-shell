@@ -11,7 +11,7 @@
 
 - 全量门禁结果只记在[项目总状态](PROJECT_STATUS.md#完整验证基线)。下列构建与专项单独执行，复现步骤见[测试脚本](../../tests/scripts/README.md)。
 - `pnpm desktop:build` 通过，Debug Runtime 与三个 helper 匹配 0.177.4 manifest；`runtime:probe-tools` 验证隔离 PATH 下可使用随包 rg。
-- `pnpm test:protocol-surface` 通过。`check-brand-shortcuts.ps1` 在临时目录编译模板创建函数及迁移宏，验证桌面、开始菜单的冲突保护；`check-release-output.ps1` 覆盖缺失、空、同版本、残缺、版本不匹配和混合目录。未执行生产打包。
+- `pnpm test:protocol-surface` 通过。`check-brand-shortcuts.ps1` 在临时目录编译模板创建函数及迁移宏，验证桌面、开始菜单的冲突保护；`check-release-output.ps1` 覆盖缺失、空、同版本、残缺、版本不匹配和混合目录。生产包验证见[最近发布](#最近发布)。
 
 ## 专项覆盖与边界
 
@@ -36,7 +36,7 @@
 | 历史切换与分组 | 2026-12-15，Chrome 四尺寸深浅主题及 Windows UI 自动化 | 200px 侧栏验证单按钮、14px 图标、28px 点击区、键盘焦点与添加项目位置；248px 验证折叠、拖拽、移除与重新添加。隔离 WebView2 禁用 Runtime，验证归档往返与位置，不读写真实历史。 |
 | 历史排序与 Steer | 2026-12-14，`test:history-order-layout`；2026-10-14 Steer | 排序的持久化、分组、存储失败／上限、指针／键盘、取消和边缘滚动有单测与四尺寸证据；真实 Core＋本机模拟网关确认 steer 客户端 ID 经事件与历史回传。未使用收费模型。 |
 | Windows 沙箱 | 2026-12-15，`runtime:probe-upgrade` 启用 MXC 和跨盘迁移专项、Vitest、Chrome | 真实 0.177.4 在新目录和迁移后的 `elevated` 目录均报告就绪，日志确认选中 MXC，配置内容不变。`command/exec` 在只读模式下无法创建目录、工作区写入模式下成功。单测覆盖迟到状态与失败清除，四尺寸双主题验证重试入口、键盘展开长错误和就绪状态。未验证不支持 MXC 的机器、实际提权或 WebView2。 |
-| Runtime 与历史迁移 | 2026-12-14，协议调用面与真实 Core 升级探针 | 0.177.4 共 100 处调用／订阅。三档权限、设置通知、换模、首屏与冷恢复、隔离 0.160.1 默认与 legacy 历史、CLI／后台迁移、回退、分叉、归档、队列、侧聊、已读冲突、置顶、审查、模型目录及文件大小通过。仅本机模拟 Responses；不代表实际沙箱写入、真实大型库或收费渠道。 |
+| Runtime 与历史迁移 | 2026-12-15，协议调用面与真实 Core 升级探针 | 0.177.4 共 100 处调用／订阅。三档权限、设置通知、换模、首屏与冷恢复、隔离 0.160.1 默认与 legacy 历史、CLI／后台迁移、回退、分叉、归档、队列、侧聊、已读冲突、置顶、审查、模型目录及文件大小通过。仅本机模拟 Responses；不代表真实大型库或收费渠道。 |
 | 截图留存 | 2026-12-15，Chrome 四尺寸 | `test:soft-notebook-layout` 默认不保存截图；`test:history-projects` 指定目录连跑两次仍为 8 张。Windows 图标脚本仅复查编译，未重测原生窗口。 |
 | 内置 Skill | 2026-12-15，结构校验、Debug 哈希和 `test-amap-travel-map.py` | 五个技能结构通过，Debug 校验拒绝脚本哈希差异，重建后清理模拟残留文件和空目录。高德地图离线绘图 6 项通过。[技能验证](agent-capabilities-status.md#风险与验证)另覆盖旧版名称、搜索和更新目标。 |
 | 生图 CLI 与预览 | 2026-12-15，`test_image_gen.py` 21 项、`test_image_preview.py` 4 项通过 | 模拟注册表及 HTTP，覆盖渠道隔离、旧配置、型号与协议分离、Chat 混合格式去重与多图拒绝、Images 参考图上传、下载跳转和遮罩拒绝。本地覆盖预览、抠图和防覆盖。未访问真实生图渠道。 |

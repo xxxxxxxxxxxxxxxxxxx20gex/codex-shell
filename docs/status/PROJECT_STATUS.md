@@ -5,12 +5,12 @@
 
 ## 跨模块当前快照
 
-**应用版本号不能单独用来判断内核和功能。** 开发中的 `main` 与上次发布使用相同的应用版本号，交付范围不同：
+应用版本号不能单独用来判断内核和功能。公开安装包以对应发布标签的清单和更新说明为准。
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
-| 源码开发版 | 0.3.2 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。包含原生已读回执、当前会话审查、队列失败恢复及桌宠联动。 |
-| 仓库最近发布记录 | v0.3.2 / 0.160.1 | [更新说明](../releases/v0.3.2.md)与[发布资产验证](testing-release-status.md#最近发布)。不包含上述开发版变更。 |
+| 源码基线 | 0.4.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。升级注意事项见 [v0.4.0 更新说明](../releases/v0.4.0.md)。 |
+| 最近发布 | v0.3.2 / 0.160.1 | [更新说明](../releases/v0.3.2.md)与[发布资产验证](testing-release-status.md#最近发布)。 |
 
 - **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。所有会话共用一个[激活渠道](model-config-status.md)，切换时重启内核；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
 - **会话与文件**：[项目与线程](workspace-thread-status.md)负责恢复、分叉、排队、临时只读侧聊和文件预览；[时间线](timeline-status.md)呈现消息、工具过程、审批和[文件变更摘要](diff-status.md)。

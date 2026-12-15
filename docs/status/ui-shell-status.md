@@ -10,7 +10,7 @@
 
 - UI 插件：在 [注册表](../../src/plugins/registry.tsx) 显式登记编译进应用的模块。插件用 `id` 标识，可声明主窗口 `Provider`、欢迎页和主对话区共用的 `Workspace`、左栏 `page` 和独立 `window` 视图。宿主按窗口标签分派，只有主窗口加载 App。插件页只接收返回会话的回调，不能通过宿主读回复或写草稿，不持有 Runtime 客户端。与 Codex Core 插件、Skills、MCP 无关；不扫描或执行外部脚本。
 - 桌宠联动：主窗口插件从 [工作台事件](../../src/plugins/workspaceActivity.ts) 接收动作名，悬浮模式通过同源 BroadcastChannel 只转发该名称，不携带会话内容、ID 或路径。关闭、切换或卸载时释放订阅。桌宠页可选显示方式、预览默认表情、设置自动轮播和每日时段。
-- 桌宠：[petController](../../src/features/desktopPet/petController.ts) 管理显示模式、表情包和规则。关闭时启动不读素材；恢复原始包悬浮模式用 `desktop_pet_count` 预检，`desktop_pet_clips` 返回具名 GIF 用于播放和管理预览。原始目录最多检查 128 项，优先 `sleep.gif`。素材缺失或读取失败可在页面手动重试。路径与限制见[使用说明](../../README.md#可选桌宠开发版)。
+- 桌宠：[petController](../../src/features/desktopPet/petController.ts) 管理显示模式、表情包和规则。关闭时启动不读素材；恢复原始包悬浮模式用 `desktop_pet_count` 预检，`desktop_pet_clips` 返回具名 GIF 用于播放和管理预览。原始目录最多检查 128 项，优先 `sleep.gif`。素材缺失或读取失败可在页面手动重试。路径与限制见[使用说明](../../README.md#可选桌宠)。
 - 播放：欢迎页居中，有消息后停靠输入框左侧。两种模式共用播放器，隐藏时暂停轮播并卸载图片。`storage` 只同步原版播放规则。业务动作由 [usePetReaction](../../src/features/desktopPet/usePetReaction.ts) 匹配，切换停靠位置不重复播放开场。当前动作可被点击或后续事件替换，空闲随机池排除业务动作；时段和手动选择仍可使用全部素材。默认时段参考 [上游 pet.js](https://github.com/remake1026/desktop-pets/blob/0529f64b521f32e28140bb3d07d0985ef905a7da/源码/pet.js)，不监听全局输入和音乐。手动设置通过[规则校验](../../src/features/desktopPet/petRules.ts)并点击「应用规则」后才保存。
 - 悬浮窗：主窗口在创建悬浮窗前订阅其原生销毁事件，单独关窗才记为关闭；切回窗口内、退出栖舟和失败请求不误写关闭偏好。插件卸载会解除监听并丢弃迟到结果。
 
@@ -21,7 +21,7 @@
 - 沙箱配置：已就绪时隐藏管理员配置入口和旧错误；未配置或需要更新时才显示入口。提交后禁止重复操作，以 Runtime 完成通知为准，关闭设置不丢进度。失败时提供重试和可展开的错误详情；状态查询失败显示“未确认”。
 - 更新提示：后台每 24 小时最多检查一次，失败也限频；按应用版本持久化检查时间和提示。窗口隐藏时暂停，恢复可见时按间隔判断，检查结束释放监听与计时器。手动检查不限频，不自动下载或安装。
 - Studio Notebook 新配置默认浅色，保留已有偏好。主界面与右键 Portal 共用主题并可跟随系统。`contentWidth` 与主题共用本地个性化设置，顶栏和设置页分别更新自己的字段。缺失或未知档位按标准显示；独立侧聊、文件预览和对话框不继承主栏宽度。宽度保存失败保留原档，菜单内可重试；菜单已收起时在按钮下方短暂提示，不抢焦点。
-- Windows 名称：产品名、文件描述和发布者为“栖舟”。安装路径、旧注册键与快捷方式归属见[安装兼容说明](../../src-tauri/installer/README.md)。普通创建路径的冲突保护为源码修复，未包含在 v0.3.2。
+- Windows 名称：产品名、文件描述和发布者为“栖舟”。安装路径、旧注册键与快捷方式归属见[安装兼容说明](../../src-tauri/installer/README.md)。从 v0.4.0 起，普通安装创建快捷方式时也会检查同名冲突。
 - 品牌母版为 [qizhou-app-icon.svg](../../assets/branding/qizhou-app-icon.svg)，标题栏引用 SVG，安装和卸载共用派生 ICO。`build.rs` 跟踪图标资源，不修改系统图标缓存或固定快捷方式。
 
 ## 输入、反馈与文件操作
