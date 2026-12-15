@@ -85,7 +85,7 @@ it("keeps the builtin slot stable across installation, toggling and uninstall", 
   render(<SkillManagementPage {...props} />);
   await waitFor(() => expect(props.loadSkills).toHaveBeenCalled());
   const initial = titles();
-  expect(initial).toEqual(["兔子生图", "高德地图", "项目文档管理", "凭证管理"]);
+  expect(initial).toEqual(["通用生图", "高德地图", "项目文档管理", "凭证管理"]);
   fireEvent.click(installButton());
   const toggle = await screen.findByRole("switch", { name: "project-management-docs 启用状态" });
   expect(invoke).toHaveBeenCalledWith("install_builtin_project_docs");
@@ -179,7 +179,7 @@ it("does not treat a same-name skill outside the CS user directory as bundled", 
   const personal = await screen.findByRole("region", { name: "个人" });
   expect(within(personal).queryByRole("button", { name: /^卸载/ })).toBeNull();
   expect(screen.getAllByRole("button", { name: /^卸载/ })).toEqual([screen.getByRole("button", { name: "卸载高德地图" })]);
-  expect(titles()).toEqual(["兔子生图", "高德地图", "项目文档管理", "凭证管理"]);
+  expect(titles()).toEqual(["通用生图", "高德地图", "项目文档管理", "凭证管理"]);
   fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "测量距离" } });
   expect(titles()).toEqual(["高德地图"]);
   fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "project-management-docs" } });

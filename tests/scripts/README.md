@@ -66,7 +66,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 ## 技能离线专项
 
 - `pnpm test:amap`：用 Bun 运行 [高德回归用例](../amap)，测试和模拟响应不随技能安装。
-- `python -B -X utf8 tests/scripts/test_tuzi_skill.py`：需 httpx、Pillow。模拟注册表和 HTTP，验证配置优先级、请求路由、参考图上传、遮罩参数在请求前被拒绝、不重试及错误脱敏。
+- `python -B -X utf8 tests/scripts/test_image_gen.py`：需 httpx、Pillow。模拟注册表和 HTTP，验证渠道隔离、协议选择、参考图上传、响应解析、下载跳转、遮罩拒绝、不重试及错误脱敏。
 - `python -B -X utf8 tests/scripts/test_image_preview.py`：需 Pillow。检查缩放、透明背景、方向、输入限制、纯色抠图与防覆盖。
 - `python -B -X utf8 tests/scripts/test-amap-travel-map.py`：需 Pillow 和中文字体。检查缓存、错误脱敏、路线线型与产物；合成底图不代表真实地图定位验收。
 

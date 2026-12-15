@@ -12,8 +12,8 @@ import { SkillUpdateAction, type SkillUpdate } from "./SkillUpdateAction";
 import { matchesSkillQuery } from "./skillSearch";
 
 const builtins = [
-  { id: "image-gen", title: "兔子生图", Icon: Sparkles, command: "install_builtin_skill", group: "栖舟内置",
-    description: "通过兔子渠道生成商品图、海报和场景图片。", aliases: "" },
+  { id: "image-gen", title: "通用生图", Icon: Sparkles, command: "install_builtin_skill", group: "栖舟内置",
+    description: "通过自选渠道生成或编辑图片，支持参考图和本地纯色背景抠图。", aliases: "文生图 图生图 中转站" },
   { id: "amap", title: "高德地图", Icon: MapPin, command: "install_builtin_amap", group: "栖舟内置",
     description: "查询地点、路线和天气，绘制带时间表的真实地图行程图。", aliases: "测量距离" },
   { id: "project-management-docs", title: "项目文档管理", Icon: BookOpen, command: "install_builtin_project_docs", group: "栖舟内置",

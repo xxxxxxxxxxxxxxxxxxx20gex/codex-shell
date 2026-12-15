@@ -107,8 +107,8 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.locator('.pet-player').count(), 0, 'no placeholder without local assets');
         }
         if (view === "skills") {
-          await page.getByText("兔子生图", { exact: true }).waitFor();
-          const update = locator.getByRole('button',{name:'更新兔子生图'});
+          await page.getByText("通用生图", { exact: true }).waitFor();
+          const update = locator.getByRole('button',{name:'更新通用生图'});
           await update.waitFor();
           await locator.getByText('本地已修改').waitFor();
           const legacy = locator.getByRole('button',{name:'更新高德地图'});
@@ -147,7 +147,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.keyboard.press('Tab');
           assert(await update.evaluate(el => el.matches(':focus-visible')));
           await page.keyboard.press('Tab');
-          const remove = first.getByRole('button', { name: '卸载兔子生图' });
+          const remove = first.getByRole('button', { name: '卸载通用生图' });
           assert(await remove.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
           await page.keyboard.press('Tab');
           assert(await first.getByRole('switch').evaluate(el => el.matches(':focus-visible')));
