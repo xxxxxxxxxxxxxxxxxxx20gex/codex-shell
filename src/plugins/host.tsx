@@ -1,7 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { createContext, useCallback, useContext, useRef, useState, type PropsWithChildren } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useRef, useState, type ComponentType, type PropsWithChildren } from "react";
 import { createPortal } from "react-dom";
-import type { PluginPageProps, ShellPlugin, WidgetSlot } from "./api";
+import type { PluginEntry, PluginPageProps, ShellPlugin, WidgetSlot } from "./api";
 import { PluginBoundary, PluginFailure } from "./PluginBoundary";
 import { watchActivity } from "./workspaceActivity";
 import "./host.css";
@@ -28,6 +28,14 @@ function PageOutlet({ id, onClose }: PluginPageProps & { id: string }) {
   return <div className="plugin-page-outlet" ref={ref} />;
 }
 
+// Commit the loader above its Suspense boundary. Only an error retry or a new mount
+// should create another lazy instance, never a normal re-render while loading.
+function PluginView<P extends object>({ entry, props }: { entry: PluginEntry<P>; props: P }) {
+  const [View] = useState<ComponentType<P>>(() =>
+    typeof entry === "object" && "load" in entry ? lazy(entry.load) : entry);
+  return <Suspense fallback={null}><View {...props} /></Suspense>;
+}
+
 // Each provider owns only its own portals. The application is never its child.
 function PluginTree({ plugin, targets }: { plugin: ShellPlugin; targets: Targets }) {
   const { Provider, page, widgets } = plugin;
@@ -36,7 +44,7 @@ function PluginTree({ plugin, targets }: { plugin: ShellPlugin; targets: Targets
     <PluginFailure retry={retry} onClose={target.onClose} />, target.node);
   const views = <>
     {page && target && createPortal(<PluginBoundary fallback={retry => <PluginFailure retry={retry} onClose={target.onClose} />}>
-      <page.Panel onClose={target.onClose} />
+      <PluginView entry={page.Panel} props={{ onClose: target.onClose }} />
     </PluginBoundary>, target.node)}
     {(["welcome", "conversationDock"] as const).map(slot => {
       const Widget = widgets?.[slot];
@@ -88,7 +96,9 @@ export function createPluginHost<const P extends readonly ShellPlugin[]>(entries
   function PluginHost({ label, children }: PropsWithChildren<{ label: string }>) {
     if (label === "main") return <MainPlugins plugins={plugins}>{children}</MainPlugins>;
     const View = plugins.find(plugin => plugin.window?.label === label)?.window?.View;
-    return View ? <PluginBoundary key={label} fallback={retry => <WindowFailure retry={retry} />}><View /></PluginBoundary> : null;
+    return View ? <PluginBoundary key={label} fallback={retry => <WindowFailure retry={retry} />}>
+      <PluginView entry={View} props={{}} />
+    </PluginBoundary> : null;
   }
   return { PluginHost, pluginPages, rejected };
 }

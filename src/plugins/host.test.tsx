@@ -3,7 +3,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Notebook } from "lucide-react";
-import type { PluginProviderProps, ShellPlugin } from "./api";
+import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "./api";
 import { createPluginHost, PluginSlot } from "./host";
 import { reportActivity, watchActivity } from "./workspaceActivity";
 import { rejected } from "./registry";
@@ -119,6 +119,49 @@ it.each(["初始化", "页面", "挂件"])("isolates %s failure without replacin
   expect(screen.getByText("时间")).toBe(sibling);
   expect(screen.getByLabelText("草稿")).toBe(input);
   expect(input.value).toBe("未发出的内容");
+});
+
+it.each(["page", "window"])("retries a rejected %s loader only on demand", async surface => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const load = vi.fn(async () => ({ default: () => <span>加载成功</span> }))
+    .mockRejectedValueOnce(new Error("load failed"));
+  const entry = { load };
+  const { PluginHost, pluginPages } = createPluginHost([{
+    ...notes, page: { ...notes.page, Panel: entry }, window: { ...notes.window, View: entry },
+  }, clock]);
+  const Panel = pluginPages[0].Panel;
+  const standalone = surface === "window";
+  render(<StrictMode><PluginHost label={standalone ? "notes-window" : "main"}>
+    <PluginSlot slot="welcome" /><Panel onClose={vi.fn()} />
+  </PluginHost></StrictMode>);
+  const retry = await screen.findByRole("button", { name: "重试" });
+  expect(load).toHaveBeenCalledTimes(1);
+  const sibling = screen.queryByText("时间");
+  expect(!!sibling).toBe(!standalone);
+  fireEvent.click(retry);
+  await screen.findByText("加载成功");
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText("时间")).toBe(sibling);
+});
+
+it("keeps a pending page load across re-renders and forwards the latest close handler", async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const load = vi.fn(async () => {
+    await pending;
+    return { default: ({ onClose }: PluginPageProps) => <button onClick={onClose}>完成</button> };
+  });
+  const { PluginHost, pluginPages } = createPluginHost([{ ...notes, page: { ...notes.page, Panel: { load } } }]);
+  const Panel = pluginPages[0].Panel;
+  const close = vi.fn();
+  const view = render(<PluginHost label="main" />);
+  expect(load).not.toHaveBeenCalled();
+  view.rerender(<PluginHost label="main"><Panel onClose={vi.fn()} /></PluginHost>);
+  view.rerender(<PluginHost label="main"><Panel onClose={close} /></PluginHost>);
+  await act(async () => finish());
+  fireEvent.click(screen.getByText("完成"));
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(close).toHaveBeenCalledOnce();
 });
 
 it("recovers a secondary window without mounting the workbench", () => {

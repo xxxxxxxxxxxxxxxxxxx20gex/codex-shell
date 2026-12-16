@@ -4,7 +4,7 @@
 
 ## 从一个页面开始
 
-仓内可放在 `src/features/notes/`，将示例的类型导入改为 `../../plugins/api`。独立仓库可把 [API 目录](../src/plugins/api)作为本地开发依赖，例如从相邻仓库执行 `pnpm add -D ../codex-shell/src/plugins/api`。这是私有的纯类型包，不需要发布或在运行时加载。
+仓内可放在 `src/features/notes/`。仓内和独立仓库都用 `import type` 引入 `@xizhou/plugin-api`。宿主的 [tsconfig.json](../tsconfig.json) 将该名称映射到[公共类型包](../src/plugins/api)，包括独立插件 `.d.ts` 中的引用。独立仓库开发时可执行 `pnpm add -D ../codex-shell/src/plugins/api`（按实际相邻路径调整）。这是私有的纯类型包，无运行时代码。
 
 ```tsx
 import { Notebook } from "lucide-react";
@@ -25,9 +25,15 @@ export const notes = {
 } as const satisfies ShellPlugin;
 ```
 
-1. 独立包导出 ESM 和 `.d.ts`，使用 React 19、`@types/react` 19、`lucide-react` 1；把 React 和图标库作为 peer，构建排除 `react`、`react/jsx-runtime`、`lucide-react`，避免重复运行时。样式随入口加载。独立测试时自行传入 `onClose` 和模拟订阅函数。
+1. 独立包导出 ESM 和 `.d.ts`，使用 React 19、`@types/react` 19、`lucide-react` 1；把 React 和图标库作为 peer，构建排除 `react`、`react/jsx-runtime`、`lucide-react`，避免重复运行时。其他 TypeScript 工程消费声明时也要提供匹配版本的公共类型包或等效 `paths` 映射。样式随入口加载。独立测试时自行传入 `onClose` 和模拟订阅函数。
 2. 宿主引入仓内入口或已构建的包（本地联调可用 `pnpm add ../notes`）。在[注册表](../src/plugins/registry.tsx)导入 `notes`，将列表改为 `createPluginHost([desktopPet, notes])`。纯 UI 插件无需修改 App、事件生产者、Rust 或其他插件。正式接入须确保干净检出也能还原依赖，不提交开发机路径。
 3. 在插件根目录维护 `README.md`，将链接加入[文档地图](README.md)。移除时同步移除注册、依赖、权限与导航，说明已存数据去向，不自动清空用户数据。
+
+## 按需加载与重试
+
+静态入口沿用 `Panel: Notes` 或 `View: NotesWindow`。需要分包时，使用类型包 1.1 起支持的 `Panel: { load: () => import("./Notes") }` 或 `View: { load: () => import("./NotesWindow") }`，模块默认导出对应组件。注册仍为 `apiVersion: 1`。
+
+传加载函数，不要传预先创建的 `React.lazy` 实例或缓存失败的 Promise。首次挂载时宿主调用加载函数，普通重渲染不重复请求。点击「重试」时仅重新挂载失败的入口并重新调用加载函数，不刷新工作台；若资源本身仍不可用，用户可返回会话或关闭独立窗口。
 
 ## 边界与生命周期
 
@@ -57,5 +63,5 @@ export const notes = {
 ## 交付清单
 
 - 插件自己的 `README.md` 至少说明：功能和入口、配置与默认值、所用事件与权限、数据位置与清理、限制与失败恢复、验证命令。没有的能力不必凑章节。功能变化由同一改动同步说明，独立仓库链接到与接入版本对应的文档。参考[桌宠](../src/features/desktopPet/README.md)。
-- 独立测试正常操作、取消、失败恢复、旧配置和卸载清理；在宿主跑 `pnpm exec vitest run src/plugins` 及 `pnpm test:quality`。确保无注册拒绝，与其他插件共存时草稿、订阅和路由互不干扰。
+- 独立测试正常操作、取消、失败恢复、旧配置和卸载清理；在宿主跑 `pnpm exec vitest run src/plugins tests/plugins` 及 `pnpm test:quality`。前者覆盖入口重试及本页示例生成声明后的严格类型检查。确保无注册拒绝，与其他插件共存时草稿、订阅和路由互不干扰。
 - 遵循[界面设计与验收规范](../AGENTS.md#ui-设计规范)。有原生能力时使用 `pnpm desktop:build` 实测窗口和权限，记录未覆盖边界；浏览器模拟不代替原生验收。
