@@ -17,7 +17,7 @@ try {
  const {ThreadHistoryList:HistoryList}=await import('/src/features/threads/ThreadHistoryList.tsx');
  const {useSidebarProjects}=await import('/src/features/threads/useSidebarProjects.ts');
  function ThreadHistoryList(props){const projects=useSidebarProjects(props.orderScope??'default');return React.createElement(HistoryList,{...props,projects});}
- const {MarkdownContent}=await import('/src/features/threads/MarkdownContent.tsx');
+ const {ConversationTurn}=await import('/src/features/threads/ConversationTurn.tsx');
  const {ComposerAddMenu}=await import('/src/features/composer/ComposerAddMenu.tsx');
  const {PermissionModeSelector}=await import('/src/features/approvals/PermissionModeSelector.tsx');
  const {ComposerGoalStatus}=await import('/src/features/composer/ComposerGoalStatus.tsx');
@@ -27,12 +27,17 @@ try {
  const threads=Array.from({length:9},(_,i)=>({id:'thread-'+i,name:i===0?'优化工作台布局、统一按钮及提示信息并检查长标题显示':'检查项目界面与交互 '+(i+1),preview:'',path:null,updatedAt:1786334400-i*1000,cwd:i<5?'C:/projects/新池-网关':'D:/projects/Codex Shell',source:'cli',modelProvider:'openai'}));
  const fence=String.fromCharCode(96).repeat(3);
  const content=['已完成界面调整。菜单与操作按钮使用统一尺寸，长文本在空间不足时截断。','','检查当前改动：',fence+'powershell','git status',fence].join('\\n');
+ const startedAt=new Date(2026,11,16,11,44,18).getTime()/1000;
+ const turn={id:'turn',status:'completed',startedAt,completedAt:startedAt+6,durationMs:6000,items:[
+   {type:'userMessage',id:'question',content:[{type:'text',text:'请优化工作台的 UI 设计',text_elements:[]}]},
+   {type:'agentMessage',id:'answer',text:content,phase:'final_answer'}
+ ]};
  const history=h(ThreadHistoryList,{threads,archived:false,activeThreadId:'thread-0',loading:false,error:'',disabled:false,actionThreadId:null,runningThreadIds:new Set(['thread-2']),hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onShowArchived:noop,onLoadMore:noop});
  const iconButton=(label,Icon,cls)=>h(CompactIconButton,{className:cls,label,icon:h(Icon)});
  ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'app-shell'},h('div',{style:{padding:'4px 12px',fontSize:13}},'Codex Shell'),h('div',{className:'workspace-grid'+(innerWidth<1180?' inspector-hidden':''),style:{'--sidebar-width':'248px','--inspector-width':'288px'}},
  h('aside',{className:'sidebar panel'},h('div',{className:'sidebar-actions'},h('button',{className:'sidebar-action sidebar-action-new'},h(Plus),'新建对话')),history,h('button',{className:'sidebar-footer'},h(Settings),h('span',null,h('strong',null,'设置')))),
  h('section',{className:'conversation panel'},h('header',{className:'conversation-header'},iconButton('显示左侧',PanelLeft,'drawer-toggle'),h('strong',null,'工作台 UI 优化'),iconButton('显示右侧',PanelRight,'drawer-toggle drawer-toggle-right')),
- h('div',{className:'timeline-shell'},h('div',{className:'timeline'},h('div',{className:'conversation-turn-frame first'},h('div',{className:'user-message-group'},h('div',{className:'user-message'},'请优化工作台的 UI 设计')),h('div',{className:'agent-block'},h('div',{className:'agent-accent'}),h('div',{className:'agent-content'},h(MarkdownContent,{className:'agent-response'},content)))))),
+ h('div',{className:'timeline-shell'},h('div',{className:'timeline'},h('div',{className:'conversation-turn-frame first'},h(ConversationTurn,{turn,active:false,canFork:true,onEditMessage:noop,onFork:noop,activeItemTurnIds:{},mcpProgressByItemId:{}})))),
  h('div',{className:'composer-wrap'},h(ComposerGoalStatus,{goal:{objective:'统一交互与视觉层级',status:'active',tokensUsed:0,tokenBudget:null,timeUsedSeconds:80},onClear:noop}),h('div',{className:'composer'},h('textarea',{placeholder:'交给 Codex 一个任务…'}),h('div',{className:'composer-toolbar'},h('div',{className:'composer-tools'},h(ComposerAddMenu,{hasThread:true,running:false,onSelectPaths:noop,onCommand:noop,onError:noop,onOpen:noop})),h('div',{className:'composer-actions'},h(PermissionModeSelector,{loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:'read',reviewer:'user',onChange:noop,onReviewerChange:noop}),h('button',{className:'model-button'},'GPT-6')))))),
  h('aside',{className:'inspector panel'},h('header',{className:'inspector-heading'},h('strong',null,'工作区')),h('div',{className:'inspector-home'},h('button',{className:'inspector-feature-entry'},h('span',{className:'inspector-feature-icon'},h(Folder)),h('span',null,h('strong',null,'项目文件'),h('small',null,'浏览项目目录'))))))));
  </script></body></html>`}));
@@ -40,19 +45,46 @@ try {
   await page.setViewportSize({width,height});
   await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}/workbench-review`);
   const title=page.locator('.thread-title').first(); await title.waitFor();
-  await page.evaluate(()=>{
-    const meta=document.createElement('div'); meta.className='user-message-meta';
-    meta.innerHTML='<span class="user-message-timing">2026/10/09 10:22</span><div class="message-actions user-message-actions"><button aria-label="复制消息"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button><button aria-label="编辑后再次发送"><svg viewBox="0 0 24 24"><path d="M4 16 16 4l4 4L8 20H4Z"/></svg></button></div>';
-    document.querySelector('.user-message-group').append(meta);
-  });
+  for (const theme of ['light','dark']) {
+    await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+    const rows=page.locator('.message-meta');
+    assert.equal(await rows.count(),2);
+    for (const row of await rows.all()) {
+      assert.equal((await row.boundingBox()).height,24,'message actions must fit beside the timestamp');
+      assert.equal(await row.locator('.message-timing').evaluate(el=>getComputedStyle(el).fontSize),'11px');
+      const buttons=row.getByRole('button');
+      assert.equal(await buttons.count(),2);
+      for (const button of await buttons.all()) {
+        const box=await button.boundingBox(),icon=await button.locator('svg').boundingBox();
+        assert.deepEqual([box.width,box.height,icon.width,icon.height],[24,24,12,12]);
+        assert.equal(await button.getAttribute('aria-label'),await button.getAttribute('title'));
+      }
+    }
+    await screenshot(page.locator('.conversation-turn-frame'), 'messages-'+theme+'-'+width+'.png');
+  }
   const userCopy=page.getByRole('button',{name:'复制消息',exact:true});
-  assert.equal(await userCopy.evaluate(el=>el.getBoundingClientRect().width),24);
-  assert.equal(await userCopy.locator('svg').evaluate(el=>el.getBoundingClientRect().width),14);
   await userCopy.hover(); assert.equal(await userCopy.evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
   await page.keyboard.press('Tab'); await userCopy.focus();
   assert.equal(await userCopy.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
   await page.mouse.move(width-1,height-1);
   await userCopy.blur();
+  await page.evaluate(()=>{
+    document.execCommand=()=>false;
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw new Error('denied');}}});
+  });
+  const answerCopy=page.getByRole('button',{name:'复制回答',exact:true});
+  await answerCopy.focus();
+  assert.equal(await answerCopy.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+  await page.keyboard.press('Enter');
+  const retry=page.getByRole('button',{name:'复制失败，点击重试'});
+  await retry.locator('.lucide-circle-alert').waitFor();
+  await page.evaluate(()=>{navigator.clipboard.writeText=async text=>{window.copied=text;};});
+  await retry.press('Enter');
+  await page.getByRole('button',{name:'已复制回答'}).locator('.lucide-check').waitFor();
+  assert.match(await page.evaluate(()=>window.copied),/git status/);
+  await userCopy.click();
+  await page.getByRole('button',{name:'已复制消息'}).locator('.lucide-check').waitFor();
+  assert.equal(await page.evaluate(()=>window.copied),'请优化工作台的 UI 设计');
   const historyRow=page.locator('.thread-row').first();
   const project=page.locator('.history-project').first();
   const heading=project.locator('summary');

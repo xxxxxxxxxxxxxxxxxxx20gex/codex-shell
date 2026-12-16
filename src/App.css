@@ -88,18 +88,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .agent-response th, .agent-response td { padding: 6px 9px; border: 1px solid var(--border-subtle); text-align: left; }
 .agent-response th { background: var(--surface-raised); }
 .agent-response hr { margin: 18px 0; border: 0; border-top: 1px solid var(--border-subtle); }
-.message-timing { color: var(--text-muted); font: var(--text-meta)/16px var(--font-mono); font-variant-numeric: tabular-nums; }
-.user-message-meta { display: flex; min-height: var(--control-height-compact); align-items: center; justify-content: flex-end; gap: var(--space-2); margin-top: 0; }
-.user-message-timing { margin: 0; text-align: right; font-family: var(--font-ui); font-size: var(--text-label); }
-.agent-message-timing { margin-top: 8px; }
-.message-actions { display: flex; gap: 4px; margin-top: 7px; }
-.user-message-actions { margin-top: 0; }
-.message-actions button { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: var(--radius-control); color: var(--text-muted); background: transparent; cursor: pointer; }
-.message-actions button:hover, .message-actions button:focus-visible { border-color: transparent; color: var(--text-primary); background: var(--surface-raised); }
-.message-actions svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.75; }
-.user-message-actions button { width: var(--control-height-inline); height: var(--control-height-inline); border: 0; border-radius: var(--radius-sm); }
-.user-message-actions svg { width: var(--icon-size-inline); height: var(--icon-size-inline); }
-.user-message-actions button:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
+.message-meta { display: flex; max-width: 100%; min-height: var(--control-height-inline); flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); }
+.user-message-group > .message-meta { justify-content: flex-end; }
+.agent-content > .message-meta { margin-top: var(--space-2); }
+.message-timing { color: var(--text-muted); font: var(--text-meta)/16px var(--font-ui); font-variant-numeric: tabular-nums; }
+.message-actions { display: flex; flex: none; }
+.message-actions .compact-icon-button { width: var(--control-height-inline); height: var(--control-height-inline); flex-basis: var(--control-height-inline); border-radius: var(--radius-sm); }
+.message-actions .compact-icon-button svg { width: 12px; height: 12px; stroke-width: 2; }
 .turn-error { margin: 12px 0 0 16px; color: var(--accent-danger); font-size: var(--text-meta); line-height: 16px; }
 code { color: var(--text-secondary); font-family: var(--font-mono); }
 .composer-wrap { position: relative; z-index: 4; width: min(100%, calc(var(--column-content-width) + 2 * var(--column-gutter))); margin: 0 auto; padding: 0 var(--column-gutter) var(--space-4); background: var(--surface-canvas); }

@@ -26,16 +26,3 @@ export function turnDurationMs(turn: Turn) {
   if (turn.startedAt === null || turn.completedAt === null) return null;
   return Math.max(0, (turn.completedAt - turn.startedAt) * 1000);
 }
-
-export function userMessageTiming(turn: Turn) {
-  return formatMessageTimestamp(turn.startedAt);
-}
-
-export function agentMessageTiming(turn: Turn, active: boolean) {
-  const answeredAt = formatMessageTimestamp(turn.completedAt);
-  if (!answeredAt) return active || turn.status === "inProgress" ? "生成中" : null;
-  const durationMs = turnDurationMs(turn);
-  return durationMs === null
-    ? answeredAt
-    : `${answeredAt} · ${formatTurnDuration(durationMs)}`;
-}

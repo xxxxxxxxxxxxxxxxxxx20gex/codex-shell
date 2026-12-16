@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { ChevronDown, Copy, FilePenLine, Pencil, Terminal, Wrench } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Copy, FilePenLine, GitFork, Pencil, Terminal, Wrench } from "lucide-react";
+import { CompactIconButton } from "../../shared/CompactIconButton";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { McpToolCallProgressNotification } from "../../generated/app-server/v2/McpToolCallProgressNotification";
 import type { Turn } from "../../generated/app-server/v2/Turn";
 import type { TurnPlanUpdatedNotification } from "../../generated/app-server/v2/TurnPlanUpdatedNotification";
-import { agentMessageTiming, formatTurnDuration, turnDurationMs, userMessageTiming } from "./conversationTiming";
+import { formatMessageTimestamp, formatTurnDuration, turnDurationMs } from "./conversationTiming";
 import { TurnActivityGroup } from "./TurnActivityGroup";
 import { TurnFileChanges } from "./TurnFileChanges";
 import { TurnPlanView } from "./TurnPlanView";
@@ -112,6 +113,37 @@ function completedProcessSummary(items: ThreadItem[]) {
   } as const;
 }
 
+function MessageTime({ timestamp, durationMs }: { timestamp: string; durationMs?: number | null }) {
+  return <span className="message-timing" title={timestamp}>
+    {timestamp.slice(0, -3)}{durationMs != null && ` · ${formatTurnDuration(durationMs)}`}
+  </span>;
+}
+
+function MessageCopyButton({ text, label }: { text: string; label: string }) {
+  const [feedback, setFeedback] = useState<"copied" | "failed" | null>(null);
+  useEffect(() => {
+    if (!feedback) return;
+    const timeout = window.setTimeout(() => setFeedback(null), 1_800);
+    return () => window.clearTimeout(timeout);
+  }, [feedback]);
+
+  async function copy() {
+    try {
+      await writeClipboardText(text);
+      setFeedback("copied");
+    } catch {
+      setFeedback("failed");
+    }
+  }
+
+  const Icon = feedback === "copied" ? Check : feedback === "failed" ? CircleAlert : Copy;
+  return <CompactIconButton
+    label={feedback === "copied" ? `已${label}` : feedback === "failed" ? "复制失败，点击重试" : label}
+    icon={<Icon aria-hidden="true" />}
+    onClick={() => void copy()}
+  />;
+}
+
 export function ConversationTurn({
   turn,
   active,
@@ -151,43 +183,11 @@ export function ConversationTurn({
   const completedProcessDuration = durationMs === null ? "" : ` · ${formatTurnDuration(durationMs)}`;
   const completedProcess = completedProcessSummary(items);
   const lastAgentMessageId = answerItems[answerItems.length - 1]?.id;
-  const sentTiming = userMessageTiming(turn);
-  const answerTiming = agentMessageTiming(turn, active);
-  const [copyFeedback, setCopyFeedback] = useState(false);
-  const [userCopyFeedbackId, setUserCopyFeedbackId] = useState<string | null>(null);
+  const sentTiming = formatMessageTimestamp(turn.startedAt);
+  const answerTiming = formatMessageTimestamp(turn.completedAt);
   const agentText = answerItems.map((item) => item.text).join("\n\n");
   const firstAgentMessageId = answerItems[0]?.id;
   const fileChangeItems = items.filter((item): item is Extract<ThreadItem, { type: "fileChange" }> => item.type === "fileChange");
-
-  useEffect(() => {
-    if (!copyFeedback) return;
-    const timeout = window.setTimeout(() => setCopyFeedback(false), 1_800);
-    return () => window.clearTimeout(timeout);
-  }, [copyFeedback]);
-
-  useEffect(() => {
-    if (!userCopyFeedbackId) return;
-    const timeout = window.setTimeout(() => setUserCopyFeedbackId(null), 1_800);
-    return () => window.clearTimeout(timeout);
-  }, [userCopyFeedbackId]);
-
-  async function copyResponse() {
-    try {
-      await writeClipboardText(agentText);
-      setCopyFeedback(true);
-    } catch {
-      setCopyFeedback(false);
-    }
-  }
-
-  async function copyUserMessage(id: string, text: string) {
-    try {
-      await writeClipboardText(text);
-      setUserCopyFeedbackId(id);
-    } catch {
-      setUserCopyFeedbackId(null);
-    }
-  }
 
   return (
     <section className="conversation-turn" data-status={turn.status}>
@@ -204,17 +204,15 @@ export function ConversationTurn({
                   )}
                   {message.text && <div className="user-message">{message.text}</div>}
                   {(message.text || block.item.id.startsWith("local-user:steer:") || (block.item.id === firstUserMessageId && sentTiming)) && (
-                    <div className="user-message-meta">
-                      {block.item.id.startsWith("local-user:steer:") && <span className="message-timing user-message-timing" role="status">{active ? "等待处理" : "尚未确认接收"}</span>}
-                      {block.item.id === firstUserMessageId && sentTiming && (
-                        <div className="message-timing user-message-timing" title={sentTiming}>{sentTiming.slice(0, -3)}</div>
-                      )}
+                    <div className="message-meta">
+                      {block.item.id.startsWith("local-user:steer:") && <span className="message-timing" role="status">{active ? "等待处理" : "尚未确认接收"}</span>}
+                      {block.item.id === firstUserMessageId && sentTiming && <MessageTime timestamp={sentTiming} />}
                       {message.text && (
-                        <div className="message-actions user-message-actions">
-                          <button type="button" onClick={() => void copyUserMessage(block.item.id, message.text)} aria-label={userCopyFeedbackId === block.item.id ? "已复制消息" : "复制消息"} title={userCopyFeedbackId === block.item.id ? "已复制消息" : "复制消息"}>
-                            <Copy aria-hidden="true" />
-                          </button>
-                          {onEditMessage && !block.item.id.startsWith("local-user:") && block.item.id === [...items].reverse().find((item) => item.type === "userMessage")?.id && <button type="button" title="编辑后再次发送" aria-label="编辑后再次发送" onClick={() => onEditMessage(block.item)}><Pencil aria-hidden="true" /></button>}
+                        <div className="message-actions">
+                          <MessageCopyButton text={message.text} label="复制消息" />
+                          {onEditMessage && !block.item.id.startsWith("local-user:") && block.item.id === [...items].reverse().find((item) => item.type === "userMessage")?.id && (
+                            <CompactIconButton label="编辑后再次发送" icon={<Pencil aria-hidden="true" />} onClick={() => onEditMessage(block.item)} />
+                          )}
                         </div>
                       )}
                     </div>
@@ -291,17 +289,16 @@ export function ConversationTurn({
                 {block.item.questions && block.item.questions.length > 0 && (
                   <AsyncQuestionCard key={block.item.id} itemId={block.item.id} questions={block.item.questions} replies={questionReplies} onSubmit={onAnswerQuestions} />
                 )}
-                {block.item.id === lastAgentMessageId && answerTiming && (
-                  <div className="message-timing agent-message-timing">{answerTiming}</div>
-                )}
-                {block.item.id === lastAgentMessageId && !active && agentText && (
-                  <div className="message-actions">
-                    <button type="button" onClick={() => void copyResponse()} aria-label={copyFeedback ? "已复制回答" : "复制回答"} title={copyFeedback ? "已复制回答" : "复制回答"}>
-                      <svg aria-hidden="true" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="7" height="7" rx="1" /><path d="M10.5 5.5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v5.5a1 1 0 0 0 1 1h1.5" /></svg>
-                    </button>
-                    {canFork && <button type="button" onClick={onFork} aria-label="分叉 Session" title="分叉 Session">
-                      <svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="5" cy="3" r="1.5" /><circle cx="11" cy="7" r="1.5" /><circle cx="5" cy="13" r="1.5" /><path d="M5 4.5v7M6.5 7h3" /></svg>
-                    </button>}
+                {block.item.id === lastAgentMessageId && (
+                  <div className="message-meta">
+                    {answerTiming ? <MessageTime timestamp={answerTiming} durationMs={durationMs} />
+                      : (active || turn.status === "inProgress") && <span className="message-timing">生成中</span>}
+                    {!active && (
+                      <div className="message-actions">
+                        <MessageCopyButton text={agentText} label="复制回答" />
+                        {canFork && <CompactIconButton label="分叉 Session" icon={<GitFork aria-hidden="true" />} onClick={onFork} />}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

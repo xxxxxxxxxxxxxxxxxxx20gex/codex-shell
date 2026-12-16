@@ -85,7 +85,7 @@ function Host(){
  const [maximized,setMaximized]=React.useState(false);
  const [error,setError]=React.useState(''); window.setSideError=setError;
  const chat=useSideChat({clientRef,ensureConnected,mainThread:{...fakeThread(),id:parentId},mainTurns:[],settings,markThreadRunning:noop,markThreadStopped:noop});
- window.finishA=(long=false)=>chat.subscriptionHandlers.onTurnCompleted({threadId:'side-1',turn:{...fakeTurn('completed'),items:[
+ window.finishA=(long=false)=>chat.subscriptionHandlers.onTurnCompleted({threadId:'side-1',turn:{...fakeTurn('completed'),completedAt:66,items:[
   {type:'userMessage',id:'user-A',content:[{type:'text',text:'问题 A',text_elements:[]}]},
   {type:'agentMessage',id:'answer-A',text:long ? '长回复段落，包含代码与表格。\\n\\n'.repeat(150) : '后台回答 A',phase:'final_answer',memoryCitation:null,delivery:null,questions:null}
  ]}});
@@ -134,6 +134,10 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       assert.equal(await page.getByText("后台回答 A", { exact: true }).count(), 0);
       await page.getByRole("button", { name: "主会话 A" }).click();
       await page.getByText("后台回答 A", { exact: true }).waitFor();
+      const meta = page.locator('.side-chat-panel .message-meta');
+      assert.deepEqual(await meta.evaluateAll(rows => rows.map(row => row.clientHeight)), [24, 24]);
+      assert.match(await meta.last().textContent(), /1m 05s/);
+      await screenshot(page.locator('.side-chat-panel .conversation-turn'), `messages-${theme}-${width}.png`);
       assert.equal(await page.getByRole("textbox").inputValue(), "草稿 A");
       assert.deepEqual(await page.evaluate(() => window.released), []);
       assert.deepEqual(await page.evaluate(() => window.interrupted), []);

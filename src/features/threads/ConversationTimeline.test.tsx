@@ -120,12 +120,18 @@ describe("conversation timing", () => {
   it("renders send time, answer time, and duration", () => {
     const markup = renderTurn(completedTurn());
 
-    expect(markup).toContain("2026/08/07 10:20:30");
-    expect(markup).toContain("2026/08/07 10:20:38 · 8s");
-    expect(markup).toContain('<div class="user-message-meta"><div class="message-timing user-message-timing" title="2026/08/07 10:20:30">2026/08/07 10:20</div><div class="message-actions user-message-actions">');
+    expect(markup).toContain('title="2026/08/07 10:20:30">2026/08/07 10:20</span>');
+    expect(markup).toContain('title="2026/08/07 10:20:38">2026/08/07 10:20 · 8s</span>');
     expect(markup).not.toContain("发送于");
     expect(markup).not.toContain("回答于");
     expect(markup).not.toContain("耗时");
+
+    const streaming = renderTurn({ ...completedTurn(), status: "inProgress", completedAt: null, durationMs: null }, true);
+    expect(streaming).toContain("生成中");
+    expect(streaming).not.toMatch(/复制回答|分叉 Session/);
+    const untimed = renderTurn({ ...completedTurn(), startedAt: null, completedAt: null });
+    expect(untimed).not.toMatch(/message-timing|生成中/);
+    expect(untimed).toContain('aria-label="复制回答"');
   });
 
   it("renders message attachments and hides the internal file path block", () => {
