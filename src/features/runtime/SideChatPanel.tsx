@@ -1,6 +1,7 @@
 import { ArrowUp, ChevronDown, ChevronLeft, Link2, Maximize2, Minimize2, Square, X } from "lucide-react";
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Model } from "../../generated/app-server/v2/Model";
+import { ComposerResizeHandle } from "../composer/ComposerResizeHandle";
 import { ModelQuickPicker } from "../models/ModelQuickPicker";
 import { modelIdDisplayName } from "../models/modelPresentation";
 import { ConversationTimeline } from "../threads/ConversationTimeline";
@@ -20,6 +21,7 @@ interface Props {
 export function SideChatPanel({ chat, loadModels, maximized, onToggleMaximize, onClose, onBack }: Props) {
   const draft = chat.draft;
   const [pickerOpen, setPickerOpen] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const { modelId, reasoningEffort } = chat.modelSettings;
   const model = modelIdDisplayName(modelId) || "选择模型";
@@ -74,7 +76,8 @@ export function SideChatPanel({ chat, loadModels, maximized, onToggleMaximize, o
         )}
       </div>
       <form className="side-chat-composer" onSubmit={submit}>
-        <textarea autoFocus aria-label="侧聊消息" value={draft} onChange={(event) => chat.setDraft(event.target.value)} onKeyDown={handleKeyDown}
+        <ComposerResizeHandle inputRef={inputRef} variant="edge" />
+        <textarea ref={inputRef} autoFocus aria-label="侧聊消息" value={draft} onChange={(event) => chat.setDraft(event.target.value)} onKeyDown={handleKeyDown}
           placeholder={!chat.thread ? "正在准备侧聊…" : chat.running ? "可先起草，回复后再发送…" : "输入侧聊消息…"}
           disabled={!chat.thread} readOnly={chat.submitting} rows={2} />
         <div className="side-chat-composer-footer">

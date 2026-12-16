@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页，右栏在项目文件与只读侧聊间切换。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：侧聊输入区复用模型快捷选择、发送和停止控件。链接图标表示跟随主对话，菜单可恢复跟随。空白页区分独立对话和已继承上下文；重连提示随回合显示，长错误在提示区内滚动。
+- 最近变更：侧聊输入框改为拖动上边框调高（42–120px），上拉增高、下拉缩小，底部工具栏固定。支持上下方向键，拖动时按 Esc 还原；原先在输入框内的焦点会在拖动结束后恢复。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-16
 
@@ -31,6 +31,7 @@
 
 - 任务运行且有草稿时，悬停发送按钮或聚焦后按上下键可选择排队或立即引导；方向键跳过禁用项，Escape 或外部点击关闭。直接点击发送仍为排队。
 - [useComposerSubmission](../../src/features/composer/useComposerSubmission.ts) 协调输入、引导、斜杠命令与编辑，`useComposerDraft` 管理草稿版本。
+- 侧聊复用模型快捷选择、发送和停止控件。链接图标表示跟随主对话，菜单可恢复跟随。空白页区分独立对话和已继承上下文；重连提示随回合显示，长错误在提示区内滚动。
 - 输入区：目标和队列为 Composer 上方独立无框行；提示关闭、目标清除、队列操作复用紧凑图标按钮。Composer 右上手柄向上拖动增高，范围 64–320px，支持方向键和 Escape；编辑历史消息直接显示原文。叠放布局和导航避让见 [时间线](timeline-status.md)，队列及提交生命周期见 [项目与线程](workspace-thread-status.md)。
 - 失败队列项可恢复编辑或丢弃本地副本，不提供引导。继续发送仅统计原生队列和正在提交的消息。
 - 提示规则：普通信息／弃用提示 5 秒，一般警告 8 秒，安全提示持续到关闭或解除；普通重复提示刷新计时，MCP 同一可见启动失败不延长计时。沙箱准备完成清理旧提示，设置入口使用管理员模式。MCP 启动提示与模型安全缓冲的具体生命周期分别由 [扩展能力](agent-capabilities-status.md) 和 [客户端](app-server-client-status.md) 维护。

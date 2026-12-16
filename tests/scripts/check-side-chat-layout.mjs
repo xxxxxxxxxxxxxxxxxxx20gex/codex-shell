@@ -4,6 +4,55 @@ import { pathToFileURL } from "node:url";
 
 // Real side-chat hook and panel, inert IPC fixture; no user history or API keys.
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
+
+async function checkComposerResize(page) {
+  const input = page.getByRole('textbox');
+  const form = page.locator('.side-chat-composer');
+  const edge = form.getByRole('separator', { name: '调整输入框高度' });
+  const footer = page.locator('.side-chat-composer-footer');
+  const before = await form.boundingBox();
+  const toolbar = await footer.boundingBox();
+  async function drag(fraction, delta, cancel = false) {
+    const rect = await form.boundingBox();
+    const x = rect.x + rect.width * fraction;
+    await page.mouse.move(x, rect.y);
+    await page.mouse.down();
+    await page.mouse.move(x, rect.y + delta, { steps: 4 });
+    if (cancel) await page.keyboard.press('Escape');
+    await page.mouse.up();
+  }
+  await drag(0.2, -48);
+  assert.equal((await form.boundingBox()).y, before.y - 48, 'dragging the upper border up should raise it');
+  assert.equal((await input.boundingBox()).height, 90);
+  assert(await input.evaluate(el => el === document.activeElement), 'continue typing after dragging');
+  assert.deepEqual(await footer.boundingBox(), toolbar);
+  assert.equal(await input.evaluate(el => getComputedStyle(el).resize), 'none');
+  assert.equal(await edge.evaluate(el => getComputedStyle(el).cursor), 'ns-resize');
+  await drag(0.8, 24);
+  assert.equal((await input.boundingBox()).height, 66);
+  await drag(0.5, -48, true);
+  assert.equal((await input.boundingBox()).height, 66);
+  await drag(0.5, 100);
+  assert.deepEqual(await form.boundingBox(), before);
+  assert.equal(await edge.getAttribute('aria-valuenow'), '0');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('ArrowUp');
+  assert.equal((await input.boundingBox()).height, 58);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  assert(await input.evaluate(el => el === document.activeElement));
+  await drag(0.5, -160);
+  assert.equal((await input.boundingBox()).height, 120);
+  assert.equal(await edge.getAttribute('aria-valuenow'), '100');
+  assert.deepEqual(await footer.boundingBox(), toolbar);
+  await page.getByRole('button', { name: '最大化侧边栏' }).click();
+  await drag(0.9, 40);
+  assert.equal((await input.boundingBox()).height, 80);
+  await page.getByRole('button', { name: '恢复侧边栏宽度' }).click();
+  await drag(0.1, -40);
+  assert.deepEqual(await footer.boundingBox(), toolbar);
+}
+
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
 try {
   const page = await browser.newPage();
@@ -56,6 +105,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
       await page.getByRole("button", { name: "打开侧聊" }).click();
       await page.getByRole("textbox").fill("问题 A");
+      await checkComposerResize(page);
       const picker = page.getByRole("button", { name: /^侧聊模型：/ });
       await picker.click();
       const menu = page.getByRole("dialog", { name: "侧聊模型选择" });
@@ -139,7 +189,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       await page.getByRole("button", { name: "打开侧聊" }).waitFor();
       assert.deepEqual(await page.evaluate(() => window.released), ["side-1", "side-2"]);
     }
-    console.log(`${width}x${height}: retained side chat, background reply, drafts, close/reset and layout passed`);
+    console.log(`${width}x${height}: side chat resize, model picker, background reply, drafts, close/reset and layout passed`);
   }
   assert.deepEqual(errors, []);
 
