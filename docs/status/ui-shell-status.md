@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：桌宠支持[本地 Debug 内置预览](../../src/features/desktopPet/README.md#本地-debug-内置预览)，与文件夹导入共用精选清单和 GIF 校验。预览只读，复用现有的静态图、按需播放和动作关联，不写入自定义库。
+- 最近变更：桌宠默认[内置 75 个精选动作](../../src/features/desktopPet/README.md#内置素材构建)，共用导入清单和 GIF 校验。内置动作只读，与本地原版包和自定义库合并展示，保留已保存的关联。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-17
 
@@ -10,7 +10,7 @@
 
 - [插件宿主](../../src/plugins/host.tsx)按[注册表](../../src/plugins/registry.tsx)顺序接入可信编译期模块。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
-- 工作台仅发布[阶段与事件名](../plugin-development.md#工作台事件)。桌宠在插件内处理播放时长、时段、交互及跨窗口同步，不请求模型，也不分发或下载第三方表情。[验证范围](testing-release-status.md#专项覆盖与边界)。
+- 工作台仅发布[阶段与事件名](../plugin-development.md#工作台事件)。桌宠在插件内处理播放时长、时段、交互及跨窗口同步，不请求模型或联网下载表情。[验证范围](testing-release-status.md#专项覆盖与边界)。
 
 ## 窗口与设置
 

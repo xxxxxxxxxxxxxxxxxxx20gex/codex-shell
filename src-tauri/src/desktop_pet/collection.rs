@@ -9,7 +9,7 @@ use std::{
 
 pub(super) fn originals(root: &Path) -> Result<HashSet<[u8; 32]>, String> {
     let mut hashes = HashSet::new();
-    for (_, data) in super::PREVIEW {
+    for (_, data) in super::BUNDLED {
         hashes.insert(Sha256::digest(data).into());
     }
     scan_pack(root, |_, header, file| {

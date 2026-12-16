@@ -1,7 +1,7 @@
 import type { Action, Clip } from "./petRules";
 import selections from "./petPicks.json";
 
-// Shared with the optional offline Debug pack. No download URLs.
+// The native build embeds the unique paths from this same list.
 export const picks: Record<Action | "rest" | "meal", string[]> = selections;
 export const curated = new Set(Object.values(picks).flat());
 

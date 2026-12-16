@@ -65,6 +65,7 @@
     "resources": [
       "../licenses/Apache-2.0.txt",
       "../licenses/CODEX-NOTICE",
+      "../licenses/MALTESE-NOTICE.txt",
       "../licenses/PDFJS-NOTICE.txt",
       "../licenses/RIPGREP-MIT.txt",
       "../licenses/README.md",

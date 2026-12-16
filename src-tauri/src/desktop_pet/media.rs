@@ -13,7 +13,7 @@ pub(super) struct Media {
 
 fn read(root: &Path, name: &str, poster: bool) -> Result<Media, String> {
     let mut bytes = Vec::new();
-    if let Some((_, data)) = super::PREVIEW.iter().find(|(tag, _)| *tag == name) {
+    if let Some((_, data)) = super::BUNDLED.iter().find(|(tag, _)| *tag == name) {
         bytes.extend_from_slice(data);
     } else if name.starts_with("custom:") {
         bytes = library::bytes(root, name)?;
@@ -52,6 +52,24 @@ pub async fn clip_media(app: AppHandle, name: String, poster: bool) -> Result<Me
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bundled_clips_support_playback_and_gallery_posters_without_local_files() {
+        let root = tempfile::tempdir().unwrap();
+        for &(tag, data) in super::super::BUNDLED {
+            let clip = read(root.path(), tag, false).unwrap();
+            assert!(clip.duration_ms > 0, "{tag}");
+            assert_eq!(
+                clip.src.strip_prefix(GIF_PREFIX).unwrap(),
+                STANDARD.encode(data)
+            );
+            let poster = read(root.path(), tag, true).unwrap();
+            let still = STANDARD
+                .decode(poster.src.strip_prefix(GIF_PREFIX).unwrap())
+                .unwrap();
+            assert_eq!(inspect(&still, false).unwrap().0, 0, "{tag}");
+        }
+    }
+
     #[test]
     fn preserves_animation_but_sends_a_single_static_poster() {
         let root = tempfile::tempdir().unwrap();

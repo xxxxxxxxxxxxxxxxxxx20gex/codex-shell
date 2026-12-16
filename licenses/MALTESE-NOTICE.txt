@@ -1,0 +1,65 @@
+版权与使用说明 / Copyright & Usage Notice
+==========================================
+
+本仓库（以下简称“本仓库”）是「线条小狗 / Maltese」的非官方粉丝整理项目。
+
+1. 版权归属
+-----------
+「线条小狗 / Maltese」的角色、形象、美术与 GIF 素材版权归
+Moonlab Studio（문랩스튜디오）及主笔 Myeongmi Lee（이명미）所有。
+官方 Instagram: https://www.instagram.com/moonlab_studio/
+官方链接汇总: https://linktr.ee/moonlab_studio
+
+本仓库仅对素材进行收集、分类、命名和索引，不对原素材主张任何版权。
+素材来源：微信公众号「线条小狗Maltese」官方发布的官方表情包合集。
+本仓库与 Moonlab Studio 及任何官方代理无隶属或合作关系。
+
+2. 允许的使用
+-------------
+- 个人学习、聊天、非商业分享、个人二创参考。
+- 在保留本说明和出处的前提下，非商业地分享本仓库链接。
+
+3. 禁止的使用
+-------------
+- 任何形式的商业使用（包括商业直播打赏变现、广告、带货）。
+- 二次售卖、付费打包、付费素材站分发。
+- 冒充官方、声称拥有版权，或删除原作者信息后传播。
+- 将素材用于违法、暴力、色情、歧视等不当内容。
+
+4. 下架与联系
+-------------
+素材来自微信公众号「线条小狗Maltese」官方发布的表情包合集。若你是版权方或授权代理，
+认为本仓库内容侵犯了你的权益，请通过 GitHub Issue 联系，
+我们会在确认后立即删除相关素材或整个仓库。
+
+5. 免责
+-------
+本仓库按“现状”提供，不保证完整性、时效性与适用性。
+使用者应自行确认所在地区的版权规定，并自行承担使用风险。
+如果你喜欢线条小狗，请优先支持官方贴图、周边与联名。
+
+--------------------------------------------------------------------------
+
+This repository is an unofficial, non-commercial fan-made collection of
+"Maltese / 线条小狗" GIF stickers.
+
+All characters, artwork and GIF assets are created by and copyrighted to
+Moonlab Studio (문랩스튜디오) and Myeongmi Lee (이명미).
+Official Instagram: https://www.instagram.com/moonlab_studio/
+
+This repository only collects, categorizes, renames and indexes publicly
+circulated sticker assets. No copyright is claimed over the original works.
+This project is not affiliated with or endorsed by Moonlab Studio.
+
+Permitted: personal study, chat, non-commercial streaming, personal
+fan-art reference, and sharing this repository link with attribution.
+
+Prohibited: any commercial use, resale, paid redistribution, impersonating
+the official brand, or removing the original author's credit.
+
+If you are the copyright holder and believe this repository infringes your
+rights, please open a GitHub Issue and the relevant assets or the entire
+repository will be removed promptly.
+
+THE CONTENT IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. USERS ARE
+RESPONSIBLE FOR COMPLYING WITH LOCAL COPYRIGHT LAWS.

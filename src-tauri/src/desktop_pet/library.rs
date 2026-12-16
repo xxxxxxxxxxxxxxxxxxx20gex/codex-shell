@@ -379,12 +379,13 @@ mod tests {
         )
         .unwrap();
         let all = super::super::read_pack(root).unwrap();
-        assert_eq!(super::super::count_pack(root).unwrap(), 2);
-        assert_eq!(all[1].label.as_deref(), Some("早安"));
-        assert_eq!(all[1].name, id);
+        let built_in = super::super::BUNDLED.len();
+        assert_eq!(super::super::count_pack(root).unwrap(), built_in + 2);
+        assert_eq!(all[built_in + 1].label.as_deref(), Some("早安"));
+        assert_eq!(all[built_in + 1].name, id);
         assert!(edit(root, Delete { id: "sleep".into() }).is_err());
         edit(root, Delete { id: id.clone() }).unwrap();
-        assert_eq!(super::super::count_pack(root).unwrap(), 1);
+        assert_eq!(super::super::count_pack(root).unwrap(), built_in + 1);
         assert_eq!(fs::read(&source).unwrap(), gif());
         let next = edit(
             root,

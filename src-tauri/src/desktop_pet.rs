@@ -13,10 +13,7 @@ const LIMIT: u64 = 256 * 1024;
 const PET: &str = "desktop-pet";
 const GIF_PREFIX: &str = "data:image/gif;base64,";
 
-#[cfg(debug_assertions)]
-const PREVIEW: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/pet_preview.rs"));
-#[cfg(not(debug_assertions))]
-const PREVIEW: &[(&str, &[u8])] = &[];
+const BUNDLED: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/pet_clips.rs"));
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Clip {
@@ -73,7 +70,7 @@ fn scan_pack(
 }
 
 fn count_pack(root: &Path) -> Result<usize, String> {
-    Ok(PREVIEW.len() + scan_pack(root, |_, _, _| Ok(true))? + library::count(root)?)
+    Ok(BUNDLED.len() + scan_pack(root, |_, _, _| Ok(true))? + library::count(root)?)
 }
 
 fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
@@ -96,7 +93,7 @@ fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
     // Tags contain slashes and cannot collide with a flat asset filename or custom ID.
     clips.splice(
         0..0,
-        PREVIEW.iter().map(|&(tag, _)| Clip {
+        BUNDLED.iter().map(|&(tag, _)| Clip {
             name: tag.to_owned(),
             label: None,
             tag: Some(tag.to_owned()),
@@ -187,12 +184,25 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 mod tests {
     use super::*;
     use base64::Engine;
+
+    #[test]
+    fn clean_install_has_the_whole_curated_pack() {
+        let tmp = tempfile::tempdir().unwrap();
+        let clips = read_pack(tmp.path()).unwrap();
+        assert_eq!(clips.len(), 75);
+        assert_eq!(count_pack(tmp.path()).unwrap(), clips.len());
+        assert_eq!(collection::originals(tmp.path()).unwrap().len(), clips.len());
+        for (clip, &(tag, _)) in clips.iter().zip(BUNDLED) {
+            assert_eq!(clip.name, tag);
+            assert_eq!(clip.tag.as_deref(), Some(tag));
+            assert!(clip.label.is_none());
+        }
+    }
+
     #[test]
     fn optional_pack_is_bounded_and_ignores_non_gifs() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        assert!(read_pack(root).unwrap().is_empty());
-        assert_eq!(count_pack(root).unwrap(), 0);
         let assets = root.join("plugins/desktop-pets/源码/assets");
         fs::create_dir_all(&assets).unwrap();
         let gif = STANDARD
@@ -206,15 +216,15 @@ mod tests {
         let mut invalid = gif.clone();
         invalid[6..8].copy_from_slice(&1025u16.to_le_bytes());
         fs::write(assets.join("invalid.gif"), invalid).unwrap();
-        assert!(read_pack(root).unwrap().is_empty());
-        assert_eq!(count_pack(root).unwrap(), 0);
+        assert_eq!(read_pack(root).unwrap().len(), BUNDLED.len());
+        assert_eq!(count_pack(root).unwrap(), BUNDLED.len());
         fs::write(assets.join("sleep.gif"), &gif).unwrap();
         let mut other = gif.clone();
         other[13] = 255;
         fs::write(assets.join("a.GIF"), &other).unwrap();
-        assert_eq!(count_pack(root).unwrap(), 2);
+        assert_eq!(count_pack(root).unwrap(), BUNDLED.len() + 2);
         assert_eq!(
-            read_pack(root).unwrap(),
+            read_pack(root).unwrap()[BUNDLED.len()..],
             [
                 Clip {
                     name: "sleep".into(),
@@ -231,7 +241,7 @@ mod tests {
         for i in 0..34 {
             fs::write(assets.join(format!("{i}.gif")), &gif).unwrap();
         }
-        assert_eq!(read_pack(root).unwrap().len(), 32);
-        assert_eq!(count_pack(root).unwrap(), 32);
+        assert_eq!(read_pack(root).unwrap().len(), BUNDLED.len() + 32);
+        assert_eq!(count_pack(root).unwrap(), BUNDLED.len() + 32);
     }
 }
