@@ -1,22 +1,10 @@
 import { useEffect, useState } from "react";
 import { watchActivity, type WorkspaceActivity } from "../../plugins/workspaceActivity";
 import type { PetState } from "./petController";
-
-const actions = {
-  messageAccepted: "send",
-  turnCompleted: "good",
-  longRunning: "usageOver3Hours",
-  threadDeleted: "delete",
-  undo: "undo",
-} satisfies Record<WorkspaceActivity, string>;
+import { actions } from "./petRules";
 
 const channelName = "xizhou.desktop-pet.activity";
-export type Reaction = { name: string };
-
-const reserved = new Set(["turn on", ...Object.values(actions)]);
-export function isIdleClip(clip: { name: string }) {
-  return !reserved.has(clip.name);
-}
+export type Reaction = { kind: WorkspaceActivity | "opening" };
 
 // The provider outlives both the welcome and docked players. A new player
 // must not restart the opening animation or lose a just-confirmed action.
@@ -32,21 +20,21 @@ export function usePetReaction(mode: PetState["mode"] | "overlay") {
     }
     let timer: number;
     const clear = () => setReaction(null);
-    function play(name: string) {
+    function play(kind: Reaction["kind"]) {
       if (document.hidden) return;
       window.clearTimeout(timer);
-      setReaction({ name });
+      setReaction({ kind });
       timer = window.setTimeout(clear, 3000);
     }
-    play("turn on");
+    play("opening");
     document.addEventListener("visibilitychange", clear);
     const channel = mode === "overlay" ? new BroadcastChannel(channelName) : null;
     if (channel) {
       channel.onmessage = ({ data }) => {
-        if (typeof data === "string" && Object.prototype.hasOwnProperty.call(actions, data)) play(actions[data as WorkspaceActivity]);
+        if (typeof data === "string" && data !== "opening" && data !== "hover" && Object.prototype.hasOwnProperty.call(actions, data)) play(data as WorkspaceActivity);
       };
     }
-    const stop = !channel && watchActivity(kind => play(actions[kind]));
+    const stop = !channel && watchActivity(play);
     return () => {
       if (stop) stop();
       channel?.close();

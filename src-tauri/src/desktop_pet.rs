@@ -3,6 +3,8 @@ use serde::Serialize;
 use std::{fs, io, io::Read, path::Path};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
+pub mod library;
+
 const LIMIT: u64 = 256 * 1024;
 const PET: &str = "desktop-pet";
 const GIF_PREFIX: &str = "data:image/gif;base64,";
@@ -10,6 +12,8 @@ const GIF_PREFIX: &str = "data:image/gif;base64,";
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Clip {
     name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
     src: String,
 }
 
@@ -66,7 +70,7 @@ fn scan_pack(
 }
 
 fn count_pack(root: &Path) -> Result<usize, String> {
-    scan_pack(root, |_, _, _| Ok(true))
+    Ok(scan_pack(root, |_, _, _| Ok(true))? + library::count(root)?)
 }
 
 fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
@@ -85,10 +89,15 @@ fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        clips.push(Clip { name, src });
+        clips.push(Clip {
+            name,
+            label: None,
+            src,
+        });
         Ok(true)
     })?;
     clips.sort_by(|a, b| (a.name != "sleep", &a.name).cmp(&(b.name != "sleep", &b.name)));
+    clips.extend(library::read(root)?);
     Ok(clips)
 }
 
@@ -189,10 +198,12 @@ mod tests {
             [
                 Clip {
                     name: "sleep".into(),
+                    label: None,
                     src: format!("{GIF_PREFIX}{}", STANDARD.encode(&gif))
                 },
                 Clip {
                     name: "a".into(),
+                    label: None,
                     src: format!("{GIF_PREFIX}{}", STANDARD.encode(&other))
                 }
             ]

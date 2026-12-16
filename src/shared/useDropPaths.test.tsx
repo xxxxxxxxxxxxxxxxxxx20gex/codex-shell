@@ -4,7 +4,7 @@ import { cleanup, render } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { useComposerDropPaths } from "./useComposerDropPaths";
+import { useDropPaths } from "./useDropPaths";
 
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: vi.fn() }));
 
@@ -16,11 +16,11 @@ afterEach(() => {
 
 function Fixture({ onDropPaths = vi.fn(), onError = vi.fn() }) {
   const composerRef = createRef<HTMLDivElement>();
-  useComposerDropPaths(composerRef, onDropPaths, onError);
+  useDropPaths(composerRef, onDropPaths, onError);
   return <div ref={composerRef}>Composer</div>;
 }
 
-describe("useComposerDropPaths", () => {
+describe("useDropPaths", () => {
   it("forwards dropped paths only when the scaled pointer hits the composer", async () => {
     Object.assign(window, { __TAURI_INTERNALS__: {} });
     const onDropPaths = vi.fn();

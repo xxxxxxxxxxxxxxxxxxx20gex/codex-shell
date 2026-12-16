@@ -34,13 +34,28 @@ try {
     window.reportActivity=reportActivity;
     const PetSettings=pluginPages.find(p=>p.id==='pet').Panel;
     window.isTauri=true;
-    window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{window.destroyed=null;}};
+    const callbacks=new Map(), events=new Map();
+    let id=0;
+    window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:(_,key)=>callbacks.delete(key)};
+    window.destroyed=()=>callbacks.get(events.get('tauri://destroyed'))?.();
+    window.drop=()=>callbacks.get(events.get('tauri://drag-drop'))({payload:{position:{x:80,y:110},paths:['bad.gif']}});
+    const custom=()=>JSON.parse(localStorage.getItem('sample')||'[]');
     window.__TAURI_INTERNALS__={
-      transformCallback:fn=>{window.destroyed=fn;return 1;},
+      metadata:{currentWindow:{label:'main'},currentWebview:{label:'main'}},
+      transformCallback:fn=>{callbacks.set(++id,fn);return id;},
       invoke:async (cmd,args)=>{
-        if(cmd==='desktop_pet_clips') return window.clips;
-        if(cmd==='desktop_pet_count') return window.clips.length;
-        if(cmd==='plugin:event|listen') return 1;
+        if(cmd==='desktop_pet_clips') return [...window.clips,...custom()];
+        if(cmd==='desktop_pet_count') return window.clips.length+custom().length;
+        if(cmd==='plugin:event|listen') {events.set(args.event,args.handler);return args.handler;}
+        if(cmd==='plugin:dialog|open') return ['hello.gif'];
+        if(cmd==='edit_desktop_pet') {
+          const change=args.change;
+          if(change.paths?.includes('bad.gif')) throw Error('GIF 帧损坏');
+          const added=change.type==='import'?[{name:'custom:1',label:'我的表情',src:window.clips[1].src}]:[];
+          const updated=change.type==='rename'?[{...custom()[0],label:change.label}]:added;
+          localStorage.setItem('sample',JSON.stringify(updated));
+          return added;
+        }
         if(cmd==='set_desktop_pet' && !args.visible) window.destroyed?.();
         return null;
       },
@@ -152,7 +167,7 @@ try {
       assert.equal(await panel.locator('.pet-preview img').getAttribute('src'),clips[1]);
       await choices.nth(names.indexOf(title+'.gif')).click();
       assert.equal(await panel.locator('input[type=file],textarea').count(),0);
-      assert.equal(await panel.getByText(/导入 GIF|切换表情包|自定义|AI 编辑规则|JSON 接口/).count(),0);
+      assert.equal(await panel.getByText(/切换表情包|AI 编辑规则|JSON 接口/).count(),0);
       assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await panel.getByText('添加时段').click();
       const lastSlot=panel.locator('.pet-slot').last();
@@ -165,6 +180,25 @@ try {
       await page.keyboard.press('Space');
       await panel.evaluate(el=>el.scrollTop=0);
       await screenshot(page, `${theme}-page-${width}.png`);
+      await page.evaluate(()=>window.drop());
+      await panel.getByText(/GIF 帧损坏/).waitFor();
+      await panel.getByText('导入 GIF').click();
+      await panel.getByRole('button',{name:'我的表情'}).click();
+      await panel.getByRole('button',{name:'重命名'}).click();
+      await panel.getByLabel('表情名称').fill('招手');
+      await page.keyboard.press('Enter');
+      await panel.getByRole('button',{name:'招手'}).waitFor();
+      await panel.getByText('动作关联').click();
+      await panel.getByLabel('发送消息').selectOption('custom:1');
+      await panel.evaluate(el=>el.scrollTop=0);
+      assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await screenshot(page, `${theme}-custom-${width}.png`);
+      await panel.getByRole('button',{name:'删除表情'}).click();
+      await panel.getByText('取消').click();
+      await panel.getByRole('button',{name:'删除表情'}).click();
+      await panel.getByText('确认删除').click();
+      await panel.getByRole('button',{name:'招手'}).waitFor({state:'detached'});
+      assert.equal(await panel.getByLabel('发送消息').inputValue(),'');
       await page.getByText('桌面悬浮').click();
       await page.getByRole('button',{name:'桌面悬浮',pressed:true}).waitFor();
       await page.getByText('窗口内').click();
@@ -208,6 +242,14 @@ try {
   const initial = await floating.locator('img').getAttribute('src');
   await overlay.keyboard.press('Enter');
   assert.notEqual(await floating.locator('img').getAttribute('src'),initial);
+  await page.getByText('导入 GIF').click();
+  await page.getByRole('button',{name:'我的表情'}).click();
+  await page.getByRole('switch').click();
+  await page.getByText('应用规则').click();
+  await overlay.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, clips[1]);
+  await page.getByRole('button',{name:'删除表情'}).click();
+  await page.getByText('确认删除').click();
+  await overlay.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, clips[0]);
   await overlay.close();
   assert.deepEqual(errors,[]);
   console.log(`${clips.length} GIFs decoded, inline and floating frames changed under reduced motion, four sizes and two themes passed`);

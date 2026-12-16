@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, TauriEvent, type UnlistenFn } from "@tauri-apps/api/event";
-import { defaultRules, parseRules, type Clip, type PetRules } from "./petRules";
+import { defaultRules, parseRules, withoutClip, type Clip, type PetRules } from "./petRules";
 
 export const petWindowLabel = "desktop-pet";
 export const petModes = [
@@ -11,6 +11,9 @@ export const petModes = [
 type Mode = typeof petModes[number]["value"];
 const key = "xizhou.desktop-pet";
 export const rulesKey = `${key}.rules.local`;
+export const libraryKey = `${key}.libraryRevision`;
+
+type LibraryEdit = { type: "import"; paths: string[] } | { type: "rename"; id: string; label: string } | { type: "delete"; id: string };
 
 export function loadClips() {
   return invoke<Clip[]>("desktop_pet_clips");
@@ -34,6 +37,7 @@ export type PetState = {
   busy: boolean;
   error: string;
   inspectPack: () => void;
+  editLibrary: (change: LibraryEdit) => Promise<void>;
   applyRules: (rules: PetRules) => void;
   selectMode: (mode: Mode) => void;
 };
@@ -41,7 +45,7 @@ export type PetState = {
 // One controller per main-window mount. Only this window owns the preference.
 export function mountPetController(publish: (state: PetState) => void): () => void {
   let active = true;
-  let state: PetState = { mode: "off", clips: [], rules: null, count: null, busy: false, error: "", inspectPack, selectMode, applyRules };
+  let state: PetState = { mode: "off", clips: [], rules: null, count: null, busy: false, error: "", inspectPack, selectMode, applyRules, editLibrary };
   let stopWatching: UnlistenFn | undefined;
   let changingMode = false;
   function update(changes: Partial<PetState>) {
@@ -60,6 +64,37 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
     }
     catch (error) { update({ error: String(error) }); }
     finally { update({ busy: false }); }
+  }
+
+  async function editLibrary(change: LibraryEdit) {
+    if (!active || state.busy) throw new Error("桌宠正在加载");
+    update({ busy: true });
+    try {
+      const added = await invoke<Clip[]>("edit_desktop_pet", { change });
+      if (!active) return;
+      if (change.type === "rename") {
+        update({ clips: state.clips.map(c => c.name === change.id ? { ...c, label: change.label.trim() } : c) });
+        return;
+      }
+      const clips = change.type === "import" ? [...state.clips, ...added] : state.clips.filter(c => c.name !== change.id);
+      const rules = !clips.length ? null : !state.rules ? defaultRules(clips) : change.type === "delete"
+        ? withoutClip(state.rules, change.id, clips) : state.rules;
+      update({ clips, rules, count: clips.length });
+      try {
+        if (change.type === "delete") {
+          if (!rules) localStorage.removeItem(rulesKey);
+          else localStorage.setItem(rulesKey, JSON.stringify(rules));
+        }
+        localStorage.setItem(libraryKey, crypto.randomUUID());
+      } catch (reason) { update({ error: `素材已更新，但播放设置同步失败：${String(reason)}` }); }
+      if (!clips.length && state.mode === "floating") {
+        try {
+          await invoke("set_desktop_pet", { visible: false });
+          releaseWatcher();
+          commit("off");
+        } catch (reason) { update({ error: `无法关闭悬浮窗：${String(reason)}` }); }
+      }
+    } finally { update({ busy: false }); }
   }
 
   function applyRules(rules: PetRules) {

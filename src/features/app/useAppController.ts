@@ -12,7 +12,7 @@ import { commandDisabled } from "../commands/SlashCommandMenu";
 import { activeSlashCommandQuery, matchingSlashCommands } from "../commands/slashCommands";
 import { composerSubmitAction } from "../composer/SendModeControl";
 import { useComposerSubmission } from "../composer/useComposerSubmission";
-import { useComposerDropPaths } from "../composer/useComposerDropPaths";
+import { useDropPaths } from "../../shared/useDropPaths";
 import { useComposerDraft } from "../composer/useComposerDraft";
 import { useResizablePanels } from "../layout/useResizablePanels";
 import { activeChannel, activeConversation, replaceChannel } from "../models/channels";
@@ -348,7 +348,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     addFiles(filePaths);
   }
 
-  useComposerDropPaths(composerRef, addDroppedPaths, setUiError);
+  useDropPaths(composerRef, addDroppedPaths, setUiError);
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing) return;

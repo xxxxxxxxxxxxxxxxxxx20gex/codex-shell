@@ -35,6 +35,7 @@ tempfile = "3"
 keyring = { version = "3", features = ["windows-native"] }
 chrono = "0.4"
 base64 = "0.22"
+gif = { version = "0.14", default-features = false, features = ["std"] }
 sha2 = "0.10"
 rusqlite = { version = "0.37", features = ["bundled"] }
 # 连接测试需要发起 HTTPS 请求。Tauri Updater 已经引入 reqwest 与 rustls，

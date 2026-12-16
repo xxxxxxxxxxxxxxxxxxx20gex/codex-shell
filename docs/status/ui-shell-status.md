@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页，右栏在项目文件与只读侧聊间切换。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：主输入框右端在发送和停止之间切换，执行时沿停止键描边显示动效。提交、等待批准、等待输入和压缩等状态保留文字。
+- 最近变更：桌宠插件支持独立的本地 GIF 素材库、多选与拖放导入、预览、改名、删除和七种事件的动作关联。没有原版素材也可使用。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-16
 
@@ -10,8 +10,8 @@
 
 - UI 插件：在 [注册表](../../src/plugins/registry.tsx) 显式登记编译进应用的模块。插件用 `id` 标识，可声明主窗口 `Provider`、欢迎页和主对话区共用的 `Workspace`、左栏 `page` 和独立 `window` 视图。宿主按窗口标签分派，只有主窗口加载 App。插件页只接收返回会话的回调，不能通过宿主读回复或写草稿，不持有 Runtime 客户端。与 Codex Core 插件、Skills、MCP 无关；不扫描或执行外部脚本。
 - 桌宠联动：主窗口插件从 [工作台事件](../../src/plugins/workspaceActivity.ts) 接收动作名，悬浮模式通过同源 BroadcastChannel 只转发该名称，不携带会话内容、ID 或路径。关闭、切换或卸载时释放订阅。桌宠页可选显示方式、预览默认表情、设置自动轮播和每日时段。
-- 桌宠：[petController](../../src/features/desktopPet/petController.ts) 管理显示模式、表情包和规则。关闭时启动不读素材；恢复原始包悬浮模式用 `desktop_pet_count` 预检，`desktop_pet_clips` 返回具名 GIF 用于播放和管理预览。原始目录最多检查 128 项，优先 `sleep.gif`。素材缺失或读取失败可在页面手动重试。路径与限制见[使用说明](../../README.md#可选桌宠)。
-- 播放：欢迎页居中，有消息后停靠输入框左侧。两种模式共用播放器，隐藏时暂停轮播并卸载图片。`storage` 只同步原版播放规则。业务动作由 [usePetReaction](../../src/features/desktopPet/usePetReaction.ts) 匹配，切换停靠位置不重复播放开场。当前动作可被点击或后续事件替换，空闲随机池排除业务动作；时段和手动选择仍可使用全部素材。默认时段参考 [上游 pet.js](https://github.com/remake1026/desktop-pets/blob/0529f64b521f32e28140bb3d07d0985ef905a7da/源码/pet.js)，不监听全局输入和音乐。手动设置通过[规则校验](../../src/features/desktopPet/petRules.ts)并点击「应用规则」后才保存。
+- 素材：[petController](../../src/features/desktopPet/petController.ts) 关闭时启动不读素材；恢复悬浮模式用 `desktop_pet_count` 预检，`desktop_pet_clips` 合并原版与自定义 GIF。原版目录只读，最多检查 128 项，优先 `sleep.gif`。仅主窗口可调用 `edit_desktop_pet`，由[本地素材库](../../src-tauri/src/desktop_pet/library.rs)逐帧校验、整批写入 SQLite，改名保留稳定编号。删除清除对应时段和动作关联，必要时回退默认图；无图时关闭悬浮窗。路径与限制见[使用说明](../../README.md#可选桌宠)。
+- 播放：欢迎页居中，有消息后停靠输入框左侧。两种模式共用播放器，隐藏时暂停轮播并卸载图片。`storage` 同步规则和素材版本号，只有增删素材才需要悬浮窗重新读图。播放器按[动作关联](../../src/features/desktopPet/petRules.ts)响应语义事件，旧规则沿用原版映射，切换停靠位置不重播开场。当前动作可被点击或后续事件替换，空闲随机池排除已绑定的业务动作；时段和手动选择仍可使用全部素材。默认时段参考 [上游 pet.js](https://github.com/remake1026/desktop-pets/blob/0529f64b521f32e28140bb3d07d0985ef905a7da/源码/pet.js)，不监听全局输入和音乐。规则须点击「应用规则」才保存。
 - 悬浮窗：主窗口在创建悬浮窗前订阅其原生销毁事件，单独关窗才记为关闭；切回窗口内、退出栖舟和失败请求不误写关闭偏好。插件卸载会解除监听并丢弃迟到结果。
 
 ## 窗口与设置
@@ -45,5 +45,5 @@
 
 - 已知问题：文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。附件和提及标签的移除按钮尚未全部收敛到契约；`App.css` 仍有部分多规则单行。
 - 下一步：补齐上述键盘与播报边界；验收真实 WebView2 手写触控、长期动画性能和跨实体显示器行为，不将浏览器夹具结果视作完整桌面验收。
-- 验证证据：2026-12-15，桌宠、工作台导航和窗口图标的分项日期、环境与限制见[专项覆盖](testing-release-status.md#专项覆盖与边界)。
+- 验证证据：桌宠、工作台导航和窗口图标的分项日期、环境与限制见[专项覆盖](testing-release-status.md#专项覆盖与边界)。
 - 2026-12-03，Windows UI Automation 验证真实 Debug 窗口打开技能、返回工作台、打开外观和关闭设置。

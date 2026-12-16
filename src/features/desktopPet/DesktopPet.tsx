@@ -1,7 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PawPrint, X } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type PropsWithChildren, type ReactElement } from "react";
-import { loadClips, mountPetController, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
+import { libraryKey, loadClips, mountPetController, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 import { PetPage } from "./PetPage";
 import { usePetReaction, type Reaction } from "./usePetReaction";
@@ -38,22 +38,24 @@ function FloatingPet(): ReactElement {
   const [pack, setPack] = useState<ReturnType<typeof playback> | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    let active = true;
+    let revision = 0;
     async function load() {
-      if (!active) return;
+      if (revision < 0) return;
+      const current = ++revision;
       try {
         const clips = await loadClips();
-        if (!active) return;
+        if (revision !== current) return;
         setPack(playback(clips));
-        if (!clips.length) setError("未找到桌宠素材");
-      } catch (reason) { if (active) setError(String(reason)); }
+        setError(clips.length ? "" : "未找到桌宠素材");
+      } catch (reason) { if (revision === current) setError(String(reason)); }
     }
     function changed(event: StorageEvent) {
+      if (event.key === libraryKey) void load();
       if (event.key === rulesKey) setPack(current => current && playback(current.clips));
     }
     queueMicrotask(load);
     window.addEventListener("storage", changed);
-    return () => { active = false; window.removeEventListener("storage", changed); };
+    return () => { revision = -1; window.removeEventListener("storage", changed); };
   }, []);
   const report = (reason: unknown) => setError(String(reason));
   const close = () => void getCurrentWindow().close().catch(report);

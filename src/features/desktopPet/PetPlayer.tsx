@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
-import { scheduledClip, type Clip, type PetRules } from "./petRules";
-import { isIdleClip, type Reaction } from "./usePetReaction";
+import { actionKeys, scheduledClip, type Clip, type PetRules } from "./petRules";
+import type { Reaction } from "./usePetReaction";
 import "./DesktopPet.css";
 
 function subscribeVisibility(notify: () => void): () => void {
@@ -26,8 +26,8 @@ export function PetPlayer({ clips, rules, reaction, onDrag }: Props): ReactEleme
   const [broken, setBroken] = useState(false);
   const origin = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
-  const action = rules.automatic && reaction && reaction !== dismissed ? clips.find(c => c.name === reaction.name) : undefined;
-  const jump = hover && rules.automatic ? clips.find(c => c.name === "jump") : undefined;
+  const action = rules.automatic && reaction && reaction !== dismissed ? clips.find(c => c.name === rules.bindings[reaction.kind]) : undefined;
+  const jump = hover && rules.automatic ? clips.find(c => c.name === rules.bindings.hover) : undefined;
   const visible = action ?? jump ?? clips.find(c => c.name === name) ?? clips[0];
 
   useEffect(() => {
@@ -37,7 +37,8 @@ export function PetPlayer({ clips, rules, reaction, onDrag }: Props): ReactEleme
       setManual(0);
       return;
     }
-    const idle = clips.filter(isIdleClip);
+    const reserved = new Set(actionKeys.filter(key => key !== "hover").map(key => rules.bindings[key]));
+    const idle = clips.filter(clip => !reserved.has(clip.name));
     let timer: number;
     const interval = rules.intervalSeconds * 1000;
     let next = Date.now() + interval;

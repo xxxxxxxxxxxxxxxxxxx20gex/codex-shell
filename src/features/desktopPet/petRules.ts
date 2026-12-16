@@ -1,6 +1,19 @@
-export type Clip = { name: string; src: string };
+import type { WorkspaceActivity } from "../../plugins/workspaceActivity";
+
+export type Clip = { name: string; src: string; label?: string };
+type Action = WorkspaceActivity | "opening" | "hover";
+export const actions = {
+  opening: ["启用桌宠", "turn on"],
+  messageAccepted: ["发送消息", "send"],
+  turnCompleted: ["任务完成", "good"],
+  longRunning: ["连续执行 3 分钟", "usageOver3Hours"],
+  threadDeleted: ["删除会话", "delete"],
+  undo: ["撤销操作", "undo"],
+  hover: ["鼠标悬停", "jump"],
+} satisfies Record<Action, [string, string]>;
+export const actionKeys = Object.keys(actions) as Action[];
 type Slot = { from: string; to: string; clip: string };
-export type PetRules = { automatic: boolean; intervalSeconds: number; initial: string; windows: Slot[] };
+export type PetRules = { automatic: boolean; intervalSeconds: number; initial: string; windows: Slot[]; bindings: Record<Action, string> };
 
 const labels = new Map([
   ["sleep", "小憩"], ["jump", "跳跃"], ["heart", "比心"], ["special", "特别动作"],
@@ -10,7 +23,7 @@ const labels = new Map([
   ["music", "听歌"], ["music-dance", "跳舞"], ["sleepy", "犯困"], ["sleepy2", "熟睡"],
 ]);
 
-export function clipLabel(name: string) { return labels.get(name) ?? name; }
+export function clipLabel({ name, label }: Clip) { return label ?? labels.get(name) ?? name; }
 
 // Local-time presets for compatible packs. The first matching slot wins.
 const presets = [
@@ -23,8 +36,21 @@ const presets = [
 ];
 
 export function defaultRules(clips: Clip[]): PetRules {
+  const bindings = {} as PetRules["bindings"];
+  for (const key of actionKeys) {
+    const name = actions[key][1];
+    bindings[key] = clips.some(c => c.name === name) ? name : "";
+  }
   return { automatic: true, intervalSeconds: 60, initial: (clips.find(clip => clip.name === "sleep") ?? clips[0]).name,
+    bindings,
     windows: presets.filter(([, , name]) => clips.some(c => c.name === name)).map(([from, to, clip]) => ({ from, to, clip })) };
+}
+
+export function withoutClip(rules: PetRules, id: string, remaining: Clip[]): PetRules {
+  const bindings = { ...rules.bindings };
+  for (const key of actionKeys) if (bindings[key] === id) bindings[key] = "";
+  return { ...rules, bindings, initial: rules.initial === id ? defaultRules(remaining).initial : rules.initial,
+    windows: rules.windows.filter(slot => slot.clip !== id) };
 }
 
 export function scheduledClip(rules: PetRules, date: Date): string | undefined {
@@ -43,7 +69,8 @@ export function parseRules(text: string, clips: Clip[]): PetRules {
   let data: unknown;
   try { data = JSON.parse(text); }
   catch { throw new Error("已保存的桌宠规则无法解析"); }
-  if (!fields(data, ["automatic", "intervalSeconds", "initial", "windows"]) || typeof data.automatic !== "boolean") {
+  const keys = ["automatic", "intervalSeconds", "initial", "windows"];
+  if ((!fields(data, keys) && !fields(data, [...keys, "bindings"])) || typeof data.automatic !== "boolean") {
     throw new Error("规则字段不符合桌宠格式");
   }
   const { automatic, intervalSeconds, initial, windows } = data;
@@ -52,9 +79,18 @@ export function parseRules(text: string, clips: Clip[]): PetRules {
   }
   const known = (name: unknown): name is string => clips.some(c => c.name === name);
   if (!known(initial)) throw new Error("默认表情不在当前表情包内");
+  const bindings = defaultRules(clips).bindings;
+  if ("bindings" in data) {
+    if (!fields(data.bindings, actionKeys)) throw new Error("动作关联格式无效");
+    for (const key of actionKeys) {
+      const name = data.bindings[key];
+      if (name !== "" && !known(name)) throw new Error(`${actions[key][0]}的表情不存在`);
+      bindings[key] = name;
+    }
+  }
   if (!Array.isArray(windows) || windows.length > 24) throw new Error("最多设置 24 个时段");
   const time = (v: unknown): v is string => typeof v === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
-  return { automatic, intervalSeconds, initial, windows: windows.map((slot, i) => {
+  return { automatic, intervalSeconds, initial, bindings, windows: windows.map((slot, i) => {
     if (!fields(slot, ["from", "to", "clip"]) || !time(slot.from) || !time(slot.to) || slot.from === slot.to || !known(slot.clip)) {
       throw new Error(`第 ${i+1} 条规则的时间或表情无效`);
     }

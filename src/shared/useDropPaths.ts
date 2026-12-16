@@ -1,9 +1,9 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useEffect, useRef, type RefObject } from "react";
-import { errorMessage } from "../../shared/errors";
+import { errorMessage } from "./errors";
 
-export function useComposerDropPaths(
-  composerRef: RefObject<HTMLElement | null>,
+export function useDropPaths(
+  targetRef: RefObject<HTMLElement | null>,
   onDropPaths: (paths: string[]) => void,
   onError: (message: string) => void,
 ) {
@@ -18,13 +18,13 @@ export function useComposerDropPaths(
     let unlisten: (() => void) | undefined;
 
     void getCurrentWebview().onDragDropEvent((event) => {
-      if (event.payload.type !== "drop") return;
+      if (disposed || event.payload.type !== "drop") return;
       const scale = window.devicePixelRatio || 1;
       const target = document.elementFromPoint(
         event.payload.position.x / scale,
         event.payload.position.y / scale,
       );
-      if (composerRef.current?.contains(target)) onDropPathsRef.current(event.payload.paths);
+      if (targetRef.current?.contains(target)) onDropPathsRef.current(event.payload.paths);
     }).then((cleanup) => {
       if (disposed) cleanup();
       else unlisten = cleanup;
@@ -36,5 +36,5 @@ export function useComposerDropPaths(
       disposed = true;
       unlisten?.();
     };
-  }, [composerRef]);
+  }, [targetRef]);
 }

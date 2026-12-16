@@ -42,7 +42,7 @@ const session = vi.hoisted(() => ({
   removeQueued: vi.fn(async () => {}),
 }));
 vi.mock("../runtime/useAgentSession", () => ({ useAgentSession: () => session, sendOrQueue: vi.fn() }));
-vi.mock("../composer/useComposerDropPaths", () => ({ useComposerDropPaths: vi.fn() }));
+vi.mock("../../shared/useDropPaths", () => ({ useDropPaths: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
 
 it("applies the new daily workspace only to ordinary drafts and leaves existing sessions and projects alone", () => {

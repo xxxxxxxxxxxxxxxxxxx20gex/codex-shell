@@ -84,7 +84,7 @@ it("fires once after three uninterrupted minutes and cancels on pause or switchi
   act(() => vi.advanceTimersByTime(1000));
   expect(hook.result.current).toBeNull();
   act(() => vi.advanceTimersByTime(179_000));
-  expect(hook.result.current?.name).toBe("usageOver3Hours");
+  expect(hook.result.current?.kind).toBe("longRunning");
   act(() => vi.advanceTimersByTime(180_000));
   expect(hook.result.current).toBeNull();
 });
@@ -93,7 +93,7 @@ it("ignores missing clips, manual mode, hidden events and canceled hover", () =>
   vi.useFakeTimers();
   const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   const config = defaultRules(pack);
-  const view = render(<PetPlayer clips={pack} rules={config} reaction={{name:"missing"}} />);
+  const view = render(<PetPlayer clips={pack.filter(c => c.name !== "send")} rules={config} reaction={{kind:"messageAccepted"}} />);
   const button = screen.getByRole("button");
   const src = () => button.querySelector("img")?.getAttribute("src");
   fireEvent.pointerOver(button);
@@ -107,7 +107,7 @@ it("ignores missing clips, manual mode, hidden events and canceled hover", () =>
   expect(src()).toBe("sleep.gif");
   act(() => vi.advanceTimersByTime(60_000));
   expect(src()).toBe("jump.gif");
-  view.rerender(<PetPlayer clips={pack} rules={{...config, automatic:false}} reaction={{name:"send"}} />);
+  view.rerender(<PetPlayer clips={pack} rules={{...config, automatic:false}} reaction={{kind:"messageAccepted"}} />);
   expect(src()).toBe("jump.gif");
   const hook = renderHook(() => usePetReaction("inline"));
   hidden.mockReturnValue(true);
@@ -187,7 +187,7 @@ it("returns to the live time slot after a reaction and drops expired slots while
   vi.setSystemTime(new Date(2026, 11, 14, 11, 59, 59));
   const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   const config = { ...defaultRules(pack), windows: [{ from:"12:00", to:"12:01", clip:"jump" }] };
-  const view = render(<PetPlayer clips={pack} rules={config} reaction={{name:"send"}} />);
+  const view = render(<PetPlayer clips={pack} rules={config} reaction={{kind:"messageAccepted"}} />);
   const src = () => view.container.querySelector("img")?.getAttribute("src");
   act(() => vi.advanceTimersByTime(3000));
   expect(src()).toBe("send.gif");
@@ -404,7 +404,8 @@ it("ignores a legacy pack selection and restores the original rules without touc
   expect((await screen.findByAltText("默认表情预览")).getAttribute("src")).toBe("two.gif");
   expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_clips");
   expect(view.container.querySelector('input[type="file"],textarea')).toBeNull();
-  expect(screen.queryByText(/导入 GIF|自定义|AI 编辑规则|JSON 接口/)).toBeNull();
+  expect(screen.getByRole("button",{name:"导入 GIF"})).toBeTruthy();
+  expect(screen.queryByText(/AI 编辑规则|JSON 接口/)).toBeNull();
   expect(localStorage.getItem(key + ".rules.custom")).toBe("old rules");
 });
 
