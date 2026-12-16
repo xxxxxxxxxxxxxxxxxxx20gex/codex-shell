@@ -9,7 +9,7 @@
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
-| 源码基线 | 0.4.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。包含尚未发布的[自定义普通对话目录、首轮智能命名](workspace-thread-status.md#目录与历史)和[侧聊独立换模](workspace-thread-status.md#排队引导与临时侧聊)。 |
+| 源码基线 | 0.4.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。未发布功能包括[普通对话目录设置、智能命名](workspace-thread-status.md#目录与历史)、[侧聊独立换模](workspace-thread-status.md#排队引导与临时侧聊)和[桌宠自定义 GIF](../../src/features/desktopPet/README.md#使用与配置)。 |
 | 最近发布 | v0.4.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.4.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 - **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。所有会话共用一个[激活渠道](model-config-status.md)，切换时重启内核；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
@@ -21,7 +21,7 @@
 - Core 可能后台迁移旧会话。升级前备份完整 `CODEX_HOME`，降级不保证能读取已迁移数据。隔离探针不能代表大型旧库、忙文件或损坏数据，见 [ADR-005](../decisions/ADR-005-native-history-migration.md)。
 - [客户端](app-server-client-status.md)隔离旧进程事件，但不会自动恢复崩溃时的任务。渠道配置和系统凭据跨存储写入只有失败补偿，不能保证崩溃原子性。
 - 未知大小文件和文本仍可能完整传输；超长活动、大型变更及完整 WebView2 操作仍需验证。浏览器专项不等于真实桌面验收。
-- Runtime 不进入 Git，发布依赖本机同源文件和[兼容门禁](protocol-status.md)。目前没有 CI；Updater 验签不能替代 Windows Authenticode。
+- Runtime 二进制不进入 Git。打包会重新暂存，`release:verify` 不比对 Git 提交；上传前须按[发布步骤](../../README.md#发布-windows-安装包)核对候选提交的清单。目前没有 CI；Updater 验签不能替代 Windows Authenticode。
 
 ## 下一里程碑
 

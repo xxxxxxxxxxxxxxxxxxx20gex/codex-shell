@@ -10,5 +10,5 @@
 - 产品边界：`ThreadAttachment` 是 JSON 元数据接口；CS 仍使用隔离 CODEX_HOME 中的本地图片存储，不假定 Core 会管理图片文件回收。账户、Gateway OAuth、Connector、插件市场及实时音频不接入。
 - 验证证据：2026-12-14，100 处字面量调用与订阅检查及缺失通知拒绝测试通过；真实新旧 Runtime 迁移、会话与已读冲突、权限、模型目录、审查及回归范围见[测试与发布](testing-release-status.md)。
 - 下一步：真实 WebView2 的历史编辑与大型旧库迁移验收，再单独评估运行回合模型切换。
-- 相关决策：[ADR-001](../decisions/ADR-001-unmodified-codex-app-server.md)、[ADR-003](../decisions/ADR-003-compatible-runtime-updates.md)。
+- 相关决策：[ADR-003：Runtime 兼容更新](../decisions/ADR-003-compatible-runtime-updates.md)。
 - 最后更新：2026-12-14

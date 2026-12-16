@@ -289,8 +289,6 @@ Radii:
 ## Composer
 
 - On a new conversation, group the welcome heading, compact task modes, project selector and composer on one center axis. Only the selected mode has a persistent fill. Keep the project picker aligned to the writing surface. Show the context meter only after a thread exists. Bound upward menus to the space above the toolbar.
-- During a task, clicking Send queues the draft. With a draft present, hover or use Up/Down on Send to choose an action. Escape returns keyboard focus without sending.
-
 - The composer uses `--radius-composer` and `--surface-composer`. Its edges align with the main conversation text column. The main timeline measures column width outside the scrollbar gutter.
 - Notices and queue panels stack above the composer with an `8px` gap. The goal strip is an independent borderless row with an 8px gap above the composer.
 - The text area has no inner card border; toolbar and input share one surface.
@@ -302,7 +300,8 @@ Radii:
 - Repeated icon-only actions around the composer share the 28px compact-button geometry, 16px Lucide icon, focus ring, and descriptive hover title. Status text itself does not trigger destructive or dismiss actions.
 - Permission triggers are borderless 28px ghost controls with regular 12px labels. Full access retains an amber shield only.
 - Group add, permission, mode, context usage and special status on the left. Keep model, effort and task controls on the right.
-- Replace send in place with stop during a task. An information-blue stroke travels around its stationary square during execution and stays still under reduced motion. Keep waiting and submission states textual. With a draft, reveal the queue clock 8px left of stop and open its menu above the writing surface.
+- In the main composer, replace Send in place with Stop during a task. An information-blue stroke travels around its stationary square during execution and stays still under reduced motion. Keep waiting and submission states textual.
+- With a draft during a task, show the queue clock 8px left of Stop. Clicking the clock queues the draft. Hover over the clock or focus it and press Up/Down to choose Queue or Steer above the writing surface. Escape restores focus without sending.
 - Goal and Plan share one mutually exclusive mode slot.
 - Send and stop use stable 32px squares with the shared 12px panel radius and centered 16px icons. Send uses an upward arrow and the soft violet action fill when available; disabled send uses a quiet raised surface. Stop uses a filled square on a neutral surface, with danger color on hover or keyboard focus; no persistent red outline or tinted block.
 - Queued messages appear in one borderless sibling list immediately above the input, sharing the composer's left and right edges. Use continuous 40px rows, 13px single-line previews, optional 32px image thumbnails, and stable right-aligned actions. The labeled Steer action precedes 28px delete and more buttons; edit lives in the shared menu. Running queues omit repeated waiting labels and headings; idle queues retain the resume action. Long queues scroll within a four-row viewport, and menus render outside that scroll region.

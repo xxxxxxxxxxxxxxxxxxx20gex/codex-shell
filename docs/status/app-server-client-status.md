@@ -23,4 +23,4 @@
 - 已知问题：没有自动重连、请求级取消和历史附件自动清理；未触发真实网关安全缓冲或重路由。
 - 下一步：优先增加断线后的可控恢复，保持 Skills 和 MCP 的薄管理边界。
 - 验证证据：2026-12-13，FakeTransport 覆盖握手退出、已读、分组订阅释放和序列化，隔离 Core 验证发送、引导 ID 和历史持久化；2026-12-14，权限目录与命名参数通过。回归另覆盖图片格式及长度、MCP 拒绝、队列清理、提示去重和跨会话隔离。
-- 相关决策：[ADR-001：使用原版 Codex app-server](../decisions/ADR-001-unmodified-codex-app-server.md)。
+- 相关决策：[ADR-003：Runtime 兼容更新](../decisions/ADR-003-compatible-runtime-updates.md)。客户端与执行核心的职责见[架构边界](../../AGENTS.md#架构边界)。

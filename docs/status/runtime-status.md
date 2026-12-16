@@ -36,4 +36,4 @@
 - 已知问题：旧应用目录的自动迁移仍仅支持同卷。手动迁移非全局事务，需关闭其他实例；异常退出或切回可能留下副本。沙箱和绑定目录的 MCP 凭据不复制，用户配置中的绝对路径不改写。进程崩溃后不会自动恢复任务。
 - 下一步：验证真实旧库迁移、沙箱管理员配置和干净 Windows 环境下的启动恢复。
 - 验证证据：2026-12-15，0.177.4 临时库跨盘迁移、恢复、续聊和附件校验通过。Debug 哈希及探针范围见[测试与发布](testing-release-status.md#当前验证基线)，不等于真实模型或完整用户库验收。
-- 相关决策：[原版 Core](../decisions/ADR-001-unmodified-codex-app-server.md) · [数据隔离](../decisions/ADR-002-isolated-runtime-data.md) · [兼容更新](../decisions/ADR-003-compatible-runtime-updates.md) · [模型路由](../decisions/ADR-004-model-provider-channels.md) · [历史迁移](../decisions/ADR-005-native-history-migration.md)。
+- 相关决策：[数据隔离](../decisions/ADR-002-isolated-runtime-data.md) · [兼容更新](../decisions/ADR-003-compatible-runtime-updates.md) · [模型路由](../decisions/ADR-004-model-provider-channels.md) · [历史迁移](../decisions/ADR-005-native-history-migration.md)。
