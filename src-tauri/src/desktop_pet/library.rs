@@ -1,4 +1,4 @@
-use super::{Clip, collection, media};
+use super::{Clip, collection, gif_data};
 use rusqlite::{Connection, OpenFlags, params};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -159,7 +159,7 @@ fn load_gif(path: &Path) -> Result<Vec<u8>, String> {
     if data.len() > MAX_FILE {
         return Err("单个 GIF 不能超过 2 MiB".into());
     }
-    media::inspect(&data, false)?;
+    gif_data::inspect(&data, false)?;
     Ok(data)
 }
 

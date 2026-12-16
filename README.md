@@ -144,6 +144,8 @@ MCP 的 reload、OAuth 和已配置服务器可能主动连接各自服务端；
 - **v0.4.0 安装版**：将有权使用的原版 GIF 放入 `%LOCALAPPDATA%\com.codexshell.desktop\plugins\desktop-pets\源码\assets`，在素材为空时点击「重新读取」。最多 32 个，每个不超过 256 KiB、1024×1024 像素。没有「导入 GIF」按钮。
 - **源码版**：可拖入本地 GIF，或用「导入文件夹」选择全部或仅导入匹配精选清单的文件。支持角色、场景、搜索和同一事件随机播放多个动作。删除只移除库内副本及关联，不动原文件。详见[素材管理与动作关联](src/features/desktopPet/README.md#使用与配置)。
 
+**桌宠致谢**：感谢 [remake1026/desktop-pets](https://github.com/remake1026/desktop-pets) 分享桌宠交互与时段设计，感谢 [n0tssss/maltese-gif](https://github.com/n0tssss/maltese-gif) 整理目录、分类与索引。「线条小狗 / Maltese」角色、美术及 GIF 版权归 Moonlab Studio 和 Myeongmi Lee 所有。请遵守[素材版权与使用说明](https://github.com/n0tssss/maltese-gif/blob/49319d2467d0f5211ac18883b7d701370141bb88/LICENSE)。本仓库不含这些 GIF；本地调试可选择[内置自备素材](src/features/desktopPet/README.md#本地-debug-内置预览)。
+
 ### 隐私与数据传输
 
 对话由 `codex app-server` 发往你配置的模型服务或网关，不经栖舟自营的模型服务转发。

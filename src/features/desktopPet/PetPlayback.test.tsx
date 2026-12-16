@@ -9,13 +9,28 @@ import { PetGallery } from "./PetGallery";
 import { PetImage } from "./PetImage";
 import { PetPlayer } from "./PetPlayer";
 import { usePetReaction } from "./usePetReaction";
-import { defaultRules, parseRules, poolsFor } from "./petRules";
+import { clipLabel, defaultRules, parseRules, poolsFor } from "./petRules";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.mocked(invoke).mockReset(); });
 
 const clips = Array.from(curated,(tag,i)=>({tag, name:`custom:${i+1}`, label:tag.split("/")[2]}));
 const rules = defaultRules(clips);
+
+it("prefers read-only preview clips without changing existing labels or explicit choices", () => {
+  const pack = [...curated].map(tag => ({name:tag, tag}));
+  const list = [...pack, {name:"sleep"}, {name:"send"}];
+  const defaults = defaultRules(list);
+  const {initial, pools} = poolsFor(list,defaults);
+  expect(initial.tag).toBeTruthy();
+  expect(clipLabel(initial)).not.toContain("/");
+  expect(clipLabel({...initial,label:"我的表情"})).toBe("我的表情");
+  expect(pools.messageAccepted.every(c=>c.tag)).toBe(true);
+  const saved = {...defaults,initial:"sleep",bindings:{messageAccepted:["send"]}};
+  const playback = poolsFor(list,parseRules(JSON.stringify(saved),list));
+  expect(playback.initial.name).toBe("sleep");
+  expect(playback.pools.messageAccepted).toEqual([{name:"send"}]);
+});
 
 it("filters every selection path by role and excludes event and unreviewed clips from idle", () => {
   const removed = { name: "custom:999", tag: "小白/待机/摇尾巴_22弹" };

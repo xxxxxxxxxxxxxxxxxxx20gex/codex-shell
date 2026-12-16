@@ -4,12 +4,19 @@ use std::{fs, io, io::Read, path::Path};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 mod collection;
+mod gif_data;
 mod library;
 mod media;
+use gif_data::valid_header;
 
 const LIMIT: u64 = 256 * 1024;
 const PET: &str = "desktop-pet";
 const GIF_PREFIX: &str = "data:image/gif;base64,";
+
+#[cfg(debug_assertions)]
+const PREVIEW: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/pet_preview.rs"));
+#[cfg(not(debug_assertions))]
+const PREVIEW: &[(&str, &[u8])] = &[];
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Clip {
@@ -18,13 +25,6 @@ pub struct Clip {
     label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     tag: Option<String>,
-}
-
-fn valid_header(bytes: &[u8]) -> bool {
-    bytes.len() >= 10
-        && matches!(&bytes[..6], b"GIF87a" | b"GIF89a")
-        && (1..=1024).contains(&u16::from_le_bytes([bytes[6], bytes[7]]))
-        && (1..=1024).contains(&u16::from_le_bytes([bytes[8], bytes[9]]))
 }
 
 fn scan_pack(
@@ -73,7 +73,7 @@ fn scan_pack(
 }
 
 fn count_pack(root: &Path) -> Result<usize, String> {
-    Ok(scan_pack(root, |_, _, _| Ok(true))? + library::count(root)?)
+    Ok(PREVIEW.len() + scan_pack(root, |_, _, _| Ok(true))? + library::count(root)?)
 }
 
 fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
@@ -93,6 +93,15 @@ fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
         Ok(true)
     })?;
     clips.sort_by(|a, b| (a.name != "sleep", &a.name).cmp(&(b.name != "sleep", &b.name)));
+    // Tags contain slashes and cannot collide with a flat asset filename or custom ID.
+    clips.splice(
+        0..0,
+        PREVIEW.iter().map(|&(tag, _)| Clip {
+            name: tag.to_owned(),
+            label: None,
+            tag: Some(tag.to_owned()),
+        }),
+    );
     clips.extend(library::read(root)?);
     Ok(clips)
 }

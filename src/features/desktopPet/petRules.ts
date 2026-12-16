@@ -36,7 +36,7 @@ const labels = new Map([
   ["music", "听歌"], ["music-dance", "跳舞"], ["sleepy", "犯困"], ["sleepy2", "熟睡"],
 ]);
 
-export function clipLabel({ name, label }: Clip) { return label ?? labels.get(name) ?? name; }
+export function clipLabel({ name, label, tag }: Clip) { return label ?? labels.get(name) ?? tag?.split("/")[2] ?? name; }
 
 // Local-time presets for compatible packs. The first matching slot wins.
 const presets = [
@@ -49,7 +49,8 @@ const presets = [
 ];
 
 export function defaultRules(clips: Clip[]): PetRules {
-  const first = clips.find(c => c.name === "sleep") ?? clips.find(c => c.tag && picks.rest.includes(c.tag)) ?? clips[0];
+  const preview = clips.find(c => !c.label && c.tag && picks.rest.includes(c.tag));
+  const first = preview ?? clips.find(c => c.name === "sleep") ?? clips.find(c => c.tag && picks.rest.includes(c.tag)) ?? clips[0];
   const meals = clips.filter(c => c.tag && picks.meal.includes(c.tag));
   let mealIndex = 0;
   return { automatic: true, intervalSeconds: 60, initial: first.name, role: "",

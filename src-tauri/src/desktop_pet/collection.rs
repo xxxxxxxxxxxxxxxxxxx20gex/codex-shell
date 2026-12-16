@@ -9,6 +9,9 @@ use std::{
 
 pub(super) fn originals(root: &Path) -> Result<HashSet<[u8; 32]>, String> {
     let mut hashes = HashSet::new();
+    for (_, data) in super::PREVIEW {
+        hashes.insert(Sha256::digest(data).into());
+    }
     scan_pack(root, |_, header, file| {
         let mut bytes = header.to_vec();
         file.take(LIMIT - header.len() as u64)

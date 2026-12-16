@@ -1,4 +1,11 @@
+param([string]$PetPack)
+
 $ErrorActionPreference = "Stop"
+$env:XIZHOU_DEBUG_PET_PACK = $null
+if ($PetPack) {
+    if (-not (Test-Path -LiteralPath $PetPack -PathType Container)) { throw "Pet pack directory not found" }
+    $env:XIZHOU_DEBUG_PET_PACK = (Resolve-Path -LiteralPath $PetPack).ProviderPath
+}
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $installationPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Out-String).Trim()
 
