@@ -101,6 +101,7 @@ export function useTurnExecution(props: Props) {
     props.setSubmitting(true);
     props.setError("");
     try {
+      if (!activeThreadId && !props.projectCwd) throw new Error("工作目录未就绪，请检查运行环境中的普通对话工作目录，或选择项目。");
       const input = validatedUserInput(message, mentions, skills, images, "消息和附件路径");
       const client = await props.ensureConnected();
       if (!isCurrent()) return false;

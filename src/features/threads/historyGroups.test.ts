@@ -10,7 +10,7 @@ it("keeps all projects above pinned and ordinary chats without changing member o
   const ordinary = thread("o", "C:/default/2026-12-10");
   const pin = { ...thread("p", "D:/a"), section: { id: PINNED_THREAD_SECTION_ID } } as Thread;
   const baseline = [pin, a, ordinary, b, c];
-  const groups = historyGroups([pin, c, a, ordinary, b], baseline, "C:/default", ["D:/empty"], ["d:/b", "d:/empty", "d:/a"]);
+  const groups = historyGroups([pin, c, a, ordinary, b], baseline, new Set(["c:/default"]), ["D:/empty"], ["d:/b", "d:/empty", "d:/a"]);
   expect(groups.map(g => g.key)).toEqual(["project:d:/b", "project:d:/empty", "project:d:/a", "pinned", "ordinary"]);
   expect(groups[2].threads.map(t => t.id)).toEqual(["c", "a"]);
   expect(historyGroups([b,a], [b,a], undefined, [], ["d:/a", "d:/b"]).map(g => g.path)).toEqual(["D:/a", "D:/b"]);
@@ -20,12 +20,21 @@ it("combines only default-root daily directories and keeps custom date-named pro
   const root = "C:/Users/Test/Documents/Codex-Shell";
   const a = thread("a", `${root}/2026-12-10`), b = thread("b", "c:\\users\\test\\documents\\codex-shell\\2026-12-09\\");
   const c = thread("c", "D:/work/2026-12-10"), nested = thread("nested", `${root}/2026-12-10/app`);
-  expect(historyGroups([a,b,c,nested],[a,b,c,nested],root).map(g => [g.label,g.threads.map(t=>t.id)])).toEqual([
+  const roots = new Set([root.toLowerCase()]);
+  expect(historyGroups([a,b,c,nested],[a,b,c,nested],roots).map(g => [g.label,g.threads.map(t=>t.id)])).toEqual([
     ["2026-12-10",["c"]], ["app",["nested"]], ["普通对话",["a","b"]],
   ]);
   expect(historyGroupKey(a)).not.toBe("ordinary");
-  expect(historyGroupKey(thread("x", `${root}-other/2026-12-10`),root)).not.toBe("ordinary");
-  expect(historyGroupKey({ ...a, section: { id: PINNED_THREAD_SECTION_ID } } as Thread,root)).toBe("pinned");
+  expect(historyGroupKey(thread("x", `${root}-other/2026-12-10`), roots)).not.toBe("ordinary");
+  expect(historyGroupKey({ ...a, section: { id: PINNED_THREAD_SECTION_ID } } as Thread, roots)).toBe("pinned");
+});
+
+it("keeps selected projects visible when their root is also used for daily workspaces", () => {
+  const roots = new Set(["c:/default", "d:/work", "e:/older"]);
+  const rows = [thread("a", "C:/default/2026-12-10"), thread("b", "\\\\?\\D:\\Work\\2026-12-16"), thread("c", "E:/older/2026-12-09"), thread("d", "D:/work")];
+  expect(historyGroups(rows, rows, roots, ["D:/work"]).map(g => [g.key, g.threads.map(t => t.id)])).toEqual([
+    ["project:d:/work", ["d"]], ["ordinary", ["a", "b", "c"]],
+  ]);
 });
 
 it("groups Windows path variants without merging different projects or POSIX case", () => {

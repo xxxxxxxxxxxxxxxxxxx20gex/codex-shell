@@ -12,7 +12,7 @@ vi.mock("@tauri-apps/api/core", async importOriginal => ({ ...await importOrigin
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.mocked(invoke).mockReset(); });
 
 function setup(smartTitles = true) {
-  const { result } = renderHook(() => useAgentSession(settings, "workspace", "user", null, {
+  const { result } = renderHook(() => useAgentSession(settings, "workspace", "user", "C:/work", {
     theme: "dark", contentWidth: "standard", customInstructions: "unrelated", smartTitles,
   }, false));
   const [client, events] = vi.mocked(subscribeToSessionEvents).mock.lastCall!;

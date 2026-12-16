@@ -26,6 +26,7 @@ const session = vi.hoisted(() => ({
   threadSettings: null as import("../approvals/permissionModes").ThreadPermissions | null,
   thread: { id: "thread-1", cwd: "C:/work" } as { id: string; cwd: string } | null,
   codexHome: "C:/CS",
+  startNewTask: vi.fn(),
   skillsRevision: 0,
   listSkills: vi.fn(async () => []),
   turns: [{ id: "t", status: "completed", items: [{ type: "userMessage", id: "u" }] }],
@@ -43,6 +44,37 @@ const session = vi.hoisted(() => ({
 vi.mock("../runtime/useAgentSession", () => ({ useAgentSession: () => session, sendOrQueue: vi.fn() }));
 vi.mock("../composer/useComposerDropPaths", () => ({ useComposerDropPaths: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); vi.clearAllMocks(); session.thread = { id: "thread-1", cwd: "C:/work" }; session.codexHome = "C:/CS"; });
+
+it("applies the new daily workspace only to ordinary drafts and leaves existing sessions and projects alone", () => {
+  const { result, rerender } = renderHook(useAppController);
+  const next = { rootPaths: ["C:/default", "D:/daily"], rootPath: "D:/daily", path: "D:/daily/2026-12-16", custom: true, error: null };
+  act(() => result.current.applyWorkspace(next));
+  expect(result.current.currentProjectPath).toBe("C:/work");
+  session.thread = null;
+  rerender();
+  expect(result.current.currentProjectPath).toBe(next.path);
+  act(() => result.current.changeProject("D:/OKR"));
+  act(() => result.current.applyWorkspace({ ...next, custom: false, rootPath: "C:/default", path: "C:/default/2026-12-16" }));
+  expect(result.current.currentProjectPath).toBe("D:/OKR");
+  act(() => result.current.changeProject(null));
+  expect(result.current.currentProjectPath).toBe("C:/default/2026-12-16");
+});
+
+it("refreshes the date for a new chat without letting a late read undo a directory switch", async () => {
+  session.thread = null;
+  const { result } = renderHook(useAppController);
+  const today = { rootPaths: ["C:/default"], rootPath: "C:/default", path: "C:/default/2026-12-16", custom: false, error: null };
+  const invoke = vi.fn().mockResolvedValue(today);
+  vi.stubGlobal("__TAURI_INTERNALS__", { invoke });
+  await act(async () => { result.current.startNewTask(); });
+  expect(invoke).toHaveBeenCalledWith("get_default_project_directory", {}, undefined);
+  expect(result.current.currentProjectPath).toBe(today.path);
+  await act(async () => {
+    result.current.startNewTask();
+    result.current.applyWorkspace({ ...today, rootPath: "D:/work", path: "D:/work/2026-12-16", custom: true });
+  });
+  expect(result.current.currentProjectPath).toBe("D:/work/2026-12-16");
+});
 
 it("immediately enrolls a homepage selection and restores a previously removed project", () => {
   session.thread = null;

@@ -11,33 +11,31 @@ export function historyProjectKey(cwd: string) {
   return /^(?:[a-z]:|\/\/)/i.test(path) ? path.toLowerCase() : path;
 }
 
-export function historyGroupKey(thread: Thread, defaultRoot?: string) {
+export function historyGroupKey(thread: Thread, defaultRoots?: ReadonlySet<string>) {
   if (isThreadPinned(thread)) return "pinned";
-  return projectGroupKey(thread.cwd, defaultRoot);
+  return projectGroupKey(thread.cwd, defaultRoots);
 }
 
-function projectGroupKey(cwd: string, defaultRoot?: string) {
+function projectGroupKey(cwd: string, defaultRoots?: ReadonlySet<string>) {
   const path = historyProjectKey(cwd);
-  if (defaultRoot) {
-    const root = historyProjectKey(defaultRoot);
-    if (path === root || (path.startsWith(`${root}/`) && /^\d{4}-\d{2}-\d{2}$/.test(path.slice(root.length + 1)))) return "ordinary";
-  }
+  const parent = path.slice(0, path.lastIndexOf("/"));
+  if (defaultRoots?.has(parent) && /\/\d{4}-\d{2}-\d{2}$/.test(path)) return "ordinary";
   return `project:${path}`;
 }
 
 /** Projects occupy the first section regardless of recent conversation activity. */
-export function historyGroups(ordered: Thread[], baseline: Thread[], defaultRoot?: string, addedProjects: string[] = [], projectOrder: string[] = []) {
+export function historyGroups(ordered: Thread[], baseline: Thread[], defaultRoots?: ReadonlySet<string>, addedProjects: string[] = [], projectOrder: string[] = []) {
   const groups = new Map<string, { key: string; label: string; path: string; pinned: boolean; threads: Thread[] }>();
   for (const thread of orderThreadsByBranch(baseline)) {
-    const key = historyGroupKey(thread, defaultRoot);
+    const key = historyGroupKey(thread, defaultRoots);
     if (groups.has(key)) continue;
     const path = projectPath(thread.cwd);
     const pinned = isThreadPinned(thread);
     groups.set(key, { key, path, pinned, label: pinned ? "置顶" : key === "ordinary" ? "普通对话" : path.split("/").pop() || path, threads: [] });
   }
-  for (const thread of ordered) groups.get(historyGroupKey(thread, defaultRoot))!.threads.push(thread);
+  for (const thread of ordered) groups.get(historyGroupKey(thread, defaultRoots))!.threads.push(thread);
   for (const path of addedProjects) {
-    const key = projectGroupKey(path, defaultRoot);
+    const key = projectGroupKey(path, defaultRoots);
     if (!groups.has(key) && key !== "ordinary") groups.set(key, { key, path, pinned: false, label: path.split("/").pop() || path, threads: [] });
   }
   const result = [...groups.values()];

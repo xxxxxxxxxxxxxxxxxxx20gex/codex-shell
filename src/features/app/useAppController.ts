@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFileSearchResult";
 import {
@@ -63,6 +63,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [draftReviewer, setDraftReviewer] = useState<ApprovalReviewerMode>(DEFAULT_APPROVAL_REVIEWER);
   const [pendingProjectPath, setPendingProjectPath] = useState<string | null>(null);
   const [defaultProjectDirectory, setDefaultProjectDirectory] = useState<DefaultProjectDirectory | null>(null);
+  const directoryRequest = useRef<symbol | null>(null);
+  const [loadingDirectory, setLoadingDirectory] = useState(false);
   const [workspaceExplorerInitialPath, setWorkspaceExplorerInitialPath] = useState<string | null>(null);
   const [mentionResults, setMentionResults] = useState<FuzzyFileSearchResult[]>([]);
   const [mentionLoading, setMentionLoading] = useState(false);
@@ -71,7 +73,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const [slashSelectedIndex, setSlashSelectedIndex] = useState(0);
   const mentionRequestRef = useRef(0);
   const panels = useResizablePanels();
-  const newThreadCwd = pendingProjectPath ?? defaultProjectDirectory?.path ?? null;
+  const newThreadCwd = pendingProjectPath ?? (loadingDirectory ? null : defaultProjectDirectory?.path ?? null);
   const conversation = activeConversation(settings);
   const session = useAgentSession(conversation, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady);
   const submission = useComposerSubmission({
@@ -148,6 +150,29 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     }
   }
 
+  const loadProjectDirectory = useCallback(async () => {
+    const request = Symbol();
+    directoryRequest.current = request;
+    setLoadingDirectory(true);
+    try {
+      const directory = await invoke<DefaultProjectDirectory>("get_default_project_directory");
+      if (request === directoryRequest.current) setDefaultProjectDirectory(directory);
+    } catch (error) {
+      if (request !== directoryRequest.current) return;
+      setDefaultProjectDirectory(null);
+      setUiError(errorMessage(error));
+    } finally {
+      if (request === directoryRequest.current) setLoadingDirectory(false);
+    }
+  }, []);
+
+  function applyWorkspace(directory: DefaultProjectDirectory) {
+    directoryRequest.current = null;
+    setLoadingDirectory(false);
+    setDefaultProjectDirectory(directory);
+    if (!session.thread && !pendingProjectPath) setWorkspaceExplorerInitialPath(null);
+  }
+
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) {
       setSettingsReady(true);
@@ -174,14 +199,11 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
         setPreferenceState("failed");
         setUiError(errorMessage(error));
       });
-    const loadProjectDirectory = invoke<DefaultProjectDirectory>("get_default_project_directory")
-      .then((directory) => { if (active) setDefaultProjectDirectory(directory); })
-      .catch((error) => { if (active) setUiError(errorMessage(error)); });
-    void Promise.allSettled([loadSettings, loadPersonalization, loadProjectDirectory]).then(() => {
+    void Promise.allSettled([loadSettings, loadPersonalization, loadProjectDirectory()]).then(() => {
       if (active && persistedSettings.current) setSettingsReady(true);
     });
-    return () => { active = false; };
-  }, [persistedSettings]);
+    return () => { active = false; directoryRequest.current = null; };
+  }, [persistedSettings, loadProjectDirectory]);
 
   useEffect(() => {
     if (!authoritativeThreadSettings || !("model" in authoritativeThreadSettings) || providerSave.saving.current) return;
@@ -240,6 +262,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     setCommandNotice("");
     setComposerIntent("default");
     setPendingProjectPath(null);
+    setWorkspaceExplorerInitialPath(null);
+    if ("__TAURI_INTERNALS__" in window) void loadProjectDirectory();
     session.startNewTask();
   }
 
@@ -410,7 +434,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     approvalReviewer,
     pendingProjectPath,
     sidebarProjects,
-    defaultProjectRoot: defaultProjectDirectory?.rootPath,
+    defaultProjectDirectory,
+    applyWorkspace,
     workspaceExplorerInitialPath,
     mentions,
     setMentions,

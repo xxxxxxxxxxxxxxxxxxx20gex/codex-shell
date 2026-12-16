@@ -66,6 +66,7 @@ pub fn run() {
             builtin_skills::builtin_skill_updates,
             builtin_skills::update_builtin_skill,
             workspace::get_default_project_directory,
+            workspace::set_default_project_directory,
             workspace::reveal_path_in_explorer,
         ])
         .run(tauri::generate_context!())

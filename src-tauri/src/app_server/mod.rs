@@ -23,6 +23,7 @@ struct AppServerSession {
     child: Child,
     stdin: ChildStdin,
     channel: Channel,
+    _startup_dir: Option<tempfile::TempDir>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -114,7 +115,15 @@ pub fn app_server_start(
     let codex_home = resolve_codex_home(&app)?;
     let previous_homes = crate::codex_home::previous_homes(&codex_home)?;
     let catalog_path = crate::catalog::materialize_catalog(&codex_home, &channel.vendor)?;
-    let default_project_directory = resolve_default_project_directory(&app)?.path;
+    // A disconnected workspace drive must not prevent opening other projects.
+    // This empty directory is process-only: new threads require an explicit cwd.
+    let (process_directory, startup_dir) = match resolve_default_project_directory(&app)?.path {
+        Some(path) => (path, None),
+        None => {
+            let dir = tempfile::tempdir().map_err(|e| format!("无法准备内核启动目录：{e}"))?;
+            (dir.path().to_owned(), Some(dir))
+        }
+    };
     let model = match channel.conversation.model_id.as_deref() {
         Some(model) => Some(
             serde_json::to_string(model).map_err(|error| format!("模型 ID 编码失败：{error}"))?,
@@ -130,7 +139,7 @@ pub fn app_server_start(
         crate::runtime::bundled_tool_path(&application, std::env::var_os("PATH").as_deref())?;
     command
         .args(arguments)
-        .current_dir(&default_project_directory)
+        .current_dir(process_directory)
         .env("CODEX_HOME", &codex_home)
         .env("OPENAI_API_KEY", api_key)
         .envs(crate::mcp_credentials::read_environment(&codex_home)?)
@@ -190,7 +199,12 @@ pub fn app_server_start(
         }
     });
 
-    *session = Some(AppServerSession { child, stdin, channel });
+    *session = Some(AppServerSession {
+        child,
+        stdin,
+        channel,
+        _startup_dir: startup_dir,
+    });
     Ok(StartedServer { process, previous_homes })
 }
 

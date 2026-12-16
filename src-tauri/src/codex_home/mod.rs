@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 mod cleanup;
 mod index;
 mod storage;
-pub(crate) use storage::previous_homes;
+pub(crate) use storage::{display, previous_homes};
 
 const SETTINGS_FILE_NAME: &str = "runtime-settings.json";
 const INCOMPLETE: &str = ".xizhou-incomplete";
@@ -17,10 +17,27 @@ const LEGACY_DIRECTORY_NAME: &str = "codex-home";
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct RuntimeSettings {
+pub(crate) struct RuntimeSettings {
     codex_home: Option<PathBuf>,
     #[serde(default)]
     cleanup_source: cleanup::Source,
+    #[serde(default)]
+    pub(crate) workspaces: crate::workspace::WorkspaceRoots,
+}
+
+impl RuntimeSettings {
+    pub(crate) fn private_roots(&self, app: &AppHandle) -> Result<Vec<PathBuf>, String> {
+        let home = user_home(app)?;
+        let mut roots = vec![
+            home.join(DEFAULT_DIRECTORY_NAME),
+            home.join(OFFICIAL_DIRECTORY_NAME),
+        ];
+        roots.extend(self.codex_home.iter().cloned());
+        if let cleanup::Source::Migrated(source) = &self.cleanup_source {
+            roots.push(source.clone());
+        }
+        Ok(roots)
+    }
 }
 
 fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -30,7 +47,7 @@ fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| format!("无法解析 栖舟 配置目录：{error}"))
 }
 
-fn read_settings(app: &AppHandle) -> Result<RuntimeSettings, String> {
+pub(crate) fn read_settings(app: &AppHandle) -> Result<RuntimeSettings, String> {
     let path = settings_path(app)?;
     if !path.exists() {
         return Ok(RuntimeSettings::default());
@@ -41,7 +58,7 @@ fn read_settings(app: &AppHandle) -> Result<RuntimeSettings, String> {
     serde_json::from_str(&contents).map_err(|error| format!("CODEX_HOME 配置格式无效：{error}"))
 }
 
-fn write_settings(app: &AppHandle, settings: &RuntimeSettings) -> Result<(), String> {
+pub(crate) fn write_settings(app: &AppHandle, settings: &RuntimeSettings) -> Result<(), String> {
     let path = settings_path(app)?;
     let directory = path
         .parent()
@@ -79,7 +96,7 @@ fn normalized(path: &Path) -> PathBuf {
 }
 
 #[cfg(windows)]
-fn path_is_same_or_descendant(path: &Path, parent: &Path) -> bool {
+pub(crate) fn path_is_same_or_descendant(path: &Path, parent: &Path) -> bool {
     let path = normalized(path)
         .to_string_lossy()
         .replace('/', "\\")
@@ -98,7 +115,7 @@ fn path_is_same_or_descendant(path: &Path, parent: &Path) -> bool {
 }
 
 #[cfg(not(windows))]
-fn path_is_same_or_descendant(path: &Path, parent: &Path) -> bool {
+pub(crate) fn path_is_same_or_descendant(path: &Path, parent: &Path) -> bool {
     normalized(path).starts_with(normalized(parent))
 }
 
@@ -259,7 +276,7 @@ pub async fn storage_info(app: AppHandle) -> Result<storage::Usage, String> {
     .map_err(|e| e.to_string())?
 }
 
-fn lock_storage(app: &AppHandle) -> Result<fs::File, String> {
+pub(crate) fn lock_storage(app: &AppHandle) -> Result<fs::File, String> {
     let path = settings_path(app)?.with_extension("lock");
     fs::create_dir_all(path.parent().ok_or("缺少配置目录")?).map_err(|e| e.to_string())?;
     let lock = fs::File::options()
@@ -315,6 +332,7 @@ fn change_home(
     expected: Option<PathBuf>,
 ) -> Result<(), String> {
     let _lock = lock_storage(app)?;
+    let mut settings = read_settings(app)?;
     let home = user_home(app)?;
     let official_home = home.join(OFFICIAL_DIRECTORY_NAME);
     let source = if let Some(expected) = expected {
@@ -331,6 +349,9 @@ fn change_home(
         None if migrate => return Err("恢复默认目录不支持合并数据".into()),
         None => resolve_default(app, &home, &official_home)?,
     };
+    settings
+        .workspaces
+        .validate_home(crate::workspace::system_root(app)?, &target)?;
     let (target, cleanup_source) = if migrate {
         let source = source.ok_or("请先确认原目录")?;
         (
@@ -340,16 +361,14 @@ fn change_home(
     } else {
         (target, cleanup::Source::Disabled)
     };
-    let settings = RuntimeSettings {
-        cleanup_source,
-        codex_home: (home
-            .join(DEFAULT_DIRECTORY_NAME)
-            .canonicalize()
-            .ok()
-            .as_ref()
-            != Some(&target))
-        .then_some(target),
-    };
+    settings.cleanup_source = cleanup_source;
+    settings.codex_home = (home
+        .join(DEFAULT_DIRECTORY_NAME)
+        .canonicalize()
+        .ok()
+        .as_ref()
+        != Some(&target))
+    .then_some(target);
     write_settings(app, &settings)
 }
 

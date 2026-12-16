@@ -11,9 +11,10 @@ import type { RuntimeNoticeStore } from "../runtime/runtimeNoticeStore";
 import type { SandboxSetup } from "../runtime/windowsSandbox";
 import { DiagnosticsPreferences } from "./DiagnosticsPreferences";
 import { RuntimePreferences } from "./RuntimePreferences";
+import type { WorkspaceSettingsProps } from "./WorkspacePreferences";
 import "./PreferencesPanel.css";
 
-interface Props {
+interface Props extends WorkspaceSettingsProps {
   availableVersion?: string | null;
   onUpdateChecked?: (version: string | null) => void;
   settings: PersonalizationSettings;
@@ -57,6 +58,8 @@ export function PreferencesPanel({
   sandboxSetup,
   onSetupWindowsSandbox,
   onChangeHome,
+  workspace,
+  onWorkspaceChange,
   onClose,
   onSave,
 }: Props) {
@@ -119,7 +122,10 @@ export function PreferencesPanel({
               </div>
             )}
             {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={onSaveProviderSettings} switchDisabled={providerSwitchBlocked} />}
-            {section === "runtime" && <RuntimePreferences availableVersion={availableVersion} onUpdateChecked={onUpdateChecked} codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox} onChangeHome={onChangeHome} />}
+            {section === "runtime" && <RuntimePreferences availableVersion={availableVersion} onUpdateChecked={onUpdateChecked}
+              codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} onChangeHome={onChangeHome}
+              windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox}
+              workspace={workspace} onWorkspaceChange={onWorkspaceChange} />}
             {section === "about" && <AboutPreferences />}
             {section === "diagnostics" && <DiagnosticsPreferences noticeStore={noticeStore} logStore={logStore} />}
             {draftPage && status && <div role="status" className="form-status">{status}</div>}

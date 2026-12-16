@@ -20,10 +20,10 @@ try {
   const [archived,setArchived]=React.useState(false);
   return React.createElement(HistoryList,{...props,projects,archived,onShowArchived:setArchived,threads:archived?[]:props.threads});
  }
- const threads=[['a','C:/default/2026-12-10'],['b','C:/default/2026-12-09'],['custom','D:/OKR'],['pin','D:/OKR'],['date','D:/2026-12-10']].map(([id,cwd])=>({id,cwd,name:id,preview:'',path:null,updatedAt:1,section:id==='pin'?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
+ const threads=[['a','C:/default/2026-12-10'],['b','D:/daily/2026-12-09'],['custom','D:/OKR'],['pin','D:/OKR'],['date','D:/2026-12-10']].map(([id,cwd])=>({id,cwd,name:id,preview:'',path:null,updatedAt:1,section:id==='pin'?{id:'01984de2-8f74-7c91-a3b2-5c5e937cf318'}:null}));
  window.calls=[]; const noop=()=>window.calls.push('mutation');
  window.__TAURI_INTERNALS__={invoke:async(command)=>{if(command==='plugin:dialog|open')return 'D:/OKR';throw new Error(command);}};
- ReactDOM.createRoot(document.getElementById('root')).render(React.createElement('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},React.createElement(ThreadHistoryList,{threads,defaultProjectRoot:'C:/default',orderScope:'visibility-probe',activeThreadId:'custom',runningThreadIds:new Set(['custom']),loading:false,error:'',disabled:false,actionThreadId:null,hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onLoadMore:noop})));
+ ReactDOM.createRoot(document.getElementById('root')).render(React.createElement('aside',{className:'sidebar panel',style:{width:248,height:'100vh'}},React.createElement(ThreadHistoryList,{threads,defaultProjectRoots:['C:/default','D:/daily'],orderScope:'visibility-probe',activeThreadId:'custom',runningThreadIds:new Set(['custom']),loading:false,error:'',disabled:false,actionThreadId:null,hasMore:false,onOpen:noop,onRename:noop,onTogglePin:noop,onArchive:noop,onUnarchive:noop,onDelete:noop,onLoadMore:noop})));
  </script></body></html>`}));
  for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
   await page.setViewportSize({width,height});

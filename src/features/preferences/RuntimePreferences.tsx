@@ -5,10 +5,11 @@ import { APP_VERSION } from "../../appVersion";
 import type { WindowsSandboxReadiness } from "../../generated/app-server/v2/WindowsSandboxReadiness";
 import type { WindowsSandboxSetupMode } from "../../generated/app-server/v2/WindowsSandboxSetupMode";
 import { CodexHomeCard } from "../runtime/CodexHomeCard";
+import { WorkspacePreferences, type WorkspaceSettingsProps } from "./WorkspacePreferences";
 import type { SandboxSetup } from "../runtime/windowsSandbox";
 import { errorMessage } from "../../shared/errors";
 
-interface Props {
+interface Props extends WorkspaceSettingsProps {
   availableVersion?: string | null;
   onUpdateChecked?: (version: string | null) => void;
   codexHome: string;
@@ -34,9 +35,12 @@ export function RuntimePreferences({
   sandboxSetup,
   onSetupWindowsSandbox,
   onChangeHome,
+  workspace,
+  onWorkspaceChange,
 }: Props) {
   const [updateError, setUpdateError] = useState("");
   const [updateState, setUpdateState] = useState<"idle" | "checking" | "installing" | "current">("idle");
+  const storageDisabled = codexHomeDisabled || !!sandboxSetup?.pending || updateState === "installing";
 
   async function installLatestUpdate() {
     setUpdateError("");
@@ -93,7 +97,8 @@ export function RuntimePreferences({
 
         {updateError && <small className="update-preferences-error" role="alert">{updateError}</small>}
       </section>
-      <CodexHomeCard path={codexHome} disabled={codexHomeDisabled || !!sandboxSetup?.pending || updateState === "installing"} onChangeHome={onChangeHome} />
+      <CodexHomeCard path={codexHome} disabled={storageDisabled} onChangeHome={onChangeHome} />
+      <WorkspacePreferences workspace={workspace} onWorkspaceChange={onWorkspaceChange} disabled={storageDisabled} />
     </div>
   );
 }

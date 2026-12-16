@@ -174,6 +174,17 @@ function setup() {
 }
 
 describe("useThreadController", () => {
+  it("never starts a new chat in the process directory if the workspace is unavailable", async () => {
+    const { client, props } = setup();
+    const { result } = renderHook(() => useThreadController({ ...props, projectCwd: null }));
+    await act(async () => { expect(await result.current.send("draft")).toBe(false); });
+    expect(client.startThread).not.toHaveBeenCalled();
+    expect(props.setError).toHaveBeenCalledWith(expect.stringContaining("工作目录"));
+    await act(async () => { await result.current.openThread("thread-a"); });
+    await act(async () => { expect(await result.current.send("continue")).toBe(true); });
+    expect(client.startThread).not.toHaveBeenCalled();
+  });
+
   it("does not revive a completed turn when turn/start returns late", async () => {
     const { client, props, running } = setup();
     const { result } = renderHook(() => useThreadController(props));

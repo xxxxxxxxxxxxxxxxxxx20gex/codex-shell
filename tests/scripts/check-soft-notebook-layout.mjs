@@ -37,7 +37,13 @@ window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
     if(args.confirmation)window.cleaned=true;
     return {source:'C:/'+ 'long-source-'.repeat(10),files:3,bytes:2048,skipped:2,confirmation:args.confirmation?null:'preview'};
   }
-  if(command==='plugin:dialog|open')return 'D:/'+ 'long-path-'.repeat(9);
+  if(command==='plugin:dialog|open')return window.cancelPicker ? null : 'D:/'+ 'long-path-'.repeat(9);
+  if(command==='set_default_project_directory'){
+    window.workspaceWrites++;
+    if(window.rejectWorkspace) throw Error('工作目录不可用');
+    return {rootPath:args.path??'C:/Documents/Codex-Shell',custom:!!args.path};
+  }
+  if(command==='reveal_path_in_explorer'){window.revealed=args.path;return;}
   if(command==='builtin_skill_updates')return {
     'image-gen':{state:'available',installed:'old',bundled:'new'},
     amap:{state:'untracked',installed:'old',bundled:'new'},
@@ -46,6 +52,10 @@ window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
   throw Error('Unexpected IPC: '+command);
 }};
 const logStore=new RuntimeLogStore(), noticeStore=new RuntimeNoticeStore();
+function Settings(props) {
+ const [workspace,onWorkspaceChange]=React.useState({rootPath:'C:/Documents/Codex-Shell',custom:false});
+ return h(PreferencesPanel,{...props,workspace,onWorkspaceChange});
+}
 function Host({view}) {
  const [selected,setSelected]=React.useState('');
  const [closed,setClosed]=React.useState(false);
@@ -58,7 +68,7 @@ function Host({view}) {
  if(view==='slash')return h('div',{className:'composer-wrap',style:{position:'absolute',bottom:0,left:'50%',transform:'translateX(-50%)'}},h('div',{className:'composer'},h('textarea',{defaultValue:'/', 'aria-label':'输入消息'}),h(SlashCommandMenu,{query:'',selectedIndex:0,hasThread:true,running:false,onSelect:id=>{window.selectedCommand=id;setSelected(id)}}),h('span',null,selected)));
  if(view==='empty')return h(EmptyWorkspace);
  if(view==='context')return h(React.Fragment,null,h('button',{id:'anchor'},'操作'),h(ContextMenu,{label:'测试菜单',anchor:document.body,x:80,y:80,actions:[{label:'复制',icon:h(Copy),run:noop}],onClose:close,onError:noop}));
- return h(PreferencesPanel,{initialSection:view,settings:{smartTitles:true,customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:false,windowsSandboxReadiness:sandboxReadiness,sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用',detail:'orchestrator_helper_exit_nonzero: '+'long'.repeat(100)});return true},onChangeHome:async change=>{window.storageChange=change;if(change.migrate)throw Error('请选择空目录')},onClose:close,onSave:async()=>{}});
+ return h(Settings,{initialSection:view,settings:{smartTitles:true,customInstructions:'',theme:'light'},providerSettings:{schemaVersion:2,activeChannelId:null,channels:[]},onSaveProviderSettings:async()=>{},codexHome:'C:/fixture',codexHomeDisabled:false,windowsSandboxReadiness:sandboxReadiness,sandboxSetup,noticeStore,logStore,onSetupWindowsSandbox:async()=>{setSandboxSetup({pending:true,error:''});window.failSetup=()=>setSandboxSetup({pending:false,error:'沙箱配置服务不可用',detail:'orchestrator_helper_exit_nonzero: '+'long'.repeat(100)});return true},onChangeHome:async change=>{window.storageChange=change;if(change.migrate)throw Error('请选择空目录')},onClose:close,onSave:async()=>{}});
 }
 window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('skills');
 </script></body></html>` }));
@@ -178,7 +188,29 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.evaluate(()=>window.selectedCommand),'skills');
         }
         if (view === "runtime") {
-          const choose=page.getByRole('button',{name:'更改位置'});
+          const home=page.locator('.codex-home-card');
+          const choose=home.getByRole('button',{name:'更改位置'});
+          const workspace=page.getByRole('region',{name:'普通对话工作目录'});
+          const change=workspace.getByRole('button',{name:'更改位置'});
+          const reset=workspace.getByRole('button',{name:'恢复默认'});
+          await page.evaluate(()=>{window.workspaceWrites=0; window.cancelPicker=true;});
+          await change.click();
+          assert.equal(await page.evaluate(()=>window.workspaceWrites),0);
+          await page.evaluate(()=>{window.cancelPicker=false; window.rejectWorkspace=true;});
+          await change.click();
+          await workspace.getByRole('alert').waitFor();
+          assert.equal(await reset.count(),0);
+          await page.evaluate(()=>{window.rejectWorkspace=false;});
+          await change.press('Enter');
+          await reset.waitFor();
+          assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth));
+          assert.equal(await home.locator('strong').first().innerText(),'C:/fixture');
+          await workspace.getByRole('button',{name:'打开目录'}).click();
+          assert.equal(await page.evaluate(()=>window.revealed),'D:/'+'long-path-'.repeat(9));
+          await reset.click();
+          await workspace.getByText('C:/Documents/Codex-Shell').waitFor();
+          await page.waitForFunction(()=>document.activeElement?.innerText==='更改位置');
+          assert(await change.evaluate(el=>el===document.activeElement));
           await page.getByText('附件 2.0 KB').waitFor();
           const cleanup=page.getByRole('button',{name:'清理原目录'});
           const preview=page.getByRole('dialog',{name:'清理原目录'});
@@ -207,11 +239,12 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await dialog.getByText('仅切换目录').click();
           await dialog.getByText('确认切换').click();
           assert.equal(await page.evaluate(()=>window.storageChange.migrate),false);
-          await page.getByRole('button',{name:'恢复默认'}).click();
+          await home.getByRole('button',{name:'恢复默认'}).click();
           await dialog.getByText('确认切换').click();
           assert.equal(await page.evaluate(()=>window.storageChange.path),null);
           await page.getByRole('button',{name:'使用管理员权限配置'}).click();
           assert(await choose.isDisabled());
+          assert(await change.isDisabled());
           assert(await cleanup.isDisabled());
           assert(await page.getByRole('button',{name:'正在配置…'}).isDisabled());
           await page.evaluate(()=>window.failSetup());

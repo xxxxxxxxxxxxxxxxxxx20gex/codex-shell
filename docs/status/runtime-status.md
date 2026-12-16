@@ -2,8 +2,8 @@
 
 - 模块职责：选择、验证和启动原版 `codex.exe` 及其同源配套程序，隔离运行目录和子进程环境。
 - 当前状态：开发版暂存版本和四个文件的 SHA-256 以 [Runtime 清单](../../bundled/runtime-manifest.json) 为准。二进制不进入 Git；公开包版本见[最近发布](testing-release-status.md#最近发布)。
-- 最近变更：Windows 上优先由 Core 选择 MXC，迁移后保留原有 `elevated` 配置也可直接就绪。
-- 最后更新：2026-12-15
+- 最近变更：普通对话工作根目录可独立切换，不重启执行核心，不迁移项目文件。
+- 最后更新：2026-12-16
 
 ## 内核来源
 
@@ -27,7 +27,9 @@
 - [可选清理](../../src-tauri/src/codex_home/cleanup.rs)：Windows `cleanup_storage` 与切库共用文件锁。来源取自应用设置，旧版仅接受默认目录，另核对当前目录和迁移记录。只处理 `sessions`、`archived_sessions` 的 `rollout-*.jsonl` 和 `attachments` 的粘贴图片。预览不删除，确认时重算两端 SHA-256 和批次指纹；不同则整批停止。每批最多 1,024 对，保持句柄锁定，按句柄永久删除旧文件，失败单独计数，已删除项不回滚。保留索引、配置、技能及其他文件，清理后不能依靠切回原目录恢复完整历史。
 - [迁移](../../src-tauri/src/codex_home/storage.rs)：空目录下新建 `Xizhou`，保留原目录。跳过沙箱、临时文件夹、运行锁及 SQLite 共享内存，复制 WAL，拒绝链接；逐文件 SHA-256 校验，复查目录快照。未完成标记清除前禁止启用。扫描限制为 20 万项、64 层，统计超时显示部分结果。
 - [索引定位](../../src-tauri/src/codex_home/index.rs)：0.177.4 列表路径正确不代表恢复会写新位置。仅在副本事务中重定位 `state_5.sqlite` 的 `threads.rollout_path` 并执行 `quick_check`，未知版本或越界路径阻止迁移。此处不转换历史格式、不改 JSONL；升级 Core 时重跑跨盘探针。历史粘贴图片见[客户端](app-server-client-status.md)。
-- 从旧应用本地数据目录的 `codex-home` 迁移到默认目录使用同卷 `rename`，两边都有数据时拒绝合并。此操作与 Core 迁移历史格式是两件事。默认项目由系统文档目录解析为 `Codex-Shell/YYYY-MM-DD`，不决定 `CODEX_HOME`。
+- 从旧应用本地数据目录的 `codex-home` 迁移到默认目录使用同卷 `rename`，两边都有数据时拒绝合并。此操作与 Core 迁移历史格式是两件事。
+- [普通对话工作目录](../../src-tauri/src/workspace/mod.rs)默认使用系统文档目录下的 `Codex-Shell/YYYY-MM-DD`。选用本机文件夹或恢复默认时，验证当天目录后在同一存储锁下更新 `runtime-settings.json` 的 `workspaces` 字段，保留数据存储和清理来源。最多记录 256 个不同的自定义根，用于[历史分组](workspace-thread-status.md#侧栏收录与排序)。工作目录与内核数据目录双向检查重叠。
+- 当天文件夹不可用时，返回原根路径和错误，不切回默认；内核可用进程专属临时目录启动以访问其他会话，临时目录随内核会话释放，不作为新对话目录。
 
 ## 风险与验证
 

@@ -3,7 +3,10 @@ import type { FuzzyFileSearchResult } from "../../generated/app-server/FuzzyFile
 /** The product-owned fallback project directory used for new threads. */
 export interface DefaultProjectDirectory {
   rootPath: string;
-  path: string;
+  path: string | null;
+  error: string | null;
+  custom: boolean;
+  rootPaths: string[];
 }
 
 export function projectName(path: string | null) {

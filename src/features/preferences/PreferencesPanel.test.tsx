@@ -34,6 +34,8 @@ function panelProps() {
     onSaveProviderSettings: vi.fn(async () => undefined),
     codexHome: "C:\\Users\\example\\.codex-shell",
     codexHomeDisabled: false,
+    workspace: { rootPath: "C:/work", rootPaths: ["C:/work"], path: "C:/work/2026-12-16", custom: false, error: null },
+    onWorkspaceChange: vi.fn(),
     windowsSandboxReadiness: "notConfigured" as const,
     noticeStore: new RuntimeNoticeStore(),
     logStore: new RuntimeLogStore(),
@@ -44,6 +46,17 @@ function panelProps() {
 }
 
 describe("PreferencesPanel", () => {
+  it("shows an offline workspace and keeps recovery available without opening the missing folder", () => {
+    const workspace = { rootPath: "D:/offline", rootPaths: ["C:/work", "D:/offline"], path: null, custom: true, error: "工作目录不可用" };
+    render(<PreferencesPanel {...panelProps()} workspace={workspace} initialSection="runtime" onSave={vi.fn()} />);
+    const section = screen.getByRole("region", { name: "普通对话工作目录" });
+    expect(section.textContent).toContain("D:/offline");
+    expect(section.textContent).toContain("工作目录不可用");
+    expect(Array.from(section.querySelectorAll("button"), el => [el.textContent, el.disabled])).toEqual([
+      ["打开目录", true], ["更改位置", false], ["恢复默认", false],
+    ]);
+  });
+
   it("keeps the pet page out of application settings", () => {
     render(<PreferencesPanel {...panelProps()} onSave={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "桌宠" })).toBeNull();

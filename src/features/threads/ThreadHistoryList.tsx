@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -36,7 +36,7 @@ import {
 interface Props {
   projects: ReturnType<typeof useSidebarProjects>;
   orderScope?: string;
-  defaultProjectRoot?: string;
+  defaultProjectRoots?: readonly string[];
   threads: Thread[];
   readStates?: ReadonlyMap<string, ThreadReadState>;
   onMarkRead?: (threadId: string, receipt: ThreadReadState, read: boolean) => Promise<void>;
@@ -78,14 +78,15 @@ export function ThreadHistoryList(props: Props) {
   const viewToggle = useRef<HTMLButtonElement>(null);
   const hiddenPaths = new Set(projects.removed);
   const visibleThreads = props.threads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd)));
-  const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, props.defaultProjectRoot);
+  const defaultRoots = useMemo(() => new Set(props.defaultProjectRoots?.map(historyProjectKey)), [props.defaultProjectRoots]);
+  const order = useHistoryOrder(props.threads, props.orderScope ?? "default", props.archived, defaultRoots);
   const orderedThreads = order.ordered;
-  const groups = historyGroups(orderedThreads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd))), visibleThreads, props.defaultProjectRoot, props.archived ? [] : projects.added, projects.order);
+  const groups = historyGroups(orderedThreads.filter(thread => !hiddenPaths.has(historyProjectKey(thread.cwd))), visibleThreads, defaultRoots, props.archived ? [] : projects.added, projects.order);
   const isPinnedProject = (path: string) => projects.pinned.includes(historyProjectKey(path));
   groups.sort((a, b) => Number(b.key.startsWith("project:") && isPinnedProject(b.path)) - Number(a.key.startsWith("project:") && isPinnedProject(a.path)));
   const canReorder = !props.archived && !props.disabled && !props.loading && !props.actionThreadId;
-  const dragScope = `${props.orderScope ?? "default"}:${props.archived}:${props.defaultProjectRoot ?? ""}`;
-  const drag = useHistoryDrag(visibleThreads.map(thread => ({ id: thread.id, group: historyGroupKey(thread, props.defaultProjectRoot) })), canReorder, order.move, "data-history-thread", dragScope);
+  const dragScope = `${props.orderScope ?? "default"}:${props.archived}:${JSON.stringify(props.defaultProjectRoots)}`;
+  const drag = useHistoryDrag(visibleThreads.map(thread => ({ id: thread.id, group: historyGroupKey(thread, defaultRoots) })), canReorder, order.move, "data-history-thread", dragScope);
   const projectGroups = groups.filter(group => group.key.startsWith("project:"));
   function moveProject(source: string, target: string, after: boolean) {
     if (!canReorder) return;
@@ -101,7 +102,7 @@ export function ThreadHistoryList(props: Props) {
   const closeMenu = useCallback(() => setMenu(null), []);
 
   function neighbor(thread: Thread, direction: number) {
-    const members = groups.find((group) => group.key === historyGroupKey(thread, props.defaultProjectRoot))!.threads;
+    const members = groups.find((group) => group.key === historyGroupKey(thread, defaultRoots))!.threads;
     return members[members.findIndex((item) => item.id === thread.id) + direction];
   }
 

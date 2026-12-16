@@ -105,7 +105,8 @@ function App() {
     approvalReviewer,
     pendingProjectPath,
     sidebarProjects,
-    defaultProjectRoot,
+    defaultProjectDirectory,
+    applyWorkspace,
     workspaceExplorerInitialPath,
     mentions,
     setMentions,
@@ -289,7 +290,7 @@ function App() {
             projects={sidebarProjects}
             key={session.codexHome}
             orderScope={session.codexHome}
-            defaultProjectRoot={defaultProjectRoot}
+            defaultProjectRoots={defaultProjectDirectory?.rootPaths}
             threads={session.history}
             readStates={session.historyReadStates}
             onMarkRead={session.markThreadRead}
@@ -404,7 +405,12 @@ function App() {
                 onRemoveFile={(path) => setMentions((current) => current.filter((item) => item.path !== path))}
                 onRemoveImage={(index) => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
               />
-              <textarea aria-label="任务内容" ref={composerInputRef} value={draft} onChange={(event) => { setDraft(event.target.value); setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false); }} onPaste={(event) => void handleComposerPaste(event)} onKeyDown={handleComposerKeyDown} placeholder={session.running ? "输入下一条消息，当前回答完成后发送…" : composerIntent === "goal" ? "描述你的目标，最好包含可衡量的结果…" : composerIntent === "plan" ? "描述需要分析和规划的任务…" : currentProjectPath ? "描述任务，输入 / 使用命令或 @ 引用文件…" : "正在准备默认项目目录…"} />
+              <textarea aria-label="任务内容" ref={composerInputRef} value={draft} onChange={(event) => { setDraft(event.target.value); setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false); }} onPaste={(event) => void handleComposerPaste(event)} onKeyDown={handleComposerKeyDown}
+                placeholder={session.running ? "输入下一条消息，当前回答完成后发送…"
+                  : !currentProjectPath && defaultProjectDirectory?.error ? "工作目录不可用，请选择项目或在运行环境中更改位置"
+                  : composerIntent === "goal" ? "描述你的目标，最好包含可衡量的结果…"
+                  : composerIntent === "plan" ? "描述需要分析和规划的任务…"
+                  : currentProjectPath ? "描述任务，输入 / 使用命令或 @ 引用文件…" : "正在准备默认项目目录…"} />
               {currentProjectPath && mentionQuery !== null && <FileMentionMenu query={mentionQuery} results={mentionResults} loading={mentionLoading} onSelect={selectMention} />}
               {slashMenuVisible && <SlashCommandMenu query={slashQuery ?? ""} selectedIndex={slashSelectedIndex} hasThread={Boolean(session.thread)} running={session.running} onSelect={(id) => void runSlashCommand(id)} />}
               {commandPanel === "skills" && <SkillPicker codexHome={session.codexHome} selected={skills} revision={session.skillsRevision} loadSkills={session.listSkills} onToggle={toggleSkill} onClose={() => setCommandPanel(null)} />}
@@ -494,7 +500,7 @@ function App() {
                 <span><strong>项目文件</strong></span>
                 <ChevronRight aria-hidden="true" />
               </button>
-              <button type="button" className="inspector-feature-entry" onClick={() => { void session.sideChat.openChat().then((opened) => { if (opened) setInspectorView("chat"); }); }} disabled={session.sideChat.submitting}>
+              <button type="button" className="inspector-feature-entry" onClick={() => { void session.sideChat.openChat().then((opened) => { if (opened) setInspectorView("chat"); }); }} disabled={session.sideChat.submitting || (!currentProjectPath && !session.sideChat.thread)}>
                 <span className="inspector-feature-icon"><MessageCircle aria-hidden="true" /></span>
                 <span><strong>侧边聊天</strong><small>独立对话，只读访问</small></span>
                 <ChevronRight aria-hidden="true" />
@@ -536,6 +542,8 @@ function App() {
         sandboxSetup={session.sandboxSetup}
         onSetupWindowsSandbox={session.setupWindowsSandbox}
         onChangeHome={session.changeHome}
+        workspace={defaultProjectDirectory}
+        onWorkspaceChange={applyWorkspace}
         onClose={() => setPreferencesOpen(false)}
         onSave={async (next) => { await savePersonalization(next); setPreferencesOpen(false); }}
       />}
