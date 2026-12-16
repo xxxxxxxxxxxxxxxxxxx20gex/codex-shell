@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页，右栏在项目文件与只读侧聊间切换。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：宿主解析独立插件生成的公共类型引用；页面和独立窗口可按需加载，失败后点击重试会重新调用该入口的加载函数。
+- 最近变更：主对话与侧聊共用阅读底色、消息和输入框样式；浅色保留浅紫选中态，深色使用中性灰分层。主栏仍独立切换三档宽度，侧聊保留边框拖高。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-16
 

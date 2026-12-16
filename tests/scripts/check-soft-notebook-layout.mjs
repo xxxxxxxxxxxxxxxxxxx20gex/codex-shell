@@ -98,8 +98,8 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
         };
         const ratio = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
         const result = [];
-        for (const foreground of ['--text-primary','--text-secondary','--text-muted','--accent-action']) {
-          for (const background of ['--surface-canvas','--surface-panel','--surface-selected','--surface-input']) {
+        for (const foreground of ['--text-primary','--text-secondary','--text-muted','--accent-action','--text-conversation-primary']) {
+          for (const background of ['--surface-canvas','--surface-panel','--surface-selected','--surface-input','--surface-reading','--surface-message','--surface-composer','--surface-code']) {
             result.push({foreground,background,ratio:ratio(luminance(color(foreground)),luminance(color(background)))});
           }
         }
@@ -289,7 +289,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
     }
     await page.evaluate(()=>document.documentElement.dataset.theme='system');
     await page.emulateMedia({colorScheme:'dark'});
-    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--surface-canvas').trim()),'#101112');
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--surface-canvas').trim()),'#181818');
     await page.emulateMedia({colorScheme:'light'});
     assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--surface-canvas').trim()),'#F8F8FA');
     console.log(`${width}x${height}: skills, menus, settings, empty state, portals, contrast and system theme passed`);

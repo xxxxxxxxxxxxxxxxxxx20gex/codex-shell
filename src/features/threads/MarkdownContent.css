@@ -9,10 +9,10 @@
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  margin: 10px 0 14px;
+  margin: var(--space-4) 0;
   border: 0;
   border-radius: var(--radius-code-block);
-  background: var(--surface-panel);
+  background: var(--surface-code);
 }
 
 .markdown-code-block > header {
@@ -22,10 +22,10 @@
   justify-content: space-between;
   padding: 0 var(--space-4);
   color: var(--text-secondary);
-  background: var(--surface-input);
   font-size: var(--text-label);
   line-height: 16px;
- height: var(--control-height); }
+  height: var(--control-height);
+}
 
 .markdown-code-block > header button {
   display: grid;
@@ -77,36 +77,34 @@
 .markdown-table-block {
   --table-action-size: 36px;
   position: relative;
-  width: fit-content;
-  max-width: 100%;
-  margin: var(--space-3) 0;
+  width: 100%;
+  margin: var(--space-4) 0;
 }
 
 .markdown-table-scroll {
   overflow-x: auto;
   scroll-padding-right: var(--table-action-size);
-  border-radius: var(--radius-control) var(--radius-control) 0 0;
   /* Only the header gives up the copy slot; data rows keep the full scroll width. */
   clip-path: polygon(0 0, calc(100% - var(--table-action-size)) 0,
     calc(100% - var(--table-action-size)) var(--table-action-size),
     100% var(--table-action-size), 100% 100%, 0 100%);
 }
 .markdown-table-scroll:focus-visible { outline: 2px solid var(--accent-info); outline-offset: -2px; }
-.markdown-table-scroll table { width: 100%; border-spacing: 0; line-height: 22px; }
-.markdown-table-scroll :is(th, td) { padding: var(--space-2) 14px; border-bottom: 1px solid var(--border-subtle); }
+.markdown-table-scroll table { width: 100%; border-spacing: 0; font-size: var(--text-title); line-height: 22px; }
+.markdown-table-scroll :is(th, td) { padding: 10px var(--space-3); border-bottom: 1px solid var(--border-subtle); }
+.markdown-table-scroll :is(th, td):first-child { padding-left: 0; }
+.markdown-table-scroll tbody tr:last-child td { border-bottom: 0; }
 .markdown-table-scroll :is(th, td):not([align]) { text-align: left; }
 .markdown-table-scroll th {
   height: var(--table-action-size);
   padding-block: 0;
-  background: var(--surface-panel);
-  color: var(--text-secondary);
-  font-size: var(--text-ui);
+  color: var(--text-primary);
   font-weight: 600;
   white-space: nowrap;
 }
 .markdown-table-scroll th:last-child { padding-right: calc(var(--table-action-size) + var(--space-2)); }
 .markdown-table-scroll td { min-width: 7em; vertical-align: top; overflow-wrap: anywhere; }
-.markdown-table-scroll td:last-child { padding-right: var(--space-5); }
+.markdown-table-scroll td:last-child { padding-right: 0; }
 .markdown-table-scroll tbody tr:hover { background: var(--surface-input); }
 
 .markdown-table-actions {
@@ -117,9 +115,7 @@
   height: var(--table-action-size);
   display: grid;
   place-items: center;
-  background: var(--surface-panel);
   border-bottom: 1px solid var(--border-subtle);
-  border-top-right-radius: var(--radius-control);
 }
 .markdown-table-actions > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); user-select: none; }
 .markdown-table-actions .compact-icon-button { width: var(--control-height-inline); height: var(--control-height-inline); border-radius: var(--radius-sm); }

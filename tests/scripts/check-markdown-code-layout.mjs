@@ -11,7 +11,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/markdown-code-check", (route) => route.fulfill({ contentType: "text/html", body: `<!doctype html><html><head><meta charset="utf-8"><style>
-    .fixture-column { width: min(760px, calc(100vw - 536px)); margin: 10vh 0 0 280px; }
+    .fixture-column { width: min(760px, calc(100vw - 536px)); margin: 10vh 0 0 280px; background: var(--surface-reading); }
     @media (max-width: 1179px) { .fixture-column { width: calc(100vw - 312px); } }
   </style></head><body><div id="root"></div><script type="module">
     import RefreshRuntime from "/@react-refresh";
@@ -97,7 +97,8 @@ try {
       await page.getByText('核心功能').waitFor();
       await page.mouse.move(0,0);
       const bounds = await block.boundingBox();
-      assert(bounds.width < (await column.boundingBox()).width);
+      assert.equal(bounds.width,(await column.boundingBox()).width);
+      assert.equal(await block.locator('th').first().evaluate(el=>getComputedStyle(el).paddingLeft),'0px');
       assert.equal((await block.locator('tbody tr').first().boundingBox()).width,bounds.width);
       const action = await tableCopy.boundingBox();
       assert.equal(bounds.x + bounds.width - action.x - action.width,6);
@@ -108,7 +109,7 @@ try {
           return 0.2126*r + 0.7152*g + 0.0722*b;
         };
         const header = getComputedStyle(el.querySelector('th'));
-        const bg = luminance(header.backgroundColor);
+        const bg = luminance(getComputedStyle(el.closest('.fixture-column')).backgroundColor);
         return [header.color,getComputedStyle(el.querySelector('button')).color].map(color=>{
           const fg = luminance(color);
           return (Math.max(fg,bg)+0.05)/(Math.min(fg,bg)+0.05);

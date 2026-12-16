@@ -10,7 +10,7 @@ try {
  await import('/@vite/client');const {default:React}=await import('/node_modules/.vite/deps/react.js');const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
  await import('/src/styles/tokens.css');await import('/src/App.css');await import('/src/features/threads/ConversationTimeline.css');
  const {MarkdownContent}=await import('/src/features/threads/MarkdownContent.tsx');const {TurnResourceOutputs}=await import('/src/features/threads/TurnResourceOutputs.tsx');
- const text='已生成两页竖版 A4 PDF。\\n\\n:codex-file-citation{path="C:/work/绩效表_竖版.pdf" purpose="output"}';
+ const text='已生成两页竖版 A4 PDF。[**查看说明**](#notes)\\n\\n:codex-file-citation{path="C:/work/绩效表_竖版.pdf" purpose="output"}';
  window.opened=[];const onOpenPath=path=>window.opened.push(path);
  const item={type:'agentMessage',id:'a',text,phase:'final_answer',memoryCitation:null,questions:null,delivery:null};
  ReactDOM.createRoot(document.getElementById('root')).render(React.createElement('main',{style:{maxWidth:760,width:'calc(100% - 80px)',margin:'40px auto'}},React.createElement(MarkdownContent,{className:'agent-response',onOpenPath},text),React.createElement(TurnResourceOutputs,{items:[item],onOpenPath})));
@@ -19,6 +19,7 @@ try {
   await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('http://127.0.0.1:1436/citation-check');await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
   const link=page.getByRole('link',{name:'绩效表_竖版.pdf'});await link.waitFor();await link.focus();await page.keyboard.press('Enter');
+  assert.equal(await page.locator('a strong').evaluate(el=>getComputedStyle(el).color),await link.evaluate(el=>getComputedStyle(el).color));
   await page.getByRole('button',{name:'打开 C:/work/绩效表_竖版.pdf',exact:true}).click();
   assert.deepEqual(await page.evaluate(()=>window.opened),['C:/work/绩效表_竖版.pdf','C:/work/绩效表_竖版.pdf']);
   assert.equal(await page.getByRole('region',{name:'回复附件'}).count(),1);

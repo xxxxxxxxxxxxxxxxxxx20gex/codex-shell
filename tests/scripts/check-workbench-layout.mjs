@@ -48,10 +48,13 @@ try {
   for (const theme of ['light','dark']) {
     await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
     const rows=page.locator('.message-meta');
+    const answer=page.locator('.agent-response');
+    assert.equal((await answer.boundingBox()).x,(await page.locator('.composer').boundingBox()).x);
+    assert.deepEqual(await answer.evaluate(el=>[getComputedStyle(el).fontSize,getComputedStyle(el).lineHeight]),['15px','26px']);
     assert.equal(await rows.count(),2);
     for (const row of await rows.all()) {
       assert.equal((await row.boundingBox()).height,24,'message actions must fit beside the timestamp');
-      assert.equal(await row.locator('.message-timing').evaluate(el=>getComputedStyle(el).fontSize),'11px');
+      assert.equal(await row.locator('.message-timing').evaluate(el=>getComputedStyle(el).fontSize),'12px');
       const buttons=row.getByRole('button');
       assert.equal(await buttons.count(),2);
       for (const button of await buttons.all()) {
@@ -179,7 +182,7 @@ try {
   await page.keyboard.press('Escape'); assert(await permission.evaluate(el=>el===document.activeElement));
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.evaluate(()=>document.documentElement.dataset.theme='dark');
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.thread-title')).color === 'rgb(241, 243, 241)');
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.thread-title')).color === 'rgb(245, 245, 245)');
   await screenshot(page, 'workbench-'+width+'.png');
   const geometry=await page.evaluate(()=>{
    const f=document.querySelector('.conversation-turn-frame'),c=document.querySelector('.composer'),t=document.querySelector('.timeline');

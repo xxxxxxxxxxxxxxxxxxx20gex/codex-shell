@@ -14,10 +14,14 @@ export function formatMessageTimestamp(timestamp: number | null) {
   ].join(" ");
 }
 
-export function formatTurnDuration(durationMs: number) {
+export function formatTurnDuration(durationMs: number, style: "compact" | "summary" = "compact") {
   const totalSeconds = Math.max(0, Math.round(durationMs / 1000));
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
+  if (style === "summary") {
+    if (!minutes) return `${seconds}秒`;
+    return seconds ? `${minutes}分钟 ${seconds}秒` : `${minutes}分钟`;
+  }
   return minutes > 0 ? `${minutes}m ${pad(seconds)}s` : `${seconds}s`;
 }
 

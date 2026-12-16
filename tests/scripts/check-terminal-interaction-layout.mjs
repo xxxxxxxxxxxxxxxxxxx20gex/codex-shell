@@ -44,7 +44,7 @@ try {
     assert(Number.parseFloat(await summary.evaluate((element) => getComputedStyle(element).fontSize)) >= 11);
     const processDisclosure = page.locator(".turn-process-disclosure");
     const processSummary = processDisclosure.locator(":scope > summary");
-    assert.equal(await page.getByText("调用了工具、编辑了文件并运行了命令 · 8s").count(), 1);
+    assert.equal(await processSummary.textContent(), "调用了工具、编辑了文件并运行了命令 · 8秒");
     await processSummary.focus();
     await page.keyboard.press("Enter");
     const commandSummary = page.locator(".command-drawer > summary");

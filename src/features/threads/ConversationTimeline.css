@@ -9,7 +9,7 @@
 .conversation > .timeline-shell > .timeline::after { display: block; height: var(--composer-clearance, 0px); transition-property: none; content: ""; }
 .conversation > .timeline-shell .conversation-turn-frame { width: min(100cqw, calc(var(--column-content-width) + 2 * var(--conversation-edge-space))); margin-left: max(0px, calc((100cqw - var(--column-content-width) - 2 * var(--conversation-edge-space)) / 2)); margin-right: 0; padding-inline: var(--conversation-edge-space); }
 .conversation-turn-frame.first { padding-top: 28px; }
-.conversation-turn-frame.last { padding-bottom: 80px; }
+.conversation-turn-frame.last { padding-bottom: 44px; }
 .conversation-turn-frame.separated { padding-top: var(--control-height-large); }
 .user-message-navigation { position: absolute; z-index: 2; top: 50%; left: 7px; display: flex; width: 17px; max-height: min(58vh, 420px); flex-direction: column; gap: 4px; overflow-y: auto; padding: 8px 2px; transform: translateY(-50%); scrollbar-width: none; }
 .user-message-navigation::-webkit-scrollbar { display: none; }

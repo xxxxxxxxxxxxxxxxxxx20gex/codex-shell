@@ -1,7 +1,7 @@
 # 栖舟 · Qizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-14.
+> Last updated: 2026-12-16.
 
 ## Product Character
 
@@ -16,8 +16,6 @@ The design direction is **Studio Notebook**:
 - small 16px icons without decorative tiles; borderless actions and lists with stable 28px hit targets;
 - An optional local pet uses original GIFs without recoloring or redrawing. Reserve 162×123px on the welcome screen only in inline mode with an installed pack. Floating mode uses a separate transparent, draggable, always-on-top window with an accessible close action.
 - assistant output integrated into the timeline instead of boxed into repeated cards.
-- assistant responses use one 2px action marker at the first answer line; completed responses do not carry a full-height gray rail, and continuation blocks do not repeat the marker.
-- elapsed durations use compact `s`/`m s` units, and transient reconnect notices stay inside the active process status instead of occupying the Composer error slot.
 
 ### Built-in plugin surfaces
 
@@ -65,7 +63,7 @@ On Windows WebView2, text rasterization follows the platform default (ClearType/
 | `--text-label` | `12px / 16px` | compact labels, menu descriptions, toolbar text |
 | `--text-ui` | `13px / 20px` | buttons, lists, form controls, panels |
 | `--text-title` | `14px / 20px` | panel titles, current session title, emphasized list title |
-| `--text-conversation` | `14px / 24px` | user and assistant messages |
+| `--text-conversation` | `15px / 26px` | user and assistant messages |
 | `--text-conversation-small` | `13px / 20px` | command output, reasoning summaries, file changes |
 
 Rules:
@@ -83,15 +81,19 @@ Rules:
 
 ### Light appearance (default)
 
-Primary action fills use `--surface-action: #DDD5F2` and `--text-on-action: #34333A`. `--accent-action` is lavender foreground, not a filled-button background. Small accent markers use `--text-on-accent` (light: #FFFFFF; dark: #191B1C). The light palette follows the approved mockup’s paper samples: pearl canvas with white content surfaces. `--border-composer-focus` keeps the focused writing surface quiet while keyboard controls retain their visible focus rings. Editing surfaces use `--surface-input`, with a transparent resting border and a visible focus ring. The black drawing field uses `--surface-sketch: #000000` independently of the theme.
+Primary action fills use `--surface-action: #DDD5F2` and `--text-on-action: #34333A`. `--accent-action` is lavender foreground, not a filled-button background. Small accent markers use `--text-on-accent` (light: #FFFFFF; dark: #232323). The light palette follows the approved mockup’s paper samples: pearl canvas with white content surfaces. `--border-composer-focus` keeps the focused writing surface quiet while keyboard controls retain their visible focus rings. Editing surfaces use `--surface-input`, with a transparent resting border and a visible focus ring. The black drawing field uses `--surface-sketch: #000000` independently of the theme.
 
 ### Neutral surfaces
 
 | Token | Value | Role |
 | --- | --- | --- |
 | `--surface-canvas` | `#F8F8FA` | application canvas |
-| `--surface-sidebar` | `#F0F0F3` | navigation and inspector base |
-| `--surface-panel` | `#FFFFFF` | composer, menus, bounded tools |
+| `--surface-sidebar` | `#F5F5F7` | navigation and inspector base |
+| `--surface-panel` | `#FFFFFF` | menus, bounded tools |
+| `--surface-reading` | `#FFFFFF` | conversation history and side chat (dark: `#181818`) |
+| `--surface-message` | `#F2F2F5` | user messages (dark: `#262626`) |
+| `--surface-code` | `#F5F5F7` | fenced code (dark: `#232323`) |
+| `--surface-composer` | `#FFFFFF` | main and side chat inputs (dark: `#323232`) |
 | `--surface-raised` | `#EBEBF0` | hover rows, elevated controls |
 | `--surface-selected` | `#E9E6F4` | selected rows and pressed controls |
 | `--border-subtle` | `#E6E6EB` | structural separators |
@@ -103,7 +105,7 @@ Primary action fills use `--surface-action: #DDD5F2` and `--text-on-action: #343
 | Token | Value | Role |
 | --- | --- | --- |
 | `--text-primary` | `#34333A` | primary content |
-| `--text-conversation-primary` | `#302C38` | long-form assistant output with slightly higher reading contrast |
+| `--text-conversation-primary` | `#28282E` | long-form assistant output with slightly higher reading contrast |
 | `--text-secondary` | `#565060` | labels and supporting content |
 | `--text-muted` | `#6B6478` | metadata and inactive content |
 | `--text-disabled` | `#A39AAE` | disabled content |
@@ -126,7 +128,7 @@ Rules:
 ### Appearance modes
 
 - The application offers dark, light, and Windows-system appearance preferences.
-- New installations default to light Studio Notebook. Existing explicit dark/light/system preferences remain unchanged. Dark uses neutral black/gray surfaces, gray selection and pale gray primary actions; system follows Windows live. Dark canvas/sidebar/panel are #101112 / #141617 / #191B1C; primary/muted text are #F1F3F1 / #A0A6A1. Do not carry the light palette’s purple tint into dark surfaces, text or theme previews. Unless explicitly limited to light appearance, selection and action descriptions refer to their semantic tokens and resolve through the active palette. Palette details live in tokens.css.
+- New installations default to light Studio Notebook. Existing explicit dark/light/system preferences remain unchanged. Dark uses neutral black/gray surfaces, gray selection and pale gray primary actions; system follows Windows live. Dark canvas/sidebar/panel are #181818 / #1C1C1C / #232323; primary/muted text are #F5F5F5 / #A6A6A6. Do not carry the light palette’s purple tint into dark surfaces, text or theme previews. Unless explicitly limited to light appearance, selection and action descriptions refer to their semantic tokens and resolve through the active palette. Palette details live in tokens.css.
 - Light mode uses the same semantic surface, border, text, and accent roles; feature CSS must never branch on a theme name.
 - System mode resolves through `prefers-color-scheme` and must remain live when Windows changes its appearance.
 - Theme preview colors are tokens owned by `src/styles/tokens.css`; feature styles do not introduce literal colors.
@@ -261,19 +263,20 @@ Radii:
 
 ## Conversation Timeline
 
-- Separate turns with whitespace rather than a full-width rule. Keep the user's bubble and the assistant marker as the visual anchors.
+- Separate turns with whitespace rather than a full-width rule. Main and side chat use the same reading surface, right-aligned user bubbles and left-aligned replies.
 
 - Reply attachments share one section: image thumbnails followed by compact document rows (Markdown, PDF and spreadsheets). Process resources are collapsed by default and expand to compact file rows, including images, without a second heading or thumbnail gallery. Deduplicate by normalized path, not by inferred visual similarity; preserve inline links and file-open actions.
 
 - Markdown links use the blue `--accent-info` token with an underline on hover and a keyboard focus ring. Local file references include a 16px Lucide file icon. Inline image references render as text links instead of browser image elements; local image previews remain in the reply resource gallery. Long labels wrap within the conversation column.
 
-- Markdown tables fit their contents up to the available width. Use a softly rounded header, horizontal rules only and a subtle row hover. Reserve the header’s right edge for a fixed 24px keyboard-accessible copy target with a 13px Lucide icon. Wide tables scroll internally without moving the button. Copy all rows including the header as tab-separated text; show success or failure in place and announce the result.
+- Markdown tables span the available text column. Align the first column with the prose. Use a transparent semibold header, 14px table text, horizontal rules only and a subtle row hover. Reserve the header’s right edge for a fixed 24px keyboard-accessible copy target with a 13px Lucide icon. Wide tables scroll internally without moving the button. Copy all rows including the header as tab-separated text; show success or failure in place and announce the result.
 
 - User messages are compact right-aligned bubbles sized to content, with a sensible maximum width.
-- Message footers place local date and time to the minute, optional elapsed time and actions on one row 8px below the content. Align right for user bubbles and left for replies. Use `--text-meta` with tabular UI digits; reveal seconds on hover.
+- Message footers place local date and time to the minute, optional elapsed time and actions on one row 8px below the content. Align right for user bubbles and left for replies. Use `--text-label` with tabular UI digits; reveal seconds on hover.
 - Footer copy/edit/fork use 12px Lucide icons (1px rendered stroke) on 24px targets (`--control-height-inline`). Keep the shared hover and keyboard focus states. Copy feedback replaces the icon in place.
-- User bubbles use the borderless raised surface, 8px vertical and 16px horizontal padding, and the shared 12px panel radius. User text preserves line breaks and wraps long unbroken strings.
-- Assistant responses are unframed and use one subtle 2px action marker at the first answer line; completed responses do not carry a full-height rail.
+- User bubbles use the borderless `--surface-message`, 8px vertical and 16px horizontal padding, and the 18px composer radius. User text preserves line breaks and wraps long unbroken strings.
+- Assistant responses are unframed. Align summaries, answers, tables and resources to the same left edge. Separate paragraphs by 16px, list items by 2px.
+- Use localized elapsed time in collapsed summaries; do not repeat it in the footer. Keep compact `s` or `m s` in other controls. Keep transient reconnect notices in the active process status, not the composer error slot.
 - Async model questions render below the related answer as one compact unframed prompt with no accent rail. Use a 16px question icon, 12px secondary heading, 13px/20px question and option text, borderless option rows with a circle/check selection indicator, and one 28px right-aligned send action. Selected options use `--surface-selected` (lavender in light, neutral gray in dark); the send action alone uses `--surface-action`. Long questions and options wrap; free-text fields have an accessible question label. Selecting an option does not submit immediately; every question also allows free-text input. All answers are sent together; controls freeze while pending, remain read-only after success, and unlock with the draft preserved after failure. Confirmed native replies restore answered state by question identity.
 - Reasoning, commands, MCP calls, and file work collapse into one process group after completion.
 - Process summaries are low-contrast, unframed rows. Their verbs come only from structured Core events: tool calls are described as calls rather than loads, and command text may be shown inline when exactly one command is represented.
@@ -281,14 +284,14 @@ Radii:
 - Timestamps and duration sit at least 6px away from message content.
 - File changes appear once at the end of the turn, grouped by file with semantic status color.
 - Streaming indicators must not resize the message column or steal focus.
-- Fenced Markdown code fills the reply column with one continuous container, no outer stroke and dedicated 12px `--radius-code-block`. The body uses `--surface-panel`; the header uses the subtly distinct `--surface-input`, a 16px code icon, 12px language label, and 28px wrap/copy controls. Header and body share 16px horizontal padding without a divider; the header is 32px high with 28px controls. Code uses regular-weight 13px/20px monospace; long lines scroll internally by default, with a per-block wrap toggle that never changes copied text. Inline code remains inline.
+- Fenced Markdown code fills the reply column with one continuous container, no outer stroke and dedicated 12px `--radius-code-block`. The body and header share `--surface-code`; the header has a 16px code icon, 12px language label, and 28px wrap/copy controls. Header and body share 16px horizontal padding without a divider; the header is 32px high with 28px controls. Code uses regular-weight 13px/20px monospace; long lines scroll internally by default, with a per-block wrap toggle that never changes copied text. Inline code remains inline.
 
 ## Composer
 
 - On a new conversation, group the welcome heading, compact task modes, project selector and composer on one center axis. Only the selected mode has a persistent fill. Keep the project picker aligned to the writing surface. Show the context meter only after a thread exists. Bound upward menus to the space above the toolbar.
 - During a task, clicking Send queues the draft. With a draft present, hover or use Up/Down on Send to choose an action. Escape returns keyboard focus without sending.
 
-- Composer is the dominant bounded tool surface and uses the dedicated 16px composer radius, with a quiet neutral background and a 32px action toolbar. It shares the conversation column width so its edges align with timeline turn frames; assistant content retains its 16px marker indent. The main timeline measures column width outside the scrollbar gutter.
+- The composer uses `--radius-composer` and `--surface-composer`. Its edges align with the main conversation text column. The main timeline measures column width outside the scrollbar gutter.
 - Notices and queue panels stack above the composer with an `8px` gap. The goal strip is an independent borderless row with an 8px gap above the composer.
 - The text area has no inner card border; toolbar and input share one surface.
 - In the main conversation, the timeline spans the full area below the header and the composer overlays its bottom center. Resizing the composer must not move the message-navigation rail or shorten the scrollbar track. Reserve the measured composer height after the last turn; keep the latest reply above it when already at the bottom, and preserve the scroll position while browsing history. This does not change the side-chat layout.

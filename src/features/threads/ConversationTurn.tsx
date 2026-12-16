@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, CircleAlert, Copy, FilePenLine, GitFork, Pencil, Terminal, Wrench } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, Copy, GitFork, Pencil } from "lucide-react";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import type { McpToolCallProgressNotification } from "../../generated/app-server/v2/McpToolCallProgressNotification";
@@ -95,7 +95,7 @@ function lastActivityBlockIndex(blocks: TurnBlock[]) {
   return -1;
 }
 
-function completedProcessSummary(items: ThreadItem[]) {
+function completedProcessSummary(items: ThreadItem[], durationMs: number | null) {
   const hasTool = items.some((item) => item.type === "mcpToolCall" || item.type === "dynamicToolCall");
   const hasFileChange = items.some((item) => item.type === "fileChange" && item.status === "completed");
   const hasCommand = items.some((item) => item.type === "commandExecution" && item.status !== "declined");
@@ -106,11 +106,9 @@ function completedProcessSummary(items: ThreadItem[]) {
   ].filter((action): action is string => Boolean(action));
   const label = actions.length > 1
     ? `${actions.slice(0, -1).join("、")}并${actions[actions.length - 1]}`
-    : actions[0] ?? "已处理";
-  return {
-    label,
-    icon: hasFileChange ? "file" : hasTool ? "tool" : hasCommand ? "command" : "status",
-  } as const;
+    : actions[0];
+  if (durationMs == null) return label ?? "查看过程";
+  return `${label ? `${label} · ` : "用时 "}${formatTurnDuration(durationMs, "summary")}`;
 }
 
 function MessageTime({ timestamp, durationMs }: { timestamp: string; durationMs?: number | null }) {
@@ -180,13 +178,10 @@ export function ConversationTurn({
   const collapseCompletedProcess = !active && turn.status === "completed" && userMessageCount <= 1 && answerItems.length > 0
     && activityBlocks.length > 0 && finalActivityBlockIndex < finalAnswerBlockIndex;
   const durationMs = turnDurationMs(turn);
-  const completedProcessDuration = durationMs === null ? "" : ` · ${formatTurnDuration(durationMs)}`;
-  const completedProcess = completedProcessSummary(items);
   const lastAgentMessageId = answerItems[answerItems.length - 1]?.id;
   const sentTiming = formatMessageTimestamp(turn.startedAt);
   const answerTiming = formatMessageTimestamp(turn.completedAt);
   const agentText = answerItems.map((item) => item.text).join("\n\n");
-  const firstAgentMessageId = answerItems[0]?.id;
   const fileChangeItems = items.filter((item): item is Extract<ThreadItem, { type: "fileChange" }> => item.type === "fileChange");
 
   return (
@@ -227,17 +222,8 @@ export function ConversationTurn({
               ? blockIndex === firstActivityBlockIndex && (
                 <details className="turn-process-disclosure">
                   <summary>
-                    <span className="turn-process-icon" aria-hidden="true">
-                      {completedProcess.icon === "file"
-                        ? <FilePenLine />
-                        : completedProcess.icon === "tool"
-                          ? <Wrench />
-                          : completedProcess.icon === "command"
-                            ? <Terminal />
-                            : <span className="turn-activity-indicator" />}
-                    </span>
-                    <strong>{`${completedProcess.label}${completedProcessDuration}`}</strong>
-                    <i><ChevronDown aria-hidden="true" /></i>
+                    {completedProcessSummary(items, durationMs)}
+                    <ChevronRight aria-hidden="true" />
                   </summary>
                   <div className="turn-process-content">
                     {activityBlocks.map((activityBlock) => (
@@ -280,28 +266,25 @@ export function ConversationTurn({
               />
           )}
           {block.type === "answer" && (
-            <div className={`agent-block${block.item.id === firstAgentMessageId ? "" : " agent-block-continuation"}`}>
-              {block.item.id === firstAgentMessageId && <div className="agent-accent" aria-hidden="true" />}
-              <div className="agent-content">
-                <MarkdownContent className="agent-response" onOpenPath={onOpenPath} onOpenError={onOpenError}>
-                  {block.item.text}
-                </MarkdownContent>
-                {block.item.questions && block.item.questions.length > 0 && (
-                  <AsyncQuestionCard key={block.item.id} itemId={block.item.id} questions={block.item.questions} replies={questionReplies} onSubmit={onAnswerQuestions} />
-                )}
-                {block.item.id === lastAgentMessageId && (
-                  <div className="message-meta">
-                    {answerTiming ? <MessageTime timestamp={answerTiming} durationMs={durationMs} />
-                      : (active || turn.status === "inProgress") && <span className="message-timing">生成中</span>}
-                    {!active && (
-                      <div className="message-actions">
-                        <MessageCopyButton text={agentText} label="复制回答" />
-                        {canFork && <CompactIconButton label="分叉 Session" icon={<GitFork aria-hidden="true" />} onClick={onFork} />}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+            <div className="agent-content">
+              <MarkdownContent className="agent-response" onOpenPath={onOpenPath} onOpenError={onOpenError}>
+                {block.item.text}
+              </MarkdownContent>
+              {block.item.questions && block.item.questions.length > 0 && (
+                <AsyncQuestionCard key={block.item.id} itemId={block.item.id} questions={block.item.questions} replies={questionReplies} onSubmit={onAnswerQuestions} />
+              )}
+              {block.item.id === lastAgentMessageId && (
+                <div className="message-meta">
+                  {answerTiming ? <MessageTime timestamp={answerTiming} durationMs={firstActivityBlockIndex < 0 ? durationMs : null} />
+                    : (active || turn.status === "inProgress") && <span className="message-timing">生成中</span>}
+                  {!active && (
+                    <div className="message-actions">
+                      <MessageCopyButton text={agentText} label="复制回答" />
+                      {canFork && <CompactIconButton label="分叉 Session" icon={<GitFork aria-hidden="true" />} onClick={onFork} />}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </Fragment>

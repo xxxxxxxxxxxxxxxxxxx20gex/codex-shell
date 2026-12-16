@@ -114,6 +114,8 @@ describe("conversation timing", () => {
   it("formats short and long durations", () => {
     expect(formatTurnDuration(8421)).toBe("8s");
     expect(formatTurnDuration(65_234)).toBe("1m 05s");
+    expect(formatTurnDuration(65_234, "summary")).toBe("1分钟 5秒");
+    expect(formatTurnDuration(59_999, "summary")).toBe("1分钟");
     expect(turnDurationMs({ ...completedTurn(), durationMs: null })).toBe(8_000);
   });
 
@@ -282,7 +284,8 @@ describe("conversation timing", () => {
     const markup = renderTurn({ ...completedTurn(), items: [reasoning, answer] });
 
     expect(markup).toContain('class="turn-process-disclosure"');
-    expect(markup).toContain("已处理 · 8s");
+    expect(markup).toContain("用时 8秒");
+    expect(markup).not.toContain(" · 8s");
     expect(markup).toContain("检查完成");
     expect(markup).toContain("最终回答");
     expect(markup).not.toContain('class="turn-process-disclosure" open=""');
@@ -340,7 +343,7 @@ describe("conversation timing", () => {
     };
     const markup = renderTurn({ ...completedTurn(), items: [tool, fileChange, command, answer] });
 
-    expect(markup).toContain("调用了工具、编辑了文件并运行了命令 · 8s");
+    expect(markup).toContain("调用了工具、编辑了文件并运行了命令 · 8秒");
     expect(markup).toContain("pnpm test");
     expect(markup).not.toContain("加载了工具");
   });
@@ -363,8 +366,8 @@ describe("conversation timing", () => {
     };
     const markup = renderTurn({ ...completedTurn(), items: [compaction, user, answer] });
 
-    expect(markup.indexOf("当前是什么模型")).toBeLessThan(markup.indexOf("已处理"));
-    expect(markup.indexOf("已处理")).toBeLessThan(markup.indexOf("当前使用 GPT 模型。"));
+    expect(markup.indexOf("当前是什么模型")).toBeLessThan(markup.indexOf("用时 8秒"));
+    expect(markup.indexOf("用时 8秒")).toBeLessThan(markup.indexOf("当前使用 GPT 模型。"));
     expect(markup).toContain("已压缩会话上下文");
   });
 
@@ -459,16 +462,16 @@ describe("conversation timing", () => {
     const commentary: ThreadItem = { type: "agentMessage", id: "commentary-1", text: "我先检查项目结构。", phase: "commentary", moderation: null, memoryCitation: null, questions: null, delivery: null };
     const reasoning: ThreadItem = { type: "reasoning", id: "reasoning-1", summary: ["定位核心模块"], content: [] };
     const answer: ThreadItem = { type: "agentMessage", id: "answer-1", text: "检查完成。", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
-    const markup = renderTurn({ ...completedTurn(), items: [commentary, reasoning, answer] });
+    const markup = renderTurn({ ...completedTurn(), items: [commentary, reasoning, answer], durationMs: null, startedAt: null });
 
-    expect(markup).toContain("已处理 · 8s");
+    expect(markup).toContain("查看过程");
+    expect(markup).not.toContain("用时");
     expect(markup).toMatch(/class="[^"]*\bturn-commentary\b[^"]*"/);
     expect(markup).toContain("我先检查项目结构。");
     expect(markup).toContain('class="activity-reasoning-note"');
     expect(markup.indexOf("我先检查项目结构。")).toBeLessThan(markup.indexOf("定位核心模块"));
     expect(markup).toMatch(/class="[^"]*\bagent-response\b[^"]*"/);
     expect(markup).toContain("检查完成。");
-    expect((markup.match(/class="agent-accent"/g) ?? []).length).toBe(1);
   });
 
   it("omits completed reasoning entries that contain no visible content", () => {
@@ -565,7 +568,7 @@ describe("conversation timing", () => {
     expect(markup).not.toContain("```powershell");
   });
 
-  it("uses a minimal assistant accent and summarizes file changes at the end", () => {
+  it("keeps consecutive answers unframed and summarizes file changes at the end", () => {
     const firstAgent: ThreadItem = { type: "agentMessage", id: "agent-1", text: "第一段", phase: null, moderation: null, memoryCitation: null, questions: null, delivery: null };
     const secondAgent: ThreadItem = { type: "agentMessage", id: "agent-2", text: "第二段", phase: null, moderation: null, memoryCitation: null, questions: null, delivery: null };
     const fileChange: ThreadItem = {
@@ -580,7 +583,8 @@ describe("conversation timing", () => {
     };
     const markup = renderTurn({ ...completedTurn(), items: [firstAgent, fileChange, secondAgent] });
 
-    expect((markup.match(/class="agent-accent"/g) ?? []).length).toBe(1);
+    expect((markup.match(/class="agent-content"/g) ?? []).length).toBe(2);
+    expect(markup).not.toContain('class="agent-accent"');
     expect(markup).not.toContain('class="agent-avatar"');
     expect(markup).not.toContain('class="agent-meta"');
     expect(markup).not.toContain("<strong>Codex</strong>");
