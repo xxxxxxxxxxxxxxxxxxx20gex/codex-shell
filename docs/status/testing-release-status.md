@@ -2,7 +2,7 @@
 
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
 - 当前状态：[最近发布](#最近发布)仅记录已上传资产。后台检查只提醒，用户手动更新才下载、验签并启动安装器；本地 Debug 验证不代表正式发布。
-- 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。专项入口见 [测试脚本说明](../../tests/scripts/README.md)。
+- 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。它不包含浏览器和原生界面专项；按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择[测试脚本](../../tests/scripts/README.md)和人工验证范围。
 - 已知问题：缺少 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与多渠道对话，其余见[未覆盖范围](#未覆盖范围)。
 - 最后更新：2026-12-16

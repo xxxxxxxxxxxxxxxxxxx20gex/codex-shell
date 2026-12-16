@@ -40,7 +40,7 @@ $browserPath = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 ```
 
-除标明固定端口的脚本外，可在两个路径后指定端口。按 [DESIGN.md](../../DESIGN.md) 检查四种尺寸；各专项使用前端、组件夹具或模拟 IPC，不能替代完整 WebView2、真实凭据或服务验收。截图位置以脚本输出为准。
+除标明固定端口的脚本外，可在两个路径后指定端口。按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择专项，对照[设计验收清单](../../DESIGN.md#acceptance-checklist)补查脚本未覆盖的状态。各专项使用前端、组件夹具或模拟 IPC，不能替代完整 WebView2、真实凭据或服务验收。截图位置以脚本输出为准。
 
 | pnpm 命令 | 默认端口 | 重点 |
 | --- | --- | --- |

@@ -7,21 +7,24 @@
 
 Qizhou (栖舟, formerly Codex Shell) is a personal Windows AI development workstation. The interface must feel quiet, precise, and operational: optimized for long sessions, scanning, comparison, and repeated action. It is not a marketing surface, a dashboard of decorative cards, or a showcase for visual effects.
 
-The design direction is **Studio Notebook**:
+**Studio Notebook** pairs pearl surfaces and soft violet actions in light mode with neutral black and gray layers in dark mode. Keep the mist-blue sailboat and optional pet distinctive without competing with the conversation.
 
-- neutral pearl writing surfaces, lavender selection and soft violet primary actions in light appearance;
-- high legibility with restrained contrast between structural layers;
-- lavender accent for active text and selection in light appearance, with a separate soft violet primary fill and dark ink; blue, amber, and red retain semantic meaning in both appearances;
-- dark appearance keeps neutral black and gray layers;
-- small 16px icons without decorative tiles; borderless actions and lists with stable 28px hit targets;
-- An optional local pet uses original GIFs without recoloring or redrawing. Reserve 162×123px on the welcome screen only in inline mode with an installed pack. Floating mode uses a separate transparent, draggable, always-on-top window with an accessible close action.
-- assistant output integrated into the timeline instead of boxed into repeated cards.
+### Design decisions
+
+Resolve conflicts in this order: correctness and safety, accessibility and operability, clarity and efficiency, consistency, brand, then decoration. Apply Apple HIG principles where they help a Windows user complete the task; retain Windows keyboard, pointer and window conventions.
+
+- Lead with the answer, file or action the user needs. Group related items by alignment, spacing and type before adding borders. Avoid repeated headings, nested cards and decorative icon tiles.
+- Keep frequent actions visible. Reveal secondary details on demand, but show permission, cost, data loss and irreversible consequences at the decision point, never only on hover.
+- Use the same label, icon and interaction for the same action. Give immediate feedback, distinguish pending from confirmed, and offer a recovery path on failure. Do not move the target or steal focus during updates.
+- When space is tight, collapse secondary content before shrinking text or hit targets. Keep essential actions reachable by keyboard and do not rely on color alone to explain state.
 
 ### Built-in plugin surfaces
 
 The host places sidebar pages after Skills and owns the welcome stack and conversation dock. Widgets must fit the supplied space, leave no gap when empty, and never cover the composer. If a widget fails, remove only that widget. Failed pages offer retry and return; failed secondary windows offer retry and close. Never replace the conversation with a plugin error.
 
 ### Desktop pet
+
+Use original GIFs without recoloring or redrawing. Reserve 162×123px on the welcome screen only in inline mode with an installed pack. Floating mode uses a separate transparent, draggable, always-on-top window with an accessible close action.
 
 With turns present, dock the inline pet in the lower-left gutter beside the main composer. Fit the available space without shifting the column, covering navigation, or following the timeline scroll. Keep the compact hit target even with both side panels open.
 
@@ -31,16 +34,12 @@ In automatic mode, respond briefly to confirmed workspace actions in place, with
 
 ## Workbench hierarchy
 
-Opening Skills preserves the current session and draft. Keep native caption buttons and a separate drag region. An empty workspace has one display heading (22–32px), optional inline pet and compact icon-and-label radio cards for writing, planning and goals. Center each icon-and-label pair horizontally and vertically within its card. Changing cards never submits or replaces the draft. In existing threads omit the mode cards. Use opaque surfaces, system text, and elevation only for floating controls.
+Opening Skills or Desktop pet preserves the current session and draft. Keep the [window controls](#window-chrome) separate from the drag region. An empty workspace has one display heading (22–32px), optional inline pet and compact icon-and-label radio cards for writing, planning and goals. Center each icon-and-label pair horizontally and vertically within its card. Changing cards never submits or replaces the draft. In existing threads omit the mode cards.
 
 ## Source Of Truth
 
-- This file is the normative design contract for new or modified UI.
-- `src/styles/tokens.css` is the runtime token implementation and must converge on this contract.
-- Feature CSS may consume tokens but must not redefine the global type, color, spacing, radius, control-height, shadow, or motion scales.
-- A design exception must be documented here before it becomes a new reusable pattern.
-- Screenshots and mockups are evidence for a change, not a second design system.
-- Before changing a button or control, inspect the accepted design mockup and the owning tokens; preserve the shared control geometry and use explicit size/visual hierarchy (primary, secondary, ghost, danger) instead of inventing per-screen dimensions.
+- This contract defines intended roles, interactions and exceptions. [tokens.css](src/styles/tokens.css) defines runtime values. Keep both aligned when changing a shared scale; feature CSS consumes semantic tokens instead of redefining them.
+- Use shared controls and their variants before introducing a local treatment. Screenshots and mockups illustrate decisions; they do not override this contract. See [UI review scope](AGENTS.md#ui-验收分级) for verification requirements.
 
 ## Typography
 
@@ -122,7 +121,7 @@ Rules:
 - Accent colors communicate action or state; they are not decoration.
 - In light mode the soft violet fill appears once per local action group. Lavender active text and selected surfaces do not become filled primary buttons.
 - Text contrast must meet WCAG AA against its actual surface.
-- Avoid pure white, pure black, gradients, glow decoration, and large tinted backgrounds.
+- Reserve pure white and black for defined roles such as the light panel and sketch canvas. Avoid decorative gradients, glows and large tinted backgrounds.
 - Destructive controls stay neutral until hover or confirmation, then use danger semantics.
 
 ### Appearance modes
@@ -153,23 +152,20 @@ Stable dimensions:
 - regular control and list row: `32px` high;
 - history row: `32px` high with a single-line title; project headings: `40px`;
 - composer toolbar: `32px` high;
-- icon: `16px`, stroke `1.75px`;
 - sidebar target width: `248px`, inspector target width: `288px`; project files and previews open at `400px`;
 - region header: `48px` high (`--header-height`) for the conversation, inspector home, project files, and side chat so their bottom borders align; secondary bars inside a region (such as the file preview path bar) use `32px`;
 - main content column: the [title-bar width menu](#window-chrome) saves the choice on selection. It sets `--column-content-width` for new and existing conversations (including turns, notices, queue, goal and composer), Skills and Desktop Pet. Standard is `760px` by default, Wide is `1120px`, and Fill uses the available pane. Center the content, not its scrollport: keep the vertical scrollbar at the pane's right edge. Always shrink to fit, reserving room for navigation and the docked pet. Side chat, file preview and dialogs size independently;
-- queued messages are a sibling panel immediately above the composer; queue rows must not be nested inside the composer input surface;
 
 Radii:
 
 - row and inline highlight: `4px`;
 - button, input, compact control: `8px`;
-- menu: `12px`; dialog and composer: `18px` to distinguish the primary writing surface;
+- menu: `--radius-panel` (12px); dialog: `--radius-dialog` and composer: `--radius-composer` (both 18px);
 - do not use pills unless the value is a short status or removable selection.
 
 ## Icons
 
-- Production UI uses `lucide-react` icons when implementation begins.
-- Icons are `16px` with `1.75px` stroke and inherit `currentColor`.
+- Standard actions use `lucide-react` at `--icon-size` (16px), with `1.75px` stroke and `currentColor`. Only documented inline exceptions use `--icon-size-inline`.
 - Do not mix Unicode symbols, emoji, text approximations, and custom SVGs for standard actions.
 - Icon-only buttons require an accessible name and a tooltip after approximately `300ms` hover.
 - Use one icon for one concept across the app: add, close, send, archive, delete, copy, fork, plan, goal, settings, collapse, and expand must not have local variants.
@@ -313,12 +309,12 @@ Radii:
 - Brush size is controlled by a vertical slider on the left edge of the canvas. Color choices sit in a compact bottom palette with circular swatches and one custom-color control. These controls stay over the canvas so they do not create a second panel or reduce the working area with a full-width toolbar.
 - Close remains in the upper-left header action slot; cancel and the single primary save action remain right-aligned in the footer. The save action is the only filled action in that local group.
 - The canvas uses the dedicated `--surface-sketch` as a uniform black working field; popover background, focus ring, and shadow continue to use semantic tokens. Feature CSS must not introduce a new global color, radius, or control scale for drawing tools.
-- Tooltips and accessible names are required for icon-only tools, swatches, the size slider, and custom color input. Focus must remain visible, and the layout must fit at 1440x900, 1280x780, 1024x720, and 900x700 without horizontal overflow. Reduced motion keeps the controls static.
+- Tooltips and accessible names are required for icon-only tools, swatches, the size slider, and custom color input. Focus must remain visible without horizontal overflow at all supported sizes. Reduced motion keeps the controls static.
 
 ## Responsive Behavior
 
-- At `>= 1180px`, show all three regions.
-- From `900px` to `1179px`, inspector defaults closed and opens as an overlay.
+- The inspector starts closed. At `>= 1180px`, opening it adds an inline column alongside the conversation and any visible sidebar.
+- From `900px` to `1179px`, the inspector opens as an overlay.
 - Below `900px`, sidebar and inspector are independent overlays; the conversation and composer remain primary.
 - Resizers remain keyboard reachable and do not overlap row text.
 - Panel visibility controls stay hidden during normal use and reveal only when the divider is hovered, focused, or actively resized; collapsed-panel controls remain visible so the panel can be restored.
@@ -327,6 +323,8 @@ Radii:
 
 ## Acceptance Checklist
 
+Apply the [review level](AGENTS.md#ui-验收分级) to the affected components and flows.
+
 - No meaningful text below `11px`.
 - No component-local hardcoded color when a semantic token exists.
 - Transitional aliases may cover only non-color migration roles; theme-sensitive colors consume canonical semantic Tokens directly.
@@ -334,8 +332,8 @@ Radii:
 - No nested cards or double borders.
 - Button, icon, and row geometry is stable across hover, loading, and selection.
 - Light/dark contrast is not inferred from screenshots; verify computed colors.
-- Verify desktop at `1280x780` and `1440x900`, compact at `1024x720`, and narrow at `900x700`.
-- Verify keyboard focus, tooltip naming, outside-click dismissal, reduced motion, truncation, and Chinese/Latin alignment.
+- Verify keyboard access, visible focus and focus return, accessible names, Escape and outside-click behavior where applicable. Check reduced motion, long text, truncation and Chinese/Latin alignment.
+- Check relevant empty, loading, disabled, success and error states. Confirm that status changes preserve the user's input, scroll position and access to controls unless the action requires a change.
 
 ## Shared Surfaces
 
