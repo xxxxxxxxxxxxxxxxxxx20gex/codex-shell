@@ -74,6 +74,8 @@
 
 ## 最近发布
 
+2026-12-17 仓库更名为 `xizhou`，未替换发布资产。新旧地址实际返回的 `latest.json` 与 GitHub 资产 SHA-256 一致，两条安装器链接跟随跳转后 HEAD 均为 200。v0.4.0 清单内仍是原地址，旧版升级依赖 GitHub 重定向，勿复用原仓库名。Chrome 四尺寸、深浅主题验证“关于”跳转目标；未执行覆盖安装。
+
 [栖舟 v0.4.0](../releases/v0.4.0.md) · 2026-12-15 · Core 0.177.4。`release/v0.4.0` 与 `v0.4.0` 均指向 `f52a637`。GitHub Latest 的 `xizhou_0.4.0_x64-setup.exe`、同名 `.sig` 和 `latest.json` 的 SHA-256 均与本地一致。安装器 SHA-256：`e5af99505ea3ff349a2a3c5801c2ad596a2a4d25020ffbd4ca108025f682d5b0`。
 
 `pnpm release:verify` 已核验 Updater 签名、更新清单、内核与三个配套程序的哈希。通过 v0.3.2 的公开更新地址取回 v0.4.0 清单，内容与本地一致，安装器地址 HEAD 返回 200。未实测完整旧版覆盖安装、卸载和真实客户端升级。安装器无 Windows Authenticode 签名。

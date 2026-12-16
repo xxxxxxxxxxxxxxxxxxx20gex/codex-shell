@@ -1,6 +1,6 @@
 # Bundled component notices
 
-Qizhou (栖舟, formerly Codex Shell) bundles an unmodified Codex Runtime and its companion binaries so
+xizhou (栖舟) bundles an unmodified Codex Runtime and its companion binaries so
 that the application can run without a separate Codex installation.
 
 - `Apache-2.0.txt` is the Apache License 2.0 text used by the Codex project.
@@ -15,7 +15,7 @@ that the application can run without a separate Codex installation.
   the Unlicense). Source and release: https://github.com/BurntSushi/ripgrep/tree/15.2.0.
   The archive and executable SHA-256 pins are in `scripts/stage-ripgrep.ps1`.
 
-The Codex Runtime is an independent component of Qizhou. Qizhou does
+The Codex Runtime is an independent component of xizhou. xizhou does
 not modify Codex Core and is not an official OpenAI product or an OpenAI
 endorsed application. The installer does not contain an API key or model
 credentials; each user supplies and stores their own credentials.

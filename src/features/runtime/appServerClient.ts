@@ -1,4 +1,4 @@
-import { APP_VERSION } from "../../appVersion";
+import { APP_NAME, APP_VERSION } from "../../appVersion";
 import { ExtensionClient } from "./extensionClient";
 import { hydrateThreadHistory as hydratePaginatedThreadHistory, relocatePastedImages } from "./threadHistoryClient";
 import type { SkillsConfigWriteParams } from "../../generated/app-server/v2/SkillsConfigWriteParams";
@@ -456,7 +456,7 @@ export class AppServerClient {
       const process = await this.transport.start();
       this.activeProcess = process;
       this.initializeResponse = await this.requestRaw<InitializeResponse>("initialize", {
-        clientInfo: { name: "codex-shell", title: "栖舟", version: APP_VERSION },
+        clientInfo: { name: APP_NAME, title: "栖舟", version: APP_VERSION },
         capabilities: {
           experimentalApi: true,
           requestAttestation: false,

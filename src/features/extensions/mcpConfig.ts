@@ -14,7 +14,7 @@ export function mcpHttpUrl(endpoint: string) {
 
 export function userMcpConfig(response: ConfigReadResponse): UserMcpConfig {
   const layer = response.layers?.find((item) => item.name.type === "user" && !item.name.profile);
-  if (!layer) throw new Error("未找到 CS 用户配置层，无法安全编辑 MCP。");
+  if (!layer) throw new Error("未找到栖舟用户配置层，无法安全编辑 MCP。");
   const config = layer.config;
   if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("用户配置格式无效。");
   const servers = config.mcp_servers ?? {};

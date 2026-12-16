@@ -329,7 +329,7 @@ export function WorkspaceExplorer({ rootPath, initialFilePath = null, onClose, r
     if (menu.directory) menuActions.push({ label: expanded.has(menu.path) ? "折叠文件夹" : "展开文件夹", icon: <FolderOpen />, run: () => toggleDirectory(menu.path) });
     else {
       if (preview && selectedPath === menu.path && preview.kind !== "binary") menuActions.push({
-        label: preview.kind === "image" ? "预览与批注" : "在 CS 中预览", icon: <Eye />,
+        label: preview.kind === "image" ? "预览与批注" : "在栖舟中预览", icon: <Eye />,
         run: () => { if (preview.kind === "image") setAnnotationPath(menu.path); else selectFile(menu.path); },
       });
       if (onAddToConversation) menuActions.push({ label: "添加到当前对话", icon: <Paperclip />, run: () => onAddToConversation(menu.path) });

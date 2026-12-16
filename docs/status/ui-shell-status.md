@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：桌宠默认[内置 75 个精选动作](../../src/features/desktopPet/README.md#内置素材构建)，共用导入清单和 GIF 校验。内置动作只读，与本地原版包和自定义库合并展示，保留已保存的关联。
+- 最近变更：“关于”项目链接与更新入口切换至 `xizhou` 仓库，文件预览与 MCP 提示统一显示“栖舟”。Windows 安装和数据身份保持不变。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-17
 
@@ -10,7 +10,7 @@
 
 - [插件宿主](../../src/plugins/host.tsx)按[注册表](../../src/plugins/registry.tsx)顺序接入可信编译期模块。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
-- 工作台仅发布[阶段与事件名](../plugin-development.md#工作台事件)。桌宠在插件内处理播放时长、时段、交互及跨窗口同步，不请求模型或联网下载表情。[验证范围](testing-release-status.md#专项覆盖与边界)。
+- 桌宠默认[内置 75 个只读动作](../../src/features/desktopPet/README.md#内置素材构建)，与本地原版包和自定义库合并展示，保留已保存的关联。工作台仅发布[阶段与事件名](../plugin-development.md#工作台事件)。插件不请求模型或联网下载表情。[验证范围](testing-release-status.md#专项覆盖与边界)。
 
 ## 窗口与设置
 
@@ -25,7 +25,7 @@
 - [后台检查](../../src/features/preferences/useUpdateNotice.ts)只提醒，不下载安装。按应用版本保存检查时间和提示，每 24 小时最多检查一次，失败也限频；窗口隐藏时暂停，恢复可见时按间隔判断。[手动「检查并更新」](../../src/features/preferences/RuntimePreferences.tsx)不受该间隔限制，发现新版后直接下载、验签并启动安装器。
 - Studio Notebook 新配置默认浅色，保留已有偏好。主界面与右键 Portal 共用主题并可跟随系统。`contentWidth` 与主题共用本地个性化设置，顶栏和设置页分别更新自己的字段。缺失或未知档位按标准显示；独立侧聊、文件预览和对话框不继承主栏宽度。宽度保存失败保留原档，菜单内可重试；菜单已收起时在按钮下方短暂提示，不抢焦点。
 - Windows 名称：产品名、文件描述和发布者为“栖舟”。安装路径、旧注册键与快捷方式归属见[安装兼容说明](../../src-tauri/installer/README.md)。从 v0.4.0 起，普通安装创建快捷方式时也会检查同名冲突。
-- 品牌母版为 [qizhou-app-icon.svg](../../assets/branding/qizhou-app-icon.svg)，标题栏引用 SVG，安装和卸载共用派生 ICO。`build.rs` 跟踪图标资源，不修改系统图标缓存或固定快捷方式。
+- 品牌母版为 [xizhou-app-icon.svg](../../assets/branding/xizhou-app-icon.svg)，标题栏引用 SVG，安装和卸载共用派生 ICO。`build.rs` 跟踪图标资源，不修改系统图标缓存或固定快捷方式。
 
 ## 输入、反馈与文件操作
 

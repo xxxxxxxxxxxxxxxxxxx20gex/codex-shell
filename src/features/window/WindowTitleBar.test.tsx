@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 import { WindowTitleBar } from "./WindowTitleBar";
 import { ContentWidthMenu } from "../layout/ContentWidthMenu";
-import productMarkUrl from "../../../assets/branding/qizhou-app-icon.svg";
-import productMarkSource from "../../../assets/branding/qizhou-app-icon.svg?raw";
+import productMarkUrl from "../../../assets/branding/xizhou-app-icon.svg";
+import productMarkSource from "../../../assets/branding/xizhou-app-icon.svg?raw";
 import bundleConfigSource from "../../../src-tauri/tauri.conf.json?raw";
 import installerSource from "../../../src-tauri/installer/installer.nsi?raw";
 
@@ -43,7 +43,7 @@ it("uses monitor-aware restore for both the window button and title-bar double-c
   expect(mocks.invoke).toHaveBeenCalledTimes(2);
 });
 
-it("uses the shared Qizhou product mark", () => {
+it("uses the shared xizhou product mark", () => {
   const { container } = render(<WindowTitleBar />);
   const mark = container.querySelector<HTMLImageElement>(".window-title-mark");
   expect(mark?.getAttribute("src")).toBe(productMarkUrl);

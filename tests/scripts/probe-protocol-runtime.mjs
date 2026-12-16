@@ -51,7 +51,7 @@ function request(method, params) {
 
 try {
   await request("initialize", {
-    clientInfo: { name: "cs-protocol-probe", version: "0.1.4" },
+    clientInfo: { name: "xizhou", title: "栖舟", version: "0.1.4" },
     capabilities: { experimentalApi: true, requestAttestation: false },
   });
   child.stdin.write(`${JSON.stringify({ method: "initialized" })}\n`);

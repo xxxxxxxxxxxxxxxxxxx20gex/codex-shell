@@ -47,7 +47,7 @@ fn builds_environment_authenticated_gateway_provider() {
             "-c",
             "model_provider=\"codex_shell_gateway\"",
             "-c",
-            "model_providers.codex_shell_gateway.name=\"Codex Shell Gateway\"",
+            "model_providers.codex_shell_gateway.name=\"xizhou Gateway\"",
             "-c",
             "model_providers.codex_shell_gateway.base_url=\"https://gateway.example/v1\"",
             "-c",

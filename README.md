@@ -1,8 +1,8 @@
-# 栖舟 · Qizhou
+# 栖舟 · xizhou
 
-栖舟（原名 Codex Shell，简称 CS）是面向个人开发者的 Windows 桌面智能体工作台。用自己的 API Key 接入 GPT、DeepSeek 或兼容网关，在同一个窗口里管理项目、发送任务、查看执行过程和文件变更。栖舟复用原版 `codex app-server`，不要求登录 ChatGPT，也不共用官方 Codex 的会话与设置。
+栖舟（xizhou）是面向个人开发者的 Windows 桌面智能体工作台。用自己的 API Key 接入 GPT、DeepSeek 或兼容网关，在同一个窗口里管理项目、发送任务、查看执行过程和文件变更。栖舟复用原版 `codex app-server`，不要求登录 ChatGPT，也不共用官方 Codex 的会话与设置。
 
-[下载 Windows 版](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell/releases/latest) · [配置模型渠道](#配置-gpt--deepseek) · [管理扩展](#管理扩展) · [从源码运行](#从源码运行) · [文档地图](docs/README.md)
+[下载 Windows 版](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest) · [配置模型渠道](#配置-gpt--deepseek) · [管理扩展](#管理扩展) · [从源码运行](#从源码运行) · [文档地图](docs/README.md)
 
 [v0.4.0 安装版](docs/releases/v0.4.0.md)使用 Core 0.177.4。本文标注「源码版」的功能尚未随该安装包发布。升级前请备份完整数据目录。
 
@@ -161,7 +161,7 @@ MCP 的 reload、OAuth 和已配置服务器可能主动连接各自服务端；
 
 排队发送、Steer 引导、自动重试、上下文压缩，以及用户主动触发的 Plan、Goal、Review
 或工具操作，都属于原任务的后续处理，可能继续产生发往所选模型服务的请求。具体请求的保留、
-日志和处理方式取决于用户配置的模型服务或网关及其隐私政策，CS 无法替代该服务提供方作出承诺。
+日志和处理方式取决于用户配置的模型服务或网关及其隐私政策，栖舟无法替代该服务提供方作出承诺。
 
 对话渠道 API Key 仅保存到 Windows Credential Manager，不写入仓库、Session 文件、普通配置文件或应用日志。生图使用独立的环境变量，向所选渠道提交提示词和指定的参考图，输出图片旁的 JSON 会记录提示词和输入路径，分享前请检查内容。「通用生图」未指定渠道且未配置默认生图变量时，仍兼容旧版的 `TUZI_API_KEY` 和 `TUZI_BASE_URL`。
 
@@ -212,8 +212,8 @@ Composer 中的权限选择对应 app-server 的原生沙盒边界：
 先结束本仓库 Debug 实例中正在进行的任务。`desktop:build` 会停止本仓库 `src-tauri/target` 下的进程以释放文件占用。
 
 ```powershell
-git clone https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell.git
-cd codex-shell
+git clone https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou.git
+cd xizhou
 pnpm install
 pnpm runtime:stage
 pnpm desktop:build
@@ -255,7 +255,7 @@ pnpm desktop:build
 # 在工作区干净、HEAD 为候选发布提交时执行
 $releaseCommit = git rev-parse --verify HEAD
 if ($LASTEXITCODE -ne 0) { throw '无法确定候选发布提交' }
-pnpm release:package -Repository "OWNER/REPOSITORY"
+pnpm release:package -Repository "xxxxxxxxxxxxxxxxxxx20gex/xizhou"
 if ($LASTEXITCODE -ne 0) { throw '打包失败，停止发布' }
 git diff --exit-code $releaseCommit -- bundled/runtime-manifest.json
 if ($LASTEXITCODE -ne 0) { throw '无法确认 Runtime 与候选提交一致，停止发布' }

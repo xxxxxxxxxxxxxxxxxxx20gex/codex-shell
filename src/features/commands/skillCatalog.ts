@@ -13,7 +13,7 @@ export const builtins = [
   { id: "local-credential-memory", title: "凭证管理", Icon: KeyRound, command: "install_builtin_credentials", group: "栖舟内置",
     description: "使用独立的明文凭证文件，按授权查找、保存和更新任务凭证。", aliases: "复用 导入 删除 API Key SSH" },
   { id: "cs-docs", title: "栖舟文档", Icon: BookOpen, command: "install_builtin_cs_docs", group: "系统",
-    description: "说明栖舟当前实现、配置、开发流程和能力边界。", aliases: "CS 文档 Codex Shell 文档 实现 开发" },
+    description: "说明栖舟当前实现、配置、开发流程和能力边界。", aliases: "xizhou 文档 实现 开发 CS Codex Shell" },
 ] as const;
 
 export type Builtin = typeof builtins[number];

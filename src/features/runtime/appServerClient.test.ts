@@ -43,6 +43,7 @@ describe("AppServerClient", () => {
     expect(transport.sent.filter((message) => message.method === "initialize")).toEqual([
       expect.objectContaining({
         params: expect.objectContaining({
+          clientInfo: { name: "xizhou", title: "栖舟", version: expect.any(String) },
           capabilities: {
             experimentalApi: true,
             requestAttestation: false,

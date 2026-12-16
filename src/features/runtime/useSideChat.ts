@@ -11,6 +11,8 @@ import { agentSessionReducer, initialAgentSessionState, type AgentSessionAction,
 import { errorMessage } from "../../shared/errors";
 import { buildHostInstructions } from "./hostInstructions";
 
+export const SIDE_CHAT_SOURCE = "xizhou-side-chat";
+
 interface Props {
   clientRef: MutableRefObject<AppServerClient | null>;
   ensureConnected: () => Promise<AppServerClient>;
@@ -141,7 +143,7 @@ export function useSideChat({
         approvalPolicy: "never", approvalsReviewer: "user", permissions: ":read-only",
         model: settings.modelId, serviceTier: settings.serviceTier, cwd: mainThread ? String(mainThread.cwd) : projectCwd ?? null,
         developerInstructions: buildHostInstructions(personalization?.customInstructions),
-        ephemeral: true, threadSource: "codex-shell-side-chat",
+        ephemeral: true, threadSource: SIDE_CHAT_SOURCE,
       } as const;
       const response = mainThread && lastTurnId
         ? await client.forkThread({ ...options, threadId: mainThread.id, lastTurnId, excludeTurns: true })

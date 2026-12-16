@@ -68,5 +68,5 @@ pub fn run() {
             workspace::reveal_path_in_explorer,
         ])
         .run(tauri::generate_context!())
-        .expect("failed to run Codex Shell");
+        .expect("failed to run xizhou");
 }

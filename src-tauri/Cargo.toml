@@ -1,8 +1,8 @@
 [package]
 name = "xizhou"
 version = "0.4.0"
-description = "A personal desktop shell for Codex app-server"
-authors = ["Xizhou Contributors"]
+description = "栖舟（xizhou）· 基于 Codex app-server 的个人 Windows 桌面智能体工作台"
+authors = ["xizhou contributors"]
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

@@ -7,6 +7,8 @@
 
 应用版本号不能单独用来判断内核和功能。公开安装包以对应发布标签的清单和更新说明为准。
 
+公开仓库为 [栖舟（xizhou）](https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou)。旧客户端仍使用改名前的更新地址，需保留旧路径的重定向，见[更新验证](testing-release-status.md#最近发布)。
+
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
 | 源码基线 | 0.4.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。未发布功能包括[普通对话目录设置、智能命名](workspace-thread-status.md#目录与历史)、[侧聊独立换模](workspace-thread-status.md#排队引导与临时侧聊)、[桌宠批量导入与动作关联](../../src/features/desktopPet/README.md#使用与配置)和[文档质量治理技能](agent-capabilities-status.md#技能来源与能力边界)。 |
@@ -31,5 +33,5 @@
 
 ## 完整验证基线
 
-- 2026-12-17，`pnpm test:quality` 通过，92 个前端测试文件共 708 项、34 项高德离线、76 项 Rust（另 2 项按需运行），以及类型、静态分析和生产前端构建检查。
+- 2026-12-17，`pnpm test:quality` 通过，92 个前端测试文件共 708 项、34 项高德离线、78 项 Rust（另 2 项按需运行），以及类型、静态分析和生产前端构建检查。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

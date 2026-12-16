@@ -7,7 +7,7 @@ use crate::config::VENDOR_DEEPSEEK;
 ///
 /// 来源：https://cdn.deepseek.com/api-docs/codex-deepseek-setup-en.ps1（`$ModelsJson`），
 /// 获取日期 2026-09-10。Codex 只接受 `model_catalog_json` 指向的文件，因此启动时
-/// 把它物化到 Codex Shell 自己的数据目录，避免依赖安装包资源路径。
+/// 将目录写入栖舟的数据目录，避免依赖安装包资源路径。
 const DEEPSEEK_CATALOG: &str = include_str!("../../assets/catalogs/deepseek-models.json");
 
 /// 返回该厂商需要注入的模型目录路径；使用 Core 内置目录的厂商返回 `None`。

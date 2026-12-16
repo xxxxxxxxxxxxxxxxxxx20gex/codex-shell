@@ -31,7 +31,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMyQjcxMTgwNTI2RDdEQgpSV1RiMXlZRkdIRXJBeWlnSkRzeno0TlNFSEtwZWZBUmU1c1d3WGhkN0dJSmdoTDhqenR1MkRPYgo=",
       "endpoints": [
-        "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell/releases/latest/download/latest.json"
+        "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou/releases/latest/download/latest.json"
       ]
     }
   },

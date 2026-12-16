@@ -133,7 +133,7 @@ try {
           await page.getByRole('button', {name:'关于', exact:true}).click();
           await page.getByRole('heading', {name:'关于栖舟'}).waitFor();
           assert.equal(await page.getByRole('link').count(),1);
-          assert.equal(await page.getByRole('link', {name:'项目仓库'}).getAttribute('href'),'https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell');
+          assert.equal(await page.getByRole('link', {name:'项目仓库'}).getAttribute('href'),'https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou');
           await page.getByRole('link', {name:'项目仓库'}).focus();
           assert(await page.getByRole('link', {name:'项目仓库'}).evaluate(el=>el===document.activeElement));
           await screenshot(page, `about-${theme}-${width}.png`);

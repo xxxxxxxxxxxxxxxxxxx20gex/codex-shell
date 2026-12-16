@@ -41,7 +41,7 @@ export function useWorkspaceFiles(
     const response = await client.fuzzyFileSearch({
       query: query.trim(),
       roots: [projectCwd],
-      cancellationToken: "codex-shell-composer-file-search",
+      cancellationToken: "xizhou-composer-file-search",
     });
     return response.files.slice(0, 12);
   }, [ensureConnected, projectCwd]);
@@ -75,7 +75,7 @@ export function useWorkspaceFiles(
 
   const watchWorkspacePath = useCallback<WatchWorkspacePath>(async (path, onChanged) => {
     const client = await ensureConnected();
-    const watchId = `codex-shell-workspace-${Date.now()}-${nextWatchId++}`;
+    const watchId = `xizhou-workspace-${Date.now()}-${nextWatchId++}`;
     let disposed = false;
     const disposeNotification = client.onNotification("fs/changed", (params) => {
       const notification = params as FsChangedNotification;

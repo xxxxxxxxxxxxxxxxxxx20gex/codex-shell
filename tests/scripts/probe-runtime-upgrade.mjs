@@ -81,7 +81,7 @@ async function connect(binary, overrides = []) {
     },
   };
   client = connection;
-  await rpc("initialize", { clientInfo: { name: "cs-upgrade-probe", version: "1" }, capabilities: { experimentalApi: true, requestAttestation: false } });
+  await rpc("initialize", { clientInfo: { name: "xizhou-upgrade-probe", version: "1" }, capabilities: { experimentalApi: true, requestAttestation: false } });
   child.stdin.write(`${JSON.stringify({ method: "initialized" })}\n`);
   return connection;
 }
@@ -251,7 +251,7 @@ try {
   const replacement = await turn(thread.id, "Replacement input");
   const fork = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, excludeTurns: true });
   assert.equal((await history(fork.thread.id)).length, 1);
-  const side = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, ephemeral: true, excludeTurns: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "codex-shell-side-chat" });
+  const side = await client.rpc("thread/fork", { threadId: thread.id, lastTurnId: first, ephemeral: true, excludeTurns: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "xizhou-side-chat" });
   assert.deepEqual(side.sandbox, { type: "readOnly", networkAccess: false });
   assert.equal(side.approvalPolicy, "never");
   assert.equal(side.thread.ephemeral, true);
@@ -261,7 +261,7 @@ try {
   assert.equal(requests.at(-1).reasoning?.effort, "high");
   const checkMain = await turn(thread.id, "Check main model");
   assert.equal(requests.at(-1).model, "gpt-6.1-sol");
-  const otherSide = await client.rpc("thread/start", { cwd: home, ephemeral: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "codex-shell-side-chat" });
+  const otherSide = await client.rpc("thread/start", { cwd: home, ephemeral: true, permissions: ":read-only", approvalPolicy: "never", threadSource: "xizhou-side-chat" });
   await client.rpc("thread/unsubscribe", { threadId: thread.id });
   await turn(otherSide.thread.id, "Other side chat input");
   await turn(side.thread.id, "Side chat second input", { model: "gpt-6.1-sol", effort: "medium" });

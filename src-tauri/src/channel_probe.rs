@@ -5,7 +5,7 @@ use crate::credentials::read_channel_secret;
 
 /// 探针只验证「路由可达 + 密钥被接受 + 目录可读」，不发送推理请求，因此不产生用量。
 const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
-const USER_AGENT: &str = concat!("codex-shell/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

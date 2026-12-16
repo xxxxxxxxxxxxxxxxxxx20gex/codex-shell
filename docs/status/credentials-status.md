@@ -1,7 +1,7 @@
 # 凭据安全状态
 
 - 模块职责：在 Windows Credential Manager 保存渠道 API Key，仅在后端读取并注入授权子进程。
-- 当前状态：服务 com.codexshell.desktop、账号 provider-channel-credentials 保存按渠道 ID 索引的映射。前端只能提交密钥和查询存在性，无回读接口；MCP Token 继续使用独立的 CS 环境变量注入。
+- 当前状态：服务 com.codexshell.desktop、账号 provider-channel-credentials 保存按渠道 ID 索引的映射。前端只能提交密钥和查询存在性，无回读接口；MCP Token 继续使用栖舟独立的环境变量注入。
 - 最近变更：删除独立 save_channel_secret 前端命令，密钥增删与渠道配置统一经 save_model_settings 提交。配置先校验并检查预期版本，再在凭据锁内更新映射并提交配置；配置失败恢复旧映射，恢复失败明确报错，不吞掉删除失败。settings.json 使用同目录临时文件同步后原子替换。
 - 迁移边界：v1 使用稳定的 vendor-legacy ID，保留 settings.v1.bak.json；新映射及配置成功写入后才删除旧凭据。备份或落盘失败上报且保留旧凭据，重试不会生成另一个随机身份。首次启动也先持久化默认渠道身份。
 - 当前接口：save_model_settings(settings, expected, secretChange)、channel_secret_presence、read_channel_secret（后端）、migrate_legacy_channel_secret、save_mcp_secret、read_environment。

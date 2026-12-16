@@ -39,7 +39,7 @@ export function fakeThread(): Thread {
     cliVersion: "test",
     originator: null,
     source: "appServer",
-    threadSource: "codex-shell-side-chat",
+    threadSource: "xizhou-side-chat",
     agentNickname: null,
     agentRole: null,
     gitInfo: null,

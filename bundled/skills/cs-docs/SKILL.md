@@ -1,6 +1,6 @@
 ---
 name: cs-docs
-description: 解释和排查栖舟（xizhou，原 Codex Shell／CS）的配置、使用、安装和开发问题，区分已发布产品与源码开发版。不是官方 Codex 的产品说明。
+description: 解释和排查栖舟（xizhou）的配置、使用、安装和开发问题，区分已发布产品与源码开发版。不是官方 Codex 的产品说明。
 ---
 
 # 栖舟使用与排查

@@ -52,7 +52,7 @@ export async function resumeWithHistory(client: AppServerClient, threadId: strin
 }
 
 /**
- * Reads Core's paginated history without adding a second history format in CS.
+ * Reads Core's paginated history without adding a second history format in xizhou.
  * The server returns newest-first pages; the UI consumes chronological turns.
  */
 export async function hydrateThreadHistory(

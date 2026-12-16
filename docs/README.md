@@ -28,7 +28,7 @@
 ## 重要决策
 
 - [ADR-001：原版执行核心的选型背景](decisions/ADR-001-unmodified-codex-app-server.md)（历史决策，已由 ADR-003 替代；现行职责见[架构边界](../AGENTS.md#架构边界)）
-- [ADR-002：隔离 Codex Shell 的运行数据与凭据](decisions/ADR-002-isolated-runtime-data.md)
+- [ADR-002：隔离栖舟的运行数据与凭据](decisions/ADR-002-isolated-runtime-data.md)
 - [ADR-003：允许通过协议门禁的 Runtime 兼容更新](decisions/ADR-003-compatible-runtime-updates.md)
 - [ADR-004：以厂商分组的渠道承载模型路由](decisions/ADR-004-model-provider-channels.md)
 - [ADR-005：使用 Core 原生迁移保留旧会话编辑](decisions/ADR-005-native-history-migration.md)

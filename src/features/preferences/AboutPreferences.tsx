@@ -3,7 +3,7 @@ import { useState } from "react";
 import { APP_VERSION } from "../../appVersion";
 import { errorMessage } from "../../shared/errors";
 
-const REPOSITORY = "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell";
+const REPOSITORY = "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou";
 
 export function AboutPreferences() {
   const [error, setError] = useState("");

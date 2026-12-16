@@ -227,7 +227,7 @@ describe("useThreadController", () => {
     const { client, props } = setup();
     const { result } = renderHook(() => useThreadController(props));
     await act(async () => {
-      result.current.onThreadStarted({ thread: thread("side", { ephemeral: true, threadSource: "codex-shell-side-chat" }) });
+      result.current.onThreadStarted({ thread: thread("side", { ephemeral: true, threadSource: "xizhou-side-chat" }) });
       result.current.onTurnCompleted({ threadId: "side", turn: turn("side-turn", "completed") });
     });
     expect(client.unsubscribeThread).not.toHaveBeenCalled();
@@ -426,7 +426,7 @@ describe("useThreadController", () => {
     });
 
     expect(client.startThread).toHaveBeenCalledWith(expect.objectContaining({
-      developerInstructions: expect.stringContaining("</cs_host_context>\n\nAnswer with the conclusion first."),
+      developerInstructions: expect.stringContaining("</xizhou_host_context>\n\nAnswer with the conclusion first."),
     }));
     expect(client.startTurn).toHaveBeenCalledWith(expect.not.objectContaining({
       developerInstructions: expect.anything(),

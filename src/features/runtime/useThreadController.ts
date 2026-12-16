@@ -25,6 +25,7 @@ import type { FileMention, ImageAttachment, SkillMention } from "./sessionInput"
 import type { ThreadQueueChangedNotification } from "../../generated/app-server/v2/ThreadQueueChangedNotification";
 import { useNativeQueue } from "./useNativeQueue";
 import { useThreadRevert } from "./useThreadRevert";
+import { SIDE_CHAT_SOURCE } from "./useSideChat";
 import type { RunningTurn, RunningTurnKind } from "./useRunningTurns";
 import { useThreadActions } from "./useThreadActions";
 import { useThreadHistory } from "./useThreadHistory";
@@ -376,7 +377,7 @@ export function useThreadController(props: Props) {
 
   const onThreadStarted = useCallback((notification: ThreadStartedNotification) => {
     // Ephemeral side chats own their subscription until their panel closes.
-    if (notification.thread.threadSource !== "codex-shell-side-chat") subscribedThreadIdsRef.current.add(notification.thread.id);
+    if (notification.thread.threadSource !== SIDE_CHAT_SOURCE) subscribedThreadIdsRef.current.add(notification.thread.id);
     applyThreadRuntimeState(notification.thread);
     if (!historyArchived && !notification.thread.ephemeral) {
       upsertHistory(notification.thread);

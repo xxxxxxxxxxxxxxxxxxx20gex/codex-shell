@@ -26,7 +26,7 @@ fn owned_skill(root: &Path, skill_path: &Path) -> Result<PathBuf, String> {
     let resolved = directory.canonicalize().map_err(|e| e.to_string())?;
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     if resolved.parent() != Some(root.as_path()) || resolved.file_name().is_none_or(|s| s.to_string_lossy().starts_with('.')) {
-        return Err("只能卸载 CS 用户技能目录中的独立技能，不能卸载项目、系统或插件技能".into());
+        return Err("只能卸载栖舟用户技能目录中的独立技能，不能卸载项目、系统或插件技能".into());
     }
     Ok(resolved)
 }

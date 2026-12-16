@@ -8,6 +8,7 @@ import type { ProviderSettings } from "../models/types";
 import { RuntimeLogStore } from "../runtime/runtimeLogStore";
 import { RuntimeNoticeStore } from "../runtime/runtimeNoticeStore";
 import { PreferencesPanel } from "./PreferencesPanel";
+import bundleConfig from "../../../src-tauri/tauri.conf.json";
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => undefined) }));
@@ -67,8 +68,10 @@ describe("PreferencesPanel", () => {
     expect(screen.getByRole("heading", { name: "关于栖舟" })).toBeTruthy();
     expect(screen.getAllByRole("link")).toHaveLength(1);
     fireEvent.click(screen.getByRole("link", { name: "项目仓库" }));
-    await waitFor(() => expect(openUrl).toHaveBeenCalledWith("https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell"));
-    expect(screen.getByRole("link", { name: "项目仓库" }).getAttribute("href")).toBe("https://github.com/xxxxxxxxxxxxxxxxxxx20gex/codex-shell");
+    const repository = "https://github.com/xxxxxxxxxxxxxxxxxxx20gex/xizhou";
+    await waitFor(() => expect(openUrl).toHaveBeenCalledWith(repository));
+    expect(screen.getByRole("link", { name: "项目仓库" }).getAttribute("href")).toBe(repository);
+    expect(bundleConfig.plugins.updater.endpoints).toEqual([`${repository}/releases/latest/download/latest.json`]);
   });
 
   it("shows a quiet update notice and clears it when a manual check finds no update", async () => {

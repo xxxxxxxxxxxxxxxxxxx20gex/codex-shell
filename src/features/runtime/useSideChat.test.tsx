@@ -182,7 +182,7 @@ describe("useSideChat", () => {
     }));
     await act(async () => { expect(await result.current.openChat()).toBe(true); });
     expect(client.forkThread).toHaveBeenCalledWith(expect.objectContaining({
-      developerInstructions: expect.stringContaining("</cs_host_context>\n\n先给结论"),
+      developerInstructions: expect.stringContaining("</xizhou_host_context>\n\n先给结论"),
       ephemeral: true,
       permissions: ":read-only",
     }));

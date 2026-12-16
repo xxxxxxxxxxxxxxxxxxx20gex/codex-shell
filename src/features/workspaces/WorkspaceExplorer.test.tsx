@@ -87,7 +87,7 @@ describe("WorkspaceExplorer", () => {
     const row = await screen.findByRole("button", { name: "audio.m4s" });
     fireEvent.contextMenu(row, { clientX: 400, clientY: 300 });
     await screen.findByText("二进制文件");
-    expect(screen.queryByRole("menuitem", { name: "在 CS 中预览" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "在栖舟中预览" })).toBeNull();
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(onClose).not.toHaveBeenCalled();

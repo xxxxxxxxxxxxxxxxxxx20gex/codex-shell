@@ -122,7 +122,7 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
       const result = await write(server, value, config.version); saved = true;
       if (value === null) {
         await invoke("save_mcp_secret", { name: server, secret: null });
-        setNotice("MCP 配置与 CS 保存的 Token 已删除；运行中进程的旧环境变量在下次重启时清除。OAuth 授权由服务端管理。");
+        setNotice("MCP 配置与栖舟保存的 Token 已删除；运行中进程的旧环境变量在下次重启时清除。OAuth 授权由服务端管理。");
         setConfirmDelete(null);
         if (editing === server) setEditorOpen(false);
       }
@@ -158,7 +158,7 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
       </div>;
     })}
     <dialog ref={deleteDialog} className="mcp-delete-confirm" aria-labelledby="mcp-delete-title" onKeyDown={(event) => event.stopPropagation()} onCancel={(event) => { event.preventDefault(); if (!busy) setConfirmDelete(null); }}>
-      <h2 id="mcp-delete-title">删除 {confirmDelete}？</h2><p>将移除此服务器配置和 CS 保存的 Token，OAuth 授权仍由服务端管理。</p>
+      <h2 id="mcp-delete-title">删除 {confirmDelete}？</h2><p>将移除此服务器配置和栖舟保存的 Token，OAuth 授权仍由服务端管理。</p>
       {error && <p className="error" role="alert">{error}</p>}
       <footer><button autoFocus disabled={busy} onClick={() => setConfirmDelete(null)}>取消</button><button className="mcp-delete-action" disabled={busy} onClick={() => { if (confirmDelete) void change(confirmDelete, null); }}>确认删除</button></footer>
     </dialog>

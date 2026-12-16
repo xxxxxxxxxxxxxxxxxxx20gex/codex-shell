@@ -134,7 +134,7 @@ pub fn app_server_start(
 
     let mut command = Command::new(&executable);
     let application =
-        std::env::current_exe().map_err(|error| format!("无法解析 CS 可执行文件路径：{error}"))?;
+        std::env::current_exe().map_err(|error| format!("无法解析栖舟可执行文件路径：{error}"))?;
     let tool_path =
         crate::runtime::bundled_tool_path(&application, std::env::var_os("PATH").as_deref())?;
     command
@@ -149,7 +149,7 @@ pub fn app_server_start(
         .stderr(Stdio::piped());
     #[cfg(windows)]
     {
-        // CS ships a standalone CLI and setup helper, not a registered MSIX Core.
+        // xizhou ships a standalone CLI and setup helper, not a registered MSIX Core.
         // A parent desktop app's selection belongs only to its own runtime.
         if application.with_file_name("codex.exe").canonicalize().is_ok_and(|p| p == executable) {
             command.env_remove("CODEX_WINDOWS_REGISTERED_CORE");
@@ -238,7 +238,7 @@ fn app_server_arguments(
         "-c".to_string(),
         format!("model_provider=\"{PROVIDER_ID}\""),
         "-c".to_string(),
-        format!("model_providers.{PROVIDER_ID}.name=\"Codex Shell Gateway\""),
+        format!("model_providers.{PROVIDER_ID}.name=\"xizhou Gateway\""),
         "-c".to_string(),
         format!("model_providers.{PROVIDER_ID}.base_url={base_url}"),
         "-c".to_string(),
