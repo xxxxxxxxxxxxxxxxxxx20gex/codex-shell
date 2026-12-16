@@ -47,7 +47,8 @@ import { WorkspaceSelector } from "./features/workspaces/WorkspaceSelector";
 import { WindowTitleBar } from "./features/window/WindowTitleBar";
 import { ContextMenuPolicy } from "./features/window/ContextMenuPolicy";
 import { EmptyWorkspace } from "./features/layout/EmptyWorkspace";
-import { pluginPages, WorkspacePlugins, type PluginId } from "./plugins/registry";
+import { pluginPages, type PluginId } from "./plugins/registry";
+import { PluginSlot } from "./plugins/host";
 import { CompactIconButton } from "./shared/CompactIconButton";
 import { TransientNotice } from "./shared/TransientNotice";
 import { QueuedMessageList } from "./features/composer/QueuedMessageList";
@@ -282,7 +283,7 @@ function App() {
             </button>
             {pluginPages.map(({ id, label, Icon }) => <button key={id} type="button" className="sidebar-action"
               aria-current={mainView === id ? "page" : undefined} onClick={() => openPage(id)}>
-              <Icon aria-hidden="true" /><span>{label}</span>
+              <Icon /><span>{label}</span>
             </button>)}
           </nav>
           <ThreadHistoryList
@@ -372,7 +373,7 @@ function App() {
           ) : (
             <div className="timeline"><EmptyWorkspace intent={composerIntent} onSelect={!session.thread && !session.running ? setComposerIntent : undefined} /></div>
           )}
-          {session.turns.length > 0 && <WorkspacePlugins />}
+          {session.turns.length > 0 && <PluginSlot slot="conversationDock" />}
           <div className="composer-wrap">
             <RuntimeNoticeBanner
               store={session.runtimeNoticeStore}

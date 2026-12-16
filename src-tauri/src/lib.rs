@@ -24,6 +24,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(desktop_pet::init())
         .manage(AppServerState::default())
         .setup(|app| {
             let window = app.get_webview_window("main").ok_or("主窗口不存在")?;
@@ -31,17 +32,12 @@ pub fn run() {
             window_icon::set_taskbar_icon(&window)?;
             window_layout::restore_to_monitor(&window).map_err(std::io::Error::other)?;
             window_layout::watch_monitor_changes(&window).map_err(std::io::Error::other)?;
-            desktop_pet::close_with_main(&window);
             window.maximize()?;
             window.show()?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             window_layout::toggle_window_maximized,
-            desktop_pet::desktop_pet_clips,
-            desktop_pet::desktop_pet_count,
-            desktop_pet::library::edit_desktop_pet,
-            desktop_pet::set_desktop_pet,
             app_server::app_server_send,
             app_server::app_server_start,
             app_server::app_server_stop,

@@ -4,5 +4,12 @@ fn main() {
     println!("cargo:rerun-if-changed=binaries");
     // Native resources must be rebuilt when the application icon changes.
     println!("cargo:rerun-if-changed=icons");
-    tauri_build::build()
+    let pet = tauri_build::InlinedPlugin::new().commands(&[
+        "clips",
+        "count",
+        "edit_library",
+        "set_visible",
+    ]);
+    tauri_build::try_build(tauri_build::Attributes::new().plugin("desktop-pet", pet))
+        .expect("Tauri build failed");
 }

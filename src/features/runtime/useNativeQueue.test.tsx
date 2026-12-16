@@ -44,7 +44,7 @@ it("retains an unconfirmed add across snapshots without resending, then reconcil
 
 it("waits for add acknowledgement before cancelling and keeps pending input across snapshots", async () => {
   const receive = vi.fn();
-  const stop = watchActivity(receive);
+  const stop = watchActivity(["undo"], receive);
   const { result, client, finishAdd } = setup();
   await act(async () => { expect(result.current.add("t", input)).toBe(true); });
   const id = result.current.get("t")[0].id;

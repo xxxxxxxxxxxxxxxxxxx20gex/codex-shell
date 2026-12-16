@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { PluginHost, WorkspacePlugins, pluginPages } from "../../plugins/registry";
+import { PluginSlot } from "../../plugins/host";
+import { PluginHost, pluginPages } from "../../plugins/registry";
 import { reportActivity } from "../../plugins/workspaceActivity";
 import { libraryKey, rulesKey } from "./petController";
 import { defaultRules, parseRules, type Clip } from "./petRules";
@@ -20,7 +21,7 @@ const clips = [original, wave, nod];
 const { Panel } = pluginPages.find(plugin => plugin.id === "pet")!;
 const modeKey = "xizhou.desktop-pet";
 function main() {
-  return render(<PluginHost label="main"><WorkspacePlugins /><Panel onClose={vi.fn()} /></PluginHost>);
+  return render(<PluginHost label="main"><PluginSlot slot="welcome" /><Panel onClose={vi.fn()} /></PluginHost>);
 }
 function click(name: string) { fireEvent.click(screen.getByRole("button", { name })); }
 
@@ -40,7 +41,7 @@ it("imports multiple GIFs without an original pack, recovers after cancellation 
   await act(async () => click("导入 GIF"));
   expect(screen.getByRole("alert").textContent).toContain("GIF 帧损坏");
   await act(async () => click("导入 GIF"));
-  expect(invoke).toHaveBeenLastCalledWith("edit_desktop_pet", { change: { type: "import", paths } });
+  expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|edit_library", { change: { type: "import", paths } });
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByText(/2 个动作/)).toBeTruthy();
   expect(screen.queryByLabelText("切换桌宠动作")).toBeNull();
@@ -93,7 +94,7 @@ it("closes the overlay and clears invalid preferences when removing the only cli
   await screen.findByText(/1 个动作/);
   click("删除表情");
   await act(async () => click("确认删除"));
-  expect(invoke).toHaveBeenLastCalledWith("set_desktop_pet", {visible:false});
+  expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|set_visible", {visible:false});
   expect(localStorage.getItem(modeKey)).toBe("off");
   expect(localStorage.getItem(rulesKey)).toBeNull();
   expect(screen.getByText("未找到桌宠素材")).toBeTruthy();
@@ -110,12 +111,14 @@ it("ignores a stale overlay read completing after the library changed", async ()
   expect(player.querySelector("img")?.getAttribute("src")).toBe(wave.src);
 });
 
-it("preserves old schedules and rejects unknown or missing binding targets", () => {
+it("fills missing actions without resetting saved rules and rejects invalid targets", () => {
   const pack = [...clips, {name:"send",src:"send.gif"}];
   const rules = defaultRules(pack);
   const old = { ...rules, bindings: undefined, intervalSeconds: 89 };
   expect(parseRules(JSON.stringify(old), pack)).toEqual({...rules, intervalSeconds:89});
-  for (const bad of [{unknown:""},{hover:"custom:0"},{opening:undefined}]) {
+  const migrated = parseRules(JSON.stringify({...old, bindings:{messageAccepted:"", obsolete:"sleep"}}), pack);
+  expect(migrated).toEqual({...rules, intervalSeconds:89, bindings:{...rules.bindings, messageAccepted:""}});
+  for (const bad of [{hover:"custom:0"},{opening:123}]) {
     expect(() => parseRules(JSON.stringify({...rules,bindings:{...rules.bindings,...bad}}), pack)).toThrow();
   }
 });

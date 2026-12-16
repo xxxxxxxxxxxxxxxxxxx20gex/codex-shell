@@ -16,7 +16,7 @@ export const libraryKey = `${key}.libraryRevision`;
 type LibraryEdit = { type: "import"; paths: string[] } | { type: "rename"; id: string; label: string } | { type: "delete"; id: string };
 
 export function loadClips() {
-  return invoke<Clip[]>("desktop_pet_clips");
+  return invoke<Clip[]>("plugin:desktop-pet|clips");
 }
 
 export function playback(clips: Clip[]) {
@@ -70,7 +70,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
     if (!active || state.busy) throw new Error("桌宠正在加载");
     update({ busy: true });
     try {
-      const added = await invoke<Clip[]>("edit_desktop_pet", { change });
+      const added = await invoke<Clip[]>("plugin:desktop-pet|edit_library", { change });
       if (!active) return;
       if (change.type === "rename") {
         update({ clips: state.clips.map(c => c.name === change.id ? { ...c, label: change.label.trim() } : c) });
@@ -89,7 +89,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
       } catch (reason) { update({ error: `素材已更新，但播放设置同步失败：${String(reason)}` }); }
       if (!clips.length && state.mode === "floating") {
         try {
-          await invoke("set_desktop_pet", { visible: false });
+          await invoke("plugin:desktop-pet|set_visible", { visible: false });
           releaseWatcher();
           commit("off");
         } catch (reason) { update({ error: `无法关闭悬浮窗：${String(reason)}` }); }
@@ -132,7 +132,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
       stopWatching = stop;
     }
     try {
-      await invoke("set_desktop_pet", { visible: true });
+      await invoke("plugin:desktop-pet|set_visible", { visible: true });
     } catch (error) {
       if (!reopening) releaseWatcher();
       throw error;
@@ -146,7 +146,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
     update({ busy: true, error: "" });
     try {
       if (mode === "floating") {
-        const count = state.count ?? await invoke<number>("desktop_pet_count");
+        const count = state.count ?? await invoke<number>("plugin:desktop-pet|count");
         if (!active) return;
         if (state.count === null) update({ count });
         if (!count) return;
@@ -158,7 +158,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
         const clips = mode === "inline" && !state.clips.length ? await loadClips() : undefined;
         if (!active) return;
         if (stopWatching) {
-          await invoke("set_desktop_pet", { visible: false });
+          await invoke("plugin:desktop-pet|set_visible", { visible: false });
           releaseWatcher();
         }
         commit(mode, { clips, restore });

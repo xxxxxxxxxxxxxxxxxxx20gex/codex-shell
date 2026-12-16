@@ -8,14 +8,14 @@ function subscribeVisibility(notify: () => void): () => void {
   return () => document.removeEventListener("visibilitychange", notify);
 }
 
-type Props = { clips: Clip[]; rules: PetRules; reaction?: Reaction | null; onDrag?: () => void };
+type Props = { clips: Clip[]; rules: PetRules; reaction?: Reaction | null; onDrag?: () => void; docked?: boolean };
 
 function randomClip(clips: Clip[], current: string) {
   const others = clips.filter(clip => clip.name !== current);
   return others[Math.floor(Math.random() * others.length)]?.name ?? current;
 }
 
-export function PetPlayer({ clips, rules, reaction, onDrag }: Props): ReactElement {
+export function PetPlayer({ clips, rules, reaction, onDrag, docked }: Props): ReactElement {
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const [name, setName] = useState(() => scheduledClip(rules, new Date()) ?? rules.initial);
   const [manual, setManual] = useState(0);
@@ -77,7 +77,7 @@ export function PetPlayer({ clips, rules, reaction, onDrag }: Props): ReactEleme
     origin.current = null;
   }
 
-  return <button className="pet-player" type="button" aria-label="切换桌宠动作" title="点击切换动作"
+  return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作" title="点击切换动作"
     onPointerEnter={event => {
       if (!rules.automatic || event.pointerType === "touch" || event.buttons || action) return;
       hoverTimer.current = window.setTimeout(() => setHover(true), 250);

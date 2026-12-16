@@ -4,6 +4,7 @@
     "src/main.tsx",
     "vite.config.ts",
     "eslint.config.js",
+    "tests/scripts/plugin-fixture.ts",
     "tests/**/*.test.{ts,tsx}"
   ],
   "project": [

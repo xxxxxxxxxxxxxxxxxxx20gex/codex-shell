@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, ChevronRight, Import, Pencil, Plus, Trash2 } from "lucide-react";
-import type { PluginPageProps } from "../../plugins/registry";
+import type { PluginPageProps } from "../../plugins/api";
 import { errorMessage } from "../../shared/errors";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { petModes, type PetState } from "./petController";

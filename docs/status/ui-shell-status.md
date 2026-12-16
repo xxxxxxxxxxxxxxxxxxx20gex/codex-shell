@@ -2,17 +2,14 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页，右栏在项目文件与只读侧聊间切换。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：桌宠插件支持独立的本地 GIF 素材库、多选与拖放导入、预览、改名、删除和七种事件的动作关联。没有原版素材也可使用。
+- 最近变更：内置 UI 插件按独立组件树挂载，按需订阅工作台事件；桌宠原生命令和窗口生命周期移入自己的 Tauri 插件。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-16
 
 ## 内置 UI 插件与桌宠
 
-- UI 插件：在 [注册表](../../src/plugins/registry.tsx) 显式登记编译进应用的模块。插件用 `id` 标识，可声明主窗口 `Provider`、欢迎页和主对话区共用的 `Workspace`、左栏 `page` 和独立 `window` 视图。宿主按窗口标签分派，只有主窗口加载 App。插件页只接收返回会话的回调，不能通过宿主读回复或写草稿，不持有 Runtime 客户端。与 Codex Core 插件、Skills、MCP 无关；不扫描或执行外部脚本。
-- 桌宠联动：主窗口插件从 [工作台事件](../../src/plugins/workspaceActivity.ts) 接收动作名，悬浮模式通过同源 BroadcastChannel 只转发该名称，不携带会话内容、ID 或路径。关闭、切换或卸载时释放订阅。桌宠页可选显示方式、预览默认表情、设置自动轮播和每日时段。
-- 素材：[petController](../../src/features/desktopPet/petController.ts) 关闭时启动不读素材；恢复悬浮模式用 `desktop_pet_count` 预检，`desktop_pet_clips` 合并原版与自定义 GIF。原版目录只读，最多检查 128 项，优先 `sleep.gif`。仅主窗口可调用 `edit_desktop_pet`，由[本地素材库](../../src-tauri/src/desktop_pet/library.rs)逐帧校验、整批写入 SQLite，改名保留稳定编号。删除清除对应时段和动作关联，必要时回退默认图；无图时关闭悬浮窗。路径与限制见[使用说明](../../README.md#可选桌宠)。
-- 播放：欢迎页居中，有消息后停靠输入框左侧。两种模式共用播放器，隐藏时暂停轮播并卸载图片。`storage` 同步规则和素材版本号，只有增删素材才需要悬浮窗重新读图。播放器按[动作关联](../../src/features/desktopPet/petRules.ts)响应语义事件，旧规则沿用原版映射，切换停靠位置不重播开场。当前动作可被点击或后续事件替换，空闲随机池排除已绑定的业务动作；时段和手动选择仍可使用全部素材。默认时段参考 [上游 pet.js](https://github.com/remake1026/desktop-pets/blob/0529f64b521f32e28140bb3d07d0985ef905a7da/源码/pet.js)，不监听全局输入和音乐。规则须点击「应用规则」才保存。
-- 悬浮窗：主窗口在创建悬浮窗前订阅其原生销毁事件，单独关窗才记为关闭；切回窗口内、退出栖舟和失败请求不误写关闭偏好。插件卸载会解除监听并丢弃迟到结果。
+- [插件宿主](../../src/plugins/host.tsx)按[注册表](../../src/plugins/registry.tsx)顺序接入可信编译期模块。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
+- [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
 
 ## 窗口与设置
 

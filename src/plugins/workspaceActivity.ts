@@ -1,19 +1,24 @@
 import { useEffect } from "react";
-
-export type WorkspaceActivity = "messageAccepted" | "turnCompleted" | "longRunning" | "threadDeleted" | "undo";
+import type { Subscribe, WorkspaceActivity } from "./api";
 
 // Only semantic signals leave the workspace. Never forward notification payloads.
 const activity = new EventTarget();
 
 export function reportActivity(kind: WorkspaceActivity) {
-  activity.dispatchEvent(new CustomEvent("activity", { detail: kind }));
+  activity.dispatchEvent(new Event(kind));
 }
 
-export function watchActivity(receive: (kind: WorkspaceActivity) => void) {
-  const listener = (event: Event) => receive((event as CustomEvent<WorkspaceActivity>).detail);
-  activity.addEventListener("activity", listener);
-  return () => activity.removeEventListener("activity", listener);
-}
+export const watchActivity: Subscribe = (kinds, receive) => {
+  const stop = [...new Set(kinds)].map(kind => {
+    const listener = async () => {
+      try { await receive(kind); }
+      catch { console.error("插件事件处理失败：", kind); }
+    };
+    activity.addEventListener(kind, listener);
+    return () => activity.removeEventListener(kind, listener);
+  });
+  return () => stop.forEach(remove => remove());
+};
 
 export function useExecutionActivity(executingTurnId: string | null) {
   useEffect(() => {

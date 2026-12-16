@@ -19,6 +19,10 @@ The design direction is **Studio Notebook**:
 - assistant responses use one 2px action marker at the first answer line; completed responses do not carry a full-height gray rail, and continuation blocks do not repeat the marker.
 - elapsed durations use compact `s`/`m s` units, and transient reconnect notices stay inside the active process status instead of occupying the Composer error slot.
 
+### Built-in plugin surfaces
+
+The host places sidebar pages after Skills and owns the welcome stack and conversation dock. Widgets must fit the supplied space, leave no gap when empty, and never cover the composer. If a widget fails, remove only that widget. Failed pages offer retry and return; failed secondary windows offer retry and close. Never replace the conversation with a plugin error.
+
 ### Desktop pet
 
 With turns present, dock the inline pet in the lower-left gutter beside the main composer. Fit the available space without shifting the column, covering navigation, or following the timeline scroll. Keep the compact hit target even with both side panels open.

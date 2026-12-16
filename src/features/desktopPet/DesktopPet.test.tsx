@@ -4,11 +4,12 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@t
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
-import { PluginHost, WorkspacePlugins, pluginPages } from "../../plugins/registry";
+import { PluginSlot } from "../../plugins/host";
+import { PluginHost, pluginPages } from "../../plugins/registry";
 import { defaultRules, parseRules, scheduledClip, type Clip } from "./petRules";
 import { rulesKey } from "./petController";
 import { PetPlayer } from "./PetPlayer";
-import { reportActivity, useExecutionActivity } from "../../plugins/workspaceActivity";
+import { reportActivity, useExecutionActivity, watchActivity } from "../../plugins/workspaceActivity";
 import { usePetReaction } from "./usePetReaction";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
@@ -33,7 +34,7 @@ const pack = ["turn on", "sleep", "send", "good", "delete", "undo", "usageOver3H
 const { Panel } = pluginPages.find(plugin => plugin.id === "pet")!;
 const pageProps = { onClose: vi.fn() };
 function mountMain() {
-  return render(<StrictMode><PluginHost label="main"><WorkspacePlugins /><Panel {...pageProps} /></PluginHost></StrictMode>);
+  return render(<StrictMode><PluginHost label="main"><PluginSlot slot="welcome" /><Panel {...pageProps} /></PluginHost></StrictMode>);
 }
 
 async function openFloatingFromInline() {
@@ -44,7 +45,7 @@ async function openFloatingFromInline() {
 it("preserves reactions across docking, replaces them immediately and resumes idle without replaying the opener", async () => {
   vi.useFakeTimers();
   vi.mocked(invoke).mockResolvedValueOnce(pack);
-  const host = (key: string) => <PluginHost label="main"><WorkspacePlugins key={key} /></PluginHost>;
+  const host = (key: string) => <PluginHost label="main"><PluginSlot slot={key === "welcome" ? "welcome" : "conversationDock"} /></PluginHost>;
   const view = render(host("welcome"));
   await act(async () => {});
   const src = () => view.container.querySelector("img")?.getAttribute("src");
@@ -72,7 +73,7 @@ it("fires once after three uninterrupted minutes and cancels on pause or switchi
   vi.useFakeTimers();
   const hook = renderHook(({ id }: { id: string | null }) => {
     useExecutionActivity(id);
-    return usePetReaction("inline");
+    return usePetReaction("inline", watchActivity);
   }, { initialProps: { id: "first" as string | null } });
   act(() => vi.advanceTimersByTime(179_000));
   hook.rerender({ id: null });
@@ -109,7 +110,7 @@ it("ignores missing clips, manual mode, hidden events and canceled hover", () =>
   expect(src()).toBe("jump.gif");
   view.rerender(<PetPlayer clips={pack} rules={{...config, automatic:false}} reaction={{kind:"messageAccepted"}} />);
   expect(src()).toBe("jump.gif");
-  const hook = renderHook(() => usePetReaction("inline"));
+  const hook = renderHook(() => usePetReaction("inline", watchActivity));
   hidden.mockReturnValue(true);
   fireEvent(document, new Event("visibilitychange"));
   act(() => reportActivity("turnCompleted"));
@@ -277,7 +278,7 @@ it("moves to a single floating window and disables inline playback", async () =>
   mountMain();
   await openFloatingFromInline();
   await waitFor(() => expect(screen.queryByLabelText("切换桌宠动作")).toBeNull());
-  expect(invoke).toHaveBeenCalledWith("set_desktop_pet", { visible: true });
+  expect(invoke).toHaveBeenCalledWith("plugin:desktop-pet|set_visible", { visible: true });
   fireEvent.click(screen.getByText("关闭"));
   await waitFor(() => expect(localStorage.getItem(key)).toBe("off"));
 });
@@ -306,7 +307,7 @@ it("keeps a native close that arrives before the open command completes", async 
   let finish!: () => void;
   vi.mocked(invoke).mockResolvedValueOnce(1).mockReturnValueOnce(new Promise<void>(done => { finish = done; }));
   mountMain();
-  await waitFor(() => expect(invoke).toHaveBeenCalledWith("set_desktop_pet", { visible: true }));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("plugin:desktop-pet|set_visible", { visible: true }));
   destroyed();
   await act(async () => finish());
   expect(localStorage.getItem(key)).toBe("off");
@@ -316,14 +317,14 @@ it("keeps a native close that arrives before the open command completes", async 
 it("restores floating with metadata only, syncs native destruction and reopens", async () => {
   localStorage.setItem(key, "floating");
   vi.mocked(invoke).mockResolvedValueOnce(2).mockResolvedValueOnce(null).mockResolvedValueOnce(clips);
-  const view = render(<PluginHost label="main"><WorkspacePlugins /></PluginHost>);
+  const view = render(<PluginHost label="main"><PluginSlot slot="welcome" /></PluginHost>);
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
   expect(listen).toHaveBeenCalledWith(TauriEvent.WINDOW_DESTROYED, expect.any(Function),
     { target: { kind: "Window", label: "desktop-pet" } });
   expect(invoke).toHaveBeenCalledTimes(2);
-  expect(invoke).not.toHaveBeenCalledWith("desktop_pet_clips");
+  expect(invoke).not.toHaveBeenCalledWith("plugin:desktop-pet|clips");
   expect(screen.queryByLabelText("切换桌宠动作")).toBeNull();
-  view.rerender(<PluginHost label="main"><WorkspacePlugins /><Panel {...pageProps} /></PluginHost>);
+  view.rerender(<PluginHost label="main"><PluginSlot slot="welcome" /><Panel {...pageProps} /></PluginHost>);
   await screen.findByText(/2 个动作/);
   destroyed();
   expect(stop).toHaveBeenCalledOnce();
@@ -351,16 +352,16 @@ it("keeps the existing close listener when showing the floating window again fai
 
 it("only reads previews on opening the page while off, reusing them on enable", async () => {
   localStorage.setItem(key, "off");
-  const view = render(<PluginHost label="main"><WorkspacePlugins /></PluginHost>);
+  const view = render(<PluginHost label="main"><PluginSlot slot="welcome" /></PluginHost>);
   await act(async () => {});
   expect(invoke).not.toHaveBeenCalled();
   expect(listen).not.toHaveBeenCalled();
   vi.mocked(invoke).mockResolvedValueOnce(clips);
-  view.rerender(<PluginHost label="main"><WorkspacePlugins /><Panel {...pageProps} /></PluginHost>);
+  view.rerender(<PluginHost label="main"><PluginSlot slot="welcome" /><Panel {...pageProps} /></PluginHost>);
   await screen.findByText(/2 个动作/);
   fireEvent.click(screen.getByText("窗口内"));
   await screen.findByLabelText("切换桌宠动作");
-  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_clips");
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("plugin:desktop-pet|clips");
 });
 
 it("does not change the saved preference when native close fails", async () => {
@@ -402,7 +403,7 @@ it("ignores a legacy pack selection and restores the original rules without touc
   vi.mocked(invoke).mockResolvedValueOnce(clips);
   const view = mountMain();
   expect((await screen.findByAltText("默认表情预览")).getAttribute("src")).toBe("two.gif");
-  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_clips");
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("plugin:desktop-pet|clips");
   expect(view.container.querySelector('input[type="file"],textarea')).toBeNull();
   expect(screen.getByRole("button",{name:"导入 GIF"})).toBeTruthy();
   expect(screen.queryByText(/AI 编辑规则|JSON 接口/)).toBeNull();
@@ -441,5 +442,5 @@ it("disposes a listener that registers after unmount without creating a window",
   view.unmount();
   await act(async () => finish(stop));
   expect(stop).toHaveBeenCalledOnce();
-  expect(invoke).toHaveBeenCalledExactlyOnceWith("desktop_pet_count");
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("plugin:desktop-pet|count");
 });

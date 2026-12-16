@@ -249,10 +249,7 @@ fn edit(root: &Path, edit: LibraryEdit) -> Result<Vec<Clip>, String> {
 }
 
 #[tauri::command]
-pub async fn edit_desktop_pet(
-    window: WebviewWindow,
-    change: LibraryEdit,
-) -> Result<Vec<Clip>, String> {
+pub async fn edit_library(window: WebviewWindow, change: LibraryEdit) -> Result<Vec<Clip>, String> {
     if window.label() != "main" {
         return Err("仅主窗口可编辑桌宠素材".into());
     }

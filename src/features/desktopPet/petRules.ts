@@ -1,7 +1,8 @@
-import type { WorkspaceActivity } from "../../plugins/workspaceActivity";
+import type { WorkspaceActivity } from "../../plugins/api";
 
 export type Clip = { name: string; src: string; label?: string };
-type Action = WorkspaceActivity | "opening" | "hover";
+export const petActivities = ["messageAccepted", "turnCompleted", "longRunning", "threadDeleted", "undo"] as const satisfies readonly WorkspaceActivity[];
+type Action = typeof petActivities[number] | "opening" | "hover";
 export const actions = {
   opening: ["启用桌宠", "turn on"],
   messageAccepted: ["发送消息", "send"],
@@ -81,9 +82,12 @@ export function parseRules(text: string, clips: Clip[]): PetRules {
   if (!known(initial)) throw new Error("默认表情不在当前表情包内");
   const bindings = defaultRules(clips).bindings;
   if ("bindings" in data) {
-    if (!fields(data.bindings, actionKeys)) throw new Error("动作关联格式无效");
+    const saved = data.bindings;
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error("动作关联格式无效");
+    // Missing actions inherit their defaults. Explicitly disabled actions stay disabled.
     for (const key of actionKeys) {
-      const name = data.bindings[key];
+      if (!Object.prototype.hasOwnProperty.call(saved, key)) continue;
+      const name = (saved as Record<string, unknown>)[key];
       if (name !== "" && !known(name)) throw new Error(`${actions[key][0]}的表情不存在`);
       bindings[key] = name;
     }

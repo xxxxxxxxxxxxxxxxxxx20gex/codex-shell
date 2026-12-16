@@ -1,35 +1,7 @@
-import type { LucideIcon } from "lucide-react";
-import type { ComponentType, PropsWithChildren } from "react";
 import { desktopPet } from "../features/desktopPet/DesktopPet";
+import { createPluginHost } from "./host";
 
-export interface PluginPageProps {
-  onClose: () => void;
-}
-
-// Only compiled-in UI extensions. Local asset packs never supply executable code.
-type ShellPlugin = {
-  id: string;
-  Provider?: ComponentType<PropsWithChildren>;
-  Workspace?: ComponentType;
-  page?: { label: string; Icon: LucideIcon; Panel: ComponentType<PluginPageProps> };
-  window?: { label: string; View: ComponentType };
-};
-
-const registered = [desktopPet] as const satisfies readonly ShellPlugin[];
-export type PluginId = typeof registered[number]["id"];
-const plugins: readonly (ShellPlugin & { id: PluginId })[] = registered;
-
-export const pluginPages = plugins.flatMap(({ id, page }) => page ? [{ id, ...page }] : []);
-
-export function WorkspacePlugins() {
-  return plugins.map(({ id, Workspace }) => Workspace && <Workspace key={id} />);
-}
-
-export function PluginHost({ label, children }: PropsWithChildren<{ label: string }>) {
-  if (label !== "main") {
-    const View = plugins.find(plugin => plugin.window?.label === label)?.window?.View;
-    return View ? <View /> : null;
-  }
-  return plugins.reduceRight<React.ReactNode>((content, { Provider }) =>
-    Provider ? <Provider>{content}</Provider> : content, children);
-}
+// Only reviewed, compiled-in plugins. One entry per plugin, in sidebar order.
+export const { PluginHost, pluginPages, rejected } = createPluginHost([desktopPet]);
+export type PluginId = typeof pluginPages[number]["id"];
+if (rejected.length) console.error("插件注册冲突或版本不支持，已跳过：", rejected);

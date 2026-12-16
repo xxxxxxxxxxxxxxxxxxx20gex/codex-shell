@@ -1,0 +1,137 @@
+// @vitest-environment happy-dom
+import { StrictMode, useEffect, useState } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { Notebook } from "lucide-react";
+import type { PluginProviderProps, ShellPlugin } from "./api";
+import { createPluginHost, PluginSlot } from "./host";
+import { reportActivity, watchActivity } from "./workspaceActivity";
+import { rejected } from "./registry";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+// These fixtures import no application features and must never appear in the production catalog.
+const notes = {
+  apiVersion: 1, id: "notes",
+  page: { label: "笔记", Icon: Notebook, Panel: () => <div>笔记正文</div> },
+  widgets: { welcome: () => <span>便签</span>, conversationDock: () => <span>速记</span> },
+  window: { label: "notes-window", View: () => <span>独立笔记</span> },
+} as const satisfies ShellPlugin;
+const clock = {
+  apiVersion: 1, id: "clock",
+  page: { label: "时钟", Icon: Notebook, Panel: () => <div>时钟设置</div> },
+  widgets: { welcome: () => <span>时间</span> },
+} as const satisfies ShellPlugin;
+
+it("registers two plugins, keeps the first on conflicts and rejects reserved routes and unsupported API versions", () => {
+  expect(rejected).toEqual([]);
+  const result = createPluginHost([notes, clock, notes,
+    {...clock, id:"conversation"}, {...clock,id:"skills"}, {...clock,id:""},
+    {...notes,id:"duplicate"}, {...notes,id:"reserved",window:{...notes.window,label:"main"}},
+    {...clock,id:"future",apiVersion:2} as unknown as ShellPlugin]);
+  expect(result.pluginPages.map(p => p.id)).toEqual(["notes","clock"]);
+  expect(result.rejected).toEqual(["notes","conversation","skills","","duplicate","reserved","future"]);
+});
+
+it("routes only declared widgets and windows, filters events and disposes subscriptions across strict mounts", () => {
+  const receive = vi.fn();
+  function Provider({ children, subscribe }: PluginProviderProps) {
+    useEffect(() => subscribe(["undo", "undo"], receive), [subscribe]);
+    return children;
+  }
+  const {PluginHost,pluginPages} = createPluginHost([{...notes,Provider},clock]);
+  const Panel = pluginPages[1].Panel;
+  const view = render(<StrictMode><PluginHost label="main"><PluginSlot slot="welcome" /></PluginHost></StrictMode>);
+  expect(view.container.textContent).toBe("便签时间");
+  act(() => { reportActivity("turnCompleted"); reportActivity("undo"); });
+  expect(receive).toHaveBeenCalledExactlyOnceWith("undo");
+  view.rerender(<StrictMode><PluginHost label="main"><PluginSlot slot="conversationDock" /><Panel onClose={vi.fn()} /></PluginHost></StrictMode>);
+  expect(view.container.textContent).toBe("速记时钟设置");
+  view.rerender(<PluginHost label="notes-window">主工作台</PluginHost>);
+  expect(view.container.textContent).toBe("独立笔记");
+  act(() => reportActivity("undo"));
+  expect(receive).toHaveBeenCalledTimes(1);
+  view.rerender(<PluginHost label="unknown">主工作台</PluginHost>);
+  expect(view.container.textContent).toBe("");
+});
+
+it("keeps delivering events if another subscriber throws or rejects", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const receive = vi.fn();
+  const subscriptions = [
+    watchActivity(["undo"], () => { throw new Error("private detail"); }),
+    watchActivity(["undo"], async () => { throw new Error("private detail"); }),
+    watchActivity(["undo"], receive),
+  ];
+  try {
+    reportActivity("undo");
+    await Promise.resolve();
+    expect(receive).toHaveBeenCalledExactlyOnceWith("undo");
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private detail");
+  } finally { subscriptions.forEach(stop => stop()); }
+});
+
+it("does not block the workspace or sibling widgets while a provider suspends", () => {
+  const pending = new Promise<void>(() => {});
+  const { PluginHost } = createPluginHost([{ ...notes, Provider: () => { throw pending; } }, clock]);
+  const view = render(<PluginHost label="main">会话<PluginSlot slot="welcome" /></PluginHost>);
+  expect(view.container.textContent).toBe("会话时间");
+});
+
+it.each(["初始化", "页面", "挂件"])("isolates %s failure without replacing the draft or sibling widget", failure => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let broken = true;
+  function fail(point: string) { if (failure === point && broken) throw new Error(point); }
+  const Provider = ({ children }: PluginProviderProps) => {
+    useEffect(() => fail("初始化"), []);
+    return children;
+  };
+  const {PluginHost,pluginPages} = createPluginHost([{
+    ...notes, Provider,
+    page: {...notes.page, Panel: () => { fail("页面"); return <p>已恢复</p>; }},
+    widgets: { welcome: () => { fail("挂件"); return <span>便签</span>; } },
+  },clock]);
+  const Panel = pluginPages[0].Panel;
+  const onClose = vi.fn();
+  function Workbench() {
+    const [open,setOpen] = useState(false);
+    return <><input aria-label="草稿" /><button onClick={() => setOpen(true)}>打开</button>
+      <PluginSlot slot="welcome" />{open && <Panel onClose={onClose} />}</>;
+  }
+  render(<PluginHost label="main"><Workbench /></PluginHost>);
+  const input = screen.getByLabelText("草稿") as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "未发出的内容" } });
+  const sibling = screen.getByText("时间");
+  fireEvent.click(screen.getByText("打开"));
+  if (failure === "挂件") {
+    expect(screen.queryByText("便签")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  } else {
+    expect(screen.getByRole("alert").textContent).toBe("插件暂时不可用");
+    if (failure === "页面") expect(screen.getByText("便签")).toBeTruthy();
+    fireEvent.click(screen.getByText("返回会话"));
+    expect(onClose).toHaveBeenCalledOnce();
+    broken = false;
+    fireEvent.click(screen.getByText("重试"));
+  }
+  expect(screen.getByText("已恢复")).toBeTruthy();
+  expect(screen.getByText("时间")).toBe(sibling);
+  expect(screen.getByLabelText("草稿")).toBe(input);
+  expect(input.value).toBe("未发出的内容");
+});
+
+it("recovers a secondary window without mounting the workbench", () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let broken = true;
+  const {PluginHost} = createPluginHost([{...notes,window:{label:"notes-window",View:() => {
+    if (broken) throw new Error("window");
+    return <span>独立笔记</span>;
+  }}}]);
+  render(<PluginHost label="notes-window">主工作台</PluginHost>);
+  expect(screen.queryByText("主工作台")).toBeNull();
+  expect(screen.getByText("关闭")).toBeTruthy();
+  broken = false;
+  fireEvent.click(screen.getByText("重试"));
+  expect(screen.getByText("独立笔记")).toBeTruthy();
+});

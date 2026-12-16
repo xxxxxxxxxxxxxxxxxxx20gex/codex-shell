@@ -1,22 +1,22 @@
 import { useEffect, useState } from "react";
-import { watchActivity, type WorkspaceActivity } from "../../plugins/workspaceActivity";
+import type { Subscribe } from "../../plugins/api";
 import type { PetState } from "./petController";
-import { actions } from "./petRules";
+import { petActivities } from "./petRules";
 
 const channelName = "xizhou.desktop-pet.activity";
-export type Reaction = { kind: WorkspaceActivity | "opening" };
+export type Reaction = { kind: typeof petActivities[number] | "opening" };
 
 // The provider outlives both the welcome and docked players. A new player
 // must not restart the opening animation or lose a just-confirmed action.
-export function usePetReaction(mode: PetState["mode"] | "overlay") {
+export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: Subscribe) {
   const [reaction, setReaction] = useState<Reaction | null>(null);
 
   useEffect(() => {
     if (mode === "off") return;
     if (mode === "floating") {
       const channel = new BroadcastChannel(channelName);
-      const stop = watchActivity(kind => channel.postMessage(kind));
-      return () => { stop(); channel.close(); };
+      const stop = subscribe?.(petActivities, kind => channel.postMessage(kind));
+      return () => { stop?.(); channel.close(); };
     }
     let timer: number;
     const clear = () => setReaction(null);
@@ -31,16 +31,16 @@ export function usePetReaction(mode: PetState["mode"] | "overlay") {
     const channel = mode === "overlay" ? new BroadcastChannel(channelName) : null;
     if (channel) {
       channel.onmessage = ({ data }) => {
-        if (typeof data === "string" && data !== "opening" && data !== "hover" && Object.prototype.hasOwnProperty.call(actions, data)) play(data as WorkspaceActivity);
+        if (petActivities.includes(data)) play(data);
       };
     }
-    const stop = !channel && watchActivity(play);
+    const stop = subscribe?.(petActivities, play);
     return () => {
       if (stop) stop();
       channel?.close();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", clear);
     };
-  }, [mode]);
+  }, [mode, subscribe]);
   return reaction;
 }

@@ -29,8 +29,7 @@ try {
     await import('/src/features/preferences/PreferencesPanel.css');
     const {EmptyWorkspace}=await import('/src/features/layout/EmptyWorkspace.tsx');
     const {ConversationTimeline}=await import('/src/features/threads/ConversationTimeline.tsx');
-    const {PluginHost,WorkspacePlugins,pluginPages}=await import('/src/plugins/registry.tsx');
-    const {reportActivity}=await import('/src/plugins/workspaceActivity.ts');
+    const {PluginHost,pluginPages,PluginSlot,reportActivity}=await import('/tests/scripts/plugin-fixture.ts');
     window.reportActivity=reportActivity;
     const PetSettings=pluginPages.find(p=>p.id==='pet').Panel;
     window.isTauri=true;
@@ -44,11 +43,11 @@ try {
       metadata:{currentWindow:{label:'main'},currentWebview:{label:'main'}},
       transformCallback:fn=>{callbacks.set(++id,fn);return id;},
       invoke:async (cmd,args)=>{
-        if(cmd==='desktop_pet_clips') return [...window.clips,...custom()];
-        if(cmd==='desktop_pet_count') return window.clips.length+custom().length;
+        if(cmd==='plugin:desktop-pet|clips') return [...window.clips,...custom()];
+        if(cmd==='plugin:desktop-pet|count') return window.clips.length+custom().length;
         if(cmd==='plugin:event|listen') {events.set(args.event,args.handler);return args.handler;}
         if(cmd==='plugin:dialog|open') return ['hello.gif'];
-        if(cmd==='edit_desktop_pet') {
+        if(cmd==='plugin:desktop-pet|edit_library') {
           const change=args.change;
           if(change.paths?.includes('bad.gif')) throw Error('GIF 帧损坏');
           const added=change.type==='import'?[{name:'custom:1',label:'我的表情',src:window.clips[1].src}]:[];
@@ -56,7 +55,7 @@ try {
           localStorage.setItem('sample',JSON.stringify(updated));
           return added;
         }
-        if(cmd==='set_desktop_pet' && !args.visible) window.destroyed?.();
+        if(cmd==='plugin:desktop-pet|set_visible' && !args.visible) window.destroyed?.();
         return null;
       },
     };
@@ -68,7 +67,7 @@ try {
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'桌宠'),
           h(PetSettings,{onClose:()=>window.mount('main')})) : count ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'你好'),
-          h(ConversationTimeline,{turns:turns.slice(0,count),running:false}),h(WorkspacePlugins),
+          h(ConversationTimeline,{turns:turns.slice(0,count),running:false}),h(PluginSlot,{slot:'conversationDock'}),
           h('div',{className:'composer-wrap'},h('div',{className:'composer'},h('textarea',{placeholder:'描述任务'}),h('div',{className:'composer-toolbar'})))) :
         h(EmptyWorkspace)))));
     window.mount(location.hash==='#floating'?'desktop-pet':'main');
@@ -96,7 +95,7 @@ try {
     await page.evaluate(()=>window.reportActivity('messageAccepted'));
     await page.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, send);
     await page.evaluate(()=>window.mount('main',1));
-    await page.locator('.conversation > .pet-player img').waitFor();
+    await page.locator('.plugin-conversationDock .pet-player img').waitFor();
     assert.equal(await pet.locator('img').getAttribute('src'), send);
     await page.evaluate(()=>window.mount('main'));
     await page.locator('.conversation-empty .pet-player').waitFor();
@@ -124,7 +123,7 @@ try {
       assert.equal(await pet.locator('canvas').count(),0);
       assert.deepEqual(await pet.boundingBox(),before);
       await page.evaluate(() => window.mount('main',1));
-      await page.locator('.conversation > .pet-player img').waitFor();
+      await page.locator('.plugin-conversationDock .pet-player img').waitFor();
       assert.equal(await pet.count(),1);
       const conversation = page.locator('.conversation');
       for (const panels of [0, width>=1180 ? 536 : 248]) {

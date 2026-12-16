@@ -55,7 +55,7 @@ describe("session subscriptions", () => {
     await client.start();
     const dispose = subscribeToSessionEvents(client, handlers());
     const receive = vi.fn();
-    const stop = watchActivity(receive);
+    const stop = watchActivity(["messageAccepted", "turnCompleted", "undo", "threadDeleted"], receive);
     const threadId = "thread-active";
     const params = { threadId, turnId: "t", item: { type: "userMessage", content: ["private"] } };
     transport.emit({ method: "item/started", params });

@@ -1,18 +1,18 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PawPrint, X } from "lucide-react";
-import { createContext, useContext, useEffect, useState, type PropsWithChildren, type ReactElement } from "react";
+import { createContext, useContext, useEffect, useState, type ReactElement } from "react";
 import { libraryKey, loadClips, mountPetController, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 import { PetPage } from "./PetPage";
 import { usePetReaction, type Reaction } from "./usePetReaction";
-import type { PluginPageProps } from "../../plugins/registry";
+import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "../../plugins/api";
 
 const PetContext = createContext<PetState | null>(null);
 const ReactionContext = createContext<Reaction | null>(null);
 
-function PetProvider({ children }: PropsWithChildren): ReactElement {
+function PetProvider({ children, subscribe }: PluginProviderProps): ReactElement {
   const [state, setState] = useState<PetState | null>(null);
-  const reaction = usePetReaction(state?.mode ?? "off");
+  const reaction = usePetReaction(state?.mode ?? "off", subscribe);
   useEffect(() => mountPetController(setState), []);
   return <PetContext.Provider value={state}>
     <ReactionContext.Provider value={reaction}>{children}</ReactionContext.Provider>
@@ -27,10 +27,10 @@ function PetSettings(props: PluginPageProps): ReactElement {
   return <PetPage {...props} pet={pet} />;
 }
 
-function InlinePet(): ReactElement | null {
+function InlinePet({ docked }: { docked?: boolean }): ReactElement | null {
   const pet = useContext(PetContext);
   const reaction = useContext(ReactionContext);
-  return pet?.mode === "inline" && pet.rules ? <PetPlayer key={JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} reaction={reaction} /> : null;
+  return pet?.mode === "inline" && pet.rules ? <PetPlayer docked={docked} key={JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} reaction={reaction} /> : null;
 }
 
 function FloatingPet(): ReactElement {
@@ -67,9 +67,10 @@ function FloatingPet(): ReactElement {
 }
 
 export const desktopPet = {
+  apiVersion: 1,
   id: "pet",
   Provider: PetProvider,
-  Workspace: InlinePet,
+  widgets: { welcome: InlinePet, conversationDock: () => <InlinePet docked /> },
   page: { label: "桌宠", Icon: PawPrint, Panel: PetSettings },
   window: { label: petWindowLabel, View: FloatingPet },
-} as const;
+} as const satisfies ShellPlugin;

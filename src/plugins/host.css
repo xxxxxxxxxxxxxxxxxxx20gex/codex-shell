@@ -1,0 +1,21 @@
+.plugin-page-outlet { display: contents; }
+.plugin-slot { display: flex; align-items: center; gap: var(--space-2); }
+.plugin-slot:empty { display: none; }
+.plugin-welcome { justify-content: center; flex-wrap: wrap; margin-bottom: var(--space-2); max-width: 100%; }
+.plugin-conversationDock {
+  --gutter: max(var(--conversation-edge-space), (100% - var(--column-content-width)) / 2);
+  --gap: clamp(var(--space-1), (var(--gutter) - var(--control-height)) / 4, var(--column-gutter));
+  position: absolute;
+  bottom: var(--space-6);
+  right: calc(100% - var(--gutter) + var(--gap));
+  z-index: 3;
+  width: min(108px, var(--gutter) - var(--gap) - var(--space-2));
+  flex-direction: column;
+  max-height: 45%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.plugin-conversationDock > * { flex: none; max-width: 100%; }
+.plugin-failure { display: grid; place-content: center; justify-items: center; gap: var(--space-2); background: var(--surface-canvas); font-size: var(--text-ui); }
+.plugin-failure button { padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-secondary); cursor: pointer; min-height: var(--control-height-compact); }
+.plugin-failure button:hover { background: var(--surface-raised); }

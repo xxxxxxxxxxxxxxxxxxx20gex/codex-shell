@@ -3,7 +3,7 @@ use serde::Serialize;
 use std::{fs, io, io::Read, path::Path};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-pub mod library;
+mod library;
 
 const LIMIT: u64 = 256 * 1024;
 const PET: &str = "desktop-pet";
@@ -102,7 +102,7 @@ fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
 }
 
 #[tauri::command]
-pub async fn desktop_pet_count(app: AppHandle) -> Result<usize, String> {
+async fn count(app: AppHandle) -> Result<usize, String> {
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || count_pack(&root))
         .await
@@ -110,7 +110,7 @@ pub async fn desktop_pet_count(app: AppHandle) -> Result<usize, String> {
 }
 
 #[tauri::command]
-pub async fn desktop_pet_clips(app: AppHandle) -> Result<Vec<Clip>, String> {
+async fn clips(app: AppHandle) -> Result<Vec<Clip>, String> {
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || read_pack(&root))
         .await
@@ -118,7 +118,7 @@ pub async fn desktop_pet_clips(app: AppHandle) -> Result<Vec<Clip>, String> {
 }
 
 #[tauri::command]
-pub async fn set_desktop_pet(window: WebviewWindow, visible: bool) -> Result<(), String> {
+async fn set_visible(window: WebviewWindow, visible: bool) -> Result<(), String> {
     if window.label() != "main" {
         return Err("仅主窗口可设置桌宠".into());
     }
@@ -153,15 +153,28 @@ pub async fn set_desktop_pet(window: WebviewWindow, visible: bool) -> Result<(),
     Ok(())
 }
 
-pub fn close_with_main(window: &WebviewWindow) {
-    let app = window.app_handle().clone();
-    window.on_window_event(move |event| {
-        if matches!(event, tauri::WindowEvent::Destroyed)
-            && let Some(pet) = app.get_webview_window(PET)
-        {
-            let _ = pet.destroy();
-        }
-    });
+pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new(PET)
+        .invoke_handler(tauri::generate_handler![
+            clips,
+            count,
+            library::edit_library,
+            set_visible
+        ])
+        .on_event(|app, event| {
+            if let tauri::RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::Destroyed,
+                ..
+            } = event
+                && label == "main"
+                && let Some(pet) = app.get_webview_window(PET)
+                && let Err(error) = pet.destroy()
+            {
+                eprintln!("桌宠窗口关闭失败：{error}");
+            }
+        })
+        .build()
 }
 
 #[cfg(test)]
