@@ -9,7 +9,10 @@ use tauri::{AppHandle, Manager};
 pub const SKILL_NAME: &str = "image-gen";
 pub const CS_DOCS_SKILL_NAME: &str = "cs-docs";
 
-const BUILTINS: [&str; 5] = [SKILL_NAME, CS_DOCS_SKILL_NAME, "amap", "project-management-docs", "local-credential-memory"];
+const DOC_AUDIT: &str = "project-doc-audit";
+const BUILTINS: &[&str] = &[
+    SKILL_NAME, CS_DOCS_SKILL_NAME, "amap", "project-management-docs", DOC_AUDIT, "local-credential-memory",
+];
 const BASELINE: &str = ".xizhou-builtin.sha256";
 
 fn resolve_source(resource_root: &Path, skill_name: &str, development_root: Option<&Path>) -> Result<PathBuf, String> {
@@ -136,7 +139,7 @@ pub async fn builtin_skill_updates(app: AppHandle, codex_home: PathBuf) -> Resul
         let mut updates = BTreeMap::new();
         if !root.try_exists().map_err(|e| e.to_string())? { return Ok(updates); }
         plain_directory(&root)?;
-        for name in BUILTINS {
+        for &name in BUILTINS {
             let installed = root.join(name);
             if !installed.try_exists().map_err(|e| e.to_string())? { continue; }
             let status = source(&app, name).and_then(|dir| check(&installed, &package_hash(&dir)?))
@@ -200,6 +203,11 @@ pub fn install_builtin_amap(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 pub fn install_builtin_project_docs(app: AppHandle) -> Result<String, String> {
     install(app, "project-management-docs", "项目文档管理")
+}
+
+#[tauri::command]
+pub fn install_builtin_project_doc_audit(app: AppHandle) -> Result<String, String> {
+    install(app, DOC_AUDIT, "项目文档质量治理规范")
 }
 
 #[tauri::command]
@@ -302,7 +310,7 @@ mod tests {
     #[test]
     fn packaged_skills_install_without_development_source() {
         let root = tempfile::tempdir().unwrap();
-        for name in BUILTINS {
+        for &name in BUILTINS {
             let packaged = root.path().join("_up_/bundled/skills").join(name);
             fs::create_dir_all(packaged.join("scripts")).unwrap();
             fs::write(packaged.join("SKILL.md"), "packaged skill").unwrap();

@@ -1,4 +1,4 @@
-import { BookOpen, KeyRound, MapPin, Sparkles } from "lucide-react";
+import { BookOpen, FileSearch, KeyRound, MapPin, Sparkles } from "lucide-react";
 import type { SkillMetadata } from "../../generated/app-server/v2/SkillMetadata";
 
 export const builtins = [
@@ -8,6 +8,8 @@ export const builtins = [
     description: "查询地点、路线和天气，绘制带时间表的真实地图行程图。", aliases: "测量距离" },
   { id: "project-management-docs", title: "项目文档管理", Icon: BookOpen, command: "install_builtin_project_docs", group: "栖舟内置",
     description: "整理项目文档与交接资料，核对代码变更，修正过期说明。", aliases: "AGENTS.md 索引 文档审查" },
+  { id: "project-doc-audit", title: "项目文档质量治理规范", Icon: FileSearch, command: "install_builtin_project_doc_audit", group: "栖舟内置",
+    description: "对照代码与生效状态审查项目文档，消除漂移、重复和无价值记录，保留关键约束", aliases: "文档审查 文档审核 信息漂移 去重" },
   { id: "local-credential-memory", title: "凭证管理", Icon: KeyRound, command: "install_builtin_credentials", group: "栖舟内置",
     description: "使用独立的明文凭证文件，按授权查找、保存和更新任务凭证。", aliases: "复用 导入 删除 API Key SSH" },
   { id: "cs-docs", title: "栖舟文档", Icon: BookOpen, command: "install_builtin_cs_docs", group: "系统",

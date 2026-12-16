@@ -15,7 +15,7 @@
 启动时不会对覆盖路径重新执行暂存阶段的协议门禁。排查版本差异时，先核对实际启动路径，再对照清单。选择官方安装目录作为二进制来源，也不意味着复用其登录状态或数据目录。
 
 - 暂存要求三个配套程序来自同一文件组，支持同目录和 `codex-resources` 布局。检查现有生成文件及源码调用／订阅，允许新增协议，不自动重新生成类型。变更生成基线见[协议状态](protocol-status.md)。
-- `pnpm desktop:build` 不自动暂存 Core。构建后核对 Core、配套程序和[随包技能](../../scripts/sync-debug-skills.mjs)的哈希，仅清理 Debug 技能资源中的多余项。`pnpm release:package` 会重新暂存，需再次核实来源。操作见[升级内核](../../README.md#升级内核)和[发布说明](../../README.md#发布-windows-安装包)。
+- `pnpm desktop:build` 不自动暂存 Core。[构建脚本](../../src-tauri/build.rs)跟踪整个 `bundled/skills` 目录，使新增技能触发资源复制。构建后核对 Core、配套程序和[随包技能](../../scripts/sync-debug-skills.mjs)的哈希，仅清理 Debug 技能资源中的多余项。`pnpm release:package` 会重新暂存，需再次核实来源。操作见[升级内核](../../README.md#升级内核)和[发布说明](../../README.md#发布-windows-安装包)。
 - Tauri 开发和构建前单独准备并校验 `rg.exe`。启动时只将应用目录前置到子进程 PATH，缺少工具时报错。仅随包内核清除继承的 `CODEX_WINDOWS_REGISTERED_CORE` 选择标记。
 
 ## 启动与目录

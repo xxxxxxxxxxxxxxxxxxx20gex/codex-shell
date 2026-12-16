@@ -99,33 +99,37 @@ it("installs credential instructions disabled in a stable slot and keeps the pla
   expect((await screen.findByRole("dialog")).textContent).toContain("明文凭证文件");
 });
 
-it("keeps the builtin slot stable across installation, toggling and uninstall", async () => {
+it.each([
+  ["project-management-docs", "项目文档管理", "install_builtin_project_docs"],
+  ["project-doc-audit", "项目文档质量治理规范", "install_builtin_project_doc_audit"],
+])("keeps %s in a stable slot across installation, toggling and uninstall", async (name, title, commandName) => {
   const props = defaults();
+  const installedPath = `${props.codexHome}/skills/${name}/SKILL.md`;
   let installed = false;
   let enabled = false;
-  props.loadSkills.mockImplementation(async () => installed ? [skill({ enabled })] : []);
+  props.loadSkills.mockImplementation(async () => installed ? [skill({ name, path: installedPath, interface: metadata(title), enabled })] : []);
   props.setEnabled.mockImplementation(async (_path, next) => { enabled = next; return next; });
   vi.mocked(invoke).mockImplementation(async (command) => {
     if (command === "builtin_skill_updates") return {};
-    installed = command === "install_builtin_project_docs";
-    return path;
+    installed = command === commandName;
+    return installedPath;
   });
   render(<SkillManagementPage {...props} />);
   await waitFor(() => expect(props.loadSkills).toHaveBeenCalled());
   const initial = titles();
-  expect(initial).toEqual(["通用生图", "高德地图", "项目文档管理", "凭证管理"]);
-  fireEvent.click(installButton());
-  const toggle = await screen.findByRole("switch", { name: "project-management-docs 启用状态" });
-  expect(invoke).toHaveBeenCalledWith("install_builtin_project_docs");
-  expect(props.setEnabled).toHaveBeenCalledWith(path, false);
+  expect(initial).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理"]);
+  fireEvent.click(screen.getByRole("button", { name: `安装${title}` }));
+  const toggle = await screen.findByRole("switch", { name: `${name} 启用状态` });
+  expect(invoke).toHaveBeenCalledWith(commandName);
+  expect(props.setEnabled).toHaveBeenCalledWith(installedPath, false);
   expect(toggle.getAttribute("aria-checked")).toBe("false");
   expect(titles()).toEqual(initial);
   fireEvent.click(toggle);
   await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
   expect(titles()).toEqual(initial);
-  fireEvent.click(screen.getByRole("button", { name: "卸载项目文档管理" }));
-  await waitFor(() => expect(installButton()).toBeTruthy());
-  expect(invoke).toHaveBeenCalledWith("uninstall_local_skill", { path });
+  fireEvent.click(screen.getByRole("button", { name: `卸载${title}` }));
+  await screen.findByRole("button", { name: `安装${title}` });
+  expect(invoke).toHaveBeenCalledWith("uninstall_local_skill", { path: installedPath });
   expect(titles()).toEqual(initial);
 });
 
@@ -207,7 +211,9 @@ it("does not treat a same-name skill outside the CS user directory as bundled", 
   const personal = await screen.findByRole("region", { name: "个人" });
   expect(within(personal).queryByRole("button", { name: /^卸载/ })).toBeNull();
   expect(screen.getAllByRole("button", { name: /^卸载/ })).toEqual([screen.getByRole("button", { name: "卸载高德地图" })]);
-  expect(titles()).toEqual(["通用生图", "高德地图", "项目文档管理", "凭证管理"]);
+  expect(titles()).toEqual(["通用生图", "高德地图", "项目文档管理", "项目文档质量治理规范", "凭证管理"]);
+  fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "信息漂移" } });
+  expect(titles()).toEqual(["项目文档质量治理规范"]);
   fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "测量距离" } });
   expect(titles()).toEqual(["高德地图"]);
   fireEvent.change(screen.getByPlaceholderText("搜索技能"), { target: { value: "project-management-docs" } });

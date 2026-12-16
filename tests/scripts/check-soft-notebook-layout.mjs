@@ -156,7 +156,9 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
             assert.equal(new Set(rows.map(row => row.x)).size, 1, 'installed and available titles align');
             assert.equal(new Set(rows.map(row => row.right)).size, 1, 'switch and install right edges align');
             assert(rows.every(row => row.fits && !row.overlap && row.centered), 'skill actions fit');
-            assert(rows.slice(0, 4).every(row => row.hit), 'builtin controls have a 28px hit area');
+            const builtins = locator.getByRole('region', {name: '栖舟内置'});
+            assert.equal(await builtins.getByRole('button', {name: '安装项目文档质量治理规范'}).count(), 1);
+            assert(rows.slice(0, await builtins.locator('article').count()).every(row => row.hit), 'builtin controls have a 28px hit area');
           }
           await content.evaluate(el => el.style.removeProperty('width'));
           const first = locator.locator('article').first();

@@ -122,9 +122,10 @@ OpenAI 使用 Core 目录并补充栖舟快捷 ID，DeepSeek 使用随应用提�
 | --- | --- |
 | 通用生图 `image-gen` | Python 3.11+、httpx 和 Pillow。安装或更新为「通用生图」后，用 `IMAGE_GEN_BASE_URL`、`IMAGE_GEN_API_KEY`、`IMAGE_GEN_MODEL` 配置默认渠道；协议和多渠道切换见[配置与调用](bundled/skills/image-gen/references/cli.md)。支持参考图，不支持遮罩；[纯色背景抠图](bundled/skills/image-gen/references/cli.md#本地透明处理)无需密钥。 |
 | 高德地图 `amap` | [地点和路线](bundled/skills/amap/references/examples.md)需要 PATH 中的 Bun 和高德 Web 服务变量 `AMAP_MAPS_API_KEY`，配置后重启应用。[行程图](bundled/skills/amap/references/travel-map.md)另需 Python 3、Pillow 和中文字体。 |
-| 项目文档管理 `project-management-docs` | 可先要求“只审查文档与代码的差异”，再按需整理交接资料、同步变更。沿用项目已有入口，不在后台自动同步。 |
+| 项目文档管理 `project-management-docs` | 建立或整理文档导航、交接资料，随项目变更同步记录，不在后台自动执行。 |
+| 项目文档质量治理规范 `project-doc-audit`（源码版） | 对照代码和实际生效状态，检查过期、重复或矛盾的说明。要求「审查」时只报告问题与依据；明确要求「整理」时才在指定范围内修订。 |
 | 凭证管理 `local-credential-memory` | 按授权使用独立的**明文文件** `%USERPROFILE%\.codex-shell-credentials\credentials.toml`，可用 `CS_CREDENTIAL_MEMORY_PATH` 指定位置。请限制文件访问权限。临时使用不等于保存；删除本地记录不会撤销服务端密钥。不会导出渠道密钥或自动读取官方 Codex 凭证。 |
-| 栖舟文档 `cs-docs` | 在“系统”组安装、启停和卸载，其余四项在“栖舟内置”组。 |
+| 栖舟文档 `cs-docs` | 在“系统”组安装、启停和卸载，其余随包技能在“栖舟内置”组。 |
 
 个人技能可从本地目录安装。项目和管理员技能显示在“系统”组，不提供卸载入口。办公能力等请安装独立技能及其依赖，栖舟不管理 Core 插件市场。
 

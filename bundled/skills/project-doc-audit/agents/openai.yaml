@@ -1,0 +1,4 @@
+interface:
+  display_name: "项目文档质量治理规范"
+  short_description: "对照代码与生效状态审查项目文档，消除漂移、重复和无价值记录，保留关键约束"
+  default_prompt: "使用 $project-doc-audit 审查当前项目文档。明确要求整理时直接纠错、去重并保留关键约束；未指定修改时只读。"

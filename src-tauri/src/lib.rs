@@ -59,6 +59,7 @@ pub fn run() {
             builtin_skills::install_builtin_cs_docs,
             builtin_skills::install_builtin_amap,
             builtin_skills::install_builtin_project_docs,
+            builtin_skills::install_builtin_project_doc_audit,
             builtin_skills::install_builtin_credentials,
             builtin_skills::builtin_skill_updates,
             builtin_skills::update_builtin_skill,

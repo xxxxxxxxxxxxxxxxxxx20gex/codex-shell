@@ -41,7 +41,7 @@
 - [v0.3.0 更新说明](releases/v0.3.0.md)：栖舟品牌、Studio Notebook 和安装兼容边界。
 - [随包许可证说明](../licenses/README.md)：Runtime、companion 和 ripgrep 的许可归属。
 - [模型渠道后续目标](../design-plans/model-channels-v1.md)：尚未实施范围，不表示已完成能力。
-- 随包 Skill 的使用文档分别由 [栖舟文档](../bundled/skills/cs-docs/SKILL.md)、[项目文档管理](../bundled/skills/project-management-docs/SKILL.md)、[凭证管理](../bundled/skills/local-credential-memory/SKILL.md)、[生图](../bundled/skills/image-gen/SKILL.md) 和 [高德地图](../bundled/skills/amap/SKILL.md) 及其相对引用维护；它们会被复制到用户目录，更新应用不覆盖已安装副本。
+- 随包 Skill：[栖舟文档](../bundled/skills/cs-docs/SKILL.md) · [项目文档管理](../bundled/skills/project-management-docs/SKILL.md) · [项目文档质量治理规范](../bundled/skills/project-doc-audit/SKILL.md) · [凭证管理](../bundled/skills/local-credential-memory/SKILL.md) · [生图](../bundled/skills/image-gen/SKILL.md) · [高德地图](../bundled/skills/amap/SKILL.md)。[安装与更新](../README.md#技能)不依赖官方 Codex 的技能目录。
 
 ## 模块状态模板
 
