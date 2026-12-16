@@ -1,4 +1,4 @@
 interface:
   display_name: "项目文档管理"
   short_description: "整理项目文档与交接资料，核对代码变更，修正过期说明。"
-  default_prompt: "使用 $project-management-docs 对照当前实现审查项目文档，列出过期、冲突和缺失的内容及其依据。"
+  default_prompt: "使用 $project-management-docs 整理当前项目的文档导航和交接资料，按已核实的变更同步相关说明。"

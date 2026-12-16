@@ -2,7 +2,7 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill 和用户级 MCP 配置，不管理 Core 插件市场或安装生命周期。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：新增可选的[项目文档质量治理规范](../../bundled/skills/project-doc-audit/SKILL.md)，独立于项目文档管理技能，沿用现有安装、启停、更新与卸载流程。
+- 最近变更：项目文档管理的默认提示词聚焦导航、交接与变更同步，区别于[项目文档质量治理规范](../../bundled/skills/project-doc-audit/SKILL.md)的审查任务。凭证管理补充同名账号与来源冲突处理，保留栖舟独立存储约定。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
 - 最后更新：2026-12-16
 
@@ -27,5 +27,5 @@
 
 - 已知问题：Images 编辑与多参考图未完成真实服务验收。高德账号权限、配额与干净机器上的外部依赖也未验收。
 - 下一步：核验第三方 MCP OAuth 与系统凭据写入，验证干净 Windows 的随包技能安装。
-- 验证证据：2026-12-16，Vitest 验证两项文档技能的安装、默认关闭、启停、卸载和固定顺序。隔离 Core 0.177.4 从 Debug 资源识别六个技能，`skills/config/write` 分别关闭、开启 `project-doc-audit` 后强制刷新 `skills/list`，其他技能状态不变。未调用模型或修改用户技能。
+- 验证证据：2026-12-16，Vitest 验证两项文档技能的安装、默认关闭、启停、卸载和固定顺序。隔离 Core 0.177.4 从 Debug 资源识别六个技能，分别用 `skills/config/write` 关闭、开启两项文档技能及凭证管理，强制刷新 `skills/list` 核对三者互不影响。未调用模型或修改用户技能。
 - 2026-12-15，原有技能回归覆盖旧副本确认、更新拒绝后重查、修改保护、备份和失败回移；隔离 Core 验证原路径替换后启停状态保持。打包和界面验证见[测试与发布](testing-release-status.md#内核与技能)。
