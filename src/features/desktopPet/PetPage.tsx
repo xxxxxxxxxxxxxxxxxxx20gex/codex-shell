@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, ChevronRight, FolderOpen, Import, Pencil, Plus, Trash2 } from "lucide-react";
 import type { PluginPageProps } from "../../plugins/api";
@@ -25,7 +25,6 @@ export function PetPage({ pet, onClose }: PluginPageProps & { pet: PetState | nu
     page.current?.scrollTo({ top: 0 });
     try {
       await pet.editLibrary({ type: "import", paths });
-      page.current?.querySelector(".pet-gallery")?.scrollTo({ top: 0 });
     } catch (reason) { setError(errorMessage(reason)); }
   }
   useDropPaths(page, paths => void importGifs(paths), setError);
@@ -125,6 +124,8 @@ function CustomClip({ clip, pet, onDeleted }: { clip: Clip; pet: PetState; onDel
 
 function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
   const { clips, applyRules: save, busy: disabled } = pet;
+  const galleryId = useId();
+  const [expanded, setExpanded] = useState(true);
   const [draft, setDraft] = useState(rules);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState<Action | number | null>(null);
@@ -141,14 +142,19 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
     try { save(draft); } catch (reason) { setError(errorMessage(reason)); }
   }
   return <>
-    <div className="pet-row"><h2>默认表情</h2><div className="pet-options">
+    <div className="pet-row"><h2 className="pet-default-heading">
+      <button aria-controls={galleryId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <ChevronRight aria-hidden="true" />默认表情
+      </button>
+      {!expanded && <span title={clipLabel(selected)}>{clipLabel(selected)}</span>}
+    </h2><div className="pet-options">
       <span>{clips.length} 个动作{custom.length > 0 && ` · 自定义 ${custom.length}/1024`}</span>
       {roles.length > 1 && <select aria-label="播放角色" value={draft.role} onChange={e=>{
         const role=e.target.value;
         change({ role, initial: poolsFor(clips,{ ...draft, role }).initial.name });
       }}><option value="">全部角色</option>{roles.map(role=><option key={role}>{role}</option>)}</select>}
     </div></div>
-    <div className="pet-collection">
+    <div className="pet-collection" id={galleryId} hidden={!expanded}>
       {selected && <figure className="pet-preview">
         <PetImage clip={selected} alt="默认表情预览" />
         <figcaption title={clipLabel(selected)}>{clipLabel(selected)}</figcaption>

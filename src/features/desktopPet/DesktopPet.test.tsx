@@ -237,6 +237,23 @@ it("rejects invalid stored fields, unknown clips and invalid timers", () => {
   }
 });
 
+it("keeps a filtered page and unsaved choice when folding the default gallery", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce(Array.from({length:30}, (_, i) => ({name:`动作${i}`})));
+  mountMain();
+  const toggle = await screen.findByRole("button", { name:"默认表情", expanded:true });
+  fireEvent.change(screen.getByRole("searchbox"), { target:{value:"动作"} });
+  fireEvent.click(screen.getByLabelText("下一页"));
+  fireEvent.click(screen.getByRole("button", {name:"动作25"}));
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(toggle.parentElement?.textContent).toContain("动作25");
+  fireEvent.click(toggle);
+  expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("动作");
+  expect(screen.getByRole("button", {name:"动作25",pressed:true})).toBeTruthy();
+  expect(localStorage.getItem(rulesKey)).toBeNull();
+});
+
 it("previews local changes and only saves valid rules on apply", async () => {
   vi.mocked(invoke).mockResolvedValueOnce(clips);
   mountMain();

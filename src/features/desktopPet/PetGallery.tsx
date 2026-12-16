@@ -26,19 +26,19 @@ export function PetGallery({clips, selected, choose, disabled, label}: GalleryPr
       <select aria-label="场景分类" value={category} onChange={e=>{setCategory(e.target.value);setPage(0);}}>
         <option value="">全部场景</option><option>精选</option>{categories.map(s=><option key={s}>{s}</option>)}
       </select>
+      {pages>1 && <div className="pet-pager">
+        <button disabled={!index} title="上一页" aria-label="上一页" onClick={()=>setPage(index-1)}><ChevronLeft /></button>
+        <span aria-live="polite">{index+1} / {pages}</span>
+        <button disabled={index+1>=pages} title="下一页" aria-label="下一页" onClick={()=>setPage(index+1)}><ChevronRight /></button>
+      </div>}
     </div>
-    <div key={`${index}/${category}/${search}`} className="pet-gallery" role="group" aria-label={label}>
+    <div className="pet-gallery" role="group" aria-label={label}>
       {!filtered.length && <p>没有匹配的表情</p>}
       {filtered.slice(index*pageSize,(index+1)*pageSize).map(c => <button key={c.name} title={c.label ?? c.name}
         aria-pressed={selected.includes(c.name)} data-custom={!!c.label} disabled={disabled} onClick={() => choose(c.name)}>
         <PetImage clip={c} poster /><span>{clipLabel(c)}</span>
       </button>)}
     </div>
-    {pages>1 && <div className="pet-pager">
-      <button disabled={!index} title="上一页" aria-label="上一页" onClick={()=>setPage(index-1)}><ChevronLeft /></button>
-      <span>{index+1} / {pages}</span>
-      <button disabled={index+1>=pages} title="下一页" aria-label="下一页" onClick={()=>setPage(index+1)}><ChevronRight /></button>
-    </div>}
   </div>;
 }
 

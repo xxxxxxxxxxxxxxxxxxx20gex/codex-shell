@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import picks from '../../src/features/desktopPet/petPicks.json' with {type:'json'};
 
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
 const dir = process.argv[5];
@@ -67,7 +68,7 @@ try {
     const root=ReactDOM.createRoot(document.getElementById('root')), h=React.createElement;
     const turns=Array.from({length:36},(_,i)=>({id:'t'+i,status:'completed',itemsView:'full',error:null,
       items:[{id:'u'+i,type:'userMessage',content:[{type:'text',text:'你好',text_elements:[]}]}]}));
-    window.mount=(label,count=0)=>root.render(h(React.StrictMode,null,h(PluginHost,{label},
+    window.mount=(label,count=0)=>root.render(h(React.StrictMode,null,h(PluginHost,{label,key:window.clips.length},
       h('div',{className:'app-shell',style:{display:'block'}},count===-1 ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'桌宠'),
           h(PetSettings,{onClose:()=>window.mount('main')})) : count ?
@@ -267,6 +268,57 @@ try {
   await page.getByText('确认删除').click();
   await overlay.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, clips[0]);
   await overlay.close();
+  // Use a full page of thumbnails, even when the playback fixture has only two clips.
+  await page.evaluate(tags => {
+    window.clips.push(...tags.map(tag => ({name:tag,tag,src:'/bundled/desktop-pets/'+tag+'.gif'})));
+    localStorage.removeItem('xizhou.desktop-pet.rules.local');
+    window.mount('main', -1);
+  }, [...new Set(Object.values(picks).flat())]);
+  const settings = page.locator('.pet-page');
+  const grid = settings.getByRole('group',{name:'选择默认表情'});
+  await grid.waitFor();
+  await settings.getByLabel('场景分类').selectOption({label:'精选'});
+  assert.equal(await grid.locator('button').count(),24);
+  for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+    await page.setViewportSize({width,height});
+    await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
+    for (const theme of ['light','dark']) {
+      await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; },theme);
+      await settings.evaluate(el=>el.scrollTop=0);
+      const size = await grid.evaluate(el=>[el.scrollHeight,el.clientHeight]);
+      assert.equal(size[0],size[1],`nested gallery scroll at ${width}`);
+      assert(await settings.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      assert(await grid.locator('img').first().evaluate(el=>el.clientHeight>56));
+      await screenshot(settings,`${theme}-gallery-${width}.png`);
+      const toggle = settings.getByRole('button',{name:'默认表情'});
+      await settings.getByLabel('下一页').click();
+      await grid.locator('button').first().click();
+      await toggle.focus();
+      await page.keyboard.press('Space');
+      assert(await grid.isHidden());
+      await page.keyboard.press('Enter');
+      assert.equal(await settings.getByLabel('场景分类').inputValue(),'精选');
+      assert.equal(await settings.locator('.pet-pager span').textContent(),'2 / 4');
+      assert.equal(await grid.locator('button').first().getAttribute('aria-pressed'),'true');
+      await settings.getByLabel('上一页').click();
+    }
+  }
+  await grid.locator('button').first().hover();
+  await page.mouse.wheel(0,260);
+  await page.waitForFunction(()=>document.querySelector('.pet-page').scrollTop>0);
+  assert.equal(await grid.evaluate(el=>el.scrollTop),0);
+  assert((await settings.locator('.pet-preview').boundingBox()).y>=0);
+  await settings.getByText('动作关联').click();
+  await settings.getByLabel('发送消息').click();
+  const modal = settings.getByRole('dialog');
+  await modal.locator('.pet-gallery button').first().hover();
+  const background = await settings.evaluate(el=>el.scrollTop);
+  await page.mouse.wheel(0,-600);
+  await page.waitForTimeout(180);
+  assert.equal(await settings.evaluate(el=>el.scrollTop),background);
+  assert(await modal.locator('.pet-gallery').evaluate(el=>el.scrollHeight===el.clientHeight));
+  await page.keyboard.press('Escape');
+  await modal.waitFor({state:'hidden'});
   assert.deepEqual(errors,[]);
   console.log(`${clips.length} GIFs decoded, inline and floating frames changed under reduced motion, four sizes and two themes passed`);
 } finally { await browser.close(); }
