@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Subscribe, WorkspacePhase } from "../../plugins/api";
 import type { PetState } from "./petController";
-import { petActivities, phases } from "./petRules";
+import { clipTime, petActivities, phases } from "./petRules";
 
 const channelName = "xizhou.desktop-pet.activity";
 export type Reaction = { kind: typeof petActivities[number] | "opening"; ready?: (duration: number) => void; sample?: number; avoid?: string; selected?: (name:string) => void };
@@ -42,7 +42,7 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
         if (event !== current || !duration || started) return;
         started = true;
         window.clearTimeout(timer);
-        timer = window.setTimeout(clear, Math.min(12_000, duration < 1500 ? duration * 2 : duration));
+        timer = window.setTimeout(clear, clipTime(duration));
       }};
       current = event;
       setReaction(event);

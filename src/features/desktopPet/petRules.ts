@@ -25,6 +25,21 @@ export const actions = {
   doze: ["对话空闲 10 分钟", "sleepy2"],
 } satisfies Record<Action, [string, string]>;
 export const actionKeys = Object.keys(actions) as Action[];
+// Original clips that complement the curated pack rather than only replacing missing actions.
+const companions: Partial<Record<Action, string[]>> = {
+  turnCompleted: ["good", "send", "usageOver3Hours"],
+  turnInterrupted: ["delete"],
+  hover: ["jump"],
+  repeatedClick: ["music-dance"],
+  drag: ["scroll"],
+  doze: ["undo"],
+};
+
+export function clipTime(duration: number, minimum = 1800) {
+  if (!duration) return 3000;
+  return Math.min(12_000, duration * Math.ceil(minimum / duration));
+}
+
 type Slot = { from: string; to: string; clip: string };
 export type PetRules = { automatic: boolean; intervalSeconds: number; initial: string; windows: Slot[]; bindings: Partial<Record<Action, string[]>>; role: string };
 
@@ -44,7 +59,7 @@ const presets = [
   ["09:30", "10:10", "mealtime"], ["10:30", "10:40", "morning-reading"],
   ["10:40", "10:50", "morning-drink"], ["12:00", "13:00", "mealtime"],
   ["17:20", "17:21", "520"], ["17:21", "17:22", "521"],
-  ["18:00", "19:00", "after-work"], ["20:00", "21:00", "mealtime"],
+  ["18:00", "19:00", "after-work"], ["19:00", "19:15", "originalMeal"], ["20:00", "21:00", "mealtime"],
   ["23:00", "00:00", "sleepy"], ["00:00", "02:00", "sleepy2"],
 ];
 
@@ -56,7 +71,9 @@ export function defaultRules(clips: Clip[]): PetRules {
   return { automatic: true, intervalSeconds: 60, initial: first.name, role: "",
     bindings: {},
     windows: presets.flatMap(([from,to,name]) => {
-      const clip = name === "mealtime" && meals.length ? meals[mealIndex++ % meals.length] : clips.find(c => c.name === name);
+      if (name === "originalMeal" && !meals.length) return [];
+      const clip = name === "mealtime" && meals.length ? meals[mealIndex++ % meals.length]
+        : clips.find(c => c.name === (name === "originalMeal" ? "mealtime" : name));
       return clip ? [{from,to,clip:clip.name}] : [];
     }) };
 }
@@ -69,12 +86,18 @@ export function poolsFor(clips: Clip[], rules: PetRules) {
   for (const key of actionKeys) {
     const saved = rules.bindings[key];
     const pool = available.filter(c => saved ? saved.includes(c.name) : c.tag && picks[key].includes(c.tag));
-    const fallback = byName.get(actions[key][1]);
-    pools[key] = !saved && !pool.length && fallback ? [fallback] : pool;
+    if (!saved) {
+      const originals = pool.length ? companions[key] ?? [] : [actions[key][1]];
+      for (const name of originals) {
+        const clip = byName.get(name);
+        if (clip) pool.push(clip);
+      }
+    }
+    pools[key] = pool;
   }
   const reserved = new Set(actionKeys.flatMap(key => pools[key]));
   const idle = available.filter(c => !reserved.has(c) && (c.tag ? picks.rest.includes(c.tag) :
-    !!c.label || ["待机","爱心","其他"].includes(groupOf(c)[1])));
+    !!c.label || c.name === "music" || ["待机","爱心","其他"].includes(groupOf(c)[1])));
   const initial = byName.get(rules.initial) ?? idle[0] ?? available[0];
   const manual = available.filter(c => !c.tag || curated.has(c.tag) || c === initial || reserved.has(c));
   return { pools, idle, initial, manual: manual.length ? manual : available, byName };

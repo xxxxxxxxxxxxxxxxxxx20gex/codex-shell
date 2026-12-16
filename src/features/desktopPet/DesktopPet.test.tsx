@@ -173,6 +173,52 @@ it("keeps rotating during an unbound phase but only dozes after ten idle minutes
   expect(src()).not.toBe("nap.gif");
 });
 
+it("returns from hover even without pointer leave, rotates naps and wakes on click", () => {
+  vi.useFakeTimers();
+  const list = ["base", "hello", "nap1", "nap2"].map(name => ({name}));
+  const config = {...defaultRules(list), bindings:{hover:["hello"],doze:["nap1","nap2"]}};
+  const view = render(<PetPlayer clips={list} rules={config} />);
+  const button = screen.getByRole("button");
+  const src = () => button.querySelector("img")?.getAttribute("src");
+  fireEvent.pointerOver(button);
+  act(() => vi.advanceTimersByTime(250));
+  expect(src()).toBe("hello.gif");
+  act(() => vi.advanceTimersByTime(3000));
+  expect(src()).toBe("base.gif");
+  act(() => vi.advanceTimersByTime(600_000));
+  const nap = src();
+  expect(nap).toMatch(/^nap/);
+  act(() => vi.advanceTimersByTime(180_000));
+  expect(src()).toMatch(/^nap/);
+  expect(src()).not.toBe(nap);
+  fireEvent.click(button);
+  act(() => vi.advanceTimersByTime(5000));
+  expect(src()).toBe("base.gif");
+  view.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("holds the drag animation until native dragging ends and keeps manual-only choices", async () => {
+  vi.useFakeTimers();
+  let finish!: () => void;
+  const moving = new Promise<void>(resolve => {finish = resolve;});
+  const config = {...rules, bindings:{drag:["two"]}};
+  const view = render(<PetPlayer clips={clips} rules={config} onDrag={()=>moving} />);
+  const button = screen.getByRole("button");
+  const src = () => button.querySelector("img")?.getAttribute("src");
+  fireEvent.pointerDown(button, {button:0,screenX:1,screenY:1});
+  fireEvent.pointerMove(button, {buttons:1,screenX:11,screenY:11});
+  act(() => vi.advanceTimersByTime(6000));
+  expect(src()).toBe("two.gif");
+  await act(async () => finish());
+  act(() => vi.advanceTimersByTime(1));
+  expect(src()).toBe("one.gif");
+  view.rerender(<PetPlayer clips={clips} rules={{...config,automatic:false}} />);
+  fireEvent.click(button, {detail:0});
+  act(() => vi.advanceTimersByTime(90_000));
+  expect(src()).toBe("two.gif");
+});
+
 it("ignores another role's overlapping time slot before resolving priority", () => {
   const config = {...defaultRules(pack), role:"小白", windows:["sleep","send"].map(clip=>({from:"11:00",to:"14:00",clip}))};
   vi.useFakeTimers();

@@ -9,13 +9,92 @@ import { PetGallery } from "./PetGallery";
 import { PetImage } from "./PetImage";
 import { PetPlayer } from "./PetPlayer";
 import { usePetReaction } from "./usePetReaction";
-import { clipLabel, defaultRules, parseRules, poolsFor } from "./petRules";
+import { clipLabel, clipTime, defaultRules, parseRules, poolsFor } from "./petRules";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.mocked(invoke).mockReset(); });
 
 const clips = Array.from(curated,(tag,i)=>({tag, name:`custom:${i+1}`, label:tag.split("/")[2]}));
 const rules = defaultRules(clips);
+
+it("covers all bundled and optional originals, with a response for every built-in role", () => {
+  const bundled = [...curated].sort().map(tag => ({name:tag, tag}));
+  const originals = ["sleep", "520", "521", "after-work", "delete", "good", "heart", "jump", "mealtime",
+    "morning-drink", "morning-reading", "music-dance", "music", "scroll", "send", "sleepy", "sleepy2",
+    "special", "turn on", "undo", "usageOver3Hours"].map(name => ({name}));
+  expect(bundled).toHaveLength(75);
+  for (const list of [bundled, [...bundled, ...originals]]) {
+    const defaults = defaultRules(list);
+    for (const role of ["", "小白", "小金毛", "双狗"]) {
+      const {pools, idle, byName} = poolsFor(list, {...defaults, role});
+      for (const [key, pool] of Object.entries(pools)) {
+        expect(pool.length, `${role} ${key}`).toBeGreaterThan(0);
+        expect(pool.every(c => !role || groupOf(c)[0] === role)).toBe(true);
+      }
+      expect(pools.waitingOnApproval.some(c => pools.waitingOnUserInput.includes(c))).toBe(false);
+      const used = new Set([...Object.values(pools).flat(), ...idle].map(c => c.name));
+      for (const slot of defaults.windows) if (byName.has(slot.clip)) used.add(slot.clip);
+      if (!role) expect(used).toEqual(new Set(byName.keys()));
+    }
+    const {pools} = poolsFor(list, {...defaults, bindings:{drag:[], turnCompleted:[], doze:[]}});
+    expect([...pools.drag,...pools.turnCompleted,...pools.doze]).toEqual([]);
+  }
+});
+
+it("times short clips in complete loops, with a fallback and hard ceiling", () => {
+  expect([420, 500, 900, 1280, 3280, 0, 15000].map(ms => clipTime(ms))).toEqual([2100, 2000, 1800, 2560, 3280, 3000, 12000]);
+});
+
+it("starts short tasks with fresh clips and rotates only while the phase is visible", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  vi.mocked(invoke).mockImplementation(async (_,args)=>({src:(args as {name:string}).name,durationMs:0}));
+  const show = (phase:WorkspacePhase) => <PetPlayer clips={clips} rules={rules} phase={phase} />;
+  const view = render(show("idle"));
+  const current = () => view.container.querySelector("img")?.getAttribute("src");
+  const recent = new Set();
+  for (let i=0; i<4; i++) {
+    await act(async () => view.rerender(show("working")));
+    const first = current();
+    expect(first).toBeTruthy();
+    recent.add(first);
+    view.rerender(show("working"));
+    expect(current()).toBe(first);
+    await act(async () => view.rerender(show("idle")));
+  }
+  expect(recent.size).toBe(4);
+  for (const [phase, seconds] of [["working",20],["waitingOnApproval",15],["waitingOnUserInput",18]] as const) {
+    await act(async () => view.rerender(show(phase)));
+    const first = current();
+    act(() => vi.advanceTimersByTime(seconds*1000-1));
+    expect(current()).toBe(first);
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(current()).not.toBe(first);
+  }
+});
+
+it("expires repeated clicks after complete loops, then resumes the underlying state", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  vi.mocked(invoke).mockImplementation(async (_,args)=>({src:(args as {name:string}).name,durationMs:700}));
+  const list = ["base", "tap-sample", "wow", "busy"].map(name=>({name}));
+  const config = {...defaultRules(list),bindings:{repeatedClick:["wow"],working:["busy"]}};
+  const show = (phase:WorkspacePhase) => <PetPlayer clips={list} rules={config} phase={phase} />;
+  const view = render(show("idle"));
+  const button = screen.getByRole("button");
+  const image = () => view.container.querySelector("img")!;
+  for (const phase of ["idle", "working"] as const) {
+    await act(async () => view.rerender(show(phase)));
+    await act(async () => { fireEvent.click(button); });
+    await act(async () => { fireEvent.click(button); });
+    expect(image().getAttribute("src")).toBe("wow");
+    fireEvent.load(image());
+    act(() => vi.advanceTimersByTime(2099));
+    expect(image().getAttribute("src")).toBe("wow");
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(image().getAttribute("src")).toBe(phase === "idle" ? "base" : "busy");
+  }
+});
 
 it("prefers read-only preview clips without changing existing labels or explicit choices", () => {
   const pack = [...curated].map(tag => ({name:tag, tag}));
