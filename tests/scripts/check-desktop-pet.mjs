@@ -43,7 +43,12 @@ try {
       metadata:{currentWindow:{label:'main'},currentWebview:{label:'main'}},
       transformCallback:fn=>{callbacks.set(++id,fn);return id;},
       invoke:async (cmd,args)=>{
-        if(cmd==='plugin:desktop-pet|clips') return [...window.clips,...custom()];
+        if(cmd==='plugin:desktop-pet|clips') return [...window.clips,...custom()].map(({src,...metadata})=>metadata);
+        if(cmd==='plugin:desktop-pet|clip_media') {
+          const match=[...window.clips,...custom()].find(c=>c.name===args.name);
+          if(!match) throw Error('素材已移除');
+          return {src:match.src,durationMs:2000};
+        }
         if(cmd==='plugin:desktop-pet|count') return window.clips.length+custom().length;
         if(cmd==='plugin:event|listen') {events.set(args.event,args.handler);return args.handler;}
         if(cmd==='plugin:dialog|open') return ['hello.gif'];
@@ -53,7 +58,7 @@ try {
           const added=change.type==='import'?[{name:'custom:1',label:'我的表情',src:window.clips[1].src}]:[];
           const updated=change.type==='rename'?[{...custom()[0],label:change.label}]:added;
           localStorage.setItem('sample',JSON.stringify(updated));
-          return added;
+          return added.map(({src,...metadata})=>metadata);
         }
         if(cmd==='plugin:desktop-pet|set_visible' && !args.visible) window.destroyed?.();
         return null;
@@ -170,8 +175,11 @@ try {
       assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await panel.getByText('添加时段').click();
       const lastSlot=panel.locator('.pet-slot').last();
-      await lastSlot.locator('select').selectOption({index:1});
-      await lastSlot.getByRole('button').click();
+      await lastSlot.locator('.pet-slot-choice').click();
+      const picker = panel.getByRole('dialog');
+      await picker.locator('.pet-gallery button').nth(1).click();
+      await picker.getByText('确定').click();
+      await lastSlot.getByRole('button',{name:/删除时段/}).click();
       const toggle=panel.getByRole('switch');
       await toggle.focus();
       await page.keyboard.press('Space');
@@ -188,7 +196,16 @@ try {
       await page.keyboard.press('Enter');
       await panel.getByRole('button',{name:'招手'}).waitFor();
       await panel.getByText('动作关联').click();
-      await panel.getByLabel('发送消息').selectOption('custom:1');
+      await panel.getByLabel('发送消息').click();
+      await page.keyboard.press('Escape');
+      assert(await panel.getByLabel('发送消息').evaluate(el=>document.activeElement===el));
+      await panel.getByLabel('发送消息').click();
+      const selected = picker.locator('.pet-gallery button[aria-pressed=true]');
+      if (await selected.count()) await selected.first().click();
+      await picker.getByRole('searchbox').fill('招手');
+      await picker.getByRole('button',{name:'招手'}).click();
+      await screenshot(page, `${theme}-picker-${width}.png`);
+      await picker.getByText('确定').click();
       await panel.evaluate(el=>el.scrollTop=0);
       assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await screenshot(page, `${theme}-custom-${width}.png`);
@@ -197,7 +214,7 @@ try {
       await panel.getByRole('button',{name:'删除表情'}).click();
       await panel.getByText('确认删除').click();
       await panel.getByRole('button',{name:'招手'}).waitFor({state:'detached'});
-      assert.equal(await panel.getByLabel('发送消息').inputValue(),'');
+      assert.equal(await panel.getByLabel('发送消息').textContent(),'不触发');
       await page.getByText('桌面悬浮').click();
       await page.getByRole('button',{name:'桌面悬浮',pressed:true}).waitFor();
       await page.getByText('窗口内').click();

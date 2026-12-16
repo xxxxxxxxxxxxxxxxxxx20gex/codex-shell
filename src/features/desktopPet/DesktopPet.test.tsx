@@ -13,6 +13,8 @@ import { reportActivity, useExecutionActivity, watchActivity } from "../../plugi
 import { usePetReaction } from "./usePetReaction";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
+vi.mock("./PetImage", () => ({ PetImage: ({clip, alt, onBroken}: {clip: Clip; alt?: string; onBroken?: () => void}) =>
+  <img src={`${clip.name}.gif`} alt={alt} onError={onBroken} /> }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(), TauriEvent: { WINDOW_DESTROYED: "tauri://destroyed" } }));
 const close = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ close }) }));
@@ -28,9 +30,9 @@ function destroyed() {
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.mocked(invoke).mockReset(); });
 
 const key = "xizhou.desktop-pet";
-const clips = ["one", "two"].map(name => ({ name, src: `${name}.gif` }));
+const clips = ["one", "two"].map(name => ({ name }));
 const rules = defaultRules(clips);
-const pack = ["turn on", "sleep", "send", "good", "delete", "undo", "usageOver3Hours", "jump"].map(name => ({ name, src: `${name}.gif` }));
+const pack = ["turn on", "sleep", "send", "good", "delete", "undo", "usageOver3Hours", "jump"].map(name => ({ name }));
 const { Panel } = pluginPages.find(plugin => plugin.id === "pet")!;
 const pageProps = { onClose: vi.fn() };
 function mountMain() {
@@ -60,7 +62,7 @@ it("preserves reactions across docking, replaces them immediately and resumes id
   act(() => vi.advanceTimersByTime(1000));
   expect(src()).toBe("sleep.gif");
   act(() => reportActivity("undo"));
-  expect(src()).toBe("undo.gif");
+  expect(src()).toBe("sleep.gif");
   act(() => reportActivity("threadDeleted"));
   expect(src()).toBe("delete.gif");
   fireEvent.click(screen.getByRole("button"));
@@ -73,7 +75,7 @@ it("fires once after three uninterrupted minutes and cancels on pause or switchi
   vi.useFakeTimers();
   const hook = renderHook(({ id }: { id: string | null }) => {
     useExecutionActivity(id);
-    return usePetReaction("inline", watchActivity);
+    return usePetReaction("inline", watchActivity).reaction;
   }, { initialProps: { id: "first" as string | null } });
   act(() => vi.advanceTimersByTime(179_000));
   hook.rerender({ id: null });
@@ -107,10 +109,11 @@ it("ignores missing clips, manual mode, hidden events and canceled hover", () =>
   fireEvent.pointerOut(button);
   expect(src()).toBe("sleep.gif");
   act(() => vi.advanceTimersByTime(60_000));
-  expect(src()).toBe("jump.gif");
+  expect(src()).toBe("sleep.gif");
+  const before = src();
   view.rerender(<PetPlayer clips={pack} rules={{...config, automatic:false}} reaction={{kind:"messageAccepted"}} />);
-  expect(src()).toBe("jump.gif");
-  const hook = renderHook(() => usePetReaction("inline", watchActivity));
+  expect(src()).toBe(before);
+  const hook = renderHook(() => usePetReaction("inline", watchActivity).reaction);
   hidden.mockReturnValue(true);
   fireEvent(document, new Event("visibilitychange"));
   act(() => reportActivity("turnCompleted"));
@@ -151,6 +154,31 @@ it("honors overnight ranges, priority, exclusive ends and manual mode", () => {
   expect(scheduledClip(config,at(6))).toBe("two");
   expect(scheduledClip(config,at(8))).toBeUndefined();
   expect(scheduledClip({...config,automatic:false},at(23))).toBeUndefined();
+});
+
+it("keeps rotating during an unbound phase but only dozes after ten idle minutes", () => {
+  vi.useFakeTimers();
+  const list = [...clips, {name:"nap"}];
+  const config = {...rules, bindings:{working:[], doze:["nap"]}};
+  const view = render(<PetPlayer clips={list} rules={config} phase="working" />);
+  const src = () => view.container.querySelector("img")?.getAttribute("src");
+  act(()=>vi.advanceTimersByTime(60_000));
+  expect(src()).toBe("two.gif");
+  act(()=>vi.advanceTimersByTime(540_000));
+  expect(src()).not.toBe("nap.gif");
+  view.rerender(<PetPlayer clips={list} rules={config} phase="idle" />);
+  act(()=>vi.advanceTimersByTime(600_000));
+  expect(src()).toBe("nap.gif");
+  fireEvent.click(screen.getByRole("button"));
+  expect(src()).not.toBe("nap.gif");
+});
+
+it("ignores another role's overlapping time slot before resolving priority", () => {
+  const config = {...defaultRules(pack), role:"小白", windows:["sleep","send"].map(clip=>({from:"11:00",to:"14:00",clip}))};
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026,11,17,12,0));
+  const view = render(<PetPlayer clips={pack} rules={config} />);
+  expect(view.container.querySelector("img")?.getAttribute("src")).toBe("send.gif");
 });
 
 it("rotates on the interval, pauses while hidden and clears the timer", () => {

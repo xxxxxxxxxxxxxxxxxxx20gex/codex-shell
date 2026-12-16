@@ -8,8 +8,10 @@ import { PluginHost, pluginPages } from "../../plugins/registry";
 import { reportActivity } from "../../plugins/workspaceActivity";
 import { libraryKey, rulesKey } from "./petController";
 import { defaultRules, parseRules, type Clip } from "./petRules";
+import { curated } from "./petCatalog";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
+vi.mock("./PetImage", () => ({ PetImage: ({clip,alt}: {clip: {src: string}; alt?: string}) => <img src={clip.src} alt={alt} /> }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {}, TauriEvent: { WINDOW_DESTROYED: "tauri://destroyed" } }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
@@ -24,6 +26,36 @@ function main() {
   return render(<PluginHost label="main"><PluginSlot slot="welcome" /><Panel onClose={vi.fn()} /></PluginHost>);
 }
 function click(name: string) { fireEvent.click(screen.getByRole("button", { name })); }
+
+it("imports a curated folder and persists a role and multiple actions without losing the library", async()=>{
+  localStorage.setItem(modeKey,"off");
+  localStorage.setItem(rulesKey, JSON.stringify({...defaultRules([original]),bindings:{messageAccepted:[original.name]}}));
+  const path="D:/test-pets";
+  const tagged=[{...wave,tag:"小白/打招呼/挥手_17弹"},{...nod,tag:"小白/倾听/我在听_2弹"}];
+  vi.mocked(open).mockResolvedValue(path);
+  vi.mocked(invoke).mockResolvedValueOnce([original]).mockResolvedValueOnce(tagged).mockResolvedValueOnce([]);
+  main();
+  await screen.findByText(/1 个动作/);
+  click("导入文件夹");
+  await act(async()=>click(`仅精选 · ${curated.size}`));
+  expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|edit_library",{change:{type:"folder",path,selected:[...curated]}});
+  expect(screen.getByRole("status").textContent).toContain("2 个新动作");
+  fireEvent.change(screen.getByLabelText("播放角色"),{target:{value:"小白"}});
+  expect(screen.queryByRole("button",{name:"摸摸头"})).toBeNull();
+  fireEvent.click(screen.getByText("动作关联"));
+  click("发送消息");
+  const dialog=screen.getByRole("dialog");
+  for(const item of tagged) fireEvent.click(dialog.querySelector(`button[title="${item.label}"]`)!);
+  click("确定");
+  click("应用规则");
+  const saved=parseRules(localStorage.getItem(rulesKey)!,[original,...tagged]);
+  expect(saved.role).toBe("小白");
+  expect(saved.bindings.messageAccepted).toEqual([original.name,wave.name,nod.name]);
+  click("导入文件夹");
+  await act(async()=>click("全部 GIF"));
+  expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|edit_library",{change:{type:"folder",path,selected:null}});
+  expect(screen.getByRole("status").textContent).toContain("已在素材库");
+});
 
 it("imports multiple GIFs without an original pack, recovers after cancellation and failure, and preserves off mode", async () => {
   localStorage.setItem(modeKey, "off");
@@ -55,14 +87,16 @@ it("imports multiple GIFs without an original pack, recovers after cancellation 
 it("uses saved bindings, retains them across rename, and only removes deleted references from saved and draft rules", async () => {
   const rules = defaultRules(clips);
   rules.windows = [wave, nod].map(c => ({from:"10:00",to:"11:00",clip:c.name}));
-  rules.bindings.hover = nod.name;
+  rules.bindings.hover = [nod.name];
   localStorage.setItem(rulesKey, JSON.stringify(rules));
   vi.mocked(invoke).mockResolvedValueOnce(clips).mockResolvedValue([]);
   main();
   const player = await screen.findByLabelText("切换桌宠动作");
   expect(screen.queryByLabelText("删除表情")).toBeNull();
   fireEvent.click(screen.getByText("动作关联"));
-  fireEvent.change(screen.getByLabelText("发送消息"), {target:{value:wave.name}});
+  click("发送消息");
+  fireEvent.click(screen.getByRole("dialog").querySelector('button[title="招手"]')!);
+  click("确定");
   act(() => reportActivity("messageAccepted"));
   expect(player.querySelector("img")?.getAttribute("src")).not.toBe(wave.src);
   click("应用规则");
@@ -74,16 +108,16 @@ it("uses saved bindings, retains them across rename, and only removes deleted re
   fireEvent.change(screen.getByLabelText("表情名称"), {target:{value:"挥手"}});
   await act(async () => click("保存"));
   expect(screen.getByRole("button", {name:"挥手"})).toBeTruthy();
-  expect(JSON.parse(localStorage.getItem(rulesKey)!).bindings.messageAccepted).toBe(wave.name);
+  expect(JSON.parse(localStorage.getItem(rulesKey)!).bindings.messageAccepted).toEqual([wave.name]);
   click("删除表情");
   click("取消");
   expect(invoke).toHaveBeenCalledTimes(2);
   click("删除表情");
   await act(async () => click("确认删除"));
   const saved = parseRules(localStorage.getItem(rulesKey)!, [original,nod]);
-  expect(saved).toEqual({...rules, windows: rules.windows.slice(1)});
+  expect(saved).toEqual({...rules, bindings:{...rules.bindings,messageAccepted:[]}, windows: rules.windows.slice(1)});
   expect((screen.getByRole("spinbutton") as HTMLInputElement).value).toBe("91");
-  expect((screen.getByLabelText("发送消息") as HTMLSelectElement).value).toBe("");
+  expect(screen.getByLabelText("发送消息").textContent).toBe("不触发");
 });
 
 it("closes the overlay and clears invalid preferences when removing the only clip", async () => {
@@ -117,7 +151,7 @@ it("fills missing actions without resetting saved rules and rejects invalid targ
   const old = { ...rules, bindings: undefined, intervalSeconds: 89 };
   expect(parseRules(JSON.stringify(old), pack)).toEqual({...rules, intervalSeconds:89});
   const migrated = parseRules(JSON.stringify({...old, bindings:{messageAccepted:"", obsolete:"sleep"}}), pack);
-  expect(migrated).toEqual({...rules, intervalSeconds:89, bindings:{...rules.bindings, messageAccepted:""}});
+  expect(migrated).toEqual({...rules, intervalSeconds:89, bindings:{...rules.bindings, messageAccepted:[]}});
   for (const bad of [{hover:"custom:0"},{opening:123}]) {
     expect(() => parseRules(JSON.stringify({...rules,bindings:{...rules.bindings,...bad}}), pack)).toThrow();
   }

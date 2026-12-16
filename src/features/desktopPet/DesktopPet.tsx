@@ -4,11 +4,11 @@ import { createContext, useContext, useEffect, useState, type ReactElement } fro
 import { libraryKey, loadClips, mountPetController, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 import { PetPage } from "./PetPage";
-import { usePetReaction, type Reaction } from "./usePetReaction";
+import { usePetReaction, type Mood } from "./usePetReaction";
 import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "../../plugins/api";
 
 const PetContext = createContext<PetState | null>(null);
-const ReactionContext = createContext<Reaction | null>(null);
+const ReactionContext = createContext<Mood>({ phase: "idle", reaction: null });
 
 function PetProvider({ children, subscribe }: PluginProviderProps): ReactElement {
   const [state, setState] = useState<PetState | null>(null);
@@ -30,7 +30,7 @@ function PetSettings(props: PluginPageProps): ReactElement {
 function InlinePet({ docked }: { docked?: boolean }): ReactElement | null {
   const pet = useContext(PetContext);
   const reaction = useContext(ReactionContext);
-  return pet?.mode === "inline" && pet.rules ? <PetPlayer docked={docked} key={JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} reaction={reaction} /> : null;
+  return pet?.mode === "inline" && pet.rules ? <PetPlayer docked={docked} key={JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} {...reaction} /> : null;
 }
 
 function FloatingPet(): ReactElement {
@@ -60,7 +60,7 @@ function FloatingPet(): ReactElement {
   const report = (reason: unknown) => setError(String(reason));
   const close = () => void getCurrentWindow().close().catch(report);
   return <div className="pet-overlay" onContextMenu={event => event.preventDefault()} onKeyDown={event => { if (event.key === "Escape") close(); }}>
-    {pack?.rules && <PetPlayer key={JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} reaction={reaction} onDrag={() => void getCurrentWindow().startDragging().catch(report)} />}
+    {pack?.rules && <PetPlayer key={JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={() => void getCurrentWindow().startDragging().catch(report)} />}
     <button className="pet-close" title="关闭桌宠" aria-label="关闭桌宠" onClick={close}><X /></button>
     {error && <span role="alert">{error}</span>}
   </div>;

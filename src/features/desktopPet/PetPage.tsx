@@ -1,21 +1,27 @@
 import { useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, ChevronRight, Import, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, FolderOpen, Import, Pencil, Plus, Trash2 } from "lucide-react";
 import type { PluginPageProps } from "../../plugins/api";
 import { errorMessage } from "../../shared/errors";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { petModes, type PetState } from "./petController";
-import { actionKeys, actions, clipLabel, defaultRules, withoutClip, type Clip, type PetRules } from "./petRules";
+import { actionKeys, actions, clipLabel, defaultRules, poolsFor, withoutClip, type Action, type Clip, type PetRules } from "./petRules";
+import { curated, groupOf } from "./petCatalog";
+import { PetGallery, PetPicker } from "./PetGallery";
+import { PetImage } from "./PetImage";
 import "./PetPage.css";
 
 export function PetPage({ pet, onClose }: PluginPageProps & { pet: PetState | null }) {
   const page = useRef<HTMLElement>(null);
   const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
+  const [status, setStatus] = useState("");
+  const [folder, setFolder] = useState(false);
   const available = pet && !pet.busy && (pet.count === 0 || pet.clips.length > 0);
   async function importGifs(paths: string[]) {
     if (!available || !paths.length) return;
     setError("");
+    setStatus("");
     page.current?.scrollTo({ top: 0 });
     try {
       await pet.editLibrary({ type: "import", paths });
@@ -31,12 +37,37 @@ export function PetPage({ pet, onClose }: PluginPageProps & { pet: PetState | nu
     } catch (reason) { setError(errorMessage(reason)); }
     finally { setPicking(false); }
   }
-  const add = <button className="pet-import" disabled={!available || picking} onClick={choose}><Import />导入 GIF</button>;
+  async function importFolder(selected: boolean) {
+    if (!available) return;
+    setPicking(true);
+    setFolder(false);
+    setError("");
+    setStatus("");
+    try {
+      const path = await open({ directory: true, multiple: false });
+      if (!path) return;
+      const count = await pet.editLibrary({ type: "folder", path, selected: selected ? [...curated] : null });
+      setStatus(count ? `已导入 ${count} 个新动作` : "所选动作已在素材库中");
+    } catch (reason) { setError(errorMessage(reason)); }
+    finally { setPicking(false); }
+  }
+  const add = <div className="pet-options">
+    <button disabled={!available || picking} aria-expanded={folder} onClick={()=>setFolder(!folder)}><FolderOpen />导入文件夹</button>
+    <button className="pet-import" disabled={!available || picking} onClick={choose}><Import />导入 GIF</button>
+  </div>;
+  const folderActions = folder && <div className="pet-row pet-folders">
+    <p>精选按「角色 / 场景 / 文件名」匹配，重复内容跳过。</p>
+    <div className="pet-options"><button onClick={()=>importFolder(false)}>全部 GIF</button>
+      <button className="pet-apply" onClick={()=>importFolder(true)}>仅精选 · {curated.size}</button></div>
+  </div>;
   return <section ref={page} className="workspace-page pet-page" aria-label="桌宠管理">
     <div className="workspace-page-content">
       <header><button onClick={onClose}><ArrowLeft />返回会话</button>
-        {!!pet?.clips.length && <div className="pet-options"><span>支持拖入 · 单个 ≤ 2 MiB</span>{add}</div>}
+        {!!pet?.clips.length && add}
       </header>
+      {!!pet?.clips.length && folderActions}
+      {status && <p role="status">{status}</p>}
+      {picking && pet?.busy && <p role="status">正在校验并导入素材…</p>}
       {pet && (pet.clips.length > 0 || pet.mode !== "off") && <div className="pet-row">
         <h2>显示方式</h2>
         <div className="pet-options" role="group" aria-label="桌宠位置">
@@ -49,7 +80,7 @@ export function PetPage({ pet, onClose }: PluginPageProps & { pet: PetState | nu
       {!pet?.clips.length && <div className="pet-empty">
         {!pet || pet.busy || (pet.count !== 0 && !pet.error) ? <h2>正在读取桌宠素材</h2> : <>
           <h2>{pet.error ? "无法读取桌宠素材" : "未找到桌宠素材"}</h2>
-          {available && <><p>将 GIF 拖到这里，或从电脑选择。单个不超过 2 MiB。</p>{add}</>}
+          {available && <><p>将 GIF 拖到这里，或从电脑选择。单个不超过 2 MiB。</p>{add}{folderActions}</>}
           <button onClick={pet.inspectPack}>重新读取</button>
         </>}
       </div>}
@@ -96,10 +127,12 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
   const { clips, applyRules: save, busy: disabled } = pet;
   const [draft, setDraft] = useState(rules);
   const [error, setError] = useState("");
-  const selected = clips.find(clip => clip.name === draft.initial);
+  const [picker, setPicker] = useState<Action | number | null>(null);
+  const { initial: selected, pools, byName } = poolsFor(clips,draft);
+  const otherRoles = typeof picker === "string" ? draft.bindings[picker]?.filter(id => !byName.has(id)) ?? [] : [];
   const custom = clips.filter(c => c.label).reverse();
-  const gallery = [...custom, ...clips.filter(c => !c.label)];
-  const options = gallery.map(c => <option key={c.name} value={c.name}>{clipLabel(c)}{c.label && " · 自定义"}</option>);
+  const roles = [...new Set(clips.map(c => groupOf(c)[0]))];
+  const gallery = [...custom, ...clips.filter(c => !c.label)].filter(c => !draft.role || groupOf(c)[0] === draft.role);
   function change(patch: Partial<PetRules>) {
     setDraft(previous => ({ ...previous, ...patch }));
     setError("");
@@ -108,32 +141,34 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
     try { save(draft); } catch (reason) { setError(errorMessage(reason)); }
   }
   return <>
-    <div className="pet-row"><h2>默认表情</h2><span>{clips.length} 个动作{custom.length > 0 && ` · 自定义 ${custom.length}/32`}</span></div>
+    <div className="pet-row"><h2>默认表情</h2><div className="pet-options">
+      <span>{clips.length} 个动作{custom.length > 0 && ` · 自定义 ${custom.length}/1024`}</span>
+      {roles.length > 1 && <select aria-label="播放角色" value={draft.role} onChange={e=>{
+        const role=e.target.value;
+        change({ role, initial: poolsFor(clips,{ ...draft, role }).initial.name });
+      }}><option value="">全部角色</option>{roles.map(role=><option key={role}>{role}</option>)}</select>}
+    </div></div>
     <div className="pet-collection">
       {selected && <figure className="pet-preview">
-        <img src={selected.src} alt="默认表情预览" />
+        <PetImage clip={selected} alt="默认表情预览" />
         <figcaption title={clipLabel(selected)}>{clipLabel(selected)}</figcaption>
         {selected.label && <CustomClip key={selected.name} pet={pet} clip={selected} onDeleted={() => {
           const remaining = clips.filter(c => c.name !== selected.name);
           if (remaining.length) setDraft(previous => withoutClip(previous, selected.name, remaining));
         }} />}
       </figure>}
-      <div className="pet-gallery" role="group" aria-label="选择默认表情">
-        {gallery.map(c => <button key={c.name} title={c.label ?? c.name} aria-pressed={draft.initial === c.name}
-          data-custom={!!c.label} disabled={disabled} onClick={() => change({ initial: c.name })}>
-          <img loading="lazy" src={c.src} alt="" /><span>{clipLabel(c)}</span></button>)}
-      </div>
+      <PetGallery key={draft.role} clips={gallery} selected={[selected.name]} choose={initial => change({initial})} disabled={disabled} label="选择默认表情" />
     </div>
     <div className="pet-row"><h2>自动切换</h2><input type="checkbox" role="switch" aria-label="自动切换" checked={draft.automatic} onChange={e=>change({ automatic:e.target.checked })} /></div>
     {draft.automatic && <>
       <label className="pet-row">时段外随机轮播<span><input aria-label="轮播间隔（秒）" type="number" min={5} max={3600} value={draft.intervalSeconds || ""} onChange={e=>change({ intervalSeconds:Number(e.target.value) })} /> 秒</span></label>
       <details className="pet-bindings">
         <summary><ChevronRight />动作关联</summary>
-        <div>{actionKeys.map(key => <label key={key}>{actions[key][0]}
-          <select aria-label={actions[key][0]} value={draft.bindings[key]} onChange={e => change({ bindings: { ...draft.bindings, [key]: e.target.value } })}>
-            <option value="">不触发</option>{options}
-          </select>
-        </label>)}</div>
+        <div>{actionKeys.map(key => <div className="pet-binding" key={key}>{actions[key][0]}
+          <button disabled={disabled} aria-label={actions[key][0]} onClick={()=>setPicker(key)}><span>
+            {pools[key].length > 1 ? `${pools[key].length} 个随机动作` : pools[key].length ? clipLabel(pools[key][0]) : "不触发"}
+          </span><ChevronRight /></button>
+        </div>)}</div>
       </details>
       <div className="pet-row"><h2>每日时段</h2><button disabled={draft.windows.length>=24} onClick={()=>change({ windows:[...draft.windows,{from:"08:00",to:"09:00",clip:draft.initial}] })}><Plus />添加时段</button></div>
       <p>按本地时间播放，可跨午夜。重叠时优先使用靠前的规则。</p>
@@ -144,11 +179,23 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
         return <div className="pet-slot" key={i}>
           <input type="time" aria-label={`时段 ${i+1} 开始`} value={slot.from} onChange={e=>edit("from",e.target.value)} />
           <span>至</span><input type="time" aria-label={`时段 ${i+1} 结束`} value={slot.to} onChange={e=>edit("to",e.target.value)} />
-          <select aria-label={`时段 ${i+1} 表情`} value={slot.clip} onChange={e=>edit("clip",e.target.value)}>{options}</select>
+          <button className="pet-slot-choice" aria-label={`时段 ${i+1} 表情`} onClick={()=>setPicker(i)}><span>{clipLabel(clips.find(c=>c.name===slot.clip)!)}{!gallery.some(c=>c.name===slot.clip) && " · 已跳过"}</span><ChevronRight /></button>
           <button title="删除时段" aria-label={`删除时段 ${i+1}`} onClick={()=>change({windows:draft.windows.filter((_,j)=>j!==i)})}><Trash2 /></button>
         </div>;
       })}
     </>}
+    {picker !== null && <PetPicker action={typeof picker === "string" ? picker : undefined}
+      clips={gallery} reserved={otherRoles.length} value={typeof picker === "number" ? [draft.windows[picker].clip] : pools[picker].map(c=>c.name)}
+      onCancel={()=>setPicker(null)} onSave={names=>{
+        if (typeof picker === "number") {
+          if (names?.length) change({windows:draft.windows.map((slot,i)=>i===picker ? {...slot,clip:names[0]} : slot)});
+        } else {
+          const bindings={...draft.bindings};
+          if (names) bindings[picker]=[...otherRoles,...names]; else delete bindings[picker];
+          change({bindings});
+        }
+        setPicker(null);
+      }} />}
     <footer>
       {error && <p role="alert">{error}</p>}
       <button onClick={()=>change(defaultRules(clips))}>恢复默认</button>

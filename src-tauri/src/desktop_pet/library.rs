@@ -1,5 +1,4 @@
-use super::{Clip, GIF_PREFIX, STANDARD, valid_header};
-use base64::Engine;
+use super::{Clip, collection, media};
 use rusqlite::{Connection, OpenFlags, params};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -10,19 +9,30 @@ use std::{
 };
 use tauri::{Manager, WebviewWindow};
 
-const MAX_CLIPS: usize = 32;
+const MAX_CLIPS: usize = 1024;
 const MAX_FILE: usize = 2 * 1024 * 1024;
-const MAX_TOTAL: usize = 16 * 1024 * 1024;
+const MAX_TOTAL: usize = 96 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum LibraryEdit {
-    Import { paths: Vec<PathBuf> },
-    Rename { id: String, label: String },
-    Delete { id: String },
+    Import {
+        paths: Vec<PathBuf>,
+    },
+    Folder {
+        path: PathBuf,
+        selected: Option<Vec<String>>,
+    },
+    Rename {
+        id: String,
+        label: String,
+    },
+    Delete {
+        id: String,
+    },
 }
 
-fn linked(meta: &fs::Metadata) -> bool {
+pub(super) fn linked(meta: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -53,9 +63,16 @@ fn database(root: &Path, write: bool) -> Result<Option<Connection>, String> {
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS clips (
             id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL COLLATE NOCASE UNIQUE,
-            hash BLOB NOT NULL UNIQUE, data BLOB NOT NULL)",
+            hash BLOB NOT NULL UNIQUE, data BLOB NOT NULL, tag TEXT)",
         )
         .map_err(|e| e.to_string())?;
+        if !db
+            .column_exists(None, "clips", "tag")
+            .map_err(|e| e.to_string())?
+        {
+            db.execute_batch("ALTER TABLE clips ADD COLUMN tag TEXT")
+                .map_err(|e| e.to_string())?;
+        }
         db
     } else {
         Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
@@ -91,20 +108,36 @@ pub(super) fn read(root: &Path) -> Result<Vec<Clip>, String> {
     };
     let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
     usage(&tx)?;
+    let has_tag = tx
+        .column_exists(None, "clips", "tag")
+        .map_err(|e| e.to_string())?;
     let mut query = tx
-        .prepare("SELECT id,label,data FROM clips ORDER BY id")
+        .prepare(if has_tag {
+            "SELECT id,label,tag FROM clips ORDER BY id"
+        } else {
+            "SELECT id,label,NULL FROM clips ORDER BY id"
+        })
         .map_err(|e| e.to_string())?;
     query
         .query_map([], |row| {
-            let data: Vec<u8> = row.get(2)?;
             Ok(Clip {
                 name: format!("custom:{}", row.get::<_, i64>(0)?),
                 label: Some(row.get(1)?),
-                src: format!("{GIF_PREFIX}{}", STANDARD.encode(data)),
+                tag: row.get(2)?,
             })
         })
         .and_then(Iterator::collect)
         .map_err(|e| e.to_string())
+}
+
+pub(super) fn bytes(root: &Path, name: &str) -> Result<Vec<u8>, String> {
+    let db = database(root, false)?.ok_or("找不到素材库")?;
+    db.query_row(
+        "SELECT data FROM clips WHERE id=? AND length(data)<=?",
+        params![custom_id(name)?, MAX_FILE],
+        |row| row.get(0),
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn load_gif(path: &Path) -> Result<Vec<u8>, String> {
@@ -126,27 +159,7 @@ fn load_gif(path: &Path) -> Result<Vec<u8>, String> {
     if data.len() > MAX_FILE {
         return Err("单个 GIF 不能超过 2 MiB".into());
     }
-    if !valid_header(&data) {
-        return Err("请使用宽高不超过 1024 像素的有效 GIF".into());
-    }
-    let mut options = gif::DecodeOptions::new();
-    options.check_frame_consistency(true);
-    let mut decoder = options.read_info(&data[..]).map_err(|_| "GIF 无法解码")?;
-    let area = u64::from(decoder.width()) * u64::from(decoder.height());
-    let mut frames = 0;
-    while decoder
-        .read_next_frame()
-        .map_err(|_| "GIF 帧损坏")?
-        .is_some()
-    {
-        frames += 1;
-        if frames > 300 || frames * area > 32_000_000 {
-            return Err("动画过长，请减少帧数或缩小尺寸".into());
-        }
-    }
-    if frames == 0 {
-        return Err("GIF 不含可播放的帧".into());
-    }
+    media::inspect(&data, false)?;
     Ok(data)
 }
 
@@ -158,67 +171,90 @@ fn custom_id(id: &str) -> Result<i64, String> {
 }
 
 fn edit(root: &Path, edit: LibraryEdit) -> Result<Vec<Clip>, String> {
+    let folder = matches!(edit, LibraryEdit::Folder { .. });
+    let originals = if folder {
+        collection::originals(root)?
+    } else {
+        Default::default()
+    };
     let mut db = database(root, true)?.ok_or("无法打开桌宠素材库")?;
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(|e| e.to_string())?;
     let mut added = Vec::new();
-    let changed = match edit {
-        LibraryEdit::Import { paths } => {
-            let (count, mut total) = usage(&tx)?;
-            if paths.is_empty() || paths.len() > MAX_CLIPS - count {
-                return Err(format!(
-                    "最多保存 32 个自定义表情，还可导入 {} 个",
-                    MAX_CLIPS - count
-                ));
-            }
-            for path in paths {
-                let filename = path.file_name().unwrap_or_default().to_string_lossy();
-                let data = load_gif(&path).map_err(|e| format!("{filename}：{e}"))?;
-                total += data.len();
-                if total > MAX_TOTAL {
-                    return Err(format!("{filename}：素材库总大小不能超过 16 MiB"));
-                }
-                let hash = Sha256::digest(&data);
-                if tx
-                    .query_row(
-                        "SELECT EXISTS(SELECT 1 FROM clips WHERE hash=?)",
-                        [&hash[..]],
-                        |row| row.get::<_, bool>(0),
-                    )
-                    .map_err(|e| e.to_string())?
-                {
-                    return Err(format!("{filename}：GIF 内容重复"));
-                }
-                let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-                let base: String = stem.trim().chars().take(32).collect();
-                let base = if base.is_empty() { "表情" } else { &base };
-                let mut label = base.to_owned();
-                let mut n = 1;
-                while tx
-                    .query_row(
-                        "SELECT EXISTS(SELECT 1 FROM clips WHERE label=?)",
-                        [&label],
-                        |row| row.get::<_, bool>(0),
-                    )
-                    .map_err(|e| e.to_string())?
-                {
-                    n += 1;
-                    label = format!("{base} ({n})");
-                }
-                tx.execute(
-                    "INSERT INTO clips (label,hash,data) VALUES (?,?,?)",
-                    params![label, &hash[..], data],
-                )
-                .map_err(|e| e.to_string())?;
-                added.push(Clip {
-                    name: format!("custom:{}", tx.last_insert_rowid()),
-                    label: Some(label),
-                    src: format!("{GIF_PREFIX}{}", STANDARD.encode(data)),
-                });
-            }
-            added.len()
+    let mut import = |paths: Vec<PathBuf>| -> Result<usize, String> {
+        let (count, mut total) = usage(&tx)?;
+        if paths.is_empty() || paths.len() > MAX_CLIPS {
+            return Err(format!(
+                "最多保存 {MAX_CLIPS} 个自定义表情，还可导入 {} 个",
+                MAX_CLIPS - count
+            ));
         }
+        let mut scanned = 0;
+        for path in paths {
+            let filename = path.file_name().unwrap_or_default().to_string_lossy();
+            let data = load_gif(&path).map_err(|e| format!("{filename}：{e}"))?;
+            scanned += data.len();
+            if scanned > MAX_TOTAL {
+                return Err("本批 GIF 超过 96 MiB，请分批导入".into());
+            }
+            let hash: [u8; 32] = Sha256::digest(&data).into();
+            if originals.contains(&hash) {
+                continue;
+            }
+            if tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM clips WHERE hash=?)",
+                    [&hash[..]],
+                    |row| row.get::<_, bool>(0),
+                )
+                .map_err(|e| e.to_string())?
+            {
+                if folder {
+                    continue;
+                }
+                return Err(format!("{filename}：GIF 内容重复"));
+            }
+            if count + added.len() >= MAX_CLIPS {
+                return Err(format!("最多保存 {MAX_CLIPS} 个自定义表情"));
+            }
+            total += data.len();
+            if total > MAX_TOTAL {
+                return Err(format!("{filename}：素材库总大小不能超过 96 MiB"));
+            }
+            let tag = collection::tag(&path);
+            let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+            let base: String = stem.trim().chars().take(32).collect();
+            let base = if base.is_empty() { "表情" } else { &base };
+            let mut label = base.to_owned();
+            let mut n = 1;
+            while tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM clips WHERE label=?)",
+                    [&label],
+                    |row| row.get::<_, bool>(0),
+                )
+                .map_err(|e| e.to_string())?
+            {
+                n += 1;
+                label = format!("{base} ({n})");
+            }
+            tx.execute(
+                "INSERT INTO clips (label,hash,data,tag) VALUES (?,?,?,?)",
+                params![label, &hash[..], data, tag],
+            )
+            .map_err(|e| e.to_string())?;
+            added.push(Clip {
+                name: format!("custom:{}", tx.last_insert_rowid()),
+                label: Some(label),
+                tag,
+            });
+        }
+        Ok(added.len())
+    };
+    let changed = match edit {
+        LibraryEdit::Folder { path, selected } => import(collection::files(&path, selected)?)?,
+        LibraryEdit::Import { paths } => import(paths)?,
         LibraryEdit::Rename { id, label } => {
             let label = label.trim();
             if label.is_empty() || label.chars().count() > 40 || label.chars().any(char::is_control)
@@ -241,7 +277,7 @@ fn edit(root: &Path, edit: LibraryEdit) -> Result<Vec<Clip>, String> {
             .execute("DELETE FROM clips WHERE id=?", [custom_id(&id)?])
             .map_err(|e| e.to_string())?,
     };
-    if changed == 0 {
+    if changed == 0 && !folder {
         return Err("表情已不存在，请重新打开应用".into());
     }
     tx.commit().map_err(|e| e.to_string())?;
@@ -265,8 +301,55 @@ pub async fn edit_library(window: WebviewWindow, change: LibraryEdit) -> Result<
 #[cfg(test)]
 mod tests {
     use super::{LibraryEdit::*, *};
+    use base64::{Engine, engine::general_purpose::STANDARD};
     fn gif() -> Vec<u8> {
         STANDARD.decode("R0lGODlhAgACAIEAAAAA/wAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAEgAAACwAAAAAAgACAAAIBgABCAQQEAAh+QQBEgABACwAAAAAAgACAIH///8AAAAAAAAAAAAIBgABCAQQEAA7").unwrap()
+    }
+
+    #[test]
+    fn legacy_database_and_folder_import_preserve_ids_and_skip_duplicates() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("plugins/desktop-pets");
+        fs::create_dir_all(&dir).unwrap();
+        let db = Connection::open(dir.join("custom.sqlite3")).unwrap();
+        db.execute_batch("CREATE TABLE clips(id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT UNIQUE,hash BLOB UNIQUE,data BLOB NOT NULL)").unwrap();
+        db.execute(
+            "INSERT INTO clips VALUES(7,'legacy',?,?)",
+            params![&Sha256::digest(gif())[..], gif()],
+        )
+        .unwrap();
+        drop(db);
+        let old = read(root.path()).unwrap();
+        assert_eq!(old[0].name, "custom:7");
+        assert_eq!(old[0].tag, None);
+        let folder = root.path().join("sample/小白/工作");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("old.gif"), gif()).unwrap();
+        let assets = dir.join("源码/assets");
+        fs::create_dir_all(&assets).unwrap();
+        let mut duplicate = gif();
+        duplicate[13..15].copy_from_slice(&1200u16.to_le_bytes());
+        fs::write(assets.join("sleep.gif"), &duplicate).unwrap();
+        fs::write(folder.join("renamed.gif"), duplicate).unwrap();
+        for n in 0..960u16 {
+            let mut data = gif();
+            data[13..15].copy_from_slice(&(n + 1).to_le_bytes());
+            fs::write(folder.join(format!("记录_{n}.gif")), data).unwrap();
+        }
+        let batch = || Folder {
+            path: root.path().join("sample"),
+            selected: None,
+        };
+        let added = edit(root.path(), batch()).unwrap();
+        assert_eq!(added.len(), 960);
+        assert!(edit(root.path(), batch()).unwrap().is_empty());
+        let clips = read(root.path()).unwrap();
+        assert_eq!(clips.len(), 961);
+        assert_eq!(clips[0], old[0]);
+        assert_eq!(clips[1].tag.as_deref(), Some("小白/工作/记录_0"));
+        assert_eq!(bytes(root.path(), "custom:7").unwrap(), gif());
+        assert!(!serde_json::to_string(&clips).unwrap().contains("base64"));
+        assert!(bytes(root.path(), "custom:../7").is_err());
     }
 
     #[test]
@@ -333,7 +416,7 @@ mod tests {
                 paths: vec![source.clone()],
             },
         );
-        assert!(result.unwrap_err().contains("16 MiB"));
+        assert!(result.unwrap_err().contains("96 MiB"));
         assert_eq!(count(root).unwrap(), MAX_TOTAL / MAX_FILE);
         let mut animation = vec![];
         {
@@ -368,7 +451,7 @@ mod tests {
             edit(
                 root,
                 Import {
-                    paths: vec![first.clone(); 33]
+                    paths: vec![first.clone(); MAX_CLIPS + 1]
                 }
             )
             .is_err()

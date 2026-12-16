@@ -13,7 +13,8 @@ const key = "xizhou.desktop-pet";
 export const rulesKey = `${key}.rules.local`;
 export const libraryKey = `${key}.libraryRevision`;
 
-type LibraryEdit = { type: "import"; paths: string[] } | { type: "rename"; id: string; label: string } | { type: "delete"; id: string };
+type LibraryEdit = { type: "import"; paths: string[] } | { type: "folder"; path: string; selected: string[] | null }
+  | { type: "rename"; id: string; label: string } | { type: "delete"; id: string };
 
 export function loadClips() {
   return invoke<Clip[]>("plugin:desktop-pet|clips");
@@ -37,7 +38,7 @@ export type PetState = {
   busy: boolean;
   error: string;
   inspectPack: () => void;
-  editLibrary: (change: LibraryEdit) => Promise<void>;
+  editLibrary: (change: LibraryEdit) => Promise<number>;
   applyRules: (rules: PetRules) => void;
   selectMode: (mode: Mode) => void;
 };
@@ -71,12 +72,12 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
     update({ busy: true });
     try {
       const added = await invoke<Clip[]>("plugin:desktop-pet|edit_library", { change });
-      if (!active) return;
+      if (!active) return 0;
       if (change.type === "rename") {
         update({ clips: state.clips.map(c => c.name === change.id ? { ...c, label: change.label.trim() } : c) });
-        return;
+        return 0;
       }
-      const clips = change.type === "import" ? [...state.clips, ...added] : state.clips.filter(c => c.name !== change.id);
+      const clips = change.type === "delete" ? state.clips.filter(c => c.name !== change.id) : [...state.clips, ...added];
       const rules = !clips.length ? null : !state.rules ? defaultRules(clips) : change.type === "delete"
         ? withoutClip(state.rules, change.id, clips) : state.rules;
       update({ clips, rules, count: clips.length });
@@ -94,6 +95,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
           commit("off");
         } catch (reason) { update({ error: `无法关闭悬浮窗：${String(reason)}` }); }
       }
+      return added.length;
     } finally { update({ busy: false }); }
   }
 

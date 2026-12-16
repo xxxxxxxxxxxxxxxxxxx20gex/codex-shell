@@ -1,5 +1,5 @@
 {
   "identifier": "desktop-pet-main",
   "windows": ["main"],
-  "permissions": ["desktop-pet:allow-clips", "desktop-pet:allow-count", "desktop-pet:allow-edit-library", "desktop-pet:allow-set-visible"]
+  "permissions": ["desktop-pet:allow-clips", "desktop-pet:allow-clip-media", "desktop-pet:allow-count", "desktop-pet:allow-edit-library", "desktop-pet:allow-set-visible"]
 }

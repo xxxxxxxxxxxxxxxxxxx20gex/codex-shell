@@ -538,7 +538,9 @@ export function useAgentSession(
   const currentRunningTurn = sessionState.thread
     ? runningTurns.get(sessionState.thread.id)
     : undefined;
-  useExecutionActivity(currentRunningTurn?.activeFlags.length === 0 ? currentRunningTurn.turnId : null);
+  useExecutionActivity(currentRunningTurn?.turnId ?? null, !currentRunningTurn ? "idle"
+    : currentRunningTurn.activeFlags.includes("waitingOnApproval") ? "waitingOnApproval"
+    : currentRunningTurn.activeFlags.includes("waitingOnUserInput") ? "waitingOnUserInput" : "working");
   const running = submitting || Boolean(currentRunningTurn);
   const canSteer = canSteerRunningTurn(currentRunningTurn);
   const canInterrupt = Boolean(currentRunningTurn?.turnId);

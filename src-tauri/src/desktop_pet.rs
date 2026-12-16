@@ -1,9 +1,11 @@
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use std::{fs, io, io::Read, path::Path};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
+mod collection;
 mod library;
+mod media;
 
 const LIMIT: u64 = 256 * 1024;
 const PET: &str = "desktop-pet";
@@ -14,7 +16,8 @@ pub struct Clip {
     name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     label: Option<String>,
-    src: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tag: Option<String>,
 }
 
 fn valid_header(bytes: &[u8]) -> bool {
@@ -34,7 +37,7 @@ fn scan_pack(
         if !dir.try_exists().map_err(|e| e.to_string())? {
             return Ok(0);
         }
-        if dir.is_symlink() || !dir.is_dir() {
+        if library::linked(&dir.symlink_metadata().map_err(|e| e.to_string())?) || !dir.is_dir() {
             return Err("桌宠素材目录无效".into());
         }
     }
@@ -75,14 +78,7 @@ fn count_pack(root: &Path) -> Result<usize, String> {
 
 fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
     let mut clips = Vec::new();
-    scan_pack(root, |entry, header, file| {
-        let mut bytes = header.to_vec();
-        file.take(LIMIT + 1 - header.len() as u64)
-            .read_to_end(&mut bytes)?;
-        if !(14..=LIMIT as usize).contains(&bytes.len()) {
-            return Ok(false);
-        }
-        let src = format!("{GIF_PREFIX}{}", STANDARD.encode(bytes));
+    scan_pack(root, |entry, _, _| {
         let name = entry
             .path()
             .file_stem()
@@ -92,7 +88,7 @@ fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
         clips.push(Clip {
             name,
             label: None,
-            src,
+            tag: None,
         });
         Ok(true)
     })?;
@@ -157,6 +153,7 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri::plugin::Builder::new(PET)
         .invoke_handler(tauri::generate_handler![
             clips,
+            media::clip_media,
             count,
             library::edit_library,
             set_visible
@@ -180,6 +177,7 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::Engine;
     #[test]
     fn optional_pack_is_bounded_and_ignores_non_gifs() {
         let tmp = tempfile::tempdir().unwrap();
@@ -212,12 +210,12 @@ mod tests {
                 Clip {
                     name: "sleep".into(),
                     label: None,
-                    src: format!("{GIF_PREFIX}{}", STANDARD.encode(&gif))
+                    tag: None
                 },
                 Clip {
                     name: "a".into(),
                     label: None,
-                    src: format!("{GIF_PREFIX}{}", STANDARD.encode(&other))
+                    tag: None
                 }
             ]
         );

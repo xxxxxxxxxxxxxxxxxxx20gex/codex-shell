@@ -2,7 +2,9 @@ import type { LucideIcon } from "lucide-react";
 import type { ComponentType, PropsWithChildren } from "react";
 
 // Type-only boundary. A separately built package needs no runtime import from the shell.
-export type WorkspaceActivity = "messageAccepted" | "turnCompleted" | "longRunning" | "threadDeleted" | "undo";
+export type WorkspacePhase = "working" | "waitingOnApproval" | "waitingOnUserInput" | "idle";
+export type WorkspaceActivity = WorkspacePhase | "messageAccepted" | "turnCompleted" | "turnFailed" | "turnInterrupted"
+  | "longRunning" | "threadDeleted" | "threadArchived" | "newConversation" | "undo";
 export type Subscribe = <K extends WorkspaceActivity>(kinds: readonly K[], receive: (kind: K) => void | Promise<void>) => () => void;
 export type PluginPageProps = { onClose: () => void };
 export type PluginProviderProps = PropsWithChildren<{ subscribe: Subscribe }>;

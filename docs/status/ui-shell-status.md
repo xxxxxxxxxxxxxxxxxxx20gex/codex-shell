@@ -2,14 +2,15 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：主对话与侧聊共用阅读底色、消息和输入框样式；浅色保留浅紫选中态，深色使用中性灰分层。主栏仍独立切换三档宽度，侧聊保留边框拖高。
+- 最近变更：桌宠支持本地文件夹精选或整批导入、角色与场景筛选、多动作关联。图库按页读取静态图，播放时按需读取原 GIF，工作台不再一次传输整个素材库。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
-- 最后更新：2026-12-16
+- 最后更新：2026-12-17
 
 ## 内置 UI 插件与桌宠
 
 - [插件宿主](../../src/plugins/host.tsx)按[注册表](../../src/plugins/registry.tsx)顺序接入可信编译期模块。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
+- 工作台仅发布[阶段与事件名](../plugin-development.md#工作台事件)。桌宠在插件内处理播放时长、时段、交互及跨窗口同步，不请求模型，也不分发或下载第三方表情。[验证范围](testing-release-status.md#专项覆盖与边界)。
 
 ## 窗口与设置
 

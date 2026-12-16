@@ -55,7 +55,7 @@ describe("session subscriptions", () => {
     await client.start();
     const dispose = subscribeToSessionEvents(client, handlers());
     const receive = vi.fn();
-    const stop = watchActivity(["messageAccepted", "turnCompleted", "undo", "threadDeleted"], receive);
+    const stop = watchActivity(["messageAccepted", "turnCompleted", "undo", "threadDeleted", "threadArchived", "turnInterrupted", "turnFailed"], receive);
     const threadId = "thread-active";
     const params = { threadId, turnId: "t", item: { type: "userMessage", content: ["private"] } };
     transport.emit({ method: "item/started", params });
@@ -74,7 +74,7 @@ describe("session subscriptions", () => {
     stop();
     transport.emit({ method: "item/completed", params });
     dispose();
-    expect(receive.mock.calls).toEqual([["messageAccepted"], ["turnCompleted"], ["undo"], ["threadDeleted"]]);
+    expect(receive.mock.calls).toEqual([["turnInterrupted"], ["turnFailed"], ["threadArchived"], ["messageAccepted"], ["turnCompleted"], ["undo"], ["threadDeleted"]]);
   });
 
   it("receives background read receipts only while subscribed", async () => {

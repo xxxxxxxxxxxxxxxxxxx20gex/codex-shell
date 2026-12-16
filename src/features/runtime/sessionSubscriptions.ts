@@ -142,8 +142,11 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
     client.onNotification("turn/completed", (params) => {
       const notification = params as TurnCompletedNotification;
       handlers.onTurnCompleted(notification);
-      if (notification.threadId === handlers.currentThreadId() && notification.turn.status === "completed" && !notification.turn.error) {
-        reportActivity("turnCompleted");
+      if (notification.threadId === handlers.currentThreadId()) {
+        const { status, error } = notification.turn;
+        if (status === "interrupted") reportActivity("turnInterrupted");
+        else if (status === "failed" || error) reportActivity("turnFailed");
+        else if (status === "completed") reportActivity("turnCompleted");
       }
       if (handlers.sideChat?.ownsThread(notification.threadId)) handlers.sideChat.onTurnCompleted(notification);
     }),
@@ -160,7 +163,10 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
     client.onNotification("thread/goal/cleared", (params) => handlers.onThreadGoalCleared(params as ThreadGoalClearedNotification)),
     client.onNotification("thread/started", (params) => handlers.onThreadStarted(params as ThreadStartedNotification)),
     client.onNotification("thread/status/changed", (params) => handlers.onThreadStatus(params as ThreadStatusChangedNotification)),
-    client.onNotification("thread/archived", (params) => handlers.onThreadArchived(params as ThreadArchivedNotification)),
+    client.onNotification("thread/archived", (params) => {
+      handlers.onThreadArchived(params as ThreadArchivedNotification);
+      reportActivity("threadArchived");
+    }),
     client.onNotification("thread/deleted", (params) => {
       handlers.onThreadDeleted(params as ThreadDeletedNotification);
       reportActivity("threadDeleted");

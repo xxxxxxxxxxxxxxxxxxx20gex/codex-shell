@@ -8,6 +8,7 @@ fn main() {
     println!("cargo:rerun-if-changed=icons");
     let pet = tauri_build::InlinedPlugin::new().commands(&[
         "clips",
+        "clip_media",
         "count",
         "edit_library",
         "set_visible",

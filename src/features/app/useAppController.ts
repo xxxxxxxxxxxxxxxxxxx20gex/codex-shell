@@ -29,6 +29,7 @@ import {
 import { errorMessage } from "../../shared/errors";
 import { useSidebarProjects } from "../threads/useSidebarProjects";
 import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
+import { reportActivity } from "../../plugins/workspaceActivity";
 import {
   permissionModeFromThread,
   providerSettingsFromThread,
@@ -265,6 +266,7 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     setWorkspaceExplorerInitialPath(null);
     if ("__TAURI_INTERNALS__" in window) void loadProjectDirectory();
     session.startNewTask();
+    reportActivity("newConversation");
   }
 
   function changePermissionMode(next: PermissionMode) {
