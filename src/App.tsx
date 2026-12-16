@@ -9,7 +9,6 @@ import {
   PanelRight,
   Settings,
   Sparkles,
-  Square,
   X,
 } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -38,7 +37,7 @@ import { RuntimeNoticeBanner } from "./features/runtime/RuntimeNoticeBanner";
 import { useAppController } from "./features/app/useAppController";
 import { ServerInteractionDialog } from "./features/interactions/ServerInteractionDialog";
 import { ConversationTimeline } from "./features/threads/ConversationTimeline";
-import { ContextHeatBar } from "./features/threads/ContextHeatBar";
+import { ContextUsageControl } from "./features/threads/ContextUsageControl";
 import { ThreadHistoryList } from "./features/threads/ThreadHistoryList";
 import { threadTitle, threadFullTitle } from "./features/threads/threadPresentation";
 import { FileMentionMenu } from "./features/workspaces/FileMentionMenu";
@@ -393,7 +392,6 @@ function App() {
             {composerIntent === "default" && session.threadGoal && <ComposerGoalStatus goal={session.threadGoal} onClear={() => void clearActiveGoal()} />}
             <div ref={composerRef} className="composer">
               <ComposerResizeHandle inputRef={composerInputRef} />
-              {session.thread && <ContextHeatBar usage={session.tokenUsage} running={session.running} onCompact={() => runSlashCommand("compact", "", false)} />}
               {skills.length > 0 && <div className="mention-chips">
                 {skills.map((skill) => <span className="skill-chip" key={skill.path} title={skill.path}><Sparkles aria-hidden="true" />{skill.name}<button type="button" aria-label={`移除 Skill ${skill.name}`} onClick={() => toggleSkill(skill)}><X aria-hidden="true" /></button></span>)}
               </div>}
@@ -438,7 +436,8 @@ function App() {
                     onReviewerChange={changeApprovalReviewer}
                   />
                   {composerIntent !== "default" && <ComposerIntentControl intent={composerIntent} onClear={() => { setComposerIntent("default"); setCommandNotice(""); }} />}
-                  {session.activityLabel && <span className={`steer-mode-indicator ${session.canSteer ? "steerable" : ""}`}><i aria-hidden="true" />{session.activityLabel}</span>}
+                  {session.thread && <ContextUsageControl usage={session.tokenUsage} running={session.running} onCompact={() => runSlashCommand("compact", "", false)} />}
+                  {session.activityLabel && <span role="status" className="composer-activity">{session.activityLabel}</span>}
                 </div>
                 <div className="composer-actions">
                   <div className="model-picker-anchor">
@@ -449,10 +448,11 @@ function App() {
                     canSteer={session.canSteer}
                     hasDraft={Boolean(draft.trim() || mentions.length > 0 || images.length > 0)}
                     running={session.running}
+                    executing={session.running && !session.activityLabel}
+                    onInterrupt={session.canInterrupt ? session.interrupt : undefined}
                     onQueue={() => void submitWithMode("queue")}
                     onSteer={() => void submitWithMode("steer")}
                   />
-                  {session.canInterrupt && <button className="stop-button" onClick={() => void session.interrupt()} aria-label="停止任务" title="停止任务"><Square aria-hidden="true" /></button>}
                 </div>
               </div>
             </div>

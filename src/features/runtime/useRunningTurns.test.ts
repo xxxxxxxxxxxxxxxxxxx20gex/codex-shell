@@ -109,7 +109,7 @@ describe("running Turn presentation", () => {
       turnId: "turn-a",
       kind: "regular",
       activeFlags: [],
-    })).toBe("执行中");
+    })).toBeNull();
     expect(runningTurnLabel({
       turnId: "turn-a",
       kind: "regular",

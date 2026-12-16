@@ -31,11 +31,33 @@ describe("composerSubmitAction", () => {
 });
 
 describe("SendModeControl", () => {
+  it("keeps stop mounted while a draft appears and clears, and only interrupts on explicit click", () => {
+    const props = { canSteer: true, running: true, executing: true, onInterrupt: vi.fn(), onQueue: vi.fn(), onSteer: vi.fn() };
+    const { rerender } = render(<SendModeControl {...props} hasDraft={false} />);
+    const stop = screen.getByRole("button", { name: "停止任务" });
+    expect(stop.querySelector(".task-orbit")).toBeTruthy();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    rerender(<SendModeControl {...props} hasDraft />);
+    fireEvent.click(screen.getByRole("button", { name: "排队发送" }));
+    expect(props.onQueue).toHaveBeenCalledOnce();
+    expect(props.onInterrupt).not.toHaveBeenCalled();
+    rerender(<SendModeControl {...props} hasDraft={false} executing={false} />);
+    expect(screen.getByRole("button")).toBe(stop);
+    expect(stop.querySelector(".task-orbit")).toBeNull();
+    fireEvent.click(stop);
+    expect(props.onInterrupt).toHaveBeenCalledOnce();
+    rerender(<SendModeControl {...props} hasDraft={false} running={false} executing={false} />);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "发送任务" }).disabled).toBe(true);
+    rerender(<SendModeControl {...props} hasDraft running={false} executing={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "发送任务" }));
+    expect(props.onQueue).toHaveBeenCalledTimes(2);
+  });
+
   it("shows shortcuts and dispatches the selected running-turn action", () => {
     const onQueue = vi.fn();
     const onSteer = vi.fn();
-    render(<SendModeControl canSteer hasDraft running onQueue={onQueue} onSteer={onSteer} />);
-    fireEvent.mouseEnter(screen.getByRole("button"));
+    render(<SendModeControl canSteer hasDraft running executing onQueue={onQueue} onSteer={onSteer} />);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "排队发送" }));
     expect(screen.getByText("Enter", { selector: "kbd" })).toBeTruthy();
     expect(screen.getByText("Ctrl + Shift + Enter", { selector: "kbd" })).toBeTruthy();
     fireEvent.click(screen.getByRole("menuitem", { name: /立即引导/ }));
@@ -45,8 +67,9 @@ describe("SendModeControl", () => {
   });
 
   it("disables Steer when the active Turn cannot be guided", () => {
-    render(<SendModeControl canSteer={false} hasDraft running onQueue={vi.fn()} onSteer={vi.fn()} />);
-    fireEvent.keyDown(screen.getByRole("button"), { key: "ArrowUp" });
+    render(<SendModeControl canSteer={false} hasDraft running executing={false} onQueue={vi.fn()} onSteer={vi.fn()} />);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "停止任务" }).disabled).toBe(true);
+    fireEvent.keyDown(screen.getByRole("button", { name: "排队发送" }), { key: "ArrowUp" });
     expect(screen.getByRole<HTMLButtonElement>("menuitem", { name: /立即引导/ }).disabled).toBe(true);
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: /排队发送/ }));
     expect(screen.getByText("当前阶段不可引导")).toBeTruthy();
@@ -54,8 +77,8 @@ describe("SendModeControl", () => {
 
   it("navigates without sending, restores focus on Escape and dismisses on outside clicks", () => {
     const onQueue = vi.fn(), onSteer = vi.fn();
-    render(<SendModeControl canSteer hasDraft running onQueue={onQueue} onSteer={onSteer} />);
-    const trigger = screen.getByRole("button");
+    render(<SendModeControl canSteer hasDraft running executing onQueue={onQueue} onSteer={onSteer} />);
+    const trigger = screen.getByRole("button", { name: "排队发送" });
     trigger.focus();
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: /排队发送/ }));

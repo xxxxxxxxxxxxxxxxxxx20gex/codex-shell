@@ -1,0 +1,75 @@
+.task-controls { display: flex; flex: none; gap: var(--space-2); }
+.send-button, .stop-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-panel);
+  cursor: pointer;
+  transition: color var(--motion-fast), background-color var(--motion-fast);
+}
+.send-button { color: var(--ui-accent-ink); background: var(--surface-action); }
+.send-button:hover:enabled, .send-button[aria-expanded=true] { background: color-mix(in srgb, var(--surface-action) 88%, var(--text-on-action)); }
+.send-button:disabled, .stop-button:disabled { color: var(--text-disabled); background: var(--surface-raised); cursor: default; }
+.send-button svg, .send-mode-menu svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.stop-button { color: var(--text-primary); background: var(--surface-raised); }
+.stop-button .lucide-square { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+.stop-button:hover:enabled, .stop-button:focus-visible { color: var(--accent-danger); background: var(--surface-selected); }
+.stop-button .task-orbit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--accent-info);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 26 74;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .task-orbit rect { animation: task-orbit 1.92s linear infinite; }
+  .send-mode-anchor > button { animation: queue-reveal var(--motion-fast); }
+}
+@keyframes task-orbit { to { stroke-dashoffset: -100; } }
+@keyframes queue-reveal { from { opacity: 0; transform: translateX(3px); } }
+.send-mode-menu-bridge {
+  position: absolute;
+  z-index: 16;
+  right: min(56px, 15%);
+  bottom: 100%;
+  width: min(240px, 84%);
+  padding-bottom: var(--space-2);
+}
+.send-mode-menu {
+  display: grid;
+  padding: var(--space-1);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-popover);
+}
+.send-mode-menu button {
+  display: grid;
+  grid-template-columns: 16px auto 1fr;
+  align-items: center;
+  column-gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--text-ui);
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+.send-mode-menu button:hover:enabled, .send-mode-menu button:focus-visible { color: var(--text-primary); background: var(--surface-selected); }
+.send-mode-menu small { grid-column: 2 / -1; font-size: var(--text-meta); }
+.send-mode-menu kbd { justify-self: end; color: var(--text-muted); font: var(--text-meta)/16px var(--font-ui); }
+.send-mode-menu button:disabled, .send-mode-menu button:disabled kbd { color: var(--text-disabled); cursor: not-allowed; }
+.task-controls button:focus-visible, .send-button:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }

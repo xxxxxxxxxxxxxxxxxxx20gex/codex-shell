@@ -80,7 +80,7 @@ try {
       const composer = await page.locator('.composer').boundingBox();
       assert(Math.abs(cards.x + cards.width/2 - composer.x - composer.width/2) < 1);
       assert(composer.y - cards.y - cards.height <= 64 && composer.y + composer.height < height * .85);
-      assert.equal(await page.locator('.context-heatbar').count(), 0);
+      assert.equal(await page.locator('.context-usage').count(), 0);
       await draft.fill('/');
       const slashMenu = await page.locator('.slash-command-menu').boundingBox();
       assert(slashMenu.y >= 40 && slashMenu.y + slashMenu.height <= height);

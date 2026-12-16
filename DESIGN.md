@@ -109,15 +109,7 @@ Primary action fills use `--surface-action: #DDD5F2` and `--text-on-action: #343
 | `--accent-danger` | `#AC4359` | destructive actions and errors |
 | `--accent-success` | `#32745B` | completed state |
 
-Context usage uses a dedicated continuous scale because it encodes a quantitative value rather than an action state:
-
-| Token | Value | Role |
-| --- | --- | --- |
-| `--context-cool` | `#4593FF` | low context usage |
-| `--context-balanced` | `#48CBD2` | moderate context usage |
-| `--context-warm` | `#E2AA45` | elevated context usage |
-| `--context-hot` | `#ED5B4F` | near-limit context usage |
-| `--context-marker` | `#34333A` | current usage marker |
+Context usage uses `--text-secondary` below 80% and `--accent-warning` from 80%. Show a dash for an unknown window.
 
 Rules:
 
@@ -300,8 +292,9 @@ Radii:
 - An active goal uses a single compact status strip immediately above the composer. Its icon and readable objective lead; status and elapsed time are secondary metadata; a separate right-side icon button owns the clear action. Long objectives truncate with their full text available on hover. The strip has no bounding box and does not remove the composer’s top corners.
 - Nearby runtime, error, success, and queue notices use `--text-label` for actionable text; reserve `--text-meta` for counts, elapsed time, and secondary state. Notices keep their main message readable and truncate only when space is constrained.
 - Repeated icon-only actions around the composer share the 28px compact-button geometry, 16px Lucide icon, focus ring, and descriptive hover title. Status text itself does not trigger destructive or dismiss actions.
-- Permission triggers are borderless 28px ghost controls with regular 12px labels. Full access retains an amber shield only; do not tint the entire control. Running status uses a small semantic dot and muted 12px text, without a badge border or tinted fill.
-- Left group: add, permission, mode, activity. Right group: model, effort, send.
+- Permission triggers are borderless 28px ghost controls with regular 12px labels. Full access retains an amber shield only.
+- Group add, permission, mode, context usage and special status on the left. Keep model, effort and task controls on the right.
+- Replace send in place with stop during a task. An information-blue stroke travels around its stationary square during execution and stays still under reduced motion. Keep waiting and submission states textual. With a draft, reveal the queue clock 8px left of stop and open its menu above the writing surface.
 - Goal and Plan share one mutually exclusive mode slot.
 - Send and stop use stable 32px squares with the shared 12px panel radius and centered 16px icons. Send uses an upward arrow and the soft violet action fill when available; disabled send uses a quiet raised surface. Stop uses a filled square on a neutral surface, with danger color on hover or keyboard focus; no persistent red outline or tinted block.
 - Queued messages appear in one borderless sibling list immediately above the input, sharing the composer's left and right edges. Use continuous 40px rows, 13px single-line previews, optional 32px image thumbnails, and stable right-aligned actions. The labeled Steer action precedes 28px delete and more buttons; edit lives in the shared menu. Running queues omit repeated waiting labels and headings; idle queues retain the resume action. Long queues scroll within a four-row viewport, and menus render outside that scroll region.

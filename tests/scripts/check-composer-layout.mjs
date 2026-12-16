@@ -32,6 +32,13 @@ try {
     const {ComposerAddMenu} = await import("/src/features/composer/ComposerAddMenu.tsx");
     const {PermissionModeSelector} = await import("/src/features/approvals/PermissionModeSelector.tsx");
     const {SendModeControl} = await import("/src/features/composer/SendModeControl.tsx");
+    const {ContextUsageControl} = await import("/src/features/threads/ContextUsageControl.tsx");
+    function TaskControls() {
+      const [hasDraft, setDraft] = React.useState(false);
+      window.setDraft = setDraft;
+      return React.createElement(SendModeControl,{canSteer:true,hasDraft,running:true,executing:true,
+        onQueue:()=>setDraft(false),onSteer:()=>{window.guided=true},onInterrupt:()=>{window.interrupted=true}});
+    }
     const {ComposerResizeHandle} = await import("/src/features/composer/ComposerResizeHandle.tsx");
     const {WorkspaceSelector} = await import("/src/features/workspaces/WorkspaceSelector.tsx");
     const thumbnail = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#292d2e"/><path d="M4 23L12 11L19 19L24 13L29 23" fill="none" stroke="#b8d957"/></svg>');
@@ -49,19 +56,21 @@ try {
       React.createElement(ComposerGoalStatus,{goal,onClear:()=>{window.__cleared=true;}}),
       React.createElement("div",{className:"composer"},
         React.createElement(ComposerResizeHandle,{inputRef}),
-        React.createElement("textarea",{ref:inputRef,placeholder:"交给 Codex 一个任务…"}),
+        React.createElement("textarea",{ref:inputRef,placeholder:"输入下一条消息，当前回答完成后发送…"}),
         React.createElement("div",{className:"composer-toolbar"},
           React.createElement("div",{className:"composer-tools"},
             React.createElement(ComposerAddMenu,{hasThread:true,running:true,onSelectPaths:()=>{},onCommand:()=>{},onError:()=>{},onOpen:()=>{}}),
-            React.createElement(PermissionModeSelector,{loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:"workspace",reviewer:"user",onChange:()=>{},onReviewerChange:()=>{}})),
+            React.createElement(PermissionModeSelector,{loadProfiles:async()=>[":read-only",":workspace",":danger-full-access"].map(id=>({id,allowed:true})),onError:console.error,value:"workspace",reviewer:"user",onChange:()=>{},onReviewerChange:()=>{}}),
+            React.createElement(ContextUsageControl,{usage:{last:{totalTokens:12000},total:{totalTokens:85000},modelContextWindow:100000},running:true,onCompact:async()=>{}})),
           React.createElement("div",{className:"composer-actions"},
-            React.createElement("button",{className:"model-button"},"GPT-6",React.createElement("small",null,"high")),
-            React.createElement(SendModeControl,{canSteer:true,hasDraft:false,running:true,onQueue:()=>{},onSteer:()=>{}})))))); }
+            React.createElement("div",{className:"model-picker-anchor"},React.createElement("button",{className:"model-button"},React.createElement("span",null,"gpt-6.3-astra"),React.createElement("small",null,"medium"))),
+            React.createElement(TaskControls)))))); }
     ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(Fixture));
   </script></body></html>` }));
 
   for (const [width, height] of [[1440, 900], [1280, 780], [1024, 720], [900, 700]]) {
     await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}/composer-layout-check`);
     const strip = page.locator(".composer-goal-status");
     await strip.waitFor();
@@ -85,6 +94,29 @@ try {
       assert(await projectButton.locator('span').evaluate(el=>el.scrollWidth>el.clientWidth));
       assert(await selector.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await page.getByRole('button',{name:'取消自定义项目'}).click();
+      const composer = page.locator('.composer');
+      const stop = page.getByRole('button',{name:'停止任务'});
+      const queue = page.getByRole('button',{name:'排队发送'});
+      const beforeStop = await stop.boundingBox();
+      assert.equal(await stop.locator('rect').first().evaluate(el=>getComputedStyle(el).animationName),'task-orbit');
+      await page.locator('textarea').fill('也看看和现有工作台怎么集成。');
+      await page.evaluate(()=>window.setDraft(true));
+      await queue.hover();
+      assert.deepEqual(await stop.boundingBox(), beforeStop);
+      const choices = page.getByRole('menu',{name:'发送方式'});
+      const box = await choices.boundingBox();
+      assert(box.y >= 0 && box.y+box.height <= (await composer.boundingBox()).y);
+      await screenshot(page, `queue-${theme}-${width}.png`);
+      await page.mouse.move(box.x+60,box.y+20,{steps:15});
+      await choices.getByText('排队发送').click({timeout:2000});
+      await queue.waitFor({state:'detached'});
+      assert.deepEqual(await stop.boundingBox(), beforeStop);
+      assert.equal(await page.evaluate(()=>!!(window.interrupted || window.guided)),false);
+      await page.locator('textarea').fill('');
+      const usage = page.locator('.context-usage');
+      assert.equal(await usage.innerText(),'12%');
+      await usage.hover();
+      await page.getByRole('tooltip').filter({hasText:'85,000'}).waitFor({timeout:2000});
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     assert.equal(await strip.evaluate((element) => element.scrollWidth <= element.clientWidth), true);
@@ -158,6 +190,18 @@ try {
     await page.waitForFunction(() => document.querySelector("textarea").getBoundingClientRect().height === 64);
     assert.equal(await input.evaluate(el => el.getBoundingClientRect().height), 64);
     await page.mouse.up();
+    await page.locator('.composer').evaluate(el=>el.style.width='320px');
+    await page.locator('textarea').evaluate(el=>el.style.height='320px');
+    await page.evaluate(()=>window.setDraft(true));
+    await page.getByRole('button',{name:'排队发送'}).hover();
+    assert.equal(await page.locator('.task-orbit rect').evaluate(el=>getComputedStyle(el).animationName),'none');
+    assert(await page.locator('.composer').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    const steer = page.getByRole('menuitem',{name:/立即引导/});
+    const steerBox = await steer.boundingBox();
+    await page.mouse.move(steerBox.x+50,steerBox.y+15,{steps:25});
+    assert(await steer.isVisible());
+    await steer.click({timeout:2000});
+    assert(await page.evaluate(()=>window.guided));
     assert.deepEqual(errors, []);
     console.log(`${width}x${height} passed`);
   }
