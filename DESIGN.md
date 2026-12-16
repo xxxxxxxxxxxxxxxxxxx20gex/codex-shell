@@ -263,7 +263,7 @@ Radii:
 
 - Markdown links use the blue `--accent-info` token with an underline on hover and a keyboard focus ring. Local file references include a 16px Lucide file icon. Inline image references render as text links instead of browser image elements; local image previews remain in the reply resource gallery. Long labels wrap within the conversation column.
 
-- Markdown tables provide a top-right 28px ghost copy button with a 16px Lucide icon, outside the horizontally scrolling table. Copy exports visible cell text as tab-separated rows, including headers; success and failure use a compact status label. The action remains keyboard accessible and never overlays cell content.
+- Markdown tables fit their contents up to the available width. Use a softly rounded header, horizontal rules only and a subtle row hover. Reserve the header’s right edge for a fixed 24px keyboard-accessible copy target with a 13px Lucide icon. Wide tables scroll internally without moving the button. Copy all rows including the header as tab-separated text; show success or failure in place and announce the result.
 
 - User messages are compact right-aligned bubbles sized to content, with a sensible maximum width.
 - Message footers place local date and time to the minute, optional elapsed time and actions on one row 8px below the content. Align right for user bubbles and left for replies. Use `--text-meta` with tabular UI digits; reveal seconds on hover.

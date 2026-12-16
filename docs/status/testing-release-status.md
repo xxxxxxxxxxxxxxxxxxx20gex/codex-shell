@@ -19,6 +19,7 @@
 
 | 范围 | 验证依据 | 已验证与限制 |
 | --- | --- | --- |
+| Markdown 表格 | 2026-12-16，Vitest、`test:markdown-code-layout`、`test:side-chat-layout` | Chrome 四尺寸双主题验证短表收宽、表头与图标对比度、行悬停、窄侧聊横滚与按钮定位。另验流式追加保留横滚位置、键盘复制、完整 TSV 和失败重试。使用模拟剪贴板，未实测 WebView2 与 Excel 粘贴。 |
 | 消息时间与操作 | 2026-12-16，`test:workbench-layout`、`test:side-chat-layout`、`test:soft-notebook-layout` | Chrome 四尺寸双主题检查主会话与窄侧聊同排、图标及点击尺寸和主题对比度。主会话另验键盘焦点、模拟剪贴板拒绝后重试和复制内容，未验证 WebView2 原生剪贴板。 |
 | 主输入框任务按钮 | 2026-12-16，Vitest、`test:composer-layout` | Chrome 四尺寸双主题验证停止键位置、描边、排队菜单与用量提示，另验 320px 宽高输入框跨草稿引导和减少动态效果。单测覆盖快捷键、禁用状态、焦点恢复和防重复压缩。使用模拟回调，未验收 WebView2 真实任务。 |
 | 智能命名 | 2026-12-16，Vitest、Rust、Chrome、`runtime:probe-upgrade` | 首轮提前完成、重复通知、手动改名、开关关闭、失败及迟到响应通过。回环 HTTP 验证输入截取、输出上限与流式解析。真实 0.177.4 验证名称通知、读取及冷恢复；四尺寸双主题验证开关和键盘。未使用收费渠道或实测 WebView2 端到端命名。 |

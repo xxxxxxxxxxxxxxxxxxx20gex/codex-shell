@@ -113,7 +113,7 @@ export function MarkdownContent({ children, className, onOpenPath, onOpenError }
         skipHtml
         urlTransform={safeUrlTransform}
         components={{
-          table: ({ children: cells }) => <MarkdownTable>{cells}</MarkdownTable>,
+          table: MarkdownTable,
           img: ({ alt }) => <span>{alt || "图片"}</span>,
           pre: ({ children: codeElement }) => {
             if (!isValidElement(codeElement)) return <pre>{codeElement}</pre>;

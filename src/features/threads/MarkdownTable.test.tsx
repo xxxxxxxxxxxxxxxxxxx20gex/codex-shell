@@ -16,7 +16,9 @@ it("copies only the selected table as TSV, including headers, empty cells and fo
 
 it("copies the current streaming table content", async () => {
   const view = render(<MarkdownContent>{"| A | B |\n| - | - |\n| 1 | 2 |"}</MarkdownContent>);
+  const scroller = view.getByRole("table").parentElement;
   view.rerender(<MarkdownContent>{"| A | B |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |"}</MarkdownContent>);
+  expect(view.getByRole("table").parentElement).toBe(scroller);
   fireEvent.click(view.getByRole("button", { name: "复制表格" }));
   await waitFor(() => expect(writeClipboardText).toHaveBeenCalledWith("A\tB\r\n1\t2\r\n3\t4"));
 });
@@ -26,6 +28,8 @@ it("reports clipboard failure and permits retry", async () => {
   const view = render(<MarkdownContent>{"| A | B |\n| - | - |\n| 1 | 2 |"}</MarkdownContent>);
   fireEvent.click(view.getByRole("button", { name: "复制表格" }));
   await waitFor(() => expect(view.getByText("复制失败，请重试")).toBeTruthy());
+  expect(view.getByRole("button", { name: "复制表格" }).title).toBe("复制失败，请重试");
   fireEvent.click(view.getByRole("button", { name: "复制表格" }));
   await waitFor(() => expect(view.getByText("已复制")).toBeTruthy());
+  expect(view.getByRole("button", { name: "复制表格" }).title).toBe("已复制");
 });

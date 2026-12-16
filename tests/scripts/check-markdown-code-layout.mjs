@@ -29,7 +29,9 @@ try {
     const content = ["PowerShell 安装命令：",fence+"powershell","irm https://claude.ai/install.ps1 | iex",fence,"短命令：",fence+"bash","git status",fence,"长输出：",fence+"text","x".repeat(240),fence].join("\\n");
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{window.copiedTable=text;}}});
     const table="| 设置 | 内容 |\\n| --- | --- |\\n| 模型 | gpt-test |\\n| 长内容 | "+"x".repeat(180)+" |";
-    ReactDOM.createRoot(document.getElementById("root")).render(React.createElement("main",{className:"fixture-column"},React.createElement(MarkdownContent,{className:"agent-response"},content+"\\n\\n"+table)));
+    const root=ReactDOM.createRoot(document.getElementById("root"));
+    window.renderMarkdown=(markdown, className="agent-response", key=className)=>root.render(React.createElement("main",{className:"fixture-column"},React.createElement(MarkdownContent,{className,key},markdown)));
+    window.renderMarkdown(content+"\\n\\n"+table,"agent-response","code");
   </script></body></html>` }));
 
   for (const [width, height] of [[1440, 900], [1280, 780], [1024, 720], [900, 700]]) {
@@ -65,12 +67,87 @@ try {
     await page.keyboard.press("Tab");
     await tableCopy.focus();
     assert.equal(await tableCopy.evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
-    assert.equal(await tableCopy.evaluate(el=>el.getBoundingClientRect().width),28);
+    assert.equal(await tableCopy.evaluate(el=>el.getBoundingClientRect().width),24);
+    assert.equal((await tableCopy.locator('svg').boundingBox()).width,13);
+    const initialBox = await tableCopy.boundingBox();
     await page.keyboard.press("Enter");
     await page.waitForFunction(()=>window.copiedTable?.startsWith("设置\t内容\r\n模型\tgpt-test"));
+    await tableCopy.locator('.lucide-check').waitFor();
+    assert.deepEqual(await tableCopy.boundingBox(),initialBox);
+    assert.equal((await page.locator('th').first().boundingBox()).height,36);
     assert(await page.locator(".markdown-table-scroll").evaluate(el=>el.clientWidth<=el.closest('.fixture-column').clientWidth));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await screenshot(page, `markdown-code-${width}.png`);
+    const sample = `### 核心功能
+
+| 功能 | 作用 |
+| --- | --- |
+| 工作区 | 查看项目文件 |
+| 侧边聊天 | 在主会话旁继续讨论其他问题 |
+| 复制表格 | 将 Markdown 表头和数据复制为 TSV |`;
+    const column = page.locator('.fixture-column');
+    const block = page.locator('.markdown-table-block');
+    const scroll = block.locator('.markdown-table-scroll');
+    for (const theme of ['light','dark']) {
+      await page.evaluate(({theme,sample})=>{
+        document.documentElement.dataset.theme=theme;
+        document.querySelector('.fixture-column').style.width='';
+        window.renderMarkdown(sample);
+      }, {theme,sample});
+      await page.getByText('核心功能').waitFor();
+      await page.mouse.move(0,0);
+      const bounds = await block.boundingBox();
+      assert(bounds.width < (await column.boundingBox()).width);
+      assert.equal((await block.locator('tbody tr').first().boundingBox()).width,bounds.width);
+      const action = await tableCopy.boundingBox();
+      assert.equal(bounds.x + bounds.width - action.x - action.width,6);
+      assert(Math.abs(action.y + action.height/2 - bounds.y - 18) <= 0.5);
+      const contrast = await block.evaluate(el=>{
+        const luminance = color => {
+          const [r,g,b] = color.match(/\d+/g).map(Number).map(c=>c/255).map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+          return 0.2126*r + 0.7152*g + 0.0722*b;
+        };
+        const header = getComputedStyle(el.querySelector('th'));
+        const bg = luminance(header.backgroundColor);
+        return [header.color,getComputedStyle(el.querySelector('button')).color].map(color=>{
+          const fg = luminance(color);
+          return (Math.max(fg,bg)+0.05)/(Math.min(fg,bg)+0.05);
+        });
+      });
+      assert(contrast[0]>=4.5 && contrast[1]>=3,`${theme}: header and copy contrast ${contrast}`);
+      await screenshot(column,`table-${theme}-${width}.png`);
+      const row = block.locator('tbody tr').first();
+      await row.hover();
+      assert.notEqual(await row.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert.deepEqual(await tableCopy.boundingBox(),action);
+      const wide = '| 操作名称 | 工作区位置 | 当前进度 | 最后更新时间 |\n| --- | --- | --- | --- |\n| 同步 | 项目 A | 已完成 | 12:00 |';
+      await page.evaluate(markdown=>{
+        document.querySelector('.fixture-column').style.width='230px';
+        window.renderMarkdown(markdown,'turn-commentary');
+      },wide);
+      await page.getByText('操作名称').waitFor();
+      const button = await tableCopy.boundingBox();
+      assert(button.x + button.width <= (await column.boundingBox()).x + 230);
+      assert(await scroll.evaluate(el=>el.scrollWidth>el.clientWidth));
+      await scroll.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+      const left = await scroll.evaluate(el=>el.scrollLeft);
+      assert(left>0);
+      await page.evaluate(markdown=>window.renderMarkdown(markdown,'turn-commentary'),wide+'\n| 校验 | 项目 B | 等待 | 12:01 |');
+      await page.getByText('校验').waitFor();
+      assert.equal(await scroll.evaluate(el=>el.scrollLeft),left);
+      const lastHeaderRight=await block.locator('th').last().evaluate(el=>{
+        const range=document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().right;
+      });
+      assert(lastHeaderRight <= button.x - 6);
+      assert.deepEqual(await tableCopy.boundingBox(),button);
+      await screenshot(column,`table-narrow-${theme}-${width}.png`);
+      await page.evaluate(()=>{window.copiedTable=null;});
+      await tableCopy.click();
+      await page.waitForFunction(()=>window.copiedTable?.startsWith('操作名称\t工作区位置\t当前进度\t最后更新时间'));
+      assert.equal(await page.evaluate(()=>window.copiedTable),'操作名称\t工作区位置\t当前进度\t最后更新时间\r\n同步\t项目 A\t已完成\t12:00\r\n校验\t项目 B\t等待\t12:01');
+    }
     assert.deepEqual(errors, []);
     console.log(`${width}x${height} passed`);
   }

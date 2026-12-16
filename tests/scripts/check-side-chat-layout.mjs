@@ -87,7 +87,7 @@ function Host(){
  const chat=useSideChat({clientRef,ensureConnected,mainThread:{...fakeThread(),id:parentId},mainTurns:[],settings,markThreadRunning:noop,markThreadStopped:noop});
  window.finishA=(long=false)=>chat.subscriptionHandlers.onTurnCompleted({threadId:'side-1',turn:{...fakeTurn('completed'),completedAt:66,items:[
   {type:'userMessage',id:'user-A',content:[{type:'text',text:'问题 A',text_elements:[]}]},
-  {type:'agentMessage',id:'answer-A',text:long ? '长回复段落，包含代码与表格。\\n\\n'.repeat(150) : '后台回答 A',phase:'final_answer',memoryCitation:null,delivery:null,questions:null}
+  {type:'agentMessage',id:'answer-A',text:long ? '长回复段落，包含代码与表格。\\n\\n'.repeat(150) : '后台回答 A\\n\\n| 任务 | 执行人 | 当前进度 | 更新时间 |\\n| --- | --- | --- | --- |\\n| 预览 | 测试 | 完成 | 12:00 |',phase:'final_answer',memoryCitation:null,delivery:null,questions:null}
  ]}});
  return h('div',{style:{height:'100vh',display:'grid',gridTemplateRows:'40px minmax(0,1fr)'}},
   h('nav',null,...['A','B'].map(id=>h('button',{key:id,onClick:()=>{setParentId(id);setVisible(true)}},'主会话 '+id)),h('button',{onClick:()=>chat.reset()},'模拟 Runtime 重置')),
@@ -137,6 +137,12 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(Host));
       const meta = page.locator('.side-chat-panel .message-meta');
       assert.deepEqual(await meta.evaluateAll(rows => rows.map(row => row.clientHeight)), [24, 24]);
       assert.match(await meta.last().textContent(), /1m 05s/);
+      const table = page.locator('.side-chat-panel .markdown-table-scroll');
+      assert(await table.evaluate(el => el.scrollWidth > el.clientWidth && el.closest('.timeline').scrollWidth <= el.closest('.timeline').clientWidth));
+      const copyTable = page.getByRole('button', {name:'复制表格'});
+      const copyBounds = await copyTable.boundingBox();
+      await table.evaluate(el => {el.scrollLeft = el.scrollWidth;});
+      assert.deepEqual(await copyTable.boundingBox(),copyBounds);
       await screenshot(page.locator('.side-chat-panel .conversation-turn'), `messages-${theme}-${width}.png`);
       assert.equal(await page.getByRole("textbox").inputValue(), "草稿 A");
       assert.deepEqual(await page.evaluate(() => window.released), []);

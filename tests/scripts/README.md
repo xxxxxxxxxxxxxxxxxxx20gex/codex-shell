@@ -54,7 +54,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:side-chat-layout` | 1436 | 侧聊输入框上边框拖动与键盘调高、选模、推理强度、恢复跟随、焦点、切换保留、草稿、后台回复、关闭／重置、滚动和错误提示。 |
 | `pnpm test:async-question-layout` | 1436 | 选项、自由输入、提交锁定和键盘操作。 |
 | `pnpm test:terminal-layout` | 1435 | 折叠、键盘、字号与溢出。 |
-| `pnpm test:markdown-code-layout` | 1435 | 长行滚动、换行、复制与焦点。 |
+| `pnpm test:markdown-code-layout` | 1435 | 代码长行与换行、表头复制与焦点、表格对比度、流式横滚位置与 TSV 内容。 |
 | `pnpm test:file-citation-layout` | 固定 1436 | Markdown 引用、附件提取和键盘激活；模拟文件打开。 |
 | `pnpm test:explorer-menu-layout` | 1435 | 文件树上下文菜单与窗口边界。 |
 | `pnpm test:image-annotation-layout` | 1435 | 图片批注与草图编辑。 |
