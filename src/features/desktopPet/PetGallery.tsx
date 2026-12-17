@@ -42,9 +42,9 @@ export function PetGallery({clips, selected, choose, disabled, label}: GalleryPr
   </div>;
 }
 
-type PickerProps = { clips: Clip[]; action?: Action; value: string[]; reserved: number; onCancel: () => void; onSave: (names: string[] | undefined) => void };
+type PickerProps = { clips: Clip[]; action?: Action; role: string; value: string[]; reserved: number; onCancel: () => void; onSave: (names: string[] | undefined) => void };
 
-export function PetPicker({clips, action, value, reserved, onCancel, onSave}: PickerProps) {
+export function PetPicker({clips, action, role, value, reserved, onCancel, onSave}: PickerProps) {
   const modal = useRef<HTMLDialogElement>(null);
   const [selected,setSelected] = useState(value);
   const [preview,setPreview] = useState(value[0]);
@@ -66,15 +66,18 @@ export function PetPicker({clips, action, value, reserved, onCancel, onSave}: Pi
     else if (selected.length + reserved < 32) setSelected([...selected,id]);
   }
   return <dialog className="pet-picker" ref={modal} aria-label={title} onCancel={onCancel}>
-    <div className="pet-row"><h2>{title}</h2>{action && <p>随机播放 · 已选 {selected.length + reserved}/32{reserved > 0 && `（含其他角色 ${reserved} 个）`}</p>}</div>
+    <div className="pet-row"><h2>{title}</h2>{action && <p>{role || "全部角色"} · 已选 {selected.length + reserved}/32{reserved > 0 && `（含其他角色 ${reserved} 个）`}</p>}</div>
     <div className="pet-collection">
       <figure className="pet-preview">{active ? <><PetImage clip={active} /><figcaption>{clipLabel(active)}</figcaption></> : <p>未选择</p>}</figure>
       <PetGallery clips={clips} selected={selected} choose={choose} disabled={false} label="选择动作表情" />
     </div>
     <footer>
-      {action && <><button onClick={()=>onSave(undefined)}>{reserved ? "全部角色跟随推荐" : "跟随推荐"}</button><button onClick={()=>onSave([])}>不触发</button></>}
+      {action && <><button onClick={()=>onSave(undefined)}>跟随推荐</button><button onClick={()=>onSave([])}>不触发</button></>}
       <button onClick={onCancel}>取消</button>
-      <button className="pet-apply" disabled={!selected.length} onClick={()=>onSave(selected)}>确定</button>
+      <button className="pet-apply" disabled={!selected.length || selected.length + reserved > 32} onClick={()=>{
+        if (selected.length === value.length && selected.every(id => value.includes(id))) onCancel();
+        else onSave(selected);
+      }}>确定</button>
     </footer>
   </dialog>;
 }

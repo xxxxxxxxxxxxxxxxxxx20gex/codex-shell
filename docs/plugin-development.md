@@ -4,7 +4,7 @@
 
 ## 从一个页面开始
 
-仓内可放在 `src/features/notes/`。仓内和独立仓库都用 `import type` 引入 `@xizhou/plugin-api`。宿主的 [tsconfig.json](../tsconfig.json) 将该名称映射到[公共类型包](../src/plugins/api)，包括独立插件 `.d.ts` 中的引用。独立仓库开发时可执行 `pnpm add -D ../codex-shell/src/plugins/api`（按实际相邻路径调整）。这是私有的纯类型包，无运行时代码。
+仓内可放在 `src/features/notes/`。仓内和独立仓库都用 `import type` 引入 `@xizhou/plugin-api`。宿主的 [tsconfig.json](../tsconfig.json) 将该名称映射到[公共类型包](../src/plugins/api)，包括独立插件 `.d.ts` 中的引用。独立仓库开发时可执行 `pnpm add -D ../xizhou/src/plugins/api`（按实际相邻路径调整）。这是私有的纯类型包，无运行时代码。
 
 ```tsx
 import { Notebook } from "lucide-react";

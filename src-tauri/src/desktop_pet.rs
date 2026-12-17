@@ -22,6 +22,8 @@ pub struct Clip {
     label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     tag: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    duplicate: bool,
 }
 
 fn scan_pack(
@@ -86,6 +88,7 @@ fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
             name,
             label: None,
             tag: None,
+            duplicate: false,
         });
         Ok(true)
     })?;
@@ -97,6 +100,7 @@ fn read_pack(root: &Path) -> Result<Vec<Clip>, String> {
             name: tag.to_owned(),
             label: None,
             tag: Some(tag.to_owned()),
+            duplicate: false,
         }),
     );
     clips.extend(library::read(root)?);
@@ -229,12 +233,14 @@ mod tests {
                 Clip {
                     name: "sleep".into(),
                     label: None,
-                    tag: None
+                    tag: None,
+                    duplicate: false,
                 },
                 Clip {
                     name: "a".into(),
                     label: None,
-                    tag: None
+                    tag: None,
+                    duplicate: false,
                 }
             ]
         );

@@ -11,13 +11,12 @@ function subscribeVisibility(notify: () => void): () => void {
   return () => document.removeEventListener("visibilitychange", notify);
 }
 
-type Props = { clips: Clip[]; rules: PetRules; phase?: WorkspacePhase; reaction?: Reaction | null; onDrag?: () => void | Promise<void>; docked?: boolean };
+type Props = { clips: Clip[]; rules: PetRules; phase?: WorkspacePhase; reaction?: Reaction | null; onDrag?: () => void; docked?: boolean };
 type Interaction = {
   kind: "click" | "repeatedClick" | "hover" | "drag";
   name: string;
   until: number;
   ready?: (duration: number) => void;
-  dragging?: Promise<void>;
 };
 
 export function PetPlayer({ clips, rules, phase = "idle", reaction, onDrag, docked }: Props): ReactElement {
@@ -47,16 +46,16 @@ export function PetPlayer({ clips, rules, phase = "idle", reaction, onDrag, dock
     return () => window.clearTimeout(hoverTimer.current);
   }, [action, hidden, phase]);
   useEffect(() => {
-    if (!interaction || hidden || interaction.dragging) return;
+    if (!interaction || hidden) return;
     const timer = window.setTimeout(() => setInteraction(null), Math.max(0, interaction.until - Date.now()));
     return () => window.clearTimeout(timer);
   }, [interaction, hidden]);
 
-  function interact(kind: Interaction["kind"], candidates: Clip[], dragging?: Promise<void>) {
+  function interact(kind: Interaction["kind"], candidates: Clip[]) {
     if (!candidates.length) return;
     const name = randomClip(candidates, visible.name);
     if (!rules.automatic) { rotation.setName(name); return; }
-    const next: Interaction = { kind, name, dragging, until: Date.now() + (kind === "click" ? 5000 : 3000) };
+    const next: Interaction = { kind, name, until: Date.now() + (kind === "click" ? 5000 : 3000) };
     if (kind !== "click") {
       next.ready = duration => {
         const until = Date.now() + clipTime(duration, 2000);
@@ -64,9 +63,6 @@ export function PetPlayer({ clips, rules, phase = "idle", reaction, onDrag, dock
       };
     }
     setInteraction(next);
-    if (dragging) void dragging.then(() => {
-      setInteraction(current => current?.dragging === dragging ? { ...current, dragging: undefined } : current);
-    });
   }
 
   function cancelHover() {
@@ -94,8 +90,9 @@ export function PetPlayer({ clips, rules, phase = "idle", reaction, onDrag, dock
       dragged.current = true;
       cancelHover();
       endPointer();
-      const moving = onDrag();
-      if (rules.automatic && !action) interact("drag", pools.drag, moving || undefined);
+      // The native request is not a mouse-release signal. Time one response per gesture.
+      onDrag();
+      if (rules.automatic && !action) interact("drag", pools.drag);
     })}
     onPointerCancel={onDrag && endPointer} onPointerUp={onDrag && endPointer}
     onClick={event => {

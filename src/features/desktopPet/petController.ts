@@ -21,12 +21,16 @@ export function loadClips() {
 }
 
 export function playback(clips: Clip[]) {
-  if (!clips.length) return { clips, rules: null, error: "" };
+  if (!clips.length) return { clips, rules: null, recovery: "" };
   try {
     const saved = localStorage.getItem(rulesKey);
-    return { clips, rules: saved ? parseRules(saved, clips) : defaultRules(clips), error: "" };
+    let recovery = "";
+    const rules = saved ? parseRules(saved, clips, () => {
+      recovery = "部分素材不可用，已跳过失效关联。应用规则后保存修复。";
+    }) : defaultRules(clips);
+    return { clips, rules, recovery };
   } catch (error) {
-    return { clips, rules: defaultRules(clips), error: `已暂用默认规则：${String(error)}` };
+    return { clips, rules: defaultRules(clips), recovery: `已暂用默认规则：${String(error)}。应用规则后替换原配置。` };
   }
 }
 
@@ -37,16 +41,17 @@ export type PetState = {
   count: number | null;
   busy: boolean;
   error: string;
+  recovery: string;
   inspectPack: () => void;
   editLibrary: (change: LibraryEdit) => Promise<number>;
-  applyRules: (rules: PetRules) => void;
+  applyRules: (rules: PetRules) => PetRules;
   selectMode: (mode: Mode) => void;
 };
 
 // One controller per main-window mount. Only this window owns the preference.
 export function mountPetController(publish: (state: PetState) => void): () => void {
   let active = true;
-  let state: PetState = { mode: "off", clips: [], rules: null, count: null, busy: false, error: "", inspectPack, selectMode, applyRules, editLibrary };
+  let state: PetState = { mode: "off", clips: [], rules: null, count: null, busy: false, error: "", recovery: "", inspectPack, selectMode, applyRules, editLibrary };
   let stopWatching: UnlistenFn | undefined;
   let changingMode = false;
   function update(changes: Partial<PetState>) {
@@ -82,7 +87,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
         ? withoutClip(state.rules, change.id, clips) : state.rules;
       update({ clips, rules, count: clips.length });
       try {
-        if (change.type === "delete") {
+        if (change.type === "delete" && !state.recovery) {
           if (!rules) localStorage.removeItem(rulesKey);
           else localStorage.setItem(rulesKey, JSON.stringify(rules));
         }
@@ -104,7 +109,8 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
     const text = JSON.stringify(rules);
     const validated = parseRules(text, state.clips);
     localStorage.setItem(rulesKey, text);
-    update({ rules: validated, error: "" });
+    update({ rules: validated, error: "", recovery: "" });
+    return validated;
   }
 
   function commit(mode: Mode, { clips, restore = false }: { clips?: Clip[]; restore?: boolean } = {}) {

@@ -17,11 +17,13 @@ vi.mock("./PetImage", () => ({ PetImage: ({clip, alt, onBroken}: {clip: Clip; al
   <img src={`${clip.name}.gif`} alt={alt} onError={onBroken} /> }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(), TauriEvent: { WINDOW_DESTROYED: "tauri://destroyed" } }));
 const close = vi.hoisted(() => vi.fn());
-vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ close }) }));
+const startDragging = vi.hoisted(() => vi.fn());
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ close, startDragging }) }));
 const stop = vi.fn();
 beforeEach(() => {
   stop.mockReset();
   close.mockReset();
+  startDragging.mockReset();
   vi.mocked(listen).mockReset().mockResolvedValue(stop);
 });
 function destroyed() {
@@ -198,7 +200,24 @@ it("returns from hover even without pointer leave, rotates naps and wakes on cli
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it("holds the drag animation until native dragging ends and keeps manual-only choices", async () => {
+it("reports failed native drags and allows another gesture to retry", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce(clips);
+  startDragging.mockRejectedValueOnce("无法拖动").mockResolvedValueOnce(undefined);
+  render(<PluginHost label="desktop-pet" />);
+  const button = await screen.findByLabelText("切换桌宠动作");
+  function move() {
+    fireEvent.pointerDown(button, {button:0,screenX:1,screenY:1});
+    fireEvent.pointerMove(button, {buttons:1,screenX:11,screenY:11});
+    fireEvent.pointerMove(button, {buttons:1,screenX:21,screenY:21});
+  }
+  await act(async () => move());
+  expect(screen.getByRole("alert").textContent).toBe("无法拖动");
+  await act(async () => move());
+  expect(startDragging).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("times drag feedback independently of the native request and keeps manual-only choices", async () => {
   vi.useFakeTimers();
   let finish!: () => void;
   const moving = new Promise<void>(resolve => {finish = resolve;});
@@ -208,10 +227,11 @@ it("holds the drag animation until native dragging ends and keeps manual-only ch
   const src = () => button.querySelector("img")?.getAttribute("src");
   fireEvent.pointerDown(button, {button:0,screenX:1,screenY:1});
   fireEvent.pointerMove(button, {buttons:1,screenX:11,screenY:11});
-  act(() => vi.advanceTimersByTime(6000));
+  act(() => vi.advanceTimersByTime(2999));
   expect(src()).toBe("two.gif");
-  await act(async () => finish());
   act(() => vi.advanceTimersByTime(1));
+  expect(src()).toBe("one.gif");
+  await act(async () => finish());
   expect(src()).toBe("one.gif");
   view.rerender(<PetPlayer clips={clips} rules={{...config,automatic:false}} />);
   fireEvent.click(button, {detail:0});

@@ -101,7 +101,7 @@
   .pet-filters { grid-auto-flow: row; }
   .pet-filters:has(.pet-pager) input { grid-column: 1 / -1; }
 }
-.pet-page footer { position: sticky; bottom: 0; justify-content: flex-end; padding-block: var(--space-3); margin-top: var(--space-4); background: var(--surface-canvas); border-top: 1px solid var(--border-subtle); }
+.pet-page footer { position: sticky; bottom: 0; justify-content: flex-end; flex-wrap: wrap; padding-block: var(--space-3); margin-top: var(--space-4); background: var(--surface-canvas); border-top: 1px solid var(--border-subtle); }
 .pet-page footer button { flex: none; }
 .pet-page footer p { margin-right: auto; }
 .pet-page .pet-apply:enabled { background: var(--surface-action); color: var(--text-on-action); }

@@ -27,6 +27,76 @@ function main() {
 }
 function click(name: string) { fireEvent.click(screen.getByRole("button", { name })); }
 
+it("keeps recommendations live when confirming, disabling and restoring a single role", async () => {
+  const pack = Array.from(curated, tag => ({ name: tag, tag }));
+  vi.mocked(invoke).mockResolvedValueOnce(pack);
+  main();
+  const role = await screen.findByLabelText("播放角色");
+  const select = (value: string) => fireEvent.change(role, {target:{value}});
+  const message = () => screen.getByLabelText("发送消息").textContent;
+  select("小白");
+  fireEvent.click(screen.getByText("动作关联"));
+  click("发送消息");
+  click("确定");
+  click("应用规则");
+  expect(JSON.parse(localStorage.getItem(rulesKey)!).bindings).toEqual({});
+  click("发送消息");
+  click("不触发");
+  click("应用规则");
+  expect(parseRules(localStorage.getItem(rulesKey)!, pack).scopes.messageAccepted).toEqual(["小白"]);
+  select("小金毛");
+  expect(message()).toBe("3 个随机动作");
+  select("双狗");
+  expect(message()).toContain("握手");
+  select("");
+  expect(message()).toBe("4 个随机动作");
+  select("小白");
+  expect(message()).toBe("不触发");
+  click("发送消息");
+  click("跟随推荐");
+  expect(message()).toBe("2 个随机动作");
+  select("");
+  expect(message()).toBe("6 个随机动作");
+  click("发送消息");
+  click("不触发");
+  select("双狗");
+  expect(message()).toBe("不触发");
+});
+
+it("recovers missing references locally and writes only on explicit apply", async () => {
+  const slot = {from:"09:00", to:"10:00", clip:wave.name};
+  const saved = JSON.stringify({...defaultRules(clips), automatic:false, intervalSeconds:180, initial:"missing",
+    bindings:{hover:[], messageAccepted:["missing",wave.name], working:["missing"]}, scopes:{working:["小白","双狗"]},
+    windows:[slot, {...slot, clip:"missing"}]});
+  localStorage.setItem(rulesKey, saved);
+  vi.mocked(invoke).mockResolvedValueOnce(clips);
+  main();
+  expect((await screen.findByRole("alert")).textContent).toContain("失效关联");
+  await act(async () => click("关闭"));
+  expect(screen.getByRole("alert")).toBeTruthy();
+  expect(localStorage.getItem(rulesKey)).toBe(saved);
+  expect(() => parseRules(saved, clips)).toThrow();
+  click("应用规则");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(parseRules(localStorage.getItem(rulesKey)!, clips)).toEqual({...defaultRules(clips), automatic:false, intervalSeconds:180,
+    bindings:{hover:[], messageAccepted:[wave.name], working:[]}, scopes:{working:["小白","双狗"]}, windows:[slot]});
+});
+
+it("allows replacing malformed settings with defaults without overwriting them on deletion", async () => {
+  localStorage.setItem(rulesKey, "{");
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockResolvedValueOnce([]);
+  main();
+  expect((await screen.findByRole("alert")).textContent).toContain("默认规则");
+  click("招手");
+  click("删除表情");
+  await act(async () => click("确认删除"));
+  expect(localStorage.getItem(rulesKey)).toBe("{");
+  click("恢复默认");
+  click("应用规则");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(JSON.parse(localStorage.getItem(rulesKey)!)).toEqual(defaultRules([original,nod]));
+});
+
 it("imports a curated folder and persists a role and multiple actions without losing the library", async()=>{
   localStorage.setItem(modeKey,"off");
   localStorage.setItem(rulesKey, JSON.stringify({...defaultRules([original]),bindings:{messageAccepted:[original.name]}}));
@@ -154,5 +224,8 @@ it("fills missing actions without resetting saved rules and rejects invalid targ
   expect(migrated).toEqual({...rules, intervalSeconds:89, bindings:{...rules.bindings, messageAccepted:[]}});
   for (const bad of [{hover:"custom:0"},{opening:123}]) {
     expect(() => parseRules(JSON.stringify({...rules,bindings:{...rules.bindings,...bad}}), pack)).toThrow();
+  }
+  for (const scopes of [null, {hover:[]}, {hover:["未知"]}, {hover:["小白"]}]) {
+    expect(() => parseRules(JSON.stringify({...rules, bindings:{hover:[wave.name]}, scopes}), pack)).toThrow();
   }
 });

@@ -319,6 +319,28 @@ try {
   assert(await modal.locator('.pet-gallery').evaluate(el=>el.scrollHeight===el.clientHeight));
   await page.keyboard.press('Escape');
   await modal.waitFor({state:'hidden'});
+  const role = settings.getByLabel('播放角色');
+  const sendAction = settings.getByLabel('发送消息');
+  for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+    await page.setViewportSize({width,height});
+    await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
+    for (const theme of ['light','dark']) {
+      await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; },theme);
+      await role.selectOption('小白');
+      await sendAction.click();
+      assert(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await modal.getByText('不触发').click();
+      assert.equal(await sendAction.textContent(),'不触发');
+      await role.selectOption('小金毛');
+      assert.equal(await sendAction.textContent(),'3 个随机动作');
+      await role.selectOption('双狗');
+      assert.match(await sendAction.textContent(),/握手/);
+      await role.selectOption('小白');
+      await sendAction.click();
+      await modal.getByText('跟随推荐').click();
+      assert.equal(await sendAction.textContent(),'2 个随机动作');
+    }
+  }
   assert.deepEqual(errors,[]);
   console.log(`${clips.length} GIFs decoded, inline and floating frames changed under reduced motion, four sizes and two themes passed`);
 } finally { await browser.close(); }

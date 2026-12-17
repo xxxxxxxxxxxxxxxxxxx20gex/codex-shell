@@ -5,7 +5,7 @@ import type { PluginPageProps } from "../../plugins/api";
 import { errorMessage } from "../../shared/errors";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { petModes, type PetState } from "./petController";
-import { actionKeys, actions, clipLabel, defaultRules, poolsFor, withoutClip, type Action, type Clip, type PetRules } from "./petRules";
+import { actionKeys, actions, clipLabel, defaultRules, editBinding, poolsFor, withoutClip, type Action, type Clip, type PetRules } from "./petRules";
 import { curated, groupOf } from "./petCatalog";
 import { PetGallery, PetPicker } from "./PetGallery";
 import { PetImage } from "./PetImage";
@@ -139,7 +139,7 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
     setError("");
   }
   function apply() {
-    try { save(draft); } catch (reason) { setError(errorMessage(reason)); }
+    try { setDraft(save(draft)); setError(""); } catch (reason) { setError(errorMessage(reason)); }
   }
   return <>
     <div className="pet-row"><h2 className="pet-default-heading">
@@ -191,21 +191,20 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
       })}
     </>}
     {picker !== null && <PetPicker action={typeof picker === "string" ? picker : undefined}
-      clips={gallery} reserved={otherRoles.length} value={typeof picker === "number" ? [draft.windows[picker].clip] : pools[picker].map(c=>c.name)}
+      clips={gallery} role={draft.role} reserved={otherRoles.length} value={typeof picker === "number" ? [draft.windows[picker].clip] : pools[picker].map(c=>c.name)}
       onCancel={()=>setPicker(null)} onSave={names=>{
         if (typeof picker === "number") {
           if (names?.length) change({windows:draft.windows.map((slot,i)=>i===picker ? {...slot,clip:names[0]} : slot)});
         } else {
-          const bindings={...draft.bindings};
-          if (names) bindings[picker]=[...otherRoles,...names]; else delete bindings[picker];
-          change({bindings});
+          change(editBinding(draft, picker, names, otherRoles));
         }
         setPicker(null);
       }} />}
     <footer>
+      {pet.recovery && <p role="alert">{pet.recovery}</p>}
       {error && <p role="alert">{error}</p>}
       <button onClick={()=>change(defaultRules(clips))}>恢复默认</button>
-      <button className="pet-apply" disabled={disabled || JSON.stringify(draft)===JSON.stringify(rules)} onClick={apply}>应用规则</button>
+      <button className="pet-apply" disabled={disabled || (!pet.recovery && JSON.stringify(draft)===JSON.stringify(rules))} onClick={apply}>应用规则</button>
     </footer>
   </>;
 }

@@ -27,6 +27,7 @@ it("covers all bundled and optional originals, with a response for every built-i
     const defaults = defaultRules(list);
     for (const role of ["", "小白", "小金毛", "双狗"]) {
       const {pools, idle, byName} = poolsFor(list, {...defaults, role});
+      expect(idle.length).toBeGreaterThanOrEqual(2);
       for (const [key, pool] of Object.entries(pools)) {
         expect(pool.length, `${role} ${key}`).toBeGreaterThan(0);
         expect(pool.every(c => !role || groupOf(c)[0] === role)).toBe(true);
@@ -39,6 +40,15 @@ it("covers all bundled and optional originals, with a response for every built-i
     const {pools} = poolsFor(list, {...defaults, bindings:{drag:[], turnCompleted:[], doze:[]}});
     expect([...pools.drag,...pools.turnCompleted,...pools.doze]).toEqual([]);
   }
+});
+
+it("excludes old duplicate copies from recommendations without breaking explicit references", () => {
+  const copy = { ...clips[0], name:"custom:800", duplicate:true };
+  const library = [copy, ...clips];
+  const {pools, manual} = poolsFor(library, rules);
+  expect(Object.values(pools).flat()).not.toContain(copy);
+  expect(manual).not.toContain(copy);
+  expect(poolsFor(library, {...rules, bindings:{hover:[copy.name]}}).pools.hover).toEqual([copy]);
 });
 
 it("times short clips in complete loops, with a fallback and hard ceiling", () => {

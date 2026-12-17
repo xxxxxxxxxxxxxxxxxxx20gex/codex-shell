@@ -1,7 +1,7 @@
 import type { WorkspaceActivity, WorkspacePhase } from "../../plugins/api";
 import { curated, groupOf, picks } from "./petCatalog";
 
-export type Clip = { name: string; label?: string; tag?: string };
+export type Clip = { name: string; label?: string; tag?: string; duplicate?: boolean };
 export const petActivities = ["messageAccepted", "turnCompleted", "turnFailed", "turnInterrupted", "newConversation", "threadArchived", "longRunning", "threadDeleted", "undo"] as const satisfies readonly WorkspaceActivity[];
 export const phases = ["working", "waitingOnApproval", "waitingOnUserInput", "idle"] as const satisfies readonly WorkspacePhase[];
 export type Action = typeof petActivities[number] | Exclude<WorkspacePhase,"idle"> | "opening" | "hover" | "repeatedClick" | "drag" | "doze";
@@ -41,7 +41,32 @@ export function clipTime(duration: number, minimum = 1800) {
 }
 
 type Slot = { from: string; to: string; clip: string };
-export type PetRules = { automatic: boolean; intervalSeconds: number; initial: string; windows: Slot[]; bindings: Partial<Record<Action, string[]>>; role: string };
+type Selections = Partial<Record<Action, string[]>>;
+export type PetRules = { automatic: boolean; intervalSeconds: number; initial: string; windows: Slot[]; bindings: Selections; scopes: Selections; role: string };
+const roles = ["小白", "小金毛", "双狗", "自定义"];
+
+// Older bindings apply globally. Scoped edits leave the other roles on live recommendations.
+export function editBinding(rules: PetRules, key: Action, names: string[] | undefined, others: string[]) {
+  const { role } = rules;
+  const bindings = { ...rules.bindings };
+  const scopes = { ...rules.scopes };
+  if (!role) {
+    if (names) bindings[key] = names;
+    else delete bindings[key];
+    delete scopes[key];
+  } else {
+    const prior = scopes[key] ?? (bindings[key] ? roles : []);
+    const next = roles.filter(r => r === role ? !!names : prior.includes(r));
+    if (next.length) {
+      bindings[key] = [...others, ...(names ?? [])];
+      scopes[key] = next;
+    } else {
+      delete bindings[key];
+      delete scopes[key];
+    }
+  }
+  return { bindings, scopes };
+}
 
 const labels = new Map([
   ["sleep", "摸摸头"], ["jump", "转圈圈"], ["heart", "比心"], ["special", "贴贴"],
@@ -66,10 +91,10 @@ const presets = [
 export function defaultRules(clips: Clip[]): PetRules {
   const preview = clips.find(c => !c.label && c.tag && picks.rest.includes(c.tag));
   const first = preview ?? clips.find(c => c.name === "sleep") ?? clips.find(c => c.tag && picks.rest.includes(c.tag)) ?? clips[0];
-  const meals = clips.filter(c => c.tag && picks.meal.includes(c.tag));
+  const meals = clips.filter(c => !c.duplicate && c.tag && picks.meal.includes(c.tag));
   let mealIndex = 0;
   return { automatic: true, intervalSeconds: 60, initial: first.name, role: "",
-    bindings: {},
+    bindings: {}, scopes: {},
     windows: presets.flatMap(([from,to,name]) => {
       if (name === "originalMeal" && !meals.length) return [];
       const clip = name === "mealtime" && meals.length ? meals[mealIndex++ % meals.length]
@@ -82,24 +107,29 @@ export function poolsFor(clips: Clip[], rules: PetRules) {
   const matching = clips.filter(c => !rules.role || groupOf(c)[0] === rules.role);
   const available = matching.length ? matching : clips;
   const byName = new Map(available.map(c => [c.name,c]));
+  const recommended = available.filter(c => !c.duplicate);
   const pools = {} as Record<Action, Clip[]>;
   for (const key of actionKeys) {
     const saved = rules.bindings[key];
-    const pool = available.filter(c => saved ? saved.includes(c.name) : c.tag && picks[key].includes(c.tag));
-    if (!saved) {
-      const originals = pool.length ? companions[key] ?? [] : [actions[key][1]];
+    const scope = rules.scopes[key];
+    const pool = saved ? available.filter(c => saved.includes(c.name)) : [];
+    if (!saved || scope) {
+      const follows = (c: Clip) => !scope?.includes(groupOf(c)[0]);
+      const picksForAction = recommended.filter(c => c.tag && picks[key].includes(c.tag) && follows(c));
+      const originals = picksForAction.length ? companions[key] ?? [] : [actions[key][1]];
+      pool.push(...picksForAction);
       for (const name of originals) {
         const clip = byName.get(name);
-        if (clip) pool.push(clip);
+        if (clip && follows(clip)) pool.push(clip);
       }
     }
     pools[key] = pool;
   }
   const reserved = new Set(actionKeys.flatMap(key => pools[key]));
-  const idle = available.filter(c => !reserved.has(c) && (c.tag ? picks.rest.includes(c.tag) :
+  const idle = recommended.filter(c => !reserved.has(c) && (c.tag ? picks.rest.includes(c.tag) :
     !!c.label || c.name === "music" || ["待机","爱心","其他"].includes(groupOf(c)[1])));
   const initial = byName.get(rules.initial) ?? idle[0] ?? available[0];
-  const manual = available.filter(c => !c.tag || curated.has(c.tag) || c === initial || reserved.has(c));
+  const manual = recommended.filter(c => !c.tag || curated.has(c.tag) || c === initial || reserved.has(c));
   return { pools, idle, initial, manual: manual.length ? manual : available, byName };
 }
 
@@ -123,13 +153,14 @@ function fields(value: unknown, keys: string[]): value is Record<string, unknown
     && Object.keys(value).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value, key));
 }
 
-export function parseRules(text: string, clips: Clip[]): PetRules {
+export function parseRules(text: string, clips: Clip[], onMissing?: () => void): PetRules {
   if (text.length > 65536) throw new Error("规则内容过长");
   let data: unknown;
   try { data = JSON.parse(text); }
   catch { throw new Error("已保存的桌宠规则无法解析"); }
   const keys = ["automatic", "intervalSeconds", "initial", "windows"];
   if (data && typeof data === "object" && "role" in data) keys.push("role");
+  if (data && typeof data === "object" && "scopes" in data) keys.push("scopes");
   if ((!fields(data, keys) && !fields(data, [...keys, "bindings"])) || typeof data.automatic !== "boolean") {
     throw new Error("规则字段不符合桌宠格式");
   }
@@ -137,10 +168,25 @@ export function parseRules(text: string, clips: Clip[]): PetRules {
   if (typeof intervalSeconds !== "number" || !Number.isInteger(intervalSeconds) || intervalSeconds < 5 || intervalSeconds > 3600) {
     throw new Error("轮播间隔须为 5–3600 秒的整数");
   }
-  const known = (name: unknown): name is string => clips.some(c => c.name === name);
-  if (!known(initial)) throw new Error("默认表情不在当前表情包内");
-  const role = data.role ?? "";
-  if (typeof role !== "string" || (role && !clips.some(c => groupOf(c)[0] === role))) throw new Error("当前角色不可用");
+  const byName = new Map(clips.map(c => [c.name, c]));
+  function known(name: unknown): name is string {
+    if (typeof name !== "string") throw new Error("表情标识无效");
+    if (byName.has(name)) return true;
+    if (!onMissing) throw new Error("表情不在当前表情包内");
+    onMissing();
+    return false;
+  }
+  const rawRole = data.role ?? "";
+  if (typeof rawRole !== "string") throw new Error("角色格式无效");
+  let role = rawRole;
+  if (role && !clips.some(c => groupOf(c)[0] === role)) {
+    if (!onMissing) throw new Error("当前角色不可用");
+    onMissing();
+    role = "";
+  }
+  const scopes: Selections = {};
+  const rawScopes = "scopes" in data ? data.scopes : {};
+  if (!rawScopes || typeof rawScopes !== "object" || Array.isArray(rawScopes)) throw new Error("角色范围无效");
   const bindings: PetRules["bindings"] = {};
   if ("bindings" in data) {
     const saved = data.bindings;
@@ -150,16 +196,24 @@ export function parseRules(text: string, clips: Clip[]): PetRules {
       if (!Object.prototype.hasOwnProperty.call(saved, key)) continue;
       const name = (saved as Record<string, unknown>)[key];
       const names: unknown[] = Array.isArray(name) ? name : name === "" ? [] : [name];
-      if (names.length > 32 || !names.every(known)) throw new Error(`${actions[key][0]}最多选择 32 个已有表情`);
-      bindings[key] = [...new Set(names)];
+      if (names.length > 32) throw new Error(`${actions[key][0]}最多选择 32 个已有表情`);
+      const valid = [...new Set(names.filter(known))];
+      if (Object.prototype.hasOwnProperty.call(rawScopes, key)) {
+        const scope = (rawScopes as Record<string, unknown>)[key];
+        if (!Array.isArray(scope) || !scope.length || scope.length > roles.length || !scope.every(r => roles.includes(r)) ||
+          valid.some(id => !scope.includes(groupOf(byName.get(id)!)[0]))) throw new Error("动作角色范围无效");
+        scopes[key] = [...new Set(scope)];
+      }
+      bindings[key] = valid;
     }
   }
   if (!Array.isArray(windows) || windows.length > 24) throw new Error("最多设置 24 个时段");
   const time = (v: unknown): v is string => typeof v === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
-  return { automatic, intervalSeconds, initial, role, bindings, windows: windows.map((slot, i) => {
-    if (!fields(slot, ["from", "to", "clip"]) || !time(slot.from) || !time(slot.to) || slot.from === slot.to || !known(slot.clip)) {
+  const start = known(initial) ? initial : defaultRules(clips).initial;
+  return { automatic, intervalSeconds, initial: start, role, bindings, scopes, windows: windows.flatMap((slot, i) => {
+    if (!fields(slot, ["from", "to", "clip"]) || !time(slot.from) || !time(slot.to) || slot.from === slot.to) {
       throw new Error(`第 ${i+1} 条规则的时间或表情无效`);
     }
-    return { from: slot.from, to: slot.to, clip: slot.clip };
+    return known(slot.clip) ? [{ from: slot.from, to: slot.to, clip: slot.clip }] : [];
   }) };
 }

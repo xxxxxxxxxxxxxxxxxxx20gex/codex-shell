@@ -59,8 +59,12 @@ function FloatingPet(): ReactElement {
   }, []);
   const report = (reason: unknown) => setError(String(reason));
   const close = () => void getCurrentWindow().close().catch(report);
+  function drag() {
+    setError("");
+    void getCurrentWindow().startDragging().catch(report);
+  }
   return <div className="pet-overlay" onContextMenu={event => event.preventDefault()} onKeyDown={event => { if (event.key === "Escape") close(); }}>
-    {pack?.rules && <PetPlayer key={JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={() => getCurrentWindow().startDragging().catch(report)} />}
+    {pack?.rules && <PetPlayer key={JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={drag} />}
     <button className="pet-close" title="关闭桌宠" aria-label="关闭桌宠" onClick={close}><X /></button>
     {error && <span role="alert">{error}</span>}
   </div>;

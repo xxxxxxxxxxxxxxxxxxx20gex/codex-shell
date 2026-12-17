@@ -107,15 +107,18 @@ pub(super) fn read(root: &Path) -> Result<Vec<Clip>, String> {
         return Ok(vec![]);
     };
     let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
-    usage(&tx)?;
+    if usage(&tx)?.0 == 0 {
+        return Ok(vec![]);
+    }
+    let originals = collection::originals(root)?;
     let has_tag = tx
         .column_exists(None, "clips", "tag")
         .map_err(|e| e.to_string())?;
     let mut query = tx
         .prepare(if has_tag {
-            "SELECT id,label,tag FROM clips ORDER BY id"
+            "SELECT id,label,tag,hash FROM clips ORDER BY id"
         } else {
-            "SELECT id,label,NULL FROM clips ORDER BY id"
+            "SELECT id,label,NULL,hash FROM clips ORDER BY id"
         })
         .map_err(|e| e.to_string())?;
     query
@@ -124,6 +127,7 @@ pub(super) fn read(root: &Path) -> Result<Vec<Clip>, String> {
                 name: format!("custom:{}", row.get::<_, i64>(0)?),
                 label: Some(row.get(1)?),
                 tag: row.get(2)?,
+                duplicate: originals.contains(row.get::<_, Vec<u8>>(3)?.as_slice()),
             })
         })
         .and_then(Iterator::collect)
@@ -172,7 +176,7 @@ fn custom_id(id: &str) -> Result<i64, String> {
 
 fn edit(root: &Path, edit: LibraryEdit) -> Result<Vec<Clip>, String> {
     let folder = matches!(edit, LibraryEdit::Folder { .. });
-    let originals = if folder {
+    let originals = if matches!(edit, LibraryEdit::Folder { .. } | LibraryEdit::Import { .. }) {
         collection::originals(root)?
     } else {
         Default::default()
@@ -200,7 +204,10 @@ fn edit(root: &Path, edit: LibraryEdit) -> Result<Vec<Clip>, String> {
             }
             let hash: [u8; 32] = Sha256::digest(&data).into();
             if originals.contains(&hash) {
-                continue;
+                if folder {
+                    continue;
+                }
+                return Err(format!("{filename}：与内置或原版表情重复"));
             }
             if tx
                 .query_row(
@@ -248,6 +255,7 @@ fn edit(root: &Path, edit: LibraryEdit) -> Result<Vec<Clip>, String> {
                 name: format!("custom:{}", tx.last_insert_rowid()),
                 label: Some(label),
                 tag,
+                duplicate: false,
             });
         }
         Ok(added.len())
@@ -353,6 +361,21 @@ mod tests {
     }
 
     #[test]
+    fn bundled_duplicate_rolls_back_the_whole_file_selection() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let fresh = root.join("fresh.gif");
+        let duplicate = root.join("renamed.gif");
+        fs::write(&fresh, gif()).unwrap();
+        fs::write(&duplicate, super::super::BUNDLED[0].1).unwrap();
+        let batch = Import {
+            paths: vec![fresh, duplicate],
+        };
+        assert!(edit(root, batch).unwrap_err().contains("重复"));
+        assert!(read(root).unwrap().is_empty());
+    }
+
+    #[test]
     fn custom_clips_are_copies_with_stable_ids() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
@@ -361,14 +384,18 @@ mod tests {
         let original = root.join("plugins/desktop-pets/源码/assets");
         fs::create_dir_all(&original).unwrap();
         fs::write(original.join("sleep.gif"), gif()).unwrap();
-        let added = edit(
-            root,
-            Import {
-                paths: vec![source.clone()],
-            },
-        )
-        .unwrap();
+        let import = || Import {
+            paths: vec![source.clone()],
+        };
+        assert!(edit(root, import()).unwrap_err().contains("重复"));
+        let mut other = gif();
+        other[13] ^= 1;
+        fs::write(original.join("sleep.gif"), &other).unwrap();
+        let added = edit(root, import()).unwrap();
         assert_eq!(added, read(root).unwrap());
+        // An optional pack installed after import must not remove the user's copy.
+        fs::write(original.join("sleep.gif"), gif()).unwrap();
+        assert!(read(root).unwrap()[0].duplicate);
         let id = added[0].name.clone();
         edit(
             root,
@@ -387,13 +414,8 @@ mod tests {
         edit(root, Delete { id: id.clone() }).unwrap();
         assert_eq!(super::super::count_pack(root).unwrap(), built_in + 1);
         assert_eq!(fs::read(&source).unwrap(), gif());
-        let next = edit(
-            root,
-            Import {
-                paths: vec![source],
-            },
-        )
-        .unwrap();
+        fs::write(original.join("sleep.gif"), other).unwrap();
+        let next = edit(root, import()).unwrap();
         assert_ne!(next[0].name, id);
     }
 
