@@ -2,7 +2,7 @@
 
 - 模块职责：维护双向 JSON-RPC 请求、响应、通知和反向请求。
 - 当前状态：主会话和临时侧聊复用同一连接。业务接口按[协议与生成类型](protocol-status.md)适配；有生成类型不代表存在业务调用。
-- 最近变更：`initialize.clientInfo` 使用包名 `xizhou` 和标题“栖舟”，主对话与侧聊的宿主说明统一使用新名称。渠道 Provider ID 保持不变。
+- 最近变更：[会话订阅](../../src/features/runtime/sessionSubscriptions.ts)在当前主会话分支复用 `item/started`，向插件发送[两种工作项信号](../plugin-development.md#工作台事件)，不传内容，不从侧聊或后台线程触发。未修改 Core 协议。
 - 当前接口：Tauri Transport、Thread／Turn、文件读写与监听、Skills、MCP、模型、Review、压缩、目标、Windows 沙箱和 Item 事件。反向请求按[审批](approvals-status.md)分派。
 - 最后更新：2026-12-17
 

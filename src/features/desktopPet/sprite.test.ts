@@ -1,11 +1,49 @@
 import { expect, it } from "vitest";
 import { actionKeys, poolsFor } from "./petRules";
-import { columns, prepareSprite, rows, sleepPack, sleepRow, spritePack, spritePrompt } from "./sprite";
+import { actionPrompt, columns, companionPack, prepareSprite, rows, sleepPack, sleepRow, spritePack, spritePrompt } from "./sprite";
+import { role, roleCount } from "./companion";
 import { playbackClock, transition } from "./spritePlayback";
-import { frameClock, pngTiming, withTiming } from "./spriteTiming";
+import { frameClock, pngTiming, setLoop, withTiming } from "./spriteTiming";
 
 const staged = { delays: [40, 40, 60, 140, 50, 50], enter: 2, exit: 2, duration: 400 };
 const plain = { delays: [100, 200], duration: 300 };
+
+it("uses the open screen junction and reverses from partial folds without replaying the seat", () => {
+  const tracks = Array.from({length: roleCount}, (_, i) => i === role.work ? { ...staged, shared: 1 } : staged);
+  const path = (row: number, frame: number, to: number) => transition(tracks, { row, frame }, to).map(s => [s.row,s.frame]);
+  expect(path(1, 2, 7)).toEqual([[1,4],[7,0],[7,1]]);
+  expect(path(7, 2, 1)).toEqual([[7,4],[7,5],[1,1]]);
+  expect(path(8, 2, 0)).toEqual([[8,4],[8,5],[1,5],[0,0],[0,1]]);
+  expect(path(1, 5, 8)).toEqual([[1,5],[8,0],[8,1]]);
+  expect(path(1, 0, 0)).toEqual([[1,0],[0,0],[0,1]]);
+  expect(path(9, 2, 10)).toEqual([]);
+  for (let from = 0; from < roleCount; from++) for (let frame = 0; frame < 6; frame++) {
+    for (let to = 0; to < roleCount; to++) {
+      const clock = playbackClock(tracks, { row: from, frame }, to);
+      const result = clock(850);
+      expect(result.row === to && result.looping && result.remaining > 0).toBe(true);
+    }
+  }
+});
+
+it("retains portable desk markers, validates boundaries and never selects extra poses as random idle", async () => {
+  const header = new Uint8Array(33);
+  new DataView(header.buffer).setUint32(8, 13);
+  const read = async (shared: number, at: number = role.work) => {
+    const tracks = companionPack.clips.map(({row}) => row === at ? { ...staged, shared } : plain);
+    const png = withTiming(new Blob([header]), tracks);
+    return pngTiming(new DataView(await png.arrayBuffer()), rows.length, png).tracks;
+  };
+  const work = (await read(2))![1];
+  expect(work.shared).toBe(2);
+  expect(setLoop(work, 1, 3).shared).toBe(1);
+  expect(setLoop(work, 0, 5).shared).toBeUndefined();
+  for (const invalid of [0, 3, -1, 1.5]) await expect(read(invalid)).rejects.toThrow("无效");
+  await expect(read(1, 2)).rejects.toThrow("无效");
+  expect(poolsFor(companionPack.clips, companionPack.rules).idle).toEqual([]);
+  expect(spritePrompt("原创角色", true, true)).toContain("2048×3328");
+  expect(actionPrompt(role.reply, "")).toContain("2048×256");
+});
 
 it("exits once through neutral, enters once and loops only the retimed middle", () => {
   const clock = playbackClock([staged, staged], { row: 0, frame: 2 }, 1);

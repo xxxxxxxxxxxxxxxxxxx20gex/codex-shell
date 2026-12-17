@@ -3,11 +3,13 @@ import type { WorkspacePhase } from "../../plugins/api";
 import { isMealPreset, scheduledSlot, type Clip, type PetRules, type poolsFor } from "./petRules";
 import { curated, picks } from "./petCatalog";
 import { usePetCue } from "./usePetCue";
+import { role } from "./companion";
+import type { Sprite } from "./sprite";
 
 const phaseSeconds = { working: 20, waitingOnApproval: 90, waitingOnUserInput: 18 };
 
 export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetRules, phase: WorkspacePhase,
-  paused: boolean, typing: boolean, pick: (clips: Clip[]) => string, lastMeal: RefObject<string>) {
+  paused: boolean, typing: boolean, pick: (clips: Clip[]) => string, lastMeal: RefObject<string>, companion?: Sprite) {
   const { pools, initial, byName, idle, calm, themed } = library;
   const listening = rules.automatic && phase === "idle" && typing && !!pools.typing.length;
   const persistent = !rules.automatic ? undefined : listening ? pools.typing :
@@ -51,6 +53,12 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
     return () => window.clearInterval(timer);
   }, [paused, phase, persistent, pools.longRunning, library, play, pick]);
 
+  useEffect(() => {
+    if (!companion || paused || phase !== "working") return;
+    const timer = window.setInterval(() => play("break", `sprite:${role.think}`, 1000), 18_000);
+    return () => window.clearInterval(timer);
+  }, [companion, paused, phase, play]);
+
   const daily = rules.automatic && !paused && !persistent;
   useLayoutEffect(() => {
     if (!daily) return;
@@ -91,7 +99,14 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
     if (!daily || fixed || phase !== "idle" || !pools.doze.length) return;
     let rotate: number | undefined;
     const transitions: number[] = [];
-    if (!library.customized("doze")) {
+    if (companion) {
+      // Finish one stretch and one yawn just before bedtime, not a full minute of yawning.
+      let before = 0;
+      for (const row of [role.tired, role.stretch]) {
+        before += Math.min(6000, companion.tracks[row].duration) + 260;
+        transitions.push(window.setTimeout(() => setResting(`sprite:${row}`), 600_000 - before));
+      }
+    } else if (!library.customized("doze")) {
       for (const [after, tags] of [[180_000, picks.settle], [540_000, picks.tired]] as const) {
         const options = themed(tags);
         if (options.length) transitions.push(window.setTimeout(() => play("transition", pick(options)), after + Math.random()*30_000));
@@ -104,7 +119,7 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
       if (pools.doze.length > 1) rotate = window.setInterval(nap, 180_000);
     }, 600_000);
     return () => { window.clearTimeout(timer); window.clearInterval(rotate); transitions.forEach(id => window.clearTimeout(id)); };
-  }, [daily, fixed, phase, pools.doze, library, themed, play, pick, clear]);
+  }, [daily, fixed, phase, pools.doze, library, themed, play, pick, clear, companion]);
 
   const current = persistent ? (approval ? calm[0].name : phaseName) : fixed ?? (resting || name);
   return { active: !!persistent, sleeping: !!resting, clip: byName.get(cue?.name ?? current) ?? initial, ready: cue?.ready, setName };

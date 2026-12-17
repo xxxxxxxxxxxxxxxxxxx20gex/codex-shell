@@ -9,6 +9,8 @@ import { PetGallery } from "./PetGallery";
 import { PetImage } from "./PetImage";
 import { PetPlayer } from "./PetPlayer";
 import { usePetReaction } from "./usePetReaction";
+import { companionPack, type Sprite } from "./sprite";
+import { role } from "./companion";
 import { clipLabel, clipTime, defaultRules, parseRules, poolsFor } from "./petRules";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -16,6 +18,38 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.mocked
 
 const clips = Array.from(curated,(tag,i)=>({tag, name:`custom:${i+1}`, label:tag.split("/")[2]}));
 const rules = defaultRules(clips);
+
+it("runs the whole rest approach, wakes on work and expires a short thought without an output event", () => {
+  vi.useFakeTimers();
+  const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8,
+    tracks: companionPack.clips.map(() => ({ delays: [500, 500], duration: 1000 })) };
+  function Player() {
+    const mood = usePetReaction("inline", watchActivity);
+    return <PetPlayer clips={clips} rules={rules} sprite={sprite} {...mood} />;
+  }
+  const view = render(<Player />);
+  const expectRow = (row: number) => expect(view.container.querySelector("canvas")?.getAttribute("aria-label")).toBe(companionPack.clips[row].label);
+  act(() => vi.advanceTimersByTime(3000));
+  expectRow(role.idle);
+  act(() => vi.advanceTimersByTime(597480));
+  expectRow(role.stretch);
+  act(() => vi.advanceTimersByTime(1260));
+  expectRow(role.tired);
+  act(() => vi.advanceTimersByTime(1260));
+  expectRow(role.sleep);
+  act(() => reportActivity("working"));
+  expectRow(role.work);
+  act(() => reportActivity("considering"));
+  expectRow(role.think);
+  act(() => vi.advanceTimersByTime(3600));
+  expectRow(role.work);
+  act(() => vi.advanceTimersByTime(18000));
+  expectRow(role.think);
+  act(() => reportActivity("waitingOnApproval"));
+  expectRow(role.look);
+  act(() => reportActivity("idle"));
+  view.unmount();
+});
 
 it("covers all bundled and optional originals, with a response for every built-in role", () => {
   const bundled = [...curated].sort().map(tag => ({name:tag, tag}));
@@ -141,7 +175,7 @@ it("resumes work after a full clip, supersedes on approval, and replays only the
   vi.useFakeTimers();
   const work=renderHook((phase: WorkspacePhase)=>useExecutionActivity("id",phase),{initialProps:"working" as WorkspacePhase});
   const mood=renderHook(()=>usePetReaction("inline",watchActivity));
-  expect(mood.result.current).toEqual({phase:"working",reaction:null,typing:false});
+  expect(mood.result.current).toEqual({phase:"working",reaction:null,typing:false,thinking:false});
   act(()=>reportActivity("messageAccepted"));
   const first=mood.result.current.reaction!;
   first.ready?.(4740);
@@ -149,7 +183,7 @@ it("resumes work after a full clip, supersedes on approval, and replays only the
   expect(mood.result.current.reaction).toBe(first);
   first.ready?.(4740);
   act(()=>vi.advanceTimersByTime(1));
-  expect(mood.result.current).toEqual({phase:"working",reaction:null,typing:false});
+  expect(mood.result.current).toEqual({phase:"working",reaction:null,typing:false,thinking:false});
   act(()=>reportActivity("messageAccepted"));
   mood.result.current.reaction?.ready?.(1280);
   first.ready?.(9000);
@@ -157,7 +191,7 @@ it("resumes work after a full clip, supersedes on approval, and replays only the
   expect(mood.result.current.reaction).toBeNull();
   act(()=>reportActivity("longRunning"));
   work.rerender("waitingOnApproval");
-  expect(mood.result.current).toEqual({phase:"waitingOnApproval",reaction:null,typing:false});
+  expect(mood.result.current).toEqual({phase:"waitingOnApproval",reaction:null,typing:false,thinking:false});
   work.rerender("waitingOnUserInput");
   expect(mood.result.current.phase).toBe("waitingOnUserInput");
   work.unmount();

@@ -23,7 +23,7 @@ async function checkGifMaker(page,panel,button,choose,player) {
   await panel.getByText(/工作：请选择 GIF/).waitFor();
   await choose('工作：选择本地 GIF',gif(240),true);
   await button('生成预览').click();
-  await panel.getByText(/六个动作合计不能超过/).waitFor();
+  await panel.getByText(/动作合计不能超过/).waitFor();
   await choose('待机：选择本地 GIF',gif(50),true);
   await choose('工作：选择本地 GIF',gif(12),true);
   for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
@@ -99,7 +99,11 @@ async function checkTransitions(page,panel,button,choose,player) {
   const canvas=panel.locator('.pet-sheet canvas');
   await canvas.waitFor({timeout:20000}).catch(async error=>assert.fail(`${error.message} ${await panel.innerText()}`));
   const showing=label=>panel.locator(`.pet-sheet canvas[aria-label="${label}"]`).waitFor({timeout:5500});
-  for(const name of ['工作','待机','睡觉','工作'])await showing(name);
+  for(const name of ['工作','思考','工作','欢呼','待机','伸懒腰','犯困','睡觉','待机','工作','探头','回应','工作'])await showing(name);
+  await button('休息链').press('Enter');
+  await showing('伸懒腰');
+  await button('互动链').click();
+  await showing('探头');
   await button('停止连播').click();
   await button('睡觉').click();
   await button('工作').click();
@@ -133,8 +137,33 @@ async function checkTransitions(page,panel,button,choose,player) {
   await player.locator('canvas').waitFor();
   await page.evaluate(()=>window.reportActivity('working'));
   await player.getByRole('img',{name:'工作'}).waitFor();
+  const seen=name=>player.getByRole('img',{name,exact:true}).waitFor({timeout:4500});
+  const send=kind=>page.evaluate(event=>window.reportActivity(event),kind);
+  await send('considering'); await seen('思考');
+  await send('producing'); await seen('工作');
+  await player.click(); await seen('探头'); await seen('回应'); await seen('工作');
+  await send('waitingOnApproval'); await seen('探头');
+  await send('working'); await seen('工作');
+  await player.press('Enter'); await seen('探头');
+  await send('turnCompleted'); await seen('欢呼');
   await page.evaluate(()=>window.reportActivity('idle'));
   await player.getByRole('img',{name:'待机'}).waitFor();
+  await button('思考').click();
+  await button('复制动作指令').click();
+  await panel.getByText(/已复制，请随指令/).waitFor();
+  await choose('替换循环帧',png);
+  await panel.getByText(/请选择 2048×256/).waitFor();
+  await showing('思考');
+  const strip=Buffer.from(await page.evaluate(()=>{
+    const c=document.createElement('canvas');c.width=2048;c.height=256;
+    for(let i=0;i<8;i++)c.getContext('2d').fillRect(256*i+20+i,32,140,160);
+    return c.toDataURL().split(',')[1];
+  }),'base64');
+  await choose('替换循环帧',strip);
+  await panel.getByText(/已替换思考循环帧/).waitFor();
+  await showing('思考');
+  await panel.getByText(/循环第 3–10 帧/).waitFor();
+  await button('取消预览').click();
   await button('移除精灵图').click();
   await button('确认移除').click();
   await canvas.waitFor({state:'detached'});
@@ -149,8 +178,8 @@ export async function checkSprites(page,overlay) {
   const button=name=>panel.getByRole('button',{name,exact:true});
   const png=async mode=>Buffer.from(await page.evaluate(kind=>{
     const c=document.createElement('canvas');
-    c.width=kind==='empty'?2048:kind==='legacy'?1024:320;
-    c.height=c.width===320?320:1536;
+    c.width=kind==='empty'||kind==='pack'?2048:kind==='legacy'?1024:320;
+    c.height=kind==='pack'?3328:c.width===320?320:1536;
     const ctx=c.getContext('2d');
     ctx.fillStyle='#45809f';
     if(kind==='opaque')ctx.fillRect(0,0,320,320);
@@ -168,6 +197,18 @@ export async function checkSprites(page,overlay) {
   await button('精灵图 · AI 制作').press('Enter');
   await checkGifMaker(page,panel,button,choose,player);
   await checkTransitions(page,panel,button,choose,player);
+  await panel.getByLabel('制作方式').selectOption('pack');
+  await panel.getByLabel('角色描述').fill('原创角色');
+  await button('复制制作指令').click();
+  await panel.getByText(/已复制，返回会话/).waitFor();
+  await choose('导入精灵图',await png('pack'));
+  await button('工作').click({timeout:15000});
+  await panel.getByText(/循环第 3–6 帧/).waitFor();
+  await button('睡觉').click();
+  await panel.getByText(/循环第 3–6 帧/).waitFor();
+  await button('工作链').click();
+  await button('停止连播').click();
+  await button('取消预览').click();
   await panel.getByLabel('制作方式').selectOption({label:'逐帧绘制 · 48 格'});
   await panel.getByLabel('角色描述').fill('戴橘色围巾的灰蓝小海豹');
   await button('复制制作指令').click();

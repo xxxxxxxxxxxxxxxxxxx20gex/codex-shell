@@ -1,5 +1,7 @@
+import { role, roleCount } from "./companion";
+
 // duration controls only the repeating section; entrances/exits retain their own beat.
-export type Timing = { delays: number[]; duration: number; useIdle?: true; enter?: number; exit?: number };
+export type Timing = { delays: number[]; duration: number; useIdle?: true; enter?: number; exit?: number; shared?: number };
 export const maxFrames = 240;
 export const maxDuration = 60_000;
 
@@ -19,6 +21,7 @@ export function setLoop(track: Timing, first: number, last: number): Timing {
   const next: Timing = { delays: track.delays, duration: originalDuration(track.delays.slice(first, last + 1)) };
   if (first) next.enter = first;
   if (last + 1 < track.delays.length) next.exit = track.delays.length - last - 1;
+  if (track.shared && next.enter && next.exit) next.shared = Math.min(track.shared, next.enter, next.exit);
   return next;
 }
 
@@ -70,7 +73,7 @@ function readTracks(data: Uint8Array, count: number): Timing[] {
   let raw: unknown;
   try { raw = JSON.parse(new TextDecoder().decode(data)); }
   catch { throw invalid; }
-  if (!Array.isArray(raw) || (raw.length !== count && raw.length !== count + 1)) throw invalid;
+  if (!Array.isArray(raw) || ![count, count + 1, roleCount].includes(raw.length)) throw invalid;
   let total = 0;
   const tracks: Timing[] = [];
   for (const item of raw) {
@@ -86,6 +89,11 @@ function readTracks(data: Uint8Array, count: number): Timing[] {
     if (useIdle) track.useIdle = true;
     if (enter) track.enter = enter;
     if (exit) track.exit = exit;
+    if (item.shared !== undefined) {
+      if (tracks.length !== role.work || raw.length !== roleCount || !Number.isInteger(item.shared) ||
+        item.shared < 1 || item.shared > Math.min(enter, exit)) throw invalid;
+      track.shared = item.shared;
+    }
     if (!Number.isInteger(duration) || duration < minimumDuration(loopDelays(track)) || duration > maxDuration) throw invalid;
     tracks.push(track);
   }

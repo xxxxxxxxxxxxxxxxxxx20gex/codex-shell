@@ -1,4 +1,5 @@
 import { actionKeys, type Action, type PetRules } from "./petRules";
+import { extras, role, roleCount } from "./companion";
 import { frameOffset, maxTimingBytes, pngTiming, withTiming, type Timing } from "./spriteTiming";
 
 // Row order is the portable PNG format. Each pose is [x, y, degrees, scaleX, scaleY]
@@ -44,24 +45,39 @@ const rules: PetRules = {
 };
 export const spritePack = { clips, rules };
 export const sleepRow = rows.length;
-export const spriteLabels = [...rows.map(r => r.label), "睡觉"];
+export const spriteLabels = [...rows.map(r => r.label), "睡觉", ...extras.map(([label]) => label)];
 export const sleepPack = {
   clips: [...clips, { name: `sprite:${sleepRow}`, label: spriteLabels[sleepRow], row: sleepRow }],
   rules: { ...rules, bindings: { ...rules.bindings, doze: [`sprite:${sleepRow}`] } },
 };
+export const companionPack = {
+  clips: spriteLabels.map((label, row) => ({ name: `sprite:${row}`, label, row })),
+  rules: { ...rules, bindings: { ...sleepPack.rules.bindings,
+    longRunning: [`sprite:${role.think}`], turnCompleted: [`sprite:${role.cheer}`],
+    waitingOnApproval: [`sprite:${role.look}`], waitingOnUserInput: [`sprite:${role.look}`],
+  } },
+};
 export const columns = 8;
 export const cell = 256;
 export const sheetSize = `${columns * cell}×${rows.length * cell}`;
+export const packSize = `${columns * cell}×${roleCount * cell}`;
 const maxBytes = 8 * 1024 * 1024;
 const maxSheetBytes = 32 * 1024 * 1024;
 
-export function spritePrompt(description: string, sheet: boolean) {
-  const layout = sheet ? `制作 ${sheetSize} 透明 PNG 精灵图，严格 ${columns} 列 ${rows.length} 行，每格 ${cell}×${cell}，无外边框、间隔、网格线或文字。每格仅一位同一角色，比例、视角和脚底基线一致，四周留出 10% 透明安全区。每行从左到右画 ${columns} 个连续不同的姿势，首尾可循环。按行：${rows.map((r,i)=>`${i+1}. ${r.cue}`).join("；")}。按格检查非空、透明和越界，必要时本地切分、对齐后拼回。`
+const cues = [...rows.map(r => r.cue), "躺下后闭眼，轻轻呼吸", ...extras.map(([, cue]) => cue)];
+
+export function spritePrompt(description: string, sheet: boolean, pack = false) {
+  const count = pack ? roleCount : rows.length;
+  const layout = sheet ? `制作 ${pack ? packSize : sheetSize} 透明 PNG 精灵图，严格 ${columns} 列 ${count} 行，每格 ${cell}×${cell}，无外边框、间隔、网格线或文字。每格仅一位同一角色，比例、视角和脚底基线一致，四周留出 10% 透明安全区。每行从左到右画 ${columns} 个连续不同的姿势，首尾可循环。按行：${cues.slice(0, count).map((cue,i)=>`${i+1}. ${cue}`).join("；")}。${pack ? "第 2 行前两格打开电脑，后两格合上电脑，仅中间四格循环打字；第 7 行前两格躺下，后两格起身；第 8–11 行沿用第 2 行的电脑位置。" : ""}按格检查非空、透明和越界，必要时本地切分、对齐后拼回。`
     : "制作一张 1024×1024 透明 PNG 单人立绘。只画一个完整角色，正面站立，居中，主体占画面约 75%，无道具背景、文字和投影。由栖舟本地生成六组动作，无需画分镜。";
   return `请用 image-gen 为栖舟制作原创桌宠。角色描述：${JSON.stringify(description.trim())}。轮廓简洁，小尺寸清晰。${layout}只生成一张；若渠道不支持透明，请用与角色反差明显的纯色底，生成后本地去底。核验 PNG 尺寸与透明通道，交付可打开的本地文件路径。失败不要自动重试。`;
 }
 
-async function checkPng(blob: Blob, sheet: boolean) {
+export function actionPrompt(row: number, description: string) {
+  return `请用 image-gen 按我随附的角色参考图制作栖舟桌宠「${spriteLabels[row]}」的循环段：${cues[row]}。${description.trim() ? `角色描述：${JSON.stringify(description.trim())}。` : ""}无参考图时先向我索取。仅制作这一个动作，保持原角色、道具、比例和脚底位置，首尾衔接，无入退场。输出 2048×256 透明 PNG，横排 8 格，每格 256×256，四周留白 10%，无边框、文字或分隔线。必要时本地切分对齐后拼回，检查透明和空格，交付本地文件路径。只生成一次，失败不自动重试。`;
+}
+
+async function checkPng(blob: Blob, sheet: boolean, strip = false) {
   if (blob.size > (sheet ? maxSheetBytes : maxBytes)) throw new Error(`请选择不超过 ${sheet ? 32 : 8} MiB 的 PNG`);
   const view = new DataView(await blob.arrayBuffer());
   if (view.byteLength < 33 || view.getUint32(0) !== 0x89504e47 || view.getUint32(4) !== 0x0d0a1a0a || view.getUint32(12) !== 0x49484452) {
@@ -69,14 +85,35 @@ async function checkPng(blob: Blob, sheet: boolean) {
   }
   const width = view.getUint32(16), height = view.getUint32(20);
   const { tracks, png } = pngTiming(view, rows.length, blob);
+  if (strip && (tracks || width !== columns * cell || height !== cell)) throw new Error("请选择 2048×256 透明 PNG 动作条");
   if (!sheet && (!width || !height || width > 2048 || height > 2048)) throw new Error("立绘宽高须在 1–2048 像素内");
   const cols = sheet ? width / cell : columns;
   const total = tracks && frameOffset(tracks, tracks.length);
-  if (sheet && (![4, columns].includes(cols) || height !== cell * (total ? Math.ceil(total / cols) : rows.length))) {
-    throw new Error(`请选择栖舟导出的精灵图、${sheetSize} 或旧版 1024×1536。单张立绘请选「从立绘生成」。`);
+  const full = sheet && !tracks && cols === columns && height === roleCount * cell;
+  if (sheet && !full && (![4, columns].includes(cols) || height !== cell * (total ? Math.ceil(total / cols) : rows.length))) {
+    throw new Error(`请选择栖舟导出的精灵图、${packSize}、${sheetSize} 或旧版 1024×1536。单张立绘请选「从立绘生成」。`);
   }
   return { columns: cols, height: sheet ? height : rows.length * cell, png,
-    tracks: sheet && tracks ? tracks : rows.map(({ duration }) => ({ duration, delays: Array<number>(cols).fill(duration / cols) })) };
+    tracks: sheet && tracks ? tracks : full ? packTracks() : rows.map(({ duration }) => ({ duration, delays: Array<number>(cols).fill(duration / cols) })) };
+}
+
+function packTracks(): Timing[] {
+  return [...rows.map(r => r.duration), 2240, 1200, 960, 800, 1200, 1300, 1800].map((duration, row) => {
+    const staged = row === role.work || row === role.sleep;
+    const delays = Array<number>(columns).fill(Math.round(duration / (staged ? 4 : columns)));
+    if (staged) delays[0] = delays[1] = delays[6] = delays[7] = 110;
+    return { delays, duration, ...(staged && { enter: 2, exit: 2 }), ...(row === role.work && { shared: 2 }) };
+  });
+}
+
+export async function readStrip(file: Blob) {
+  await checkPng(file, false, true);
+  const image = await createImageBitmap(file);
+  if (image.width !== columns * cell || image.height !== cell) {
+    image.close();
+    throw new Error("请先校正动作条方向");
+  }
+  return image;
 }
 
 function bounds(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, label: string) {

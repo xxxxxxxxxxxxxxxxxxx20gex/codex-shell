@@ -49,6 +49,23 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
 }
 
 describe("session subscriptions", () => {
+  it("emits only work cues for relevant foreground starts without item content", async () => {
+    const transport = new FakeTransport();
+    const client = new AppServerClient(transport);
+    await client.start();
+    const dispose = subscribeToSessionEvents(client, handlers());
+    const receive = vi.fn();
+    const stop = watchActivity(["considering", "producing"], receive);
+    for (const type of ["reasoning", "webSearch", "commandExecution", "fileChange", "agentMessage", "userMessage"]) {
+      const params = { threadId: "thread-active", turnId: "t", item: { type, text: "private" } };
+      transport.emit({ method: "item/started", params: { ...params, threadId: "background" } });
+      transport.emit({ method: "item/started", params });
+      transport.emit({ method: "item/completed", params });
+    }
+    stop(); dispose();
+    expect(receive.mock.calls).toEqual([["considering"], ["considering"], ["producing"], ["producing"], ["producing"]]);
+  });
+
   it("reports only confirmed workspace actions without forwarding content or background turns", async () => {
     const transport = new FakeTransport();
     const client = new AppServerClient(transport);

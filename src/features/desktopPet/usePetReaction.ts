@@ -4,9 +4,9 @@ import type { PetState } from "./petController";
 import { clipTime, petActivities, phases } from "./petRules";
 
 const channelName = "xizhou.desktop-pet.activity";
-const signals = [...petActivities, "typingStarted", "typingStopped"] as const;
-export type Reaction = { kind: typeof petActivities[number] | "opening"; accent?: "celebrate" | "comfort"; ready?: (duration: number) => void; sample?: number; avoid?: string; selected?: (name:string) => void };
-export type Mood = { phase: WorkspacePhase; reaction: Reaction | null; typing?: boolean };
+const signals = [...petActivities, "typingStarted", "typingStopped", "considering", "producing"] as const;
+export type Reaction = { kind: typeof petActivities[number] | "opening"; accent?: "celebrate" | "comfort"; ready?: (duration: number, minimum?: number) => void; sample?: number; avoid?: string; selected?: (name:string) => void };
+export type Mood = { phase: WorkspacePhase; reaction: Reaction | null; typing?: boolean; thinking?: boolean };
 
 // The provider outlives both the welcome and docked players. A new player
 // must not restart the opening animation or lose a just-confirmed action.
@@ -14,11 +14,13 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [phase, setPhase] = useState<WorkspacePhase>("idle");
   const [typing, setTyping] = useState(false);
+  const [thinking, setThinking] = useState(false);
 
   useEffect(() => {
     setPhase("idle");
     setReaction(null);
     setTyping(false);
+    setThinking(false);
     if (mode === "off") return;
     if (mode === "floating") {
       const channel = new BroadcastChannel(channelName);
@@ -37,11 +39,17 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       return () => { stop?.(); stopPhase?.(); channel.close(); };
     }
     let timer: number;
+    let ponder: number;
     let current: Reaction | null = null;
     let stage: WorkspacePhase = "idle";
     let streak = 0;
     const clear = () => { window.clearTimeout(timer); current = null; setReaction(null); };
+    function stopThinking() {
+      window.clearTimeout(ponder);
+      setThinking(false);
+    }
     function changePhase(next: WorkspacePhase) {
+      stopThinking();
       stage = next;
       setPhase(next);
       if (next === "waitingOnApproval" || next === "waitingOnUserInput" || (next === "working" && current?.kind !== "messageAccepted")) clear();
@@ -49,6 +57,13 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
     const previous = new Map<Reaction["kind"], string>();
     let lastChosen: string | undefined;
     function signal(kind: typeof signals[number]) {
+      if (kind === "considering" || kind === "producing") {
+        window.clearTimeout(ponder);
+        const active = kind === "considering" && stage === "working" && !document.hidden;
+        setThinking(active);
+        if (active) ponder = window.setTimeout(() => setThinking(false), 3600);
+        return;
+      }
       if (kind === "typingStarted" || kind === "typingStopped") {
         setTyping(kind === "typingStarted");
         return;
@@ -68,11 +83,11 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       const event: Reaction = {kind, sample: Math.random(), avoid: previous.get(kind) ?? lastChosen, selected: name => {
         previous.set(kind, name);
         lastChosen = name;
-      }, ready(duration) {
+      }, ready(duration, minimum) {
         if (event !== current || !duration || started) return;
         started = true;
         window.clearTimeout(timer);
-        timer = window.setTimeout(clear, clipTime(duration));
+        timer = window.setTimeout(clear, clipTime(duration, minimum));
       }};
       if (kind === "turnCompleted" && streak % 3 === 0) event.accent = "celebrate";
       if (kind === "turnFailed" && streak < -1) event.accent = "comfort";
@@ -81,7 +96,8 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       timer = window.setTimeout(clear, 3000);
     }
     play("opening");
-    document.addEventListener("visibilitychange", clear);
+    function reset() { clear(); stopThinking(); }
+    document.addEventListener("visibilitychange", reset);
     const channel = mode === "overlay" ? new BroadcastChannel(channelName) : null;
     if (channel) {
       channel.onmessage = ({ data }) => {
@@ -98,8 +114,9 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       current = null;
       channel?.close();
       window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", clear);
+      window.clearTimeout(ponder);
+      document.removeEventListener("visibilitychange", reset);
     };
   }, [mode, subscribe]);
-  return {phase, reaction, typing};
+  return {phase, reaction, typing, thinking};
 }

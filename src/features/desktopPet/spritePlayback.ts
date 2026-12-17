@@ -1,15 +1,20 @@
 import { frameClock, loopDelays, type Timing } from "./spriteTiming";
+import { atDesk, role } from "./companion";
 
 type Step = { row: number; frame: number; ms: number };
 export type Position = { row: number; frame: number };
 
-// All authored transitions meet at the same neutral pose. If the target changes
-// halfway through an entrance, retrace only the part already seen (and vice versa).
+// Work has two junctions: seated, then seated behind the laptop. Its outer
+// frames are the only path between them, including when reversing mid-fold.
 export function transition(tracks: Timing[], from: Position | undefined, target: number) {
   const steps: Step[] = [];
   function append(row: number, start: number, end: number, direction = 1) {
     for (let i = start; i !== end; i += direction) steps.push({ row, frame: i, ms: tracks[row].delays[i] });
   }
+  const work = tracks[role.work];
+  const shared = work?.shared ?? 0;
+  const toDesk = shared > 0 && atDesk(target);
+  let behind = false;
   if (from) {
     const { row, frame } = from;
     const { delays, enter = 0, exit = 0 } = tracks[row];
@@ -19,10 +24,23 @@ export function transition(tracks: Timing[], from: Position | undefined, target:
       else if (frame < enter) append(row, frame, enter);
       return steps;
     }
-    if (frame < enter) append(row, frame, -1, -1);
-    else append(row, Math.max(end, frame), delays.length);
+    behind = shared > 0 && atDesk(row);
+    const outer = row === role.work ? shared : 0;
+    if (frame < outer) {
+      if (toDesk) append(row, frame, outer);
+      else { append(row, frame, -1, -1); behind = false; }
+    } else if (frame >= delays.length - outer) {
+      if (toDesk) append(row, frame, delays.length - outer - 1, -1);
+      else { append(row, frame, delays.length); behind = false; }
+    } else if (row === role.look && target === role.reply && toDesk && frame >= enter && frame < end) {
+      // Already facing the user: wave without ducking back behind the screen.
+      return steps;
+    } else if (frame < enter) append(row, frame, outer - 1, -1);
+    else append(row, Math.max(end, frame), delays.length - outer);
   }
-  append(target, 0, tracks[target].enter ?? 0);
+  if (behind && !toDesk) append(role.work, work.delays.length - shared, work.delays.length);
+  if (!behind && toDesk) append(role.work, 0, shared);
+  append(target, target === role.work ? shared : 0, tracks[target].enter ?? 0);
   return steps;
 }
 

@@ -1,10 +1,11 @@
-import { gifSprite } from "./gifSprite";
+import { decodeGifs } from "./gifSprite";
 import { gifBlob } from "./PetImage";
 import { cell, columns, encodeSprite, validateFrames } from "./sprite";
-import { frameOffset, originalDuration, type Timing } from "./spriteTiming";
+import { frameOffset, maxFrames, originalDuration, type Timing } from "./spriteTiming";
+import { role, roleCount } from "./companion";
 
 // Choreography for the bundled artwork only. Coordinates are in its 240px GIF space.
-const sources = ["待机/坐起_19弹", "开心/完成_3弹", "倾听/盯_19弹", "开心/好的_17弹", "害羞/不了不了_7弹", "打招呼/挥手_17弹"];
+const sources = ["待机/坐起_19弹", "开心/完成_3弹", "倾听/盯_19弹", "开心/好的_17弹", "害羞/不了不了_7弹", "打招呼/挥手_17弹", "睡觉/困_28弹"];
 type Paint = (ctx: CanvasRenderingContext2D) => void;
 type Frame = { paint: Paint; ms: number };
 
@@ -14,17 +15,19 @@ export async function whiteDog(signal: AbortSignal) {
     signal.throwIfAborted();
     files.push(await gifBlob(`小白/${tag}`));
   }
-  const { canvas, tracks } = await gifSprite(files, signal);
+  const { canvas, tracks } = await decodeGifs(files, signal, sources);
   const frames: Frame[] = [];
   const timing: Timing[] = [];
-  function action(loop: Frame[], exit: Frame[] = []) {
-    const sequence = [...exit].reverse().concat(loop, exit);
+  function action(loop: Frame[], exit: Frame[] = [], enter = [...exit].reverse()) {
+    const sequence = enter.concat(loop, exit);
     frames.push(...sequence);
     const track: Timing = { delays: sequence.map(f => f.ms), duration: originalDuration(loop.map(f => f.ms)) };
-    if (exit.length) track.enter = track.exit = exit.length;
+    if (exit.length) track.exit = exit.length;
+    if (enter.length) track.enter = enter.length;
     timing.push(track);
   }
   function source(row: number, frame: number, dx = 0, dy = 0, height = 1): Frame {
+    if (frame >= tracks[row].delays.length) throw new Error(`内置动作帧不足：${sources[row]}`);
     const index = frameOffset(tracks, row) + frame;
     const x = index % columns * cell + 8, y = Math.floor(index / columns) * cell + 8;
     return { ms: tracks[row].delays[frame], paint(ctx) {
@@ -58,10 +61,39 @@ export async function whiteDog(signal: AbortSignal) {
     } });
   }
   action(Array.from({ length: 12 }, (_, i) => source(1, i, 0, 17)), close);
-  for (let row = 2; row < tracks.length; row++) {
-    action(tracks[row].delays.map((_, i) => source(row, i)), [{ ...source(0, 9), ms: 70 }]);
+  timing[role.work].shared = close.length - 3;
+  const sit = { ...source(0, 9), ms: 60 };
+  const settle = { ...source(0, 9, 0, 0, .94), ms: 65 };
+  const wave = tracks[5].delays.map((_, i) => source(5, i, 0, -8));
+  for (let row = 2; row <= 5; row++) {
+    const loop = row === 5 ? wave : tracks[row].delays.map((_, i) => source(row, i, 0, row === 3 ? -8 : 0));
+    action(loop, [settle, sit]);
   }
   action(breathe(0, .024), Array.from({ length: 9 }, (_, i) => ({ ...source(0, i + 1), ms: 62 })));
+
+  // The desk tracks start behind the open screen. Keep the same foreground
+  // when borrowing a pose from a clip that was drawn without a laptop.
+  function desk(pose: Frame, ms: number): Frame {
+    return { ms, paint(ctx) { pose.paint(ctx); ctx.drawImage(laptop, 0, 17); } };
+  }
+  const peek = { ...source(1, 14, 0, 17), ms: 105 };
+  const rise = desk(source(0, 9, -5, 0, .91), 90);
+  const study = (height: number, ms: number) => desk(source(0, 9, -5, 0, height), ms);
+  action([study(.92, 250), study(.94, 180), study(.96, 460), study(.94, 310)], [rise, peek]);
+  const celebrate = (i: number, ms: number) => ({ ...source(1, i, 0, 17), ms });
+  action([celebrate(15, 120), celebrate(16, 100), celebrate(17, 430), celebrate(16, 100)], [celebrate(15, 100), peek]);
+  action([study(.97, 170), study(1, 310)], [rise]);
+  action(wave.map(frame => desk(frame, frame.ms)), [rise]);
+
+  // Raise both arms, then settle before the yawn. The sleepy clip uses a
+  // different baseline, so align its feet rather than centering each frame.
+  const reach = (h: number, ms: number) => ({ ...source(3, 1, 0, -8, h), ms });
+  action([reach(.96, 120), reach(1.04, 130), reach(1.1, 140), reach(1.13, 490),
+    reach(1.08, 140), reach(1, 140), reach(.96, 140)], [settle, sit]);
+  const yawn = tracks[6].delays.slice(10).map((_, i) => ({ ...source(6, i + 10, 4, 20), ms: i === 1 || i === 6 ? 420 : 120 }));
+  action(yawn, [settle, sit]);
+  if (frames.length > maxFrames || timing.length !== roleCount) throw new Error("内置动作包与精灵图规格不符");
+  signal.throwIfAborted();
 
   const sheet = document.createElement("canvas");
   sheet.width = columns * cell;
@@ -70,6 +102,9 @@ export async function whiteDog(signal: AbortSignal) {
   if (!ctx) throw new Error("无法创建精灵图画布");
   frames.forEach(({ paint }, i) => {
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(i % columns * cell, Math.floor(i / columns) * cell, cell, cell);
+    ctx.clip();
     ctx.translate(i % columns * cell + cell / 2, Math.floor(i / columns) * cell + 209);
     ctx.scale(1.25, 1.25);
     ctx.translate(-120, -204);

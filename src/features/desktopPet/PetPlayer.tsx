@@ -3,9 +3,9 @@ import { poolsFor, type Clip, type PetRules } from "./petRules";
 import { picks } from "./petCatalog";
 import { PetImage } from "./PetImage";
 import { SpriteFrame } from "./SpriteFrame";
-import { sleepPack, sleepRow, spritePack, type Sprite } from "./sprite";
-import type { WorkspacePhase } from "../../plugins/api";
-import type { Reaction } from "./usePetReaction";
+import { companionPack, sleepPack, sleepRow, spritePack, type Sprite } from "./sprite";
+import { role, roleCount } from "./companion";
+import type { Mood, Reaction } from "./usePetReaction";
 import { usePetRotation } from "./usePetRotation";
 import { usePetCue } from "./usePetCue";
 import { usePetGestures, type Gesture } from "./usePetGestures";
@@ -24,10 +24,11 @@ export type PetControls = {
   pin: (name: string | null) => void;
 };
 
-type Props = { clips: Clip[]; rules: PetRules; phase?: WorkspacePhase; typing?: boolean; reaction?: Reaction | null; onDrag?: () => void; docked?: boolean; lastMeal?: RefObject<string>; ref?: Ref<PetControls> };
+type Props = Partial<Mood> & { clips: Clip[]; rules: PetRules; onDrag?: () => void; docked?: boolean; lastMeal?: RefObject<string>; ref?: Ref<PetControls> };
 
-export function PetPlayer({ sprite, phase = "idle", typing = false, reaction, onDrag, docked, lastMeal, ref, ...gif }: Props & { sprite?: Sprite }): ReactElement {
-  const { clips, rules } = sprite ? (sprite.tracks[sleepRow] ? sleepPack : spritePack) : gif;
+export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, reaction, onDrag, docked, lastMeal, ref, ...gif }: Props & { sprite?: Sprite }): ReactElement {
+  const companion = sprite?.tracks.length === roleCount ? sprite : undefined;
+  const { clips, rules } = companion ? companionPack : sprite ? (sprite.tracks[sleepRow] ? sleepPack : spritePack) : gif;
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
   const { pools, manual, byName, themed, customized } = library;
@@ -52,8 +53,22 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, reaction, on
     return options[Math.floor((event.sample ?? 0) * options.length)];
   }, [event, pools, themed, customized]);
   const localMeal = useRef("");
-  const rotation = usePetRotation(library, rules, phase, hidden || !!pinned || !!action || !!cue, typing, pick, lastMeal ?? localMeal);
-  const visible = pinned ?? action ?? (cue && byName.get(cue.name)) ?? rotation.clip;
+  const pondering = !!companion && thinking && phase === "working";
+  const rotation = usePetRotation(library, rules, phase, hidden || !!pinned || !!action || !!cue || !!pondering, typing, pick, lastMeal ?? localMeal, companion);
+  const [looking, setLooking] = useState<typeof cue>(null);
+  const [noticed, setNoticed] = useState<typeof cue>(null);
+  const noticing = !!companion && !!cue?.ready && cue.kind !== "hover" && cue !== noticed;
+  const look = useCallback(() => setLooking(cue), [cue]);
+  useEffect(() => {
+    if (!noticing || hidden || looking !== cue) return;
+    const timer = window.setTimeout(() => setNoticed(cue), 420);
+    return () => window.clearTimeout(timer);
+  }, [noticing, cue, looking, hidden]);
+  const attention = phase === "idle" ? role.wait : role.look;
+  const feedback = noticing ? companionPack.clips[attention] : cue && byName.get(cue.name);
+  const thought = pondering ? companionPack.clips[role.think] : undefined;
+  const response = event?.kind === "messageAccepted" && thought ? thought : action;
+  const visible = pinned ?? response ?? feedback ?? thought ?? rotation.clip;
 
   useLayoutEffect(() => {
     recent.current = [visible.name, ...recent.current.filter(id => id !== visible.name)].slice(0, 3);
@@ -61,7 +76,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, reaction, on
   useEffect(() => { if (action) event?.selected?.(action.name); }, [action, event]);
   useEffect(() => { setBroken(false); }, [visible]);
   useLayoutEffect(() => { clear(); }, [phase, clear]);
-  useLayoutEffect(() => { if (action) clear(); else if (hidden || typing) clear("hover"); }, [action, hidden, typing, clear]);
+  useLayoutEffect(() => { if (action || (hidden && companion)) clear(); else if (hidden || typing) clear("hover"); }, [action, companion, hidden, typing, clear]);
 
   const canHover = !action && !rotation.active && !rotation.sleeping && !cue;
   function respond(kind: Gesture) {
@@ -74,7 +89,10 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, reaction, on
     }
     let choices: Clip[];
     if ((kind === "hold" || kind === "stroke") && !pools[kind].length) return false;
-    if (rotation.sleeping && kind !== "drag") choices = pools.wake.length ? pools.wake : [library.initial];
+    if (companion && kind !== "hover") {
+      const friendly = phase !== "idle" ? role.reply : kind === "repeatedClick" || kind === "puzzled" ? role.done : role.wave;
+      choices = [companionPack.clips[friendly]];
+    } else if (rotation.sleeping && kind !== "drag") choices = pools.wake.length ? pools.wake : [library.initial];
     else if (kind === "click") {
       const taps = sprite ? [...pools.stroke, ...pools.repeatedClick] : themed(picks.tap);
       choices = taps.some(c => c !== visible) ? taps : manual;
@@ -83,7 +101,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, reaction, on
     } else choices = pools[kind];
     if (!choices.length || (kind === "repeatedClick" && choices.every(c => c === visible))) return false;
     setDismissed(reaction);
-    play(kind, pick(choices), 2000);
+    play(kind, pick(choices), companion ? 1000 : 2000);
     return true;
   }
   useImperativeHandle(ref, () => ({
@@ -99,7 +117,14 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, reaction, on
     },
   }));
   const gestures = usePetGestures(automatic, hidden, canHover, respond, () => clear("hover"), onDrag);
-  const ready = action ? event?.ready : cue ? cue.ready : rotation.ready;
+  const acknowledge = useCallback((duration: number) => {
+    // A quick cheer for one task, a longer one for a streak. Repeated failures
+    // get a quieter, single reaction instead of continuous head shaking.
+    const minimum = event?.accent === "comfort" ? 1 : event?.accent === "celebrate" ? 2200 :
+      event?.kind === "turnCompleted" ? 1200 : 1800;
+    event?.ready?.(duration, minimum);
+  }, [event]);
+  const ready = action ? (companion ? acknowledge : event?.ready) : noticing ? look : cue ? cue.ready : rotation.ready;
   return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作"
     aria-haspopup={onDrag ? "menu" : undefined} aria-keyshortcuts={onDrag ? "Shift+F10" : undefined}
     title={onDrag ? undefined : rules.automatic ? "点击、长按或来回抚摸" : "点击切换动作"} {...gestures}>

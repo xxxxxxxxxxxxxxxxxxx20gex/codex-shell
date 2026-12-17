@@ -130,7 +130,7 @@ export function poolsFor(clips: Clip[], rules: PetRules) {
     pools[key] = pool;
   }
   const reserved = new Set(actionKeys.flatMap(key => pools[key]));
-  const idle = recommended.filter(c => !reserved.has(c) && (c.tag ? picks.rest.includes(c.tag) :
+  const idle = recommended.filter(c => c.row === undefined && !reserved.has(c) && (c.tag ? picks.rest.includes(c.tag) :
     !!c.label || c.name === "music" || ["待机","爱心","其他"].includes(groupOf(c)[1])));
   const themed = (tags: string[]) => recommended.filter(c => c.tag && tags.includes(c.tag));
   const calm = themed(picks.calm);

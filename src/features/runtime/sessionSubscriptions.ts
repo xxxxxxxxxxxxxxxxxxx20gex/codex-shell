@@ -115,6 +115,10 @@ export function subscribeToSessionEvents(client: AppServerClient, handlers: Hand
       handlers.dispatch(action);
       if (action.type === "itemCompleted" && action.notification.item.type === "userMessage") {
         reportActivity("messageAccepted");
+      } else if (action.type === "itemStarted") {
+        const kind = action.notification.item.type;
+        if (kind === "reasoning" || kind === "webSearch") reportActivity("considering");
+        if (kind === "agentMessage" || kind === "commandExecution" || kind === "fileChange") reportActivity("producing");
       }
     } else if (handlers.sideChat?.ownsThread(notification.threadId)) {
       handlers.sideChat.dispatch(notification.threadId, mainAction(notification));

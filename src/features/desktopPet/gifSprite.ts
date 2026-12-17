@@ -21,20 +21,20 @@ async function openGif(file: Blob) {
   }
 }
 
-export async function gifSprite(files: Blob[], signal: AbortSignal) {
+export async function decodeGifs(files: Blob[], signal: AbortSignal, labels: string[]) {
   if (typeof ImageDecoder === "undefined" || !await ImageDecoder.isTypeSupported("image/gif")) {
     throw new Error("当前环境不支持 GIF 解码，请更新 WebView2 后重试");
   }
   const sources: (Awaited<ReturnType<typeof openGif>> | undefined)[] = [];
   let total = 0, row = 0;
   try {
-    for (row = 0; row < rows.length; row++) {
+    for (row = 0; row < files.length; row++) {
       signal.throwIfAborted();
       if (row && files[row] === files[0]) { sources.push(undefined); continue; }
       const source = await openGif(files[row]);
       sources.push(source);
       total += source.count;
-      if (total > maxFrames) throw new Error(`六个动作合计不能超过 ${maxFrames} 帧，请换用较短的 GIF`);
+      if (total > maxFrames) throw new Error(`动作合计不能超过 ${maxFrames} 帧，请换用较短的 GIF`);
     }
     const canvas = document.createElement("canvas");
     canvas.width = columns * cell;
@@ -70,10 +70,15 @@ export async function gifSprite(files: Blob[], signal: AbortSignal) {
     }
     signal.throwIfAborted();
     validateFrames(ctx, tracks);
-    return await encodeSprite(canvas, tracks);
+    return { canvas, tracks };
   } catch (error) {
-    if (row >= rows.length || signal.aborted) throw error;
+    if (row >= files.length || signal.aborted) throw error;
     const detail = error instanceof Error && !(error instanceof DOMException) ? error.message : "GIF 解码失败，请更换文件";
-    throw new Error(`${rows[row].label}：${detail}`);
+    throw new Error(`${labels[row]}：${detail}`);
   } finally { sources.forEach(source => source?.decoder.close()); }
+}
+
+export async function gifSprite(files: Blob[], signal: AbortSignal) {
+  const { canvas, tracks } = await decodeGifs(files, signal, rows.map(r => r.label));
+  return encodeSprite(canvas, tracks);
 }
