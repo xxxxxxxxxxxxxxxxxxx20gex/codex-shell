@@ -1,12 +1,59 @@
 import { expect, it } from "vitest";
 import { actionKeys, poolsFor } from "./petRules";
-import { actionPrompt, columns, companionPack, prepareSprite, rows, sleepPack, sleepRow, spritePack, spritePrompt } from "./sprite";
+import { actionPrompt, columns, companionPack, prepareSprite, rows, sleepPack, sleepRow, spritePack, spritePrompt, whitePack } from "./sprite";
+import { extra, extraClips, linkedPreview, pages } from "./whiteActions";
 import { role, roleCount } from "./companion";
 import { playbackClock, transition } from "./spritePlayback";
 import { frameClock, pngTiming, setLoop, withTiming } from "./spriteTiming";
 
 const staged = { delays: [40, 40, 60, 140, 50, 50], enter: 2, exit: 2, duration: 400 };
 const plain = { delays: [100, 200], duration: 300 };
+
+it("keeps extra pages local to marked packets, with all six clips reachable from the shared scheduler", async () => {
+  const header = new Uint8Array(33);
+  new DataView(header.buffer).setUint32(8, 13);
+  for (const marked of [false, true]) {
+    const file = withTiming(new Blob([header]), companionPack.clips.map(() => plain), marked);
+    const decoded = pngTiming(new DataView(await file.arrayBuffer()), rows.length, file);
+    expect(decoded.whiteDog).toBe(marked);
+    expect(decoded.tracks).toEqual(companionPack.clips.map(() => plain));
+  }
+  const { pools, idle } = poolsFor(whitePack.clips, whitePack.rules);
+  expect(idle).toEqual([]);
+  expect(pools.stroke.map(c => c.row)).toEqual([extra.eager]);
+  expect(pools.repeatedClick.map(c => c.row)).toEqual([extra.surprise, extra.startle]);
+  expect(pools.hold).toEqual(pools.undo);
+  expect(pools.wake[0].row).toBe(extra.curious);
+  for (const key of actionKeys) expect(pools[key].length).toBeGreaterThan(0);
+  for (const clip of extraClips) {
+    expect(whitePack.clips[clip.row]).toBe(clip);
+    expect(linkedPreview.steps).toContainEqual([clip.row, 0]);
+  }
+});
+
+it("travels through seated, desk and lying poses once and can interrupt at every frame", () => {
+  const tracks = companionPack.clips.map(({row}) => row === role.work ? { ...staged, shared: 1 } : row === role.sleep ? staged : plain);
+  const path = (row: number, frame: number, to: number) => transition(tracks, { row, frame }, to).map(s => [s.row,s.frame]);
+  expect(path(1, 2, extra.curious)).toEqual([[1,4],[1,5],[6,0],[6,1]]);
+  expect(path(extra.listening, 5, 1)).toEqual([[6,4],[6,5],[1,0],[1,1]]);
+  expect(path(6, 2, extra.curious)).toEqual([]);
+  expect(path(extra.curious, 4, extra.listening)).toEqual([]);
+  expect(path(6, 1, 1)).toEqual([[6,1],[6,0],[1,0],[1,1]]);
+  expect(path(6, 5, extra.listening)).toEqual([[6,5],[6,4]]);
+  expect(path(1, 5, extra.eager)).toEqual([[1,5]]);
+  for (const {row} of whitePack.clips) for (const {row: to} of whitePack.clips) {
+    for (let frame = 0; frame < (tracks[row] ?? plain).delays.length; frame++) {
+      const from = { row, frame };
+      for (const step of transition(tracks, from, to)) expect(step.ms).toBeGreaterThan(0);
+      const clock = playbackClock(tracks, from, to, undefined, tracks[to] ?? plain);
+      expect(clock(850)).toMatchObject({ row: to, looping: true });
+    }
+  }
+  for (const {row} of pages.lying) {
+    const clock = playbackClock(tracks, {row: role.sleep, frame: 2}, row, undefined, plain);
+    expect([0,99,100,299,300].map(ms => clock(ms).frame)).toEqual([0,0,1,1,0]);
+  }
+});
 
 it("uses the open screen junction and reverses from partial folds without replaying the seat", () => {
   const tracks = Array.from({length: roleCount}, (_, i) => i === role.work ? { ...staged, shared: 1 } : staged);

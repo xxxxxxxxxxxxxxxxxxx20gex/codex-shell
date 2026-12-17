@@ -19,6 +19,36 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.mocked
 const clips = Array.from(curated,(tag,i)=>({tag, name:`custom:${i+1}`, label:tag.split("/")[2]}));
 const rules = defaultRules(clips);
 
+it("dispatches white-pack sleep gestures, ignores late sheet requests and keeps work feedback at the desk", async () => {
+  vi.useFakeTimers();
+  const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8, whiteDog: true,
+    tracks: companionPack.clips.map(() => ({ delays: [500, 500], duration: 1000 })) };
+  let resolve!: (media: {src:string;durationMs:number}) => void;
+  vi.mocked(invoke).mockImplementation(() => new Promise(done => { resolve = done; }));
+  const show = (phase: WorkspacePhase) => <PetPlayer clips={clips} rules={rules} sprite={sprite} phase={phase} />;
+  const view = render(show("idle"));
+  const player = screen.getByRole("button");
+  const pose = () => screen.getByRole("img").getAttribute("aria-label");
+  act(() => vi.advanceTimersByTime(600_000));
+  expect(pose()).toBe("睡觉");
+  fireEvent.click(player);
+  expect(pose()).toBe("睡眼惺忪");
+  expect(invoke).toHaveBeenCalledTimes(1);
+  view.rerender(show("working"));
+  await act(async () => resolve({src:"data:image/gif;base64,AA==",durationMs:10}));
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(pose()).toBe("工作");
+  fireEvent.click(player);
+  expect(pose()).toBe("探头");
+  view.rerender(show("idle"));
+  act(() => vi.advanceTimersByTime(600_000));
+  for (const clientX of [50,10,60]) fireEvent.pointerMove(player, {clientX});
+  expect(pose()).toBe("趴着听");
+  view.rerender(show("waitingOnApproval"));
+  expect(pose()).toBe("探头");
+  view.unmount();
+});
+
 it("runs the whole rest approach, wakes on work and expires a short thought without an output event", () => {
   vi.useFakeTimers();
   const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8,

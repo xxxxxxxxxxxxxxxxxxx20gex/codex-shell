@@ -3,6 +3,7 @@ import { ChevronRight, Copy, Import, ListVideo, Pause, Play, Square } from "luci
 import { sleepRow, spriteLabels, type Sprite } from "./sprite";
 import { SpriteFrame } from "./SpriteFrame";
 import { rehearsals, role, roleCount } from "./companion";
+import { extraClips, linkedPreview } from "./whiteActions";
 import { loopDelays, maxDuration, minimumDuration, originalDuration, setLoop, type Timing } from "./spriteTiming";
 
 function Duration({ label, track, disabled, change }: {
@@ -75,13 +76,15 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
   const companion = sprite.tracks.length === roleCount;
   const all = companion ? full : classic;
   const [run, setRun] = useState(hasSleep && rehearse ? { steps: all, index: 0 } : null);
+  const [unavailable, setUnavailable] = useState(false);
+  const stopOnFailure = useCallback(() => { setRun(null); setUnavailable(true); }, []);
   const rehearsing = !!run;
-  const [ready, setReady] = useState<typeof run>(null);
-  const begin = useCallback(() => setReady(run), [run]);
+  const [ready, setReady] = useState<{ run: typeof run; duration: number }>();
+  const begin = useCallback((duration: number) => setReady({ run, duration }), [run]);
   useEffect(() => {
-    if (!run || ready !== run) return;
+    if (!run || ready?.run !== run) return;
     const { steps, index } = run;
-    const timer = window.setTimeout(() => setRun(index + 1 === steps.length ? null : { steps, index: index + 1 }), steps[index][1]);
+    const timer = window.setTimeout(() => setRun(index + 1 === steps.length ? null : { steps, index: index + 1 }), steps[index][1] || ready.duration);
     return () => window.clearTimeout(timer);
   }, [ready, run]);
   const [expanded, setExpanded] = useState(true);
@@ -90,10 +93,11 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
   const { start, paused } = cursor;
   const row = run ? run.steps[run.index][0] : cursor.row;
   function play(steps: number[][]) {
+    setUnavailable(false);
     setCursor({ row: 0, start: 0, paused: false });
     setRun({ steps, index: 0 });
   }
-  const track = sprite.tracks[row];
+  const track = sprite.tracks[cursor.row];
   const count = track.delays.length;
   const variable = hasSleep || sprite.tracks.some(t => t.useIdle || t.delays.length !== sprite.columns);
   const first = track.enter ?? 0, last = count - 1 - (track.exit ?? 0);
@@ -102,33 +106,33 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
     : sprite.tracks.map((_, r) => ({ r, offset: 0 }));
   function pose(r: number) {
     return <button key={r} aria-pressed={r === row} onClick={() => {
-      setRun(null); setCursor({ row: r, start: 0, paused: false });
+      setUnavailable(false); setRun(null); setCursor({ row: r, start: 0, paused: false });
     }}>{spriteLabels[r]}</button>;
   }
 
   return <section className="pet-frame-preview" aria-label="动作预览">
     <div className="pet-row">
       <h2>动作预览</h2>
-      <p role="status">{status}</p>
+      {unavailable ? <p role="alert">扩展动作加载失败，请重新试播联动</p> : <p role="status">{status}</p>}
     </div>
     <div className="pet-frame-layout">
       <div className="pet-sheet">
         <SpriteFrame sprite={sprite} row={row} start={paused || start ? start : undefined} paused={paused} onFrame={setFrame}
-          onReady={rehearsing ? begin : undefined} />
+          onReady={rehearsing ? begin : undefined} onUnavailable={stopOnFailure} />
         <div className="pet-transport">
           {run ? <button aria-label="停止连播" title="停止连播" onClick={() => setRun(null)}><Square /></button> :
             <button aria-label={paused ? "播放" : "暂停"} title={paused ? "播放" : "暂停"}
               onClick={() => setCursor({ row, start: Math.min(frame, count - 1), paused: !paused })}>
               {paused ? <Play /> : <Pause />}
             </button>}
-          <span>{spriteLabels[row]}</span>
+          <span>{spriteLabels[row] ?? extraClips.find(clip => clip.row === row)?.label}</span>
           <span>{run ? `${run.index + 1}/${run.steps.length}` : `${Math.min(frame + 1, count)}/${count}`}</span>
         </div>
       </div>
       <div>
         {hasSleep && <div className="pet-sequences" role="group" aria-label="试播行为链">
           <button onClick={() => play(all)} aria-pressed={run?.steps === all}><ListVideo />动作连播</button>
-          {companion && rehearsals.map(({ name, steps }) => <button key={name} aria-pressed={run?.steps === steps}
+          {companion && (sprite.whiteDog ? [...rehearsals, linkedPreview] : rehearsals).map(({ name, steps }) => <button key={name} aria-pressed={run?.steps === steps}
             onClick={() => play(steps)}>{name}</button>)}
         </div>}
         {companion ? <div className="pet-pose-groups">{groups.map(({ label, slots }) =>

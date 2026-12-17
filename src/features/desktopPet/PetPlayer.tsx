@@ -3,7 +3,8 @@ import { poolsFor, type Clip, type PetRules } from "./petRules";
 import { picks } from "./petCatalog";
 import { PetImage } from "./PetImage";
 import { SpriteFrame } from "./SpriteFrame";
-import { companionPack, sleepPack, sleepRow, spritePack, type Sprite } from "./sprite";
+import { companionPack, sleepPack, sleepRow, spritePack, whitePack, type Sprite } from "./sprite";
+import { extra, pageFor } from "./whiteActions";
 import { role, roleCount } from "./companion";
 import type { Mood, Reaction } from "./usePetReaction";
 import { usePetRotation } from "./usePetRotation";
@@ -28,7 +29,8 @@ type Props = Partial<Mood> & { clips: Clip[]; rules: PetRules; onDrag?: () => vo
 
 export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, reaction, onDrag, docked, lastMeal, ref, ...gif }: Props & { sprite?: Sprite }): ReactElement {
   const companion = sprite?.tracks.length === roleCount ? sprite : undefined;
-  const { clips, rules } = companion ? companionPack : sprite ? (sprite.tracks[sleepRow] ? sleepPack : spritePack) : gif;
+  const { clips, rules } = companion?.whiteDog ? whitePack : companion ? companionPack :
+    sprite ? (sprite.tracks[sleepRow] ? sleepPack : spritePack) : gif;
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
   const { pools, manual, byName, themed, customized } = library;
@@ -57,7 +59,8 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   const rotation = usePetRotation(library, rules, phase, hidden || !!pinned || !!action || !!cue || !!pondering, typing, pick, lastMeal ?? localMeal, companion);
   const [looking, setLooking] = useState<typeof cue>(null);
   const [noticed, setNoticed] = useState<typeof cue>(null);
-  const noticing = !!companion && !!cue?.ready && cue.kind !== "hover" && cue !== noticed;
+  const chosen = cue && byName.get(cue.name);
+  const noticing = !!companion && !!cue?.ready && cue.kind !== "hover" && cue !== noticed && !pageFor(chosen?.row ?? -1);
   const look = useCallback(() => setLooking(cue), [cue]);
   useEffect(() => {
     if (!noticing || hidden || looking !== cue) return;
@@ -65,7 +68,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     return () => window.clearTimeout(timer);
   }, [noticing, cue, looking, hidden]);
   const attention = phase === "idle" ? role.wait : role.look;
-  const feedback = noticing ? companionPack.clips[attention] : cue && byName.get(cue.name);
+  const feedback = noticing ? companionPack.clips[attention] : chosen;
   const thought = pondering ? companionPack.clips[role.think] : undefined;
   const response = event?.kind === "messageAccepted" && thought ? thought : action;
   const visible = pinned ?? response ?? feedback ?? thought ?? rotation.clip;
@@ -89,7 +92,11 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     }
     let choices: Clip[];
     if ((kind === "hold" || kind === "stroke") && !pools[kind].length) return false;
-    if (companion && kind !== "hover") {
+    if (companion?.whiteDog && phase === "idle" && rotation.clip.row === role.sleep && kind !== "drag") {
+      choices = kind === "stroke" ? [whitePack.clips[extra.listening]] : pools.wake;
+    } else if (companion?.whiteDog && phase === "idle" && kind !== "click" && kind !== "hover") {
+      choices = pools[kind === "puzzled" ? "hold" : kind];
+    } else if (companion && kind !== "hover") {
       const friendly = phase !== "idle" ? role.reply : kind === "repeatedClick" || kind === "puzzled" ? role.done : role.wave;
       choices = [companionPack.clips[friendly]];
     } else if (rotation.sleeping && kind !== "drag") choices = pools.wake.length ? pools.wake : [library.initial];

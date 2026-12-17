@@ -112,5 +112,5 @@ export async function whiteDog(signal: AbortSignal) {
     ctx.restore();
   });
   validateFrames(ctx, timing);
-  return encodeSprite(sheet, timing);
+  return { ...await encodeSprite(sheet, timing), whiteDog: true };
 }

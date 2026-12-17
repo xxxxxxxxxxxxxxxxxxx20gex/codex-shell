@@ -1,12 +1,23 @@
 import { frameClock, loopDelays, type Timing } from "./spriteTiming";
 import { atDesk, role } from "./companion";
+import { pageFor, pages } from "./whiteActions";
 
 type Step = { row: number; frame: number; ms: number };
 export type Position = { row: number; frame: number };
 
-// Work has two junctions: seated, then seated behind the laptop. Its outer
-// frames are the only path between them, including when reversing mid-fold.
-export function transition(tracks: Timing[], from: Position | undefined, target: number) {
+// Extra sheets join the base tracks at a loop pose, never midway through a
+// shared transition. Partial moves keep their actual frame for reversal.
+function junction(row: number) {
+  const page = pageFor(row);
+  return page === pages.lying ? role.sleep : page ? role.idle : row;
+}
+
+export function transition(tracks: Timing[], from: Position | undefined, destination: number) {
+  const target = junction(destination);
+  if (from && pageFor(from.row)) {
+    const row = junction(from.row);
+    from = { row, frame: tracks[row].enter ?? 0 };
+  }
   const steps: Step[] = [];
   function append(row: number, start: number, end: number, direction = 1) {
     for (let i = start; i !== end; i += direction) steps.push({ row, frame: i, ms: tracks[row].delays[i] });
@@ -44,8 +55,7 @@ export function transition(tracks: Timing[], from: Position | undefined, target:
   return steps;
 }
 
-export function playbackClock(tracks: Timing[], from: Position | undefined, target: number, resume?: number) {
-  const track = tracks[target];
+export function playbackClock(tracks: Timing[], from: Position | undefined, target: number, resume?: number, track = tracks[target]) {
   const { enter = 0, exit = 0, duration, delays } = track;
   const steps = resume === undefined ? transition(tracks, from, target) : [];
   let start = 0;

@@ -83,18 +83,26 @@ async function checkGifMaker(page,panel,button,choose,player) {
   await player.locator('img').waitFor();
 }
 
-async function checkTransitions(page,panel,button,choose,player) {
-  await button('试用小白').click();
-  await panel.getByRole('alert').filter({hasText:'素材已移除'}).waitFor({timeout:4000});
+async function installBundled(page) {
   await page.evaluate(()=>{
+    window.readTags=[];
     const invoke=window.__TAURI_INTERNALS__.invoke;
     window.__TAURI_INTERNALS__.invoke=async(cmd,args)=>{
       if(cmd!=='plugin:desktop-pet|clip_media'||!args.name.startsWith('小白/'))return invoke(cmd,args);
+      window.readTags.push(args.name);
+      if(window.failNext){window.failNext=false;throw Error('暂不可用');}
       const blob=await (await fetch('/bundled/desktop-pets/'+args.name+'.gif')).blob();
       const src=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsDataURL(blob);});
       return {src,durationMs:2000};
     };
   });
+}
+
+async function checkTransitions(page,panel,button,choose,player) {
+  await button('试用小白').click();
+  await panel.getByRole('alert').filter({hasText:'素材已移除'}).waitFor({timeout:4000});
+  await installBundled(page);
+  await installBundled(player.page());
   await button('试用小白').press('Enter');
   const canvas=panel.locator('.pet-sheet canvas');
   await canvas.waitFor({timeout:20000}).catch(async error=>assert.fail(`${error.message} ${await panel.innerText()}`));
@@ -127,6 +135,35 @@ async function checkTransitions(page,panel,button,choose,player) {
   }
   await button('停止连播').click();
   assert.equal(await panel.getByRole('progressbar').count(),0);
+  assert.equal(await page.evaluate(()=>window.readTags.length),7);
+  await page.evaluate(()=>{ window.failNext=true; });
+  await button('联动').click();
+  await panel.getByRole('alert').filter({hasText:'扩展动作加载失败'}).waitFor({timeout:8000});
+  assert.equal(await panel.getByRole('progressbar').count(),0);
+  await button('联动').click();
+  for(const label of ['工作','睡觉','睡眼惺忪','趴着听','待机','期待','疑问','惊讶','吓一跳','工作']) {
+    await panel.locator(`.pet-sheet canvas[aria-label="${label}"][aria-busy="false"]`).waitFor({timeout:6500});
+    if(label==='趴着听')assert.equal(await page.evaluate(()=>new Set(window.readTags).size),9);
+  }
+  assert.equal(await page.evaluate(()=>new Set(window.readTags).size),13);
+  assert.equal(await page.evaluate(()=>window.readTags.length),14);
+  await button('停止连播').click();
+  const timings=await page.evaluate(async()=>{
+    const {decodeGifs}=await import('../../src/features/desktopPet/gifSprite.ts');
+    const {pages}=await import('../../src/features/desktopPet/whiteActions.ts');
+    const {gifBlob}=await import('../../src/features/desktopPet/PetImage.tsx');
+    const values=[];
+    for(const page of Object.values(pages)) {
+      const files=await Promise.all(page.map(({tag})=>gifBlob(`小白/${tag}`)));
+      const {tracks}=await decodeGifs(files,new AbortController().signal,page.map(item=>item.label));
+      for(const t of tracks)values.push(t.delays);
+    }
+    return values;
+  });
+  // Frame holds from the original GIF graphic-control blocks, in milliseconds.
+  assert.deepEqual(timings,[Array(16).fill(80),[500,...Array(6).fill(80),1000],
+    [500,...Array(8).fill(80),1000],[500,100,100,100,100,1000],[500,...Array(7).fill(80),1500],
+    [90,1000,90,90,90,800,90,90,1000,90,90,90,90,90,500,90,800]]);
   await button('睡觉').click();
   await button('工作').click();
   await button('工作 第 16 帧').click();
@@ -150,6 +187,7 @@ async function checkTransitions(page,panel,button,choose,player) {
   await button('取消预览').click();
   await choose('导入精灵图',png);
   await canvas.waitFor({timeout:20000}).catch(async error=>assert.fail(`${error.message} ${await panel.innerText()}`));
+  await button('联动').waitFor();
   await button('工作').click();
   await panel.getByText(/循环第 16–24 帧/).waitFor();
   await button('动作连播').click();
@@ -170,6 +208,23 @@ async function checkTransitions(page,panel,button,choose,player) {
   await send('turnCompleted'); await seen('欢呼');
   await page.evaluate(()=>window.reportActivity('idle'));
   await player.getByRole('img',{name:'待机'}).waitFor();
+  await player.page().evaluate(()=>{ window.failNext=true; });
+  await send('undo');
+  await player.locator('canvas[aria-description*="读取失败"]').waitFor();
+  await send('working'); await seen('工作');
+  await send('idle'); await send('undo');
+  await player.locator('canvas[aria-label="疑问"][aria-busy="false"]').waitFor();
+  await send('working'); await seen('工作');
+  await send('idle'); await seen('待机');
+  await player.dispatchEvent('pointerdown',{button:0,buttons:1});
+  await seen('疑问');
+  await player.dispatchEvent('pointerup',{button:0});
+  await send('working'); await seen('工作');
+  await send('idle'); await seen('待机');
+  for(const clientX of [7,60,10,70])await player.dispatchEvent('pointermove',{buttons:0,clientX});
+  await seen('期待');
+  await send('working'); await seen('工作');
+  await send('idle'); await seen('待机');
   await button('思考').click();
   await button('复制动作指令').click();
   await panel.getByText(/已复制，请随指令/).waitFor();
@@ -231,6 +286,7 @@ export async function checkSprites(page,overlay) {
   await panel.getByText(/已复制，返回会话/).waitFor();
   await choose('导入精灵图',await png('pack'));
   await button('工作').click({timeout:15000});
+  assert.equal(await button('联动').count(),0);
   await panel.getByText(/循环第 3–6 帧/).waitFor();
   await button('睡觉').click();
   await panel.getByText(/循环第 3–6 帧/).waitFor();
