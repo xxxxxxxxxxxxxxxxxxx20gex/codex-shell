@@ -86,7 +86,7 @@ it("covers all bundled and optional originals, with a response for every built-i
   const originals = ["sleep", "520", "521", "after-work", "delete", "good", "heart", "jump", "mealtime",
     "morning-drink", "morning-reading", "music-dance", "music", "scroll", "send", "sleepy", "sleepy2",
     "special", "turn on", "undo", "usageOver3Hours"].map(name => ({name}));
-  expect(bundled).toHaveLength(75);
+  expect(bundled).toHaveLength(73);
   for (const list of [bundled, [...bundled, ...originals]]) {
     const defaults = defaultRules(list);
     for (const role of ["", "小白", "小金毛", "双狗"]) {
@@ -104,6 +104,18 @@ it("covers all bundled and optional originals, with a response for every built-i
     const {pools} = poolsFor(list, {...defaults, bindings:{drag:[], turnCompleted:[], doze:[]}});
     expect([...pools.drag,...pools.turnCompleted,...pools.doze]).toEqual([]);
   }
+});
+
+it("skips retired yellow poses in saved rules without losing other choices", () => {
+  const pack = [...curated].map(tag => ({name: tag, tag}));
+  const look = "小金毛/倾听/看看_20弹";
+  const lounge = "小金毛/待机/翘脚脚_11弹";
+  const watch = "小金毛/倾听/盯_20弹";
+  const saved = {...defaultRules(pack), role: "小金毛", initial: look, bindings: {hover: [look, watch]},
+    windows: [{from: "14:00", to: "15:00", clip: lounge}]};
+  const restored = parseRules(JSON.stringify(saved), pack, vi.fn());
+  expect(restored).toMatchObject({role: "小金毛", bindings: {hover: [watch]}, windows: []});
+  expect(poolsFor(pack, restored).initial.tag).toBe("小金毛/待机/晃脚脚_6弹");
 });
 
 it("excludes old duplicate copies from recommendations without breaking explicit references", () => {
@@ -188,8 +200,8 @@ it("prefers read-only preview clips without changing existing labels or explicit
 it("filters every selection path by role and excludes event and unreviewed clips from idle", () => {
   const removed = { name: "custom:999", tag: "小白/待机/摇尾巴_22弹" };
   const list = [...clips, removed];
-  for (const role of ["小白","小金毛","双狗"]) {
-    expect(clips.filter(c=>groupOf(c)[0]===role)).toHaveLength(25);
+  for (const [role, count] of Object.entries({小白: 25, 小金毛: 23, 双狗: 25})) {
+    expect(clips.filter(c=>groupOf(c)[0]===role)).toHaveLength(count);
     const {initial,pools,idle,manual} = poolsFor(list,{ ...rules, role });
     expect([initial,...Object.values(pools).flat(),...idle,...manual].every(c=>groupOf(c)[0]===role)).toBe(true);
     expect(manual).not.toContain(removed);

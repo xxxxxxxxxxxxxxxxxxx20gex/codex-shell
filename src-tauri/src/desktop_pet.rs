@@ -195,7 +195,7 @@ mod tests {
     fn clean_install_has_the_whole_curated_pack() {
         let tmp = tempfile::tempdir().unwrap();
         let clips = read_pack(tmp.path()).unwrap();
-        assert_eq!(clips.len(), 75);
+        assert_eq!(clips.len(), 73);
         assert_eq!(count_pack(tmp.path()).unwrap(), clips.len());
         assert_eq!(collection::originals(tmp.path()).unwrap().len(), clips.len());
         for (clip, &(tag, _)) in clips.iter().zip(BUNDLED) {

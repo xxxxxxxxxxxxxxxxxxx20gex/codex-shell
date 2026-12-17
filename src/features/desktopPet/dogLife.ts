@@ -21,7 +21,7 @@ export const friendsPack = { clips, rules: {
     opening: names(role.wave, dog.wave, dog.friends),
     working: names(...new Set(workShifts.flat())),
     waitingOnUserInput: names(role.look, dog.watch, dog.peek),
-    typing: names(role.wait, dog.look, dog.peek),
+    typing: names(role.wait, dog.watch, dog.peek),
     turnCompleted: names(role.cheer, dog.clap, dog.highFive, dog.hooray, dog.applause),
     turnFailed: names(role.sad, dog.why, dog.wonder, dog.hug, dog.question),
     longRunning: names(dog.drink, dog.sip, dog.wipe, dog.support, dog.sleepy),
@@ -36,7 +36,7 @@ export const friendsPack = { clips, rules: {
 export const day = [
   { rest: role.idle, tired: role.tired, visit: [[dog.ears], [role.stretch, dog.cushion], [role.wait, dog.ears]] },
   { rest: dog.pairRest, tired: dog.sleepyHug, visit: [[dog.pat, dog.rub], [dog.close, dog.cheek], [dog.cheek, dog.pat]] },
-  { rest: dog.look, tired: dog.sleepy, visit: [[dog.ready, dog.legs], [dog.lounge], [dog.legs, dog.lounge]] },
+  { rest: dog.legs, tired: dog.sleepy, visit: [[dog.ready], [dog.watch], [dog.watch, dog.ready]] },
   { rest: dog.peek, tired: dog.sleepyHug, visit: [[dog.reassure, dog.friends], [dog.sleepyHug], [dog.friends, dog.close]] },
 ];
 
@@ -61,9 +61,8 @@ export function friendsGesture(kind: Gesture, row: number, working: boolean, can
     return taps.map(i => clips[i]);
   }
   if (kind === "puzzled") return [clips[actor === "小白" ? role.sad : actor === "小黄" ? dog.tumble : dog.wipe]];
-  if (kind === "hover" || kind === "hold") {
-    return [clips[actor === "小白" ? (kind === "hold" ? dog.question : role.wait) :
-      actor === "小黄" ? (kind === "hold" ? dog.wonder : dog.look) : (kind === "hold" ? dog.poke : dog.peek)]];
+  if ((kind === "hover" || kind === "hold") && actor !== "小黄") {
+    return [clips[actor === "小白" ? (kind === "hold" ? dog.question : role.wait) : (kind === "hold" ? dog.poke : dog.peek)]];
   }
   return sameCast(candidates, row);
 }

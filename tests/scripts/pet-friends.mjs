@@ -40,8 +40,8 @@ async function verifyPages(page) {
     return { frames, missing: [...curated].filter(tag => !used.has(tag)), count: used.size };
   });
   assert.deepEqual(result.missing, []);
-  assert.equal(result.count, 75);
-  assert.equal(result.frames, 849);
+  assert.equal(result.count, 73);
+  assert.equal(result.frames, 825);
   console.log(`Verified ${result.count} sources and ${result.frames} extension frames, including registration and page bounds`);
 }
 
@@ -50,13 +50,20 @@ export async function checkFriends(page, panel, button, choose, player) {
   const showing = name => panel.locator(`.pet-sheet canvas[aria-label="${name}"][aria-busy="false"]`).waitFor({timeout:8000});
   await showing('工作');
   const select = panel.getByLabel('试播扩展动作');
-  assert.equal(await select.locator('optgroup option').count(),68);
+  assert.equal(await select.locator('optgroup option').count(),66);
+  const yellow = select.locator('optgroup[label="小黄"] option');
+  const labels = await yellow.allTextContents();
+  assert.equal(labels.length, 23);
+  assert(!labels.includes('看看') && !labels.includes('翘脚脚'));
   for (const name of ['思考','一起读书','写字','击掌']) await showing(name);
   await button('打个盹').click();
   for (const name of ['工作','犯困','睡觉']) await showing(name);
   await button('来贴贴').click();
   await showing('挥手');
   await showing('跑来抱抱');
+  await select.selectOption({value: await yellow.filter({hasText:'晃脚脚'}).getAttribute('value')});
+  await showing('晃脚脚');
+  await panel.getByText('小黄 · 晃脚脚', {exact:true}).waitFor();
   await select.selectOption({label:'盖被子'});
   await showing('盖被子');
   await button('动作连播').click();

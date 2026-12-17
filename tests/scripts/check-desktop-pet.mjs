@@ -304,6 +304,14 @@ try {
   // The previous two-clip gallery may still be mounted until the full fixture loads.
   await grid.locator('button').nth(23).waitFor();
   await settings.getByLabel('场景分类').selectOption({label:'精选'});
+  const search = settings.getByLabel('搜索表情');
+  for (const name of ['看看_20弹','翘脚脚_11弹']) {
+    await search.fill(name);
+    await grid.getByText('没有匹配的表情').waitFor();
+  }
+  await search.fill('晃脚脚_6弹');
+  await grid.getByRole('button',{name:/晃脚脚_6弹/}).waitFor();
+  await search.clear();
   assert.equal(await grid.locator('button').count(),24);
   for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({width,height});

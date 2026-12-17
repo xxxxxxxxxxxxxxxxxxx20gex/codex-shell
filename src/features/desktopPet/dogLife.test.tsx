@@ -23,7 +23,7 @@ const tracks = companionPack.clips.map(({row}) => row === role.idle ? { delays: 
 
 it("registers every source exactly once with the right cast and a stable key", () => {
   const tags = [...baseSources.map(name => `小白/${name}`), ...atlasClips.map(clip => clip.tag)];
-  expect(tags).toHaveLength(75);
+  expect(tags).toHaveLength(73);
   expect(new Set(tags)).toEqual(curated);
   expect(new Set(Object.values(dog)).size).toBe(atlasClips.length);
   for (const page of Object.values(pages)) {
@@ -36,10 +36,10 @@ it("registers every source exactly once with the right cast and a stable key", (
   expect(actorOf(dog.pairWork)).toBe("双狗");
   expect(actorOf(dog.pairRest)).toBe("双狗");
   expect(atlasClips.filter(c => actorOf(c.row) === "小白")).toHaveLength(18);
-  expect(atlasClips.filter(c => actorOf(c.row) === "小黄")).toHaveLength(25);
+  expect(atlasClips.filter(c => actorOf(c.row) === "小黄")).toHaveLength(23);
 });
 
-it("routes all 81 actions through live events, gestures, meals or scenes, without counting manual preview", () => {
+it("routes every action through live events, gestures, meals or scenes, without counting manual preview", () => {
   for (const key of actionKeys) expect(pools[key].length, key).toBeGreaterThan(0);
   const reachable = new Set<number | undefined>();
   function include(options: Clip[]) { for (const clip of options) reachable.add(clip.row); }
@@ -190,7 +190,7 @@ it("continues the quiet handoff during long naps and wakes the dog still on scre
   fireEvent.click(view.getByRole("button"));
   expect(pose()).toBe("醒来");
   act(() => vi.advanceTimersByTime(5000));
-  expect(pose()).toBe("看看");
+  expect(pose()).toBe("晃脚脚");
 });
 
 it("visits three idle scenes without advancing the cast or postponing the next solo nap", () => {
@@ -329,7 +329,7 @@ it("rests with the current partner, wakes on input, switches work, and drops sta
   advance(60_000); advance(4000);
   expect(pose()).toBe("一起趴趴");
   advance(56_000); advance(4000);
-  expect(pose()).toBe("看看");
+  expect(pose()).toBe("晃脚脚");
   fireEvent.click(view.getByRole("button"));
   expect(pose()).toBe("在");
   view.rerender(show("working"));
