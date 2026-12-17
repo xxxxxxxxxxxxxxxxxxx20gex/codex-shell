@@ -25,14 +25,15 @@ try {
     const {McpStatusPanel}=await import("/src/features/commands/McpStatusPanel.tsx");
     const config={version:"v1",servers:{browser:{command:"npx",args:["browser-tools"]},"long-server-name-that-needs-truncation-in-a-narrow-window-123456789":{url:"https://example.com/mcp",enabled:false}}};
     const servers=[{name:"browser",runtimeStatus:"connected",authStatus:"unsupported",tools:{navigate:{},screenshot:{}},resources:[],resourceTemplates:[]}];
-    const props={loadServers:async()=>servers,readConfig:async()=>config,writeConfig:async(name,value)=>{window.__writes=(window.__writes??0)+1; config.servers[name]=value;},reloadServers:async()=>{},loginServer:async()=>"",readResource:async()=>[]};
+    const props={loadServers:async()=>{if(window.delay)await new Promise(resolve=>{window.finish=resolve;});return servers;},readConfig:async()=>config,writeConfig:async(name,value)=>{window.__writes=(window.__writes??0)+1; config.servers[name]=value;},reloadServers:async()=>{},loginServer:async()=>"",readResource:async()=>[]};
     function Fixture(){const [open,setOpen]=React.useState(true);return React.createElement("div",{className:"fixture"},open&&React.createElement(McpStatusPanel,{...props,onClose:()=>setOpen(false)}));}
     ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(Fixture));
   </script></body></html>` }));
-  for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+  for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) for (const theme of ['light','dark']) {
     await page.setViewportSize({width,height});
     const url=`http://127.0.0.1:${process.argv[4]??1435}/mcp-layout-check`;
     await page.goto(url);
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
     const panel=page.getByRole("dialog",{name:"MCP 服务器",exact:true});
     await page.getByRole("button",{name:"编辑 browser",exact:true}).waitFor();
     assert.equal(await page.locator(".mcp-server-entry").count(),2);
@@ -44,7 +45,13 @@ try {
     assert.equal(await add.evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
     await page.evaluate(()=>document.documentElement.toggleAttribute('data-animations-off',true));
     assert.equal(await page.locator('[role="switch"] span').first().evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)<=0.001),true);
-    await screenshot(page, `list-${width}.png`);
+    await screenshot(page, `list-${theme}-${width}.png`);
+    const bounds = await panel.boundingBox();
+    await page.evaluate(()=>{window.delay=true;});
+    await page.getByRole('button',{name:'刷新',exact:true}).click();
+    await page.waitForFunction(()=>!!window.finish);
+    assert.deepEqual(await panel.boundingBox(),bounds);
+    await page.evaluate(()=>{window.delay=false;window.finish();});
     await page.getByRole("button",{name:"编辑 browser",exact:true}).click();
     await page.getByLabel("可执行命令",{exact:true}).fill("uvx");
     await page.getByRole("button",{name:"刷新",exact:true}).click();
@@ -53,7 +60,16 @@ try {
     assert.equal(await page.getByRole("button",{name:"保存修改",exact:true}).evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.mcp-panel').getBoundingClientRect();return r.y>=p.y&&r.bottom<=p.bottom;}),true);
     assert.equal(await page.getByLabel("可执行命令",{exact:true}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=11),true);
     await page.locator("fieldset").evaluate(el=>{el.scrollTop=0;});
-    await screenshot(page, `editor-${width}.png`);
+    await screenshot(page, `editor-${theme}-${width}.png`);
+    const save = page.getByRole('button',{name:'保存修改',exact:true});
+    const button = await save.boundingBox();
+    const editor = await panel.boundingBox();
+    await page.getByLabel('参数（JSON 数组）').fill('123');
+    await save.click();
+    await panel.getByRole('alert').waitFor();
+    assert.deepEqual(await save.boundingBox(),button);
+    assert.deepEqual(await panel.boundingBox(),editor);
+    await screenshot(page, `invalid-${theme}-${width}.png`);
     await page.getByRole("button",{name:"取消",exact:true}).click();
     await add.waitFor();
     await page.waitForFunction(()=>document.activeElement?.textContent==="添加服务器");
@@ -71,7 +87,7 @@ try {
     await page.mouse.click(10,10);
     await panel.waitFor({state:"detached"});
     assert.deepEqual(errors,[]);
-    console.log(width+"x"+height+" passed");
+    console.log(width+"x"+height+" "+theme+" passed");
   }
 
 } finally {await browser.close();}

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { invoke } from "@tauri-apps/api/core";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderChannelsPanel } from "./ProviderChannelsPanel";
 import type { Channel, ProviderSettings } from "./types";
@@ -148,6 +148,40 @@ describe("ProviderChannelsPanel", () => {
       channelId: deepSeekChannel.id,
       secret: null,
     });
+    fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "changed" } });
+    expect(screen.queryByText(/连接正常/)).toBeNull();
+  });
+
+  it("discards late probe results after a route edit or a change of editor", async () => {
+    let finish!: () => void;
+    vi.mocked(invoke).mockImplementation(async command => command === "channel_secret_presence" ? []
+      : new Promise(resolve => { finish = () => resolve({ status: 200, message: "旧连接成功" }); }));
+    render(<ProviderChannelsPanel settings={providerSettings} onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
+    fireEvent.click(screen.getByText("测试连接"));
+    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://second.example.test" } });
+    const first = finish;
+    fireEvent.click(screen.getByText("测试连接"));
+    await act(async () => first());
+    expect(screen.getByText("正在测试")).toBeTruthy();
+    fireEvent.click(screen.getByText("取消"));
+    fireEvent.click(screen.getByRole("button", { name: "编辑 DeepSeek 官方" }));
+    await act(async () => finish());
+    expect(screen.queryByText("旧连接成功")).toBeNull();
+  });
+
+  it("clears validation on cancel and never styles successful saves as errors", async () => {
+    render(<ProviderChannelsPanel settings={providerSettings} onSave={createOnSave()} />);
+    fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "" } });
+    fireEvent.click(screen.getByText("保存渠道"));
+    expect(screen.getByRole("alert").textContent).toContain("不能为空");
+    fireEvent.click(screen.getByText("取消"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
+    fireEvent.click(screen.getByText("保存渠道"));
+    await screen.findByText("模型渠道");
+    expect(screen.queryByText("已保存")).toBeNull();
   });
 
   it("surfaces a rejected connection test without leaking the key", async () => {

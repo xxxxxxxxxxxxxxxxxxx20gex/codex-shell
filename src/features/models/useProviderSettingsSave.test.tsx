@@ -46,9 +46,12 @@ it("keeps committed settings and retries failed restarts even without another ed
   session.restart.mockResolvedValueOnce(false);
   await act(async () => { await expect(result.current.save(next)).rejects.toThrow("配置已保存"); });
   expect(result.current.settings).toEqual(next);
+  expect(result.current.syncFailure?.message).toContain("执行核心重启失败");
+  expect(result.current.syncFailure?.settings).toEqual(next);
   expect(release).toHaveBeenCalledOnce();
   await act(() => result.current.save(next));
   expect(session.restart).toHaveBeenCalledTimes(2);
+  expect(result.current.syncFailure).toBeNull();
 });
 
 it("does not commit if background tasks prevent acquiring the switch", async () => {

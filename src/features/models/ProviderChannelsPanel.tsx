@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
@@ -11,6 +11,7 @@ interface Props {
   onSave: (settings: ProviderSettings, requiresRestart?: boolean, secretChange?: ChannelSecretChange) => Promise<void>;
   /** 有回合正在执行时禁止切换渠道：切换必然重启执行核心。 */
   switchDisabled?: boolean;
+  syncError?: string;
 }
 
 /** `test_channel_connection` 的返回；只描述路由与密钥是否可用。 */
@@ -59,7 +60,7 @@ function channelFromDraft(draft: ChannelDraft, existing: Channel | null): Channe
   };
 }
 
-export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false }: Props) {
+export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false, syncError }: Props) {
   const [draft, setDraft] = useState<ChannelDraft | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -68,22 +69,30 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   const [busy, setBusy] = useState(false);
   const [probe, setProbe] = useState<ChannelProbe | null>(null);
   const [probing, setProbing] = useState(false);
+  const probeRequest = useRef(0);
+  const [presenceError, setPresenceError] = useState("");
 
   useEffect(() => {
     if (!isTauri()) return;
     let active = true;
     void invoke<string[]>("channel_secret_presence")
-      .then((ids) => { if (active) setKeyedChannels(ids); })
-      .catch((error) => { if (active) setStatus(errorMessage(error)); });
+      .then((ids) => { if (active) { setKeyedChannels(ids); setPresenceError(""); } })
+      .catch((error) => { if (active) setPresenceError(errorMessage(error)); });
     return () => { active = false; };
-  }, []);
+  }, [syncError]);
 
   const current = activeChannel(settings);
 
-  function openDraft(next: ChannelDraft) {
+  function resetProbe() {
+    probeRequest.current++;
+    setProbing(false);
+    setProbe(null);
+  }
+
+  function openDraft(next: ChannelDraft | null) {
     if (busy) return;
     setApiKey("");
-    setProbe(null);
+    resetProbe();
     setStatus("");
     setDraft(next);
   }
@@ -99,6 +108,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       setProbe({ ok: false, message: "连接测试只能在桌面应用中运行" });
       return;
     }
+    const request = ++probeRequest.current;
     setProbing(true);
     setProbe(null);
     try {
@@ -107,15 +117,16 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
         channelId: draft.isNew ? null : draft.id,
         secret: apiKey.trim() ? apiKey : null,
       });
-      setProbe({ ok: report.status >= 200 && report.status < 300, message: report.message });
+      if (request === probeRequest.current) setProbe({ ok: report.status >= 200 && report.status < 300, message: report.message });
     } catch (error) {
-      setProbe({ ok: false, message: errorMessage(error) });
+      if (request === probeRequest.current) setProbe({ ok: false, message: errorMessage(error) });
     } finally {
-      setProbing(false);
+      if (request === probeRequest.current) setProbing(false);
     }
   }
 
   async function commit(next: ProviderSettings, requiresRestart: boolean, secretChange?: ChannelSecretChange) {
+    resetProbe();
     setBusy(true);
     setStatus("");
     try {
@@ -125,7 +136,6 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
         : [...new Set([...ids, secretChange.channelId])]);
       setDraft(null);
       setApiKey("");
-      setStatus("已保存");
     } catch (error) {
       setStatus(errorMessage(error));
     } finally {
@@ -177,7 +187,10 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
   return (
     <div className="preferences-section preferences-providers">
       <h3>{draft ? (draft.isNew ? `新增 ${vendorDescriptor(draft.vendor).label} 渠道` : "编辑渠道") : "模型渠道"}</h3>
-      {!draft?.isNew && <p>{draft ? vendorDescriptor(draft.vendor).label : "切换渠道会重启执行核心。"}</p>}
+      {!draft && syncError ? <div className="channel-sync-failure">
+        <span role="alert">{status || syncError}</span>
+        <button type="button" className="secondary-button" disabled={busy || switchDisabled} onClick={() => void commit(settings, false)}>{busy ? "同步中…" : "重试同步"}</button>
+      </div> : !draft?.isNew && <p>{draft ? vendorDescriptor(draft.vendor).label : "切换渠道会重启执行核心。"}</p>}
       {!draft && VENDORS.map((vendor) => {
         const channels = settings.channels.filter((channel) => channel.vendor === vendor.id);
         return (
@@ -210,7 +223,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
                 </div>
                 <div className="channel-row-actions">
                   {channel.id === current?.id
-                    ? <span className="channel-active-flag"><Check aria-hidden="true" />当前</span>
+                    ? <span className="channel-active-flag">{busy ? "同步中" : syncError ? "待同步" : <><Check aria-hidden="true" />当前</>}</span>
                     : <button
                         type="button"
                         disabled={busy || switchDisabled}
@@ -243,16 +256,16 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
         );
       })}
       {draft && (
-        <section className="channel-editor" inert={busy}>
+        <section className="channel-editor" inert={busy} onChange={() => setStatus("")}>
           <label className="preferences-field"><span>名称</span><input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="例如 官方直连、备用中转" /></label>
-          <label className="preferences-field"><span>Base URL</span><input value={draft.baseUrl} onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })} /></label>
-          <label className="preferences-field"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="保留为空则继续使用已保存的密钥" autoComplete="off" /></label>
+          <label className="preferences-field"><span>Base URL</span><input value={draft.baseUrl} onChange={(event) => { resetProbe(); setDraft({ ...draft, baseUrl: event.target.value }); }} /></label>
+          <label className="preferences-field"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => { resetProbe(); setApiKey(event.target.value); }} placeholder="保留为空则继续使用已保存的密钥" autoComplete="off" /></label>
           <label className="preferences-field"><span>默认模型 ID</span><input value={draft.modelId} onChange={(event) => setDraft({ ...draft, modelId: event.target.value })} placeholder="留空则使用该渠道目录的默认模型" /></label>
           <small className="preferences-hint">密钥保存在 Windows 凭据管理器中。</small>
           <div className="channel-editor-actions">
-            <button type="button" className="secondary-button" disabled={probing || busy} onClick={() => void testConnection()}>{probing ? "测试中…" : "测试连接"}</button>
-            <button type="button" className="secondary-button" disabled={busy || probing} onClick={() => { setDraft(null); setApiKey(""); setProbe(null); }}>取消</button>
-            <button type="button" className="primary-button" disabled={busy} onClick={() => void saveDraft()}>{busy ? "保存中…" : "保存渠道"}</button>
+            <button type="button" className="secondary-button" disabled={probing || busy} onClick={() => void testConnection()}>{probing ? "正在测试" : "测试连接"}</button>
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => openDraft(null)}>取消</button>
+            <button type="button" className="primary-button" disabled={busy} onClick={() => void saveDraft()}>{busy ? "正在保存" : "保存渠道"}</button>
           </div>
           {probe && (
             <small className={`channel-probe ${probe.ok ? "ok" : "error"}`} role="status">
@@ -262,7 +275,8 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
           )}
         </section>
       )}
-      {status && <div className="form-status">{status}</div>}
+      {!draft && presenceError && <div role="alert" className="form-status">{presenceError}</div>}
+      {status && (draft || !syncError) && <div role="alert" className="form-status">{status}</div>}
     </div>
   );
 }

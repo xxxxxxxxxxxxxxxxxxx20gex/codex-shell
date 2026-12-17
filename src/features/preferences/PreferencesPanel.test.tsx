@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { check } from "@tauri-apps/plugin-updater";
 import { invoke, Resource } from "@tauri-apps/api/core";
@@ -59,6 +59,53 @@ function panelProps() {
 }
 
 describe("PreferencesPanel", () => {
+  it("keeps a pending channel save in view and allows retrying a committed change", async () => {
+    let fail!: () => void;
+    const props = panelProps();
+    props.onSaveProviderSettings.mockImplementationOnce(() => new Promise<undefined>((_, reject) => {
+      fail = () => reject(new Error("同步失败"));
+    }));
+    const view = render(<PreferencesPanel {...props} initialSection="providers" onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
+    fireEvent.click(screen.getByText("保存渠道"));
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.mouseDown(screen.getByRole("dialog").parentElement!);
+    fireEvent.click(screen.getByText("外观"));
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(screen.getByText("编辑渠道")).toBeTruthy();
+    await act(async () => fail());
+    expect(screen.getByRole("alert").textContent).toBe("同步失败");
+    view.rerender(<PreferencesPanel {...props} initialSection="providers" providerSyncError="同步失败" onSave={vi.fn()} />);
+    fireEvent.click(screen.getByText("取消"));
+    expect(screen.queryByText("当前")).toBeNull();
+    expect(screen.getByText("待同步")).toBeTruthy();
+    fireEvent.click(screen.getByText("重试同步"));
+    expect(props.onSaveProviderSettings).toHaveBeenLastCalledWith(providerSettings, false, undefined);
+  });
+
+  it("does not close a replacement settings window when a previous save resolves", async () => {
+    let finish!: () => void;
+    const props = panelProps();
+    const view = render(<PreferencesPanel {...props} onSave={() => new Promise<void>(resolve => { finish = resolve; })} />);
+    fireEvent.click(screen.getByText("保存"));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(props.onClose).not.toHaveBeenCalled();
+    view.unmount();
+    render(<PreferencesPanel {...props} initialSection="appearance" onSave={vi.fn()} />);
+    await act(async () => finish());
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("保存"));
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
+  });
+
+  it("does not carry a failed draft save into another section", async () => {
+    render(<PreferencesPanel {...panelProps()} onSave={async () => { throw new Error("写入失败"); }} />);
+    fireEvent.click(screen.getByText("保存"));
+    expect(await screen.findByText("写入失败")).toBeTruthy();
+    fireEvent.click(screen.getByText("外观"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("shows an offline workspace and keeps recovery available without opening the missing folder", () => {
     const workspace = { rootPath: "D:/offline", rootPaths: ["C:/work", "D:/offline"], path: null, custom: true, error: "工作目录不可用" };
     render(<PreferencesPanel {...panelProps()} workspace={workspace} initialSection="runtime" onSave={vi.fn()} />);

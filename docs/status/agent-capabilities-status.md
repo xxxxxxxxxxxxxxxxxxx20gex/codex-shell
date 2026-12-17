@@ -2,9 +2,9 @@
 
 - 模块职责：把 app-server 的 Skill、MCP、上下文压缩、目标、计划和 Review 映射为 Composer `+` 菜单与 `/` 快捷命令体验。
 - 当前状态：工作台管理独立 Skill 和用户级 MCP 配置，不管理 Core 插件市场或安装生命周期。桌宠属于[内置 UI 插件](ui-shell-status.md#内置-ui-插件与桌宠)，与 Core 插件协议无关。
-- 最近变更：项目文档管理的默认提示词聚焦导航、交接与变更同步，区别于[项目文档质量治理规范](../../bundled/skills/project-doc-audit/SKILL.md)的审查任务。凭证管理补充同名账号与来源冲突处理，保留栖舟独立存储约定。
+- 最近变更：MCP 本地表单校验失败不重读配置，错误显示在操作栏；后台刷新保留列表，不插入加载行。重载失败可通过「刷新」重试，新增或更换 Token 后按[退出步骤](../../README.md#mcp-服务器)重启栖舟。
 - 当前接口：`ComposerAddMenu`、`ComposerIntentControl`、`SlashCommandMenu`、`SkillPicker`、`SkillManagementPage`、`McpStatusPanel`、`ReviewPanel`、`useAgentCommands` 及固定协议 RPC 包装。`/review` 和审查面板只在当前会话发起审查。
-- 最后更新：2026-12-16
+- 最后更新：2026-12-17
 
 ## 技能来源与能力边界
 

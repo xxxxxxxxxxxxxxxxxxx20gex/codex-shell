@@ -23,7 +23,20 @@ const providerSettings = {schemaVersion:2,activeChannelId:"openai-1",channels:[
 ]};
 const models = [{id:"deepseek-flash",model:"deepseek-flash",upgrade:null,upgradeInfo:null,availabilityNux:null,displayName:"DeepSeek Flash",description:"",modelSpecialty:null,hidden:false,supportedReasoningEfforts:[{reasoningEffort:"low",description:""}],defaultReasoningEffort:"low",inputModalities:["text"],supportsPersonality:false,multiAgentVersion:null,additionalSpeedTiers:[],serviceTiers:[],defaultServiceTier:null,isDefault:true}];
 function SettingsHost() {
-  return React.createElement(PreferencesPanel,{availableVersion:"0.4.0",settings:{customInstructions:"",theme:"dark"},providerSettings,onSaveProviderSettings:async()=>{},initialSection:"providers",codexHome:"C:/cs",codexHomeDisabled:false,windowsSandboxReadiness:"notConfigured",noticeStore:new RuntimeNoticeStore(),logStore:new RuntimeLogStore(),onSetupWindowsSandbox:async()=>true,onRestart:async()=>{},onClose:()=>{window.__closed=(window.__closed||0)+1;},onSave:async()=>{}});
+  const [settings,setSettings] = React.useState(providerSettings);
+  const session = {
+    acquireRuntimeChange:()=>noop, listModels:async()=>models,
+    restart:()=>new Promise(resolve=>{window.finishRestart=resolve;}),
+  };
+  const {save,syncFailure} = useProviderSettingsSave(settings,setSettings,session,true,noop);
+  return React.createElement(PreferencesPanel,{
+    availableVersion:"0.4.0",settings:{customInstructions:"",theme:"dark",smartTitles:false,uiAnimations:true},
+    providerSettings:syncFailure?.settings ?? settings,onSaveProviderSettings:save,providerSyncError:syncFailure?.message,initialSection:"providers",
+    codexHome:"C:/cs",codexHomeDisabled:false,windowsSandboxReadiness:"notConfigured",
+    noticeStore:new RuntimeNoticeStore(),logStore:new RuntimeLogStore(),onSetupWindowsSandbox:async()=>true,
+    onClose:()=>{window.__closed=(window.__closed||0)+1;},
+    onSave:()=>new Promise((_,reject)=>{window.failSave=()=>reject(new Error('偏好写入失败'));}),
+  });
 }
 function AdvancedHost() {
   const [settings, setSettings] = React.useState(providerSettings);
@@ -180,6 +193,31 @@ try {
           assert(await page.locator('.preferences-content :focus').count());
           await page.keyboard.press("Tab");
           assert.equal(await page.getByRole("button", { name: "关闭设置", exact: true }).evaluate(el => el === document.activeElement), true);
+          await page.getByRole('button', {name:'激活',exact:true}).first().click();
+          await page.getByText('同步中',{exact:true}).waitFor();
+          await page.keyboard.press('Escape');
+          await page.mouse.click(2,2);
+          assert.equal(await page.evaluate(()=>window.__closed ?? 0),before);
+          await page.evaluate(()=>window.finishRestart(false));
+          await page.getByText('待同步').waitFor();
+          await screenshot(page, `channel-retry-${theme}-${width}.png`);
+          await page.getByRole('button',{name:'重试同步'}).click();
+          await page.getByText('同步中',{exact:true}).waitFor();
+          await page.evaluate(()=>window.finishRestart(true));
+          await page.getByText('当前',{exact:true}).waitFor();
+          assert.equal(await page.getByRole('alert').count(),0);
+          await page.getByRole('button',{name:'个性化'}).click();
+          const footer = page.locator('.preferences-modal > footer');
+          const buttons = () => footer.locator('button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+          const initial = await buttons();
+          await footer.getByRole('button',{name:'保存'}).click();
+          await page.keyboard.press('Escape');
+          assert.deepEqual(await buttons(),initial);
+          await page.evaluate(()=>window.failSave());
+          await footer.getByRole('alert').waitFor();
+          assert.deepEqual(await buttons(),initial);
+          await page.getByRole('button',{name:'外观',exact:true}).click();
+          assert.equal(await page.getByRole('alert').count(),0);
           await page.getByRole('button', {name:'关于', exact:true}).click();
           await page.getByRole('heading', {name:'关于栖舟'}).waitFor();
           assert.equal(await page.getByRole('link').count(),1);

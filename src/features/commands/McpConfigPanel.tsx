@@ -4,6 +4,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "../../shared/errors";
 import { bearerEnv, mcpHttpUrl, mcpKey, type McpConfig, type UserMcpConfig } from "../extensions/mcpConfig";
 
+const tokenRestartHint = "新 Token 需重启栖舟。请等任务结束后，右键托盘图标选择「退出栖舟」，再重新打开。";
+
 interface Props {
   read: () => Promise<UserMcpConfig>;
   write: (name: string, value: McpConfig | null, version: string) => Promise<void | { warning: string | null }>;
@@ -27,6 +29,8 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
   const [args, setArgs] = useState("[]");
   const [envVars, setEnvVars] = useState("");
   const [error, setError] = useState("");
+  const [readError, setReadError] = useState("");
+  const [failedReload, setFailedReload] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -44,9 +48,16 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
 
   useEffect(() => {
     let active = true;
-    void read().then((value) => { if (active) setConfig(value); }).catch((value) => { if (active) setError(errorMessage(value)); });
+    void read().then((value) => {
+      if (active) { setConfig(value); setReadError(""); }
+    }).catch((value) => { if (active) setReadError(errorMessage(value)); });
     return () => { active = false; };
   }, [read, revision, refreshRevision]);
+
+  async function reloadSavedConfig() {
+    try { await reload(); setFailedReload(null); }
+    catch { setFailedReload(refreshRevision); }
+  }
 
   function closeEditor() {
     setEditorOpen(false); setError("");
@@ -71,6 +82,7 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
     const secret = transport === "http" ? tokenRef.current?.value : undefined;
     setBusy(true); setError(""); setNotice("");
     let configSaved = false;
+    let writeAttempted = false;
     try {
       const server = name.trim();
       mcpKey(server);
@@ -91,25 +103,23 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
         value.command = endpoint.trim(); value.args = parsed; value.env_vars = variables;
         delete value.bearer_token_env_var; delete value.http_headers; delete value.env_http_headers;
       }
+      writeAttempted = true;
       const result = await write(server, value, editSnapshot.version);
       configSaved = true;
       if (secret) {
         await invoke("save_mcp_secret", { name: server, secret });
-        setNotice("配置与凭据已保存。请等待任务结束后，在设置 → 运行环境重启，使新 Token 生效。");
-      } else {
-        setNotice("配置已保存。已有会话建议重新创建。");
       }
+      setNotice([result?.warning, secret && tokenRestartHint].filter(Boolean).join(" "));
       closeEditor();
-      try { await reload(); }
-      catch { setError("配置与凭据处理已完成，但 MCP 重新加载失败。请点击刷新重试，或重启运行环境。"); }
-      if (result?.warning) setNotice(result.warning + (secret ? " 新 Token 需重启运行环境后生效。" : ""));
+      await reloadSavedConfig();
     } catch (value) {
       if (configSaved) setEditorOpen(false);
       setError(configSaved ? "配置已保存，但凭据保存失败。请重新编辑并输入 Token。" : errorMessage(value));
     } finally {
       if (tokenRef.current) tokenRef.current.value = "";
       if (configSaved) onChanged?.();
-      setRevision((value) => value + 1); setBusy(false); saving.current = false;
+      if (writeAttempted) setRevision((value) => value + 1);
+      setBusy(false); saving.current = false;
     }
   }
 
@@ -126,8 +136,7 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
         setConfirmDelete(null);
         if (editing === server) setEditorOpen(false);
       }
-      try { await reload(); }
-      catch { setError("配置与凭据处理已完成，但 MCP 重新加载失败。请点击刷新重试，或重启运行环境。"); }
+      await reloadSavedConfig();
       if (result?.warning) setNotice(result.warning);
     } catch (failure) { setError(saved ? "配置已删除，但凭据清理失败，请重新保存同名配置后重试删除。" : errorMessage(failure)); }
     finally { if (saved) onChanged?.(); setRevision((current) => current + 1); setBusy(false); saving.current = false; }
@@ -135,7 +144,7 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
 
   return <section className="mcp-config-panel">
     <header className="mcp-config-toolbar">{editorOpen ? <><button type="button" disabled={busy} onClick={closeEditor}><ArrowLeft aria-hidden="true" />返回列表</button><strong>{editing ? `编辑 ${editing}` : "添加服务器"}</strong></> : <button ref={addButton} className="mcp-primary" type="button" disabled={busy || !config} onClick={() => edit(null)}><Plus aria-hidden="true" />添加服务器</button>}</header>
-    {editorOpen && <form className="mcp-config-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    {editorOpen && <form className="mcp-config-form" onChange={() => setError("")} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <fieldset disabled={busy || !config}>
         <label>服务器名称<input autoFocus={editing === null} required value={name} disabled={editing !== null} placeholder="例如：browser-tools" onChange={(event) => setName(event.target.value)} /></label>
         <label>连接方式<select value={transport} onChange={(event) => { setTransport(event.target.value); setEndpoint(""); }}><option value="stdio">本地命令（stdio）</option><option value="http">HTTP</option></select></label>
@@ -143,11 +152,19 @@ export function McpConfigPanel({ read, write, reload, onBusyChange, onChanged, s
         {transport === "stdio" ? <><label>参数（JSON 数组）<input value={args} onChange={(event) => setArgs(event.target.value)} /></label><label>传入的环境变量名（逗号分隔）<input value={envVars} onChange={(event) => setEnvVars(event.target.value)} /></label></> : <label>Bearer Token（留空保留现有凭据）<input type="password" ref={tokenRef} autoComplete="new-password" /></label>}
         <p className="mcp-form-hint">{transport === "http" ? "Token 存入 Windows 凭据管理器，留空保留现有凭据。" : "参数使用 JSON 字符串数组；环境变量填写名称，不在这里输入密钥。"}</p>
       </fieldset>
-      <div className="extension-actions"><button type="button" disabled={busy} onClick={closeEditor}>取消</button><button className="mcp-primary" disabled={busy || !config} type="submit">{busy ? "正在保存…" : editing ? "保存修改" : "添加服务器"}</button></div>
+      <div className="extension-actions">
+        {(error || readError) && <span className="error" role="alert">{error || readError}</span>}
+        <button type="button" disabled={busy} onClick={closeEditor}>取消</button>
+        <button className="mcp-primary" disabled={busy || !config} type="submit">{busy ? "正在保存" : editing ? "保存修改" : "添加服务器"}</button>
+      </div>
     </form>}
-    {error && <p className="error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    {!config && !error && <p role="status">正在读取配置…</p>}
-    {error && <button type="button" disabled={busy} onClick={() => { setError(""); setRevision((value) => value + 1); }}>重新读取配置</button>}
+    {!editorOpen && <>
+      {error && !confirmDelete && <p className="error" role="alert">{error}</p>}
+      {failedReload === refreshRevision && <p className="error" role="alert">配置已保存，但 MCP 重新加载失败。请点击「刷新」重试。</p>}
+      {notice && <p role="status">{notice}</p>}
+      {!config && !readError && <p role="status">正在读取配置…</p>}
+      {readError && <p className="error" role="alert">{readError} <button type="button" disabled={busy} onClick={() => setRevision((value) => value + 1)}>重新读取配置</button></p>}
+    </>}
     {!editorOpen && [...new Set([...Object.keys(config?.servers ?? {}), ...serverNames])].sort((a, b) => a.localeCompare(b)).map((server) => {
       const value = config?.servers[server];
       return <div key={server} className="mcp-managed-server">{renderServer(server, value && <div className="mcp-row-actions">

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { ThreadHistoryList } from "../threads/ThreadHistoryList";
+import { ModelQuickPicker } from "../models/ModelQuickPicker";
 import type { Thread } from "../../generated/app-server/v2/Thread";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ProviderSettings } from "../models/types";
@@ -309,6 +310,22 @@ it("does not move a queued message into the draft when native cancellation fails
   const queued = { id: "queued", text: "original", mentions: [], images: [], skills: [], collaborationMode: "default" as const };
   await act(async () => { await expect(result.current.editQueuedTurn(queued)).rejects.toThrow("cannot cancel"); });
   expect(result.current.draft).toBe("");
+});
+
+it("keeps the catalog mounted through model and effort writes but reloads for a new vendor", async () => {
+  const { result } = renderHook(useAppController);
+  act(() => result.current.setSettings(channelSettings));
+  const picker = () => <ModelQuickPicker settings={result.current.conversation} loadModels={result.current.loadModels} onChange={result.current.changeModelSettings} onClose={vi.fn()} />;
+  const view = render(picker());
+  const button = await screen.findByRole("button", { name: "gpt-6-sol" });
+  await act(async () => { fireEvent.click(button); });
+  view.rerender(picker());
+  expect(session.listModels).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "gpt-6-sol" })).toBe(button);
+  act(() => result.current.setSettings({ ...channelSettings, channels: [{ ...channelSettings.channels[0], vendor: "deepseek" }] }));
+  view.rerender(picker());
+  await screen.findByText("暂无可选模型");
+  expect(session.listModels).toHaveBeenCalledTimes(2);
 });
 
 it.each(["full", "workspace", "read"] as const)("preserves %s permission when switching model and effort", async (mode) => {

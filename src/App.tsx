@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { PermissionModeSelector } from "./features/approvals/PermissionModeSelector";
 import { AttachmentGallery, AttachmentPreviewDialog } from "./features/attachments/AttachmentGallery";
 import { ImageAnnotationContext } from "./features/attachments/ImageAnnotationContext";
@@ -26,7 +26,7 @@ import { ComposerAddMenu } from "./features/composer/ComposerAddMenu";
 import { ComposerIntentControl } from "./features/composer/ComposerIntentControl";
 import { ComposerGoalStatus } from "./features/composer/ComposerGoalStatus";
 import { SlashCommandMenu } from "./features/commands/SlashCommandMenu";
-import { activeChannel, appendOpenAiBuiltinModels } from "./features/models/channels";
+import { activeChannel } from "./features/models/channels";
 import { modelIdDisplayName } from "./features/models/modelPresentation";
 import { ModelQuickPicker } from "./features/models/ModelQuickPicker";
 import { ModelSettingsPanel } from "./features/models/ModelSettingsPanel";
@@ -94,6 +94,8 @@ function App() {
     conversation,
     saveAdvancedModelSettings,
     saveProviderSettings,
+    providerSyncFailure,
+    loadModels,
     personalization,
     preferenceState,
     savePersonalization,
@@ -166,11 +168,6 @@ function App() {
     return () => root.removeAttribute("data-animations-off");
   }, [personalization.uiAnimations]);
   const openSideChat = session.sideChat.openChat;
-  const listModels = session.listModels;
-  const loadModels = useCallback(async () => {
-    const models = await listModels();
-    return activeChannel(settings)?.vendor === "openai" ? appendOpenAiBuiltinModels(models) : models;
-  }, [listModels, settings]);
 
   useLayoutEffect(() => {
     const input = composerInputRef.current;
@@ -545,8 +542,9 @@ function App() {
       {preferencesOpen && preferenceState !== "loading" && <PreferencesPanel
         {...updateNotice}
         settings={personalization}
-        providerSettings={settings}
+        providerSettings={providerSyncFailure?.settings ?? settings}
         onSaveProviderSettings={saveProviderSettings}
+        providerSyncError={providerSyncFailure?.message}
         providerSwitchBlocked={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting}
         initialSection={preferencesSection}
         codexHome={session.codexHome}
@@ -561,7 +559,7 @@ function App() {
         workspace={defaultProjectDirectory}
         onWorkspaceChange={applyWorkspace}
         onClose={() => setPreferencesOpen(false)}
-        onSave={async (next) => { await savePersonalization(next); setPreferencesOpen(false); }}
+        onSave={savePersonalization}
       />}
       <ServerInteractionDialog store={session.interactionStore} />
     </main>

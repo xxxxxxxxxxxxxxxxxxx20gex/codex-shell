@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSettingsDialog } from "../../shared/useSettingsDialog";
+import { errorMessage } from "../../shared/errors";
 import { Check, Activity, Info, Palette, Save, ServerCog, UserRound, Waypoints, X } from "lucide-react";
 import { AboutPreferences } from "./AboutPreferences";
 import type { WindowsSandboxReadiness } from "../../generated/app-server/v2/WindowsSandboxReadiness";
@@ -21,6 +22,7 @@ interface Props extends WorkspaceSettingsProps, UpdateGuard {
   providerSettings: ProviderSettings;
   onSaveProviderSettings: (settings: ProviderSettings, requiresRestart?: boolean, secretChange?: ChannelSecretChange) => Promise<void>;
   providerSwitchBlocked?: boolean;
+  providerSyncError?: string;
   initialSection?: PreferencesSection;
   codexHome: string;
   codexHomeDisabled: boolean;
@@ -49,6 +51,7 @@ export function PreferencesPanel({
   providerSettings,
   onSaveProviderSettings,
   providerSwitchBlocked = false,
+  providerSyncError,
   initialSection = "personalization",
   codexHome,
   codexHomeDisabled,
@@ -65,37 +68,50 @@ export function PreferencesPanel({
   onClose,
   onSave,
 }: Props) {
-  const [section, setSection] = useState<PreferencesSection>(initialSection);
+  const [section, selectSection] = useState<PreferencesSection>(initialSection);
   const [draft, setDraft] = useState({
     theme: settings.theme, uiAnimations: settings.uiAnimations,
     customInstructions: settings.customInstructions, smartTitles: settings.smartTitles,
   });
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
-  const dialogRef = useSettingsDialog(onClose);
+  const close = () => { if (!saving) onClose(); };
+  const dialogRef = useSettingsDialog(close);
   const draftPage = section === "personalization" || section === "appearance";
+
+  function setSection(next: PreferencesSection) {
+    if (saving || next === section) return;
+    setStatus("");
+    selectSection(next);
+  }
+
+  const saveProvider: Props["onSaveProviderSettings"] = async (...args) => {
+    setSaving(true);
+    try { await onSaveProviderSettings(...args); }
+    finally { setSaving(false); }
+  };
 
   async function save() {
     setSaving(true);
     setStatus("");
     try {
       await onSave({ ...draft, customInstructions: draft.customInstructions.trim() });
-      setStatus("已保存");
+      if (dialogRef.current) onClose();
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "保存失败");
+      setStatus(errorMessage(error));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="modal-backdrop preferences-backdrop" onMouseDown={onClose}>
+    <div className="modal-backdrop preferences-backdrop" onMouseDown={close}>
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-label="设置" tabIndex={-1} className="preferences-modal" onMouseDown={(event) => event.stopPropagation()}>
         <header className="preferences-header">
           <h2>设置</h2>
-          <button className="close-button" onClick={onClose} aria-label="关闭设置" title="关闭设置"><X aria-hidden="true" /></button>
+          <button className="close-button" disabled={saving} onClick={close} aria-label="关闭设置" title="关闭设置"><X aria-hidden="true" /></button>
         </header>
-        <div className="preferences-layout">
+        <div className="preferences-layout" inert={saving}>
           <nav className="preferences-nav" aria-label="设置分类">
             <span className="settings-group-label">偏好</span>
             <button aria-current={section === "personalization" ? "page" : undefined} className={section === "personalization" ? "active" : ""} onClick={() => setSection("personalization")}><UserRound aria-hidden="true" /><span>个性化</span></button>
@@ -141,7 +157,7 @@ export function PreferencesPanel({
                 </div>
               </div>
             )}
-            {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={onSaveProviderSettings} switchDisabled={providerSwitchBlocked} />}
+            {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={saveProvider} switchDisabled={providerSwitchBlocked} syncError={providerSyncError} />}
             {section === "runtime" && <RuntimePreferences availableVersion={availableVersion} onUpdateChecked={onUpdateChecked}
               hasQueuedTurns={hasQueuedTurns} acquireRuntimeChange={acquireRuntimeChange}
               codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} onChangeHome={onChangeHome}
@@ -149,12 +165,12 @@ export function PreferencesPanel({
               workspace={workspace} onWorkspaceChange={onWorkspaceChange} />}
             {section === "about" && <AboutPreferences />}
             {section === "diagnostics" && <DiagnosticsPreferences noticeStore={noticeStore} logStore={logStore} />}
-            {draftPage && status && <div role="status" className="form-status">{status}</div>}
           </div>
         </div>
         {draftPage && <footer>
-          <button className="secondary-button" onClick={onClose}>取消</button>
-          <button className="primary-button" onClick={() => void save()} disabled={saving}><Save aria-hidden="true" />{saving ? "保存中…" : "保存"}</button>
+          {status && <div role="alert" className="preferences-save-error">{status}</div>}
+          <button className="secondary-button" disabled={saving} onClick={close}>取消</button>
+          <button className="primary-button" onClick={() => void save()} disabled={saving}><Save aria-hidden="true" />{saving ? "保存中" : "保存"}</button>
         </footer>}
       </section>
     </div>

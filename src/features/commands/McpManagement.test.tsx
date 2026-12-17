@@ -40,6 +40,8 @@ describe("MCP mutation boundaries", () => {
     await addHttp(url); fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", "远程 MCP 服务必须使用 HTTPS；HTTP 仅允许本机回环地址。");
     expect(props.writeConfig).not.toHaveBeenCalled(); expect(invoke).not.toHaveBeenCalled();
+    expect(props.readConfig).toHaveBeenCalledOnce();
+    expect(screen.queryByText("重新读取配置")).toBeNull();
   });
 
   it.each(["http://127.0.0.1/mcp", "http://[::1]/mcp", "https://example.com/mcp"])("persists token before reloading %s", async (url) => {
@@ -48,6 +50,7 @@ describe("MCP mutation boundaries", () => {
     render(<McpStatusPanel {...props} />);
     await addHttp(url); fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
     await waitFor(() => expect(props.reloadServers).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/退出栖舟/)).toBeTruthy();
   });
 
   it("captures the secret before awaiting persistence and blocks ordinary dismissal", async () => {
@@ -82,7 +85,11 @@ describe("MCP mutation boundaries", () => {
     const props = defaults(); props.reloadServers.mockRejectedValue(new Error("offline"));
     render(<McpStatusPanel {...props} />);
     await addHttp("https://example.com/mcp"); fireEvent.click(screen.getByRole("button", { name: "添加服务器" }));
-    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "配置与凭据处理已完成，但 MCP 重新加载失败。请点击刷新重试，或重启运行环境。");
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "配置已保存，但 MCP 重新加载失败。请点击「刷新」重试。");
+    props.reloadServers.mockResolvedValue(undefined);
+    await waitFor(() => expect(screen.getByRole("button", { name: "刷新" }).hasAttribute("disabled")).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(invoke).toHaveBeenCalledWith("save_mcp_secret", { name: "test", secret: "dummy-token" });
     expect(props.writeConfig).toHaveBeenCalledTimes(1);
   });
@@ -92,7 +99,7 @@ describe("MCP mutation boundaries", () => {
     render(<McpStatusPanel {...props} readConfig={async () => ({ version: "v1", servers: { test: { url: "https://example.com/mcp" } } })} />);
     fireEvent.click(await screen.findByRole("button", { name: "删除 test" }));
     fireEvent.click(screen.getByRole("button", { name: "确认删除" }));
-    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "配置与凭据处理已完成，但 MCP 重新加载失败。请点击刷新重试，或重启运行环境。");
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "配置已保存，但 MCP 重新加载失败。请点击「刷新」重试。");
     expect(invoke).toHaveBeenCalledWith("save_mcp_secret", { name: "test", secret: null });
   });
 
@@ -138,6 +145,17 @@ describe("MCP mutation boundaries", () => {
 });
 
 describe("MCP refresh lifecycle", () => {
+  it("does not insert a loading row during a background refresh, including an empty list", async () => {
+    const props = defaults(); const pending = deferred<McpServerStatus[]>();
+    const view = render(<McpStatusPanel {...props} revision={0} />);
+    await screen.findByText(/尚未添加服务器/);
+    props.loadServers.mockImplementationOnce(() => pending.promise);
+    view.rerender(<McpStatusPanel {...props} revision={1} />);
+    expect(props.loadServers).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/正在读取 MCP 状态/)).toBeNull();
+    await act(async () => pending.resolve([]));
+  });
+
   it("refreshes only once after a mutation when the parent supplies revisions", async () => {
     const props = defaults();
     function Fixture() {

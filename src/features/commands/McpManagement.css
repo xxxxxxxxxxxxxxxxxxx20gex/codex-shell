@@ -40,7 +40,10 @@
 .mcp-config-panel:has(form) { flex: 1; }
 .mcp-panel .mcp-config-form fieldset { min-height: 0; overflow: auto; gap: var(--space-3); padding: var(--space-1); margin: 0; }
 .mcp-config-form .mcp-form-hint { grid-column: 1 / -1; margin: 0; color: var(--text-muted); }
-.mcp-config-form .extension-actions { flex-shrink: 0; justify-content: flex-end; padding: var(--space-3) 0 0; background: var(--surface-panel); }
+.mcp-config-form .extension-actions { flex-shrink: 0; flex-wrap: nowrap; align-items: center; justify-content: flex-end; padding: var(--space-3) 0 0; background: var(--surface-panel); }
+.mcp-config-form .extension-actions button { flex: none; }
+.mcp-config-form .extension-actions .mcp-primary { min-width: 7em; }
+.mcp-config-form .extension-actions .error { margin-right: auto; max-height: var(--control-height-compact); overflow-y: auto; overflow-wrap: anywhere; font-size: var(--text-label); line-height: 16px; }
 .mcp-delete-confirm { width: min(420px, calc(100vw - 48px)); padding: var(--space-6); border: 1px solid var(--border-subtle); border-radius: var(--radius-dialog); background: var(--surface-panel); color: var(--text-primary); box-shadow: var(--shadow-popover); }
 .mcp-delete-confirm h2 { margin: 0; font-size: var(--text-title); overflow-wrap: anywhere; }
 .mcp-delete-confirm footer { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-5); }

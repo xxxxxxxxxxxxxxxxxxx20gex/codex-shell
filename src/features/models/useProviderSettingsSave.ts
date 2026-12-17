@@ -1,4 +1,4 @@
-import { useRef, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "../../shared/errors";
@@ -17,6 +17,7 @@ export function useProviderSettingsSave(
   const persisted = useRef<ProviderSettings | null>(null);
   const restartRequired = useRef(false);
   const synchronizationRequired = useRef(false);
+  const [syncFailure, setSyncFailure] = useState<{ settings: ProviderSettings; message: string } | null>(null);
 
   async function save(next: ProviderSettings, requiresRestart = false, secretChange?: ChannelSecretChange) {
     if (!ready) throw new Error("模型配置尚未成功读取，请修复配置后重新启动");
@@ -57,13 +58,17 @@ export function useProviderSettingsSave(
       flushSync(() => setSettings({ ...next }));
       restartRequired.current = false;
       synchronizationRequired.current = false;
+      setSyncFailure(null);
     } catch (error) {
-      throw new Error(committed ? `配置已保存，但运行状态同步失败：${errorMessage(error)}。请重试保存。` : errorMessage(error));
+      const message = committed ? `配置已保存，但运行状态同步失败：${errorMessage(error)}。请重试保存。` : errorMessage(error);
+      // 会话切换会回填当前线程参数；重试必须使用已经落盘的渠道快照。
+      if (committed) setSyncFailure({ settings: next, message });
+      throw new Error(message);
     } finally {
       saving.current = false;
       release();
     }
   }
 
-  return { save, saving, persisted };
+  return { save, saving, persisted, syncFailure };
 }

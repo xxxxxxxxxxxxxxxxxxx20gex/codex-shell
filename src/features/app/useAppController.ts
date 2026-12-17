@@ -15,7 +15,7 @@ import { useComposerSubmission } from "../composer/useComposerSubmission";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { useComposerDraft } from "../composer/useComposerDraft";
 import { useResizablePanels } from "../layout/useResizablePanels";
-import { activeChannel, activeConversation, replaceChannel } from "../models/channels";
+import { activeChannel, activeConversation, appendOpenAiBuiltinModels, replaceChannel } from "../models/channels";
 import { useProviderSettingsSave } from "../models/useProviderSettingsSave";
 import type { ModelSettings, PersonalizationSettings, ProviderSettings } from "../models/types";
 import type { PreferencesSection } from "../preferences/PreferencesPanel";
@@ -78,6 +78,12 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
   const newThreadCwd = pendingProjectPath ?? (loadingDirectory ? null : defaultProjectDirectory?.path ?? null);
   const conversation = activeConversation(settings);
   const session = useAgentSession(conversation, draftMode, draftReviewer, newThreadCwd, personalization, settingsReady);
+  const listModels = session.listModels;
+  const modelVendor = activeChannel(settings)?.vendor;
+  const loadModels = useCallback(async () => {
+    const models = await listModels();
+    return modelVendor === "openai" ? appendOpenAiBuiltinModels(models) : models;
+  }, [listModels, modelVendor]);
   const submission = useComposerSubmission({
     session, composer, setUiError, setSlashMenuDismissed,
     clearMentionResults: () => setMentionResults([]), onOpenSketch: options.onOpenSketch,
@@ -425,6 +431,8 @@ export function useAppController(options: { onOpenSketch?: () => void } = {}) {
     setSettings,
     saveAdvancedModelSettings,
     saveProviderSettings,
+    providerSyncFailure: providerSave.syncFailure,
+    loadModels,
     personalization,
     preferenceState,
     savePersonalization,

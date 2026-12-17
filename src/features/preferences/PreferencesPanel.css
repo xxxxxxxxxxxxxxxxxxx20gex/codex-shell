@@ -63,6 +63,9 @@
 .preferences-modal > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border-subtle); }
 .preferences-modal > footer button { display: inline-flex; min-height: 32px; align-items: center; gap: 6px; padding: 6px 14px; font-size: var(--text-ui); line-height: 20px; }
 .preferences-modal > footer button svg { width: var(--icon-size); height: var(--icon-size); stroke-width: 1.75; }
+.preferences-modal > footer button { flex: none; justify-content: center; }
+.preferences-modal > footer .primary-button { min-width: 8em; }
+.preferences-save-error { align-self: center; margin-right: auto; max-height: 32px; overflow-y: auto; overflow-wrap: anywhere; color: var(--accent-danger); font-size: var(--text-label); line-height: 16px; }
 
 @media (max-width: 640px) {
   .preferences-layout { grid-template-columns: 1fr; }
@@ -104,6 +107,8 @@
 .channel-probe svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.75; }
 .channel-probe.ok { color: var(--accent-success); }
 .channel-probe.error { color: var(--accent-danger); }
+.channel-sync-failure { display: flex; align-items: center; gap: var(--space-3); color: var(--accent-danger); font-size: var(--text-label); overflow-wrap: anywhere; }
+.channel-sync-failure button { flex: none; min-height: var(--control-height); padding-inline: var(--space-3); background: var(--surface-raised); font-size: var(--text-ui); }
 
 .theme-sample { position: absolute; inset: 0; display: grid; place-items: center; --mini-canvas: var(--theme-preview-dark); --mini-ink: var(--theme-preview-dark-selection); background: color-mix(in srgb, var(--mini-ink) 28%, var(--mini-canvas)); }
 .theme-sample.light { --mini-canvas: var(--theme-preview-light); --mini-ink: var(--theme-preview-selection); background: color-mix(in srgb, var(--mini-ink) 26%, var(--mini-canvas)); }

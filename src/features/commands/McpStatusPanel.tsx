@@ -67,6 +67,7 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   }, [onClose, configBusy]);
   const [servers, setServers] = useState<McpServerStatus[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [actionServer, setActionServer] = useState<string | null>(null);
   const [authorizationUrl, setAuthorizationUrl] = useState("");
@@ -76,13 +77,14 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   const refresh = useCallback(async () => {
     if (!mounted.current) return;
     const request = ++requestSequence.current;
-    setLoading(true);
-    setError("");
     try {
       const result = await loadServers();
-      if (mounted.current && request === requestSequence.current) setServers(result);
+      if (mounted.current && request === requestSequence.current) {
+        setServers(result);
+        setLoadError("");
+      }
     } catch (value) {
-      if (mounted.current && request === requestSequence.current) setError(errorMessage(value));
+      if (mounted.current && request === requestSequence.current) setLoadError(errorMessage(value));
     } finally {
       if (mounted.current && request === requestSequence.current) setLoading(false);
     }
@@ -169,8 +171,8 @@ export function McpStatusPanel({ loadServers, loginServer, reloadServers, readRe
   return <div ref={panelRef} className="agent-command-panel mcp-panel" role="dialog" aria-label="MCP 服务器">
     <header><strong>MCP 服务器</strong><span><button className="mcp-refresh" title="刷新连接状态和配置" disabled={configBusy || actionServer !== null} onClick={() => void reload()}><RefreshCw aria-hidden="true" />刷新</button><button className="mcp-close" disabled={configBusy} onClick={onClose} aria-label="关闭 MCP" title="关闭"><X aria-hidden="true" /></button></span></header>
     <div className="command-panel-list">
-      {loading && <p>正在读取 MCP 状态…</p>}{error && <p className="error">{error}</p>}
-      {!readConfig && !loading && !error && servers.length === 0 && <p>当前没有配置 MCP 服务器。</p>}
+      {loading && <p>正在读取 MCP 状态…</p>}{(error || loadError) && <p className="error">{error || loadError}</p>}
+      {!readConfig && !loading && !error && !loadError && servers.length === 0 && <p>当前没有配置 MCP 服务器。</p>}
       {authorizationUrl && <p className="mcp-auth-link">浏览器未打开？<a href={authorizationUrl} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); void openUrl(authorizationUrl).catch((value) => setError(errorMessage(value))); }}>继续 OAuth 登录</a></p>}
       {resourcePreview && <div className="mcp-resource-preview"><button onClick={() => setResourcePreview("")}>关闭预览</button><pre>{resourcePreview}</pre></div>}
       {readConfig && writeConfig ? <McpConfigPanel refreshRevision={configRevision} read={readConfig} write={writeConfig} reload={reloadServers} onBusyChange={setConfigBusy} onChanged={() => { if (onChanged && revision !== undefined) onChanged(); else { onChanged?.(); void refresh(); } }} serverNames={servers.map((server) => server.name)} renderServer={renderServer} /> : [...new Set(servers.map(server => server.name))].flatMap(name => renderServer(name))}

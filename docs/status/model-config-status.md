@@ -2,7 +2,7 @@
 
 - 模块职责：管理厂商渠道、模型目录、路由与对话参数；[凭据安全](credentials-status.md)负责密钥与配置失败补偿。
 - 当前状态：OpenAI、DeepSeek 按厂商分组。渠道可增删、编辑、激活及测试连接，所有会话共用一个 `activeChannelId`。高级设置区分模型连接与回答偏好；视觉规范见 [DESIGN.md](../../DESIGN.md)。
-- 最近变更：高级设置保存时暂停弹窗的目录读取，由保存流程负责重启后的参数校准。保存进度只显示在按钮中，重启说明和失败提示复用底栏空间。
+- 最近变更：配置写入后同步失败，渠道列表显示「待同步」。本次运行内保留已写入的配置快照，可重新打开设置重试同步；成功后清除提示。修改地址、密钥或退出编辑会使旧连接测试结果失效。
 - 当前接口：`ModelSettingsPanel`、`ProviderChannelsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence` 和 `test_channel_connection`。
 - 最后更新：2026-12-17
 
@@ -17,6 +17,7 @@
 
 ## 保存与切换
 
+- 已打开的快捷选择器不会因切换模型或推理强度重复读取目录。高级设置保存时暂停弹窗的目录读取，由保存流程负责重启后的参数校准。
 - 配置读取失败禁止保存和自动启动；首次读取持久化初始渠道 ID。读写拒绝 `catalog.file`。连接测试与启动都要求 HTTPS，仅 localhost、127.0.0.1、::1 允许 HTTP。
 - [保存流程](../../src/features/models/useProviderSettingsSave.ts)拒绝并发保存，后端按预期配置检查冲突。切换激活渠道，或更改其地址、厂商、冗余度或密钥时需要重启；非激活渠道仅换密钥不触发重启。删除最后一个渠道只停止 Runtime。
 - 需要重启时先检查运行中的 Thread 和主／侧聊提交，暂停新的执行请求。持久化后先提交 React 状态，再重启、校准目录并同步当前会话。切换期间忽略旧设置回流。失败保留编辑器和草稿；已落盘但同步失败时明确提示，重试仍执行所需重启。
