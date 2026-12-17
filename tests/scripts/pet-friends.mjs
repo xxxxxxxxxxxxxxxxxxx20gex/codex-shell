@@ -41,6 +41,7 @@ async function verifyPages(page) {
   });
   assert.deepEqual(result.missing, []);
   assert.equal(result.count, 75);
+  assert.equal(result.frames, 849);
   console.log(`Verified ${result.count} sources and ${result.frames} extension frames, including registration and page bounds`);
 }
 
@@ -52,7 +53,7 @@ export async function checkFriends(page, panel, button, choose, player) {
   assert.equal(await select.locator('optgroup option').count(),68);
   for (const name of ['思考','一起读书','写字','击掌']) await showing(name);
   await button('打个盹').click();
-  await showing('睡觉');
+  for (const name of ['工作','犯困','睡觉']) await showing(name);
   await button('来贴贴').click();
   await showing('挥手');
   await showing('跑来抱抱');

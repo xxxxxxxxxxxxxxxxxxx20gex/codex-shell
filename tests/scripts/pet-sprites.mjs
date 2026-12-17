@@ -185,6 +185,12 @@ async function checkTransitions(page,panel,button,choose,player) {
   const pending=page.waitForEvent('download');
   await button('导出 PNG').click();
   const png=await readFile(await (await pending).path());
+  const timing=png.indexOf('xzFT');
+  assert(timing>4);
+  const tracks=JSON.parse(png.subarray(timing+4,timing+4+png.readUInt32BE(timing-4)).toString());
+  const tired=tracks[12];
+  assert.deepEqual(tired.delays.slice(tired.enter,-tired.exit),[700,...Array(10).fill(100),500,...Array(8).fill(100)]);
+  assert.equal(tired.duration,3000);
   await button('取消预览').click();
   await choose('导入精灵图',png);
   await canvas.waitFor({timeout:20000}).catch(async error=>assert.fail(`${error.message} ${await panel.innerText()}`));

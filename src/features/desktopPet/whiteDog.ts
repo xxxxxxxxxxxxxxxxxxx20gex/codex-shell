@@ -90,7 +90,7 @@ export async function whiteDog(signal: AbortSignal, pack: "white-v1" | "friends-
   const reach = (h: number, ms: number) => ({ ...source(3, 1, 0, -8, h), ms });
   action([reach(.96, 120), reach(1.04, 130), reach(1.1, 140), reach(1.13, 490),
     reach(1.08, 140), reach(1, 140), reach(.96, 140)], [settle, sit]);
-  const yawn = tracks[6].delays.slice(10).map((_, i) => ({ ...source(6, i + 10, 4, 20), ms: i === 1 || i === 6 ? 420 : 120 }));
+  const yawn = tracks[6].delays.map((_, i) => source(6, i, 4, 20));
   action(yawn, [settle, sit]);
   if (frames.length > maxFrames || timing.length !== roleCount) throw new Error("内置动作包与精灵图规格不符");
   signal.throwIfAborted();

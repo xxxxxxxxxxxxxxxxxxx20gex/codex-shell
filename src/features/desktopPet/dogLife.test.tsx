@@ -77,10 +77,12 @@ it("routes all 81 actions through live events, gestures, meals or scenes, withou
 
 it("closes props before a partner joins and can reverse a half-finished arrival", () => {
   const path = (row: number, frame: number, to: number) => transition(tracks, {row,frame}, to).map(s=>[s.row,s.frame]);
-  expect(path(role.work,2,dog.pairWork)).toEqual([[1,4],[1,5],...[0,1,2,3,4].map(i=>[dog.peek,i])]);
+  expect(path(role.work,2,dog.pairWork)).toEqual([[1,4],[1,5],...[0,1,2,3,4,5,6,7,8].map(i=>[dog.peek,i])]);
   expect(path(dog.peek,2,role.work)).toEqual([[dog.peek,2],[dog.peek,1],[dog.peek,0],[1,0],[1,1]]);
+  expect(path(dog.peek,7,role.idle)).toEqual([7,6,5,4,3,2,1,0].map(i=>[dog.peek,i]));
   expect(path(dog.write,2,dog.hug)).toEqual([]);
-  expect(path(dog.highFive,2,dog.write)).toEqual([10,9,8,7,6,5].map(i=>[dog.reassure,i]));
+  expect(path(dog.highFive,2,dog.write)).toEqual([11,10,9,8,7,6,5].map(i=>[dog.reassure,i]));
+  expect(path(dog.handshake,2,dog.write)).toEqual([7,6,5,4,3,2,1,0].map(i=>[dog.hug,i]));
   expect(transition(tracks, {row: role.idle, frame: 0}, dog.highFive).every(s => s.mirror)).toBe(true);
   expect(transition(tracks, {row: role.idle, frame: 0}, dog.handshake).some(s => s.mirror)).toBe(false);
   for (const { row } of clips) for (const { row: to } of clips) {
@@ -98,9 +100,17 @@ it("holds the final sleeping pose instead of unpacking the blanket every loop", 
   expect(frame(180_000)).toMatchObject({ frame: 2, resting: 179_700 });
 });
 
+it("ends a compressed two-part entrance on the exact loop boundary", () => {
+  for (const [pace, budget] of [["direct", 850], ["auto", 1650]] as const) {
+    const clock = playbackClock(tracks, { row: dog.drink, frame: 0 }, dog.alert, undefined, tracks[0], { pace });
+    expect(clock(budget - 1)).toMatchObject({ looping: false, remaining: 1 });
+    expect(clock(budget)).toMatchObject({ looping: true, frame: 0 });
+  }
+});
+
 it("spaces quick drawings, holds the last one and preserves edited speeds and source data", () => {
   const source = { delays: [50, 70, 1000, 80, 60], enter: 1, exit: 1, duration: 1150 };
-  const paced = performanceTrack(source, dog.cheek);
+  const paced = performanceTrack(source, dog.ears);
   expect(paced.delays).toEqual([50, 91, 1000, 450, 60]);
   expect(paced.duration).toBe(1541);
   expect(source.delays).toEqual([50, 70, 1000, 80, 60]);
@@ -116,6 +126,53 @@ it("spaces quick drawings, holds the last one and preserves edited speeds and so
   expect(play("direct")(850).looping).toBe(true);
   expect(play("auto")(850).looping).toBe(false);
   expect(play("auto")(1650).looping).toBe(true);
+});
+
+it("repeats only complete short gestures and keeps their original cell indices", () => {
+  for (const [row, count, ms, passes] of [[dog.handshake,5,100,3], [dog.applause,6,70,3],
+    [dog.cheek,6,80,3], [dog.poke,8,80,2], [dog.ready,8,80,2]]) {
+    const source = { delays: Array<number>(count).fill(ms), duration: count * ms };
+    const track = performanceTrack(source, row);
+    expect(track.passes).toBe(passes);
+    expect(track.duration).toBeGreaterThanOrEqual(1400);
+    expect(track.duration).toBeLessThanOrEqual(2000);
+    const clock = playbackClock(tracks, undefined, row, undefined, track, { pace: "story" });
+    for (let i = 0; i < count * passes; i++) expect(clock(i * track.delays[0]).frame).toBe(i % count);
+    expect(clock(track.duration)).toMatchObject({ frame: count - 1, resting: 0 });
+    expect(performanceTrack(source, dog.hug).passes).toBeUndefined();
+  }
+});
+
+it("finishes the five-frame glance, then waves once without skipping or wrapping after a late tick", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 3, 2, 14, 0));
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const start = Date.now();
+  let delay = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => Date.now() - start + delay);
+  const canvas = document.createElement("canvas");
+  const cells: number[] = [];
+  const drawImage = (_: unknown, x: number, y: number) => cells.push((y * 8 + x) / 256);
+  vi.spyOn(canvas.constructor.prototype, "getContext").mockReturnValue({ clearRect: vi.fn(), drawImage, resetTransform: vi.fn(), setTransform: vi.fn() });
+  const frames = tracks.map(() => tracks[0]);
+  frames[role.wait] = { delays: [500,80,80,80,1500], duration: 2240 };
+  frames[role.wave] = { delays: Array<number>(12).fill(100), duration: 1200 };
+  const sprite: Sprite = { canvas, png: new Blob(), columns: 8, pack: "friends-v1", tracks: frames };
+  const view = render(<PetPlayer sprite={sprite} clips={clips} rules={rules} />);
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  fireEvent.click(view.getByRole("button"));
+  advance(791);
+  expect(cells).toEqual([0,4,5,6,7,8]);
+  advance(1);
+  delay = 380;
+  advance(1880);
+  expect(cells.slice(6)).toEqual(Array.from({length:12}, (_, i) => 13 + i));
+  advance(299);
+  expect(cells[cells.length - 1]).toBe(24);
+  advance(1);
+  expect(cells[cells.length - 1]).toBe(0);
+  view.unmount();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it("continues the quiet handoff during long naps and wakes the dog still on screen", () => {
@@ -207,6 +264,32 @@ it("advances a visit only after drawing a full clip and drops the entire tail on
   expect(visit.result.current.cue).toBeNull();
   play();
   tick(3000);
+  expect(visit.result.current.cue).toBeNull();
+});
+
+it("lets the canvas finish a delayed visit and ignores stale or missing completions", () => {
+  vi.useFakeTimers();
+  const visit = renderHook(() => usePetCue(false));
+  const start = () => {
+    act(() => visit.result.current.play("visit", "stretch", 1, "rest"));
+    const end = vi.fn();
+    act(() => visit.result.current.cue!.ready!(1600, end));
+    expect(end).toHaveBeenCalledWith(1600, expect.any(Function));
+    return end.mock.calls[0][1] as () => void;
+  };
+  const first = start();
+  act(() => vi.advanceTimersByTime(2000));
+  expect(visit.result.current.cue?.name).toBe("stretch");
+  act(first);
+  expect(visit.result.current.cue?.name).toBe("rest");
+  act(() => visit.result.current.clear());
+  const late = start();
+  act(() => visit.result.current.play("approval", "wait"));
+  act(late);
+  expect(visit.result.current.cue?.name).toBe("wait");
+  act(() => visit.result.current.clear());
+  start();
+  act(() => vi.advanceTimersByTime(12_000));
   expect(visit.result.current.cue).toBeNull();
 });
 

@@ -4,12 +4,18 @@ import { actorOf, dog, pageFor, pages, whiteOnLeft } from "./dogAtlas";
 
 export type Position = { row: number; frame: number; mirror?: boolean };
 type Step = Position & { ms: number };
-export type Pace = "auto" | "direct" | "story";
+export type Pace = "auto" | "direct" | "notice" | "story";
+export type ScheduleEnd = (after: number, finish: () => void) => void;
 export const switchPause = 300;
+
+// Only these tiny, seamless loops need more than one pass. A yawn, an
+// arrival or a prop change must never restart just to fill time.
+const shortLoops = new Set([dog.handshake, dog.applause, dog.cheek, dog.poke, dog.ready]);
+type PlaybackTrack = Timing & { passes?: number };
 
 // Derive a performance, not a new source sheet. Preserve slow expressions,
 // breathing loops and explicit edits to the user's playback duration.
-export function performanceTrack(track: Timing, row: number) {
+export function performanceTrack(track: Timing, row: number, notice = false): PlaybackTrack {
   if (row === role.idle || row === role.sleep || track.duration !== originalDuration(loopDelays(track))) return track;
   const { enter = 0, exit = 0 } = track;
   const delays = [...track.delays];
@@ -17,9 +23,17 @@ export function performanceTrack(track: Timing, row: number) {
   for (let i = enter; i <= last; i++) {
     if (delays[i] < 140) delays[i] = Math.min(140, Math.max(90, Math.round(delays[i] * 1.3)));
   }
-  // A short beat at the end keeps a wave or a high five readable. Typing
-  // needs a smaller pause so it still feels like continuous work.
-  delays[last] = Math.max(delays[last], row === role.work ? 210 : 450);
+  if (notice) {
+    // Keep the ear lift and the glint, shortening only the stationary holds.
+    delays[enter] = Math.min(delays[enter], 170);
+    delays[last] = Math.min(delays[last], 310);
+  } else if (shortLoops.has(row)) {
+    const cycle = originalDuration(delays.slice(enter, last + 1));
+    const passes = Math.min(3, Math.ceil(1400 / cycle));
+    return { ...track, delays, passes, duration: cycle * passes };
+  } else {
+    delays[last] = Math.max(delays[last], row === role.work ? 210 : 450);
+  }
   return { ...track, delays, duration: originalDuration(delays.slice(enter, last + 1)) };
 }
 
@@ -85,10 +99,11 @@ export function transition(tracks: Timing[], from: Position | undefined, destina
     const row = actor === "小白" ? dog.peek : left ? dog.reassure : dog.hug;
     if (entering && (destination === row || (actor === "小黄" && [dog.hug, dog.cuddle, dog.sleepyHug].includes(destination)))) return;
     const first = row === dog.reassure ? 5 : 0;
-    const end = row === dog.peek ? 4 : first + 5;
+    // Include the ear settling after the jump and the landing after the run.
+    const end = row === dog.peek ? 8 : row === dog.hug ? 7 : 11;
     const last = !entering && from?.row === row ? Math.min(from.frame, end) : end;
     for (let i = first; i <= last; i++) {
-      steps.push({ row, frame: entering ? i : last - i + first, ms: 55, mirror: row === dog.peek && left });
+      steps.push({ row, frame: entering ? i : last - i + first, ms: row === dog.hug ? 80 : 100, mirror: row === dog.peek && left });
     }
   }
   if (source !== "双狗") meet(source, true);
@@ -97,8 +112,8 @@ export function transition(tracks: Timing[], from: Position | undefined, destina
 }
 
 export function playbackClock(tracks: Timing[], from: Position | undefined, target: number, resume?: number,
-  track = tracks[target], { settle, pace }: { settle?: boolean; pace?: Pace } = {}) {
-  const { enter = 0, exit = 0, duration, delays } = track;
+  track: PlaybackTrack = tracks[target], { settle, pace }: { settle?: boolean; pace?: Pace } = {}) {
+  const { enter = 0, exit = 0, duration, delays, passes = 1 } = track;
   const steps = resume === undefined ? transition(tracks, from, target) : [];
   let start = 0;
   if (resume !== undefined) {
@@ -117,16 +132,19 @@ export function playbackClock(tracks: Timing[], from: Position | undefined, targ
   const total = steps.reduce((sum, step) => sum + step.ms, 0);
   // A deliberate gesture or an approval can still take the shorter route.
   const budget = Math.min(total, relaxed ? 1650 : 850);
-  const loop = frameClock({ delays: loopDelays(track), duration }, start);
+  const loop = frameClock({ delays: loopDelays(track), duration: duration / passes }, start);
   return (elapsed: number) => {
     if (elapsed < budget) {
-      let end = 0;
+      // Scale cumulative integer time so the final boundary is exactly the
+      // budget, even when many compressed steps have fractional lengths.
+      let consumed = 0;
       for (const { row, frame, ms, mirror } of steps) {
-        end += ms * budget / total;
+        consumed += ms;
+        const end = consumed * budget / total;
         if (elapsed < end) return { row, frame, mirror, remaining: end - elapsed, looping: false };
       }
     }
-    if ((settle || pace === "story") && elapsed >= budget + duration) {
+    if ((settle || pace === "story" || pace === "notice") && elapsed >= budget + duration) {
       return { row: target, frame: delays.length - exit - 1, remaining: 120, looping: true, resting: elapsed - budget - duration };
     }
     const { frame, remaining } = loop(elapsed - budget);

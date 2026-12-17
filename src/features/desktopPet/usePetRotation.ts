@@ -160,7 +160,7 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
     let rotate: number | undefined;
     const transitions: number[] = [];
     if (friends) {
-      // The longest wind-down (yellow) takes 3.86s plus loading and the handoff.
+      // Both solo yawns take 3.86s plus loading and the handoff.
       transitions.push(window.setTimeout(() => {
         clear();
         setResting(`sprite:${day[scene.current].tired}`);
@@ -171,7 +171,7 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
       for (const row of [role.tired, role.stretch]) {
         const track = companion.tracks[row];
         const duration = companion.pack ? performanceTrack(track, row).duration : track.duration;
-        before += Math.min(6000, duration) + (companion.pack ? switchPause + 400 : 260);
+        before += Math.min(6000, duration) + (companion.pack ? switchPause + 800 : 260);
         transitions.push(window.setTimeout(() => {
           if (companion.pack) clear();
           setResting(`sprite:${row}`);

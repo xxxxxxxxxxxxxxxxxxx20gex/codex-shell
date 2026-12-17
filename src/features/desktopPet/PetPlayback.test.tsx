@@ -228,6 +228,32 @@ it("resumes work after a full clip, supersedes on approval, and replays only the
   expect(mood.result.current.phase).toBe("idle");
 });
 
+it("waits for the sprite clock, rejects obsolete results and expires feedback if the player disappears", () => {
+  vi.useFakeTimers();
+  const mood = renderHook(() => usePetReaction("inline", watchActivity));
+  const start = () => {
+    const end = vi.fn();
+    mood.result.current.reaction!.ready!(1880, 1000, end);
+    expect(end).toHaveBeenCalledWith(1880, expect.any(Function));
+    return end.mock.calls[0][1] as () => void;
+  };
+  const opening = start();
+  act(() => vi.advanceTimersByTime(2100));
+  expect(mood.result.current.reaction?.kind).toBe("opening");
+  act(() => reportActivity("turnFailed"));
+  const failure = start();
+  act(opening);
+  expect(mood.result.current.reaction?.kind).toBe("turnFailed");
+  act(failure);
+  expect(mood.result.current.reaction).toBeNull();
+  act(() => reportActivity("turnCompleted"));
+  start();
+  act(() => vi.advanceTimersByTime(3380));
+  expect(mood.result.current.reaction).toBeNull();
+  mood.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it("avoids consecutive repeats across mirrored events, then returns to the running pool", async () => {
   vi.useFakeTimers();
   vi.mocked(invoke).mockImplementation(async (_,args)=>({src:(args as {name:string}).name,durationMs:0}));

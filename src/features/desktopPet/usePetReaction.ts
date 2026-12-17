@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
 import type { Subscribe, WorkspacePhase } from "../../plugins/api";
 import type { PetState } from "./petController";
-import { clipTime, petActivities, phases } from "./petRules";
+import { clipTime, maxClipTime, petActivities, phases } from "./petRules";
+import type { ScheduleEnd } from "./spritePlayback";
 
 const channelName = "xizhou.desktop-pet.activity";
 const signals = [...petActivities, "typingStarted", "typingStopped", "considering", "producing"] as const;
-export type Reaction = { kind: typeof petActivities[number] | "opening"; accent?: "celebrate" | "comfort"; ready?: (duration: number, minimum?: number) => void; sample?: number; avoid?: string; selected?: (name:string) => void };
+export type Reaction = {
+  kind: typeof petActivities[number] | "opening";
+  accent?: "celebrate" | "comfort";
+  ready?: (duration: number, minimum?: number, schedule?: ScheduleEnd) => void;
+  sample?: number;
+  avoid?: string;
+  selected?: (name: string) => void;
+};
 export type Mood = { phase: WorkspacePhase; reaction: Reaction | null; typing?: boolean; thinking?: boolean };
 
 // The provider outlives both the welcome and docked players. A new player
@@ -83,11 +91,14 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       const event: Reaction = {kind, sample: Math.random(), avoid: previous.get(kind) ?? lastChosen, selected: name => {
         previous.set(kind, name);
         lastChosen = name;
-      }, ready(duration, minimum) {
+      }, ready(duration, minimum, schedule) {
         if (event !== current || !duration || started) return;
         started = true;
         window.clearTimeout(timer);
-        timer = window.setTimeout(clear, clipTime(duration, minimum));
+        const dwell = clipTime(duration, minimum);
+        schedule?.(dwell, () => { if (current === event) clear(); });
+        // The event owner can outlive a docked player or a closed window.
+        timer = window.setTimeout(clear, schedule ? Math.min(maxClipTime, dwell + 1500) : dwell);
       }};
       if (kind === "turnCompleted" && streak % 3 === 0) event.accent = "celebrate";
       if (kind === "turnFailed" && streak < -1) event.accent = "comfort";

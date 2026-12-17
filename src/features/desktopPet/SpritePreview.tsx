@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useState, type KeyboardEvent } from "reac
 import { ChevronRight, Copy, Import, ListVideo, Pause, Play, Square } from "lucide-react";
 import { sleepRow, spriteLabels, type Sprite } from "./sprite";
 import { SpriteFrame } from "./SpriteFrame";
-import { switchPause } from "./spritePlayback";
+import { switchPause, type ScheduleEnd } from "./spritePlayback";
 import { rehearsals, role, roleCount } from "./companion";
 import { actorOf, atlasClips, linkedPreview } from "./dogAtlas";
 import { stories } from "./dogLife";
@@ -88,15 +88,22 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
   const stopOnFailure = useCallback(() => { setRun(null); setUnavailable(true); }, []);
   const rehearsing = !!run;
   const [ready, setReady] = useState<{ run: typeof run; duration: number }>();
-  const begin = useCallback((duration: number) => setReady({ run, duration }), [run]);
+  const begin = useCallback((duration: number, schedule?: ScheduleEnd) => {
+    if (!run || !schedule) return setReady({ run, duration });
+    const { steps, index } = run;
+    const last = index + 1 === steps.length;
+    schedule(Math.max(steps[index][1], duration) + (last ? switchPause : 0), () => {
+      setRun(last ? null : { steps, index: index + 1 });
+    });
+  }, [run]);
   useEffect(() => {
     if (!run || ready?.run !== run) return;
     const { steps, index } = run;
-    const dwell = sprite.pack ? Math.max(steps[index][1], ready.duration) : steps[index][1] || ready.duration;
+    const dwell = steps[index][1] || ready.duration;
     const last = index + 1 === steps.length;
-    const timer = window.setTimeout(() => setRun(last ? null : { steps, index: index + 1 }), dwell + (sprite.pack && last ? switchPause : 0));
+    const timer = window.setTimeout(() => setRun(last ? null : { steps, index: index + 1 }), dwell);
     return () => window.clearTimeout(timer);
-  }, [ready, run, sprite.pack]);
+  }, [ready, run]);
   const [expanded, setExpanded] = useState(true);
   const [cursor, setCursor] = useState({ row: initialRow, start: 0, paused: false });
   const [frame, setFrame] = useState(0);

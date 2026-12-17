@@ -4,7 +4,7 @@ import { role } from "./companion";
 import { frameLeft, pageFor, pages } from "./dogAtlas";
 import { useActionSheet } from "./useActionSheet";
 import { frameOffset } from "./spriteTiming";
-import { performanceTrack, playbackClock, switchPause, type Pace, type Position } from "./spritePlayback";
+import { performanceTrack, playbackClock, switchPause, type Pace, type Position, type ScheduleEnd } from "./spritePlayback";
 
 type Props = {
   sprite: Sprite;
@@ -13,7 +13,7 @@ type Props = {
   paused?: boolean;
   thumbnail?: boolean;
   pace?: Pace;
-  onReady?: (duration: number) => void;
+  onReady?: (duration: number, schedule?: ScheduleEnd) => void;
   onFrame?: (frame: number) => void;
   onUnavailable?: () => void;
 };
@@ -26,8 +26,8 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
   const ready = useRef(onReady);
   const size = thumbnail ? 112 : cell;
   const sourceTrack = sprite.tracks[row] ?? sheet?.tracks[index];
-  const paced = !!pace;
-  const track = useMemo(() => paced && sourceTrack ? performanceTrack(sourceTrack, row) : sourceTrack, [paced, sourceTrack, row]);
+  const begin = pace ? onReady : undefined;
+  const track = useMemo(() => pace && sourceTrack ? performanceTrack(sourceTrack, row, pace === "notice") : sourceTrack, [pace, sourceTrack, row]);
   useLayoutEffect(() => { if (failed) onUnavailable?.(); }, [failed, onUnavailable]);
   useLayoutEffect(() => { ready.current = onReady; }, [onReady]);
   useLayoutEffect(() => {
@@ -57,14 +57,24 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
       return draw(row, start ?? 0);
     }
     const clock = playbackClock(sprite.tracks, previous, row, start, track, { settle: !failed && pose?.settle, pace });
-    const pause = pace && pace !== "direct" && previous && previous.row !== row ? switchPause : 0;
-    const origin = performance.now() + pause;
+    const pause = (pace === "auto" || pace === "story") && previous && previous.row !== row ? switchPause : 0;
+    let origin = performance.now() + pause;
+    let boundary = 0;
+    let end: { at: number; finish: () => void } | undefined;
     let timer: number;
     let lastRow = previous?.row;
     let landing = -Infinity;
     const tick = () => {
       const now = performance.now();
-      const { row: r, frame, remaining, looping, resting, mirror } = clock(Math.max(0, now - origin));
+      // Absorb timer jitter, but never seek past the next drawing after a
+      // stall. Finite actions finish on this same clock, before wrapping.
+      if (pace && now - origin > boundary + 12) origin = now - boundary;
+      const elapsed = Math.max(0, now - origin);
+      if (end && elapsed >= end.at) {
+        end.finish();
+        return;
+      }
+      const { row: r, frame, remaining, looping, resting, mirror } = clock(elapsed);
       // Keep the ink opaque. A small landing at the shared floor avoids a
       // double outline when two different drawings meet.
       if (lastRow !== undefined && r !== lastRow && (pageFor(lastRow) || pageFor(r))) landing = now;
@@ -75,9 +85,14 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
       ctx.setTransform(mirror ? -1 : 1, 0, 0, height, mirror ? size : 0, 209 * (1 - height));
       draw(r, frame);
       ctx.resetTransform();
-      if (!failed && looping && last.current?.looping === false) ready.current?.(track.duration);
+      if (!failed && looping && !last.current?.looping) {
+        if (begin) begin(track.duration, (after, finish) => { end = { at: boundary + after, finish }; });
+        else if (!pace && last.current) ready.current?.(track.duration);
+      }
       last.current = { sprite, position: { row: r, frame, mirror }, looping };
-      timer = window.setTimeout(tick, Math.ceil(settle < 1 ? Math.min(16, remaining) : remaining));
+      boundary = Math.ceil(elapsed + remaining);
+      const delay = Math.min(remaining, end ? end.at - elapsed : Infinity);
+      timer = window.setTimeout(tick, Math.ceil(settle < 1 ? Math.min(16, delay) : delay));
     };
     if (pause && previous) {
       // Keep the last drawing until the new intent is stable. A replacement
@@ -86,10 +101,10 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
       timer = window.setTimeout(tick, pause);
     } else tick();
     return () => window.clearTimeout(timer);
-  }, [sprite, row, track, size, start, paused, thumbnail, onFrame, sheet, meeting, pose, failed, pace]);
+  }, [sprite, row, track, size, start, paused, thumbnail, onFrame, sheet, meeting, pose, failed, pace, begin]);
   useLayoutEffect(() => {
-    if (!failed && track && last.current?.looping) onReady?.(track.duration);
-  }, [onReady, track, sprite, row, failed]);
+    if (!pace && !failed && track && last.current?.looping) onReady?.(track.duration);
+  }, [onReady, track, sprite, row, failed, pace]);
   return <canvas ref={ref} width={size} height={size} role="img" aria-hidden={thumbnail} aria-busy={!track}
     aria-label={spriteLabels[row] ?? pose?.label} aria-description={failed ? "联动素材读取失败，已恢复待机" : undefined} />;
 }

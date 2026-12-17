@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { clipTime } from "./petRules";
+import { clipTime, maxClipTime } from "./petRules";
+import type { ScheduleEnd } from "./spritePlayback";
 import type { Gesture } from "./usePetGestures";
 
 type CueKind = Gesture | "approval" | "break" | "meal" | "idle" | "visit" | "initial" | "transition";
-type Cue = { kind: CueKind; name: string; until: number; ready?: (duration: number) => void; next?: () => Cue };
+type Cue = { kind: CueKind; name: string; until: number; ready?: (duration: number, schedule?: ScheduleEnd) => void; next?: () => Cue };
 
 // A cue expires rather than queuing behind another gesture. Late image loads cannot extend its successor.
 export function usePetCue(hidden: boolean) {
@@ -14,12 +15,23 @@ export function usePetCue(hidden: boolean) {
   const play = useCallback((kind: CueKind, name: string, minimum = 1800, ...follow: string[]) => {
     function step(clip: string, index: number): Cue {
       const item: Cue = { kind, name: clip, until: Date.now() + (kind === "click" ? 5000 : 3000) };
-      item.ready = duration => {
+      item.ready = (duration, schedule) => {
         if (!duration) return;
-        const until = Date.now() + clipTime(duration, minimum);
+        const dwell = clipTime(duration, minimum);
         // Only a clip that actually started can advance its sequence.
         const next = index < follow.length ? () => step(follow[index], index + 1) : undefined;
-        setCue(current => current?.ready === item.ready ? { kind, name: clip, until, next } : current);
+        if (schedule) {
+          // Keep the load/expiry guard separate from a successful handoff.
+          schedule(dwell, () => {
+            const following = next?.() ?? null;
+            setCue(current => current?.ready === item.ready ? following : current);
+          });
+          const until = Date.now() + maxClipTime;
+          setCue(current => current === item ? { ...item, until } : current);
+        } else {
+          const until = Date.now() + dwell;
+          setCue(current => current === item ? { kind, name: clip, until, next } : current);
+        }
       };
       return item;
     }
