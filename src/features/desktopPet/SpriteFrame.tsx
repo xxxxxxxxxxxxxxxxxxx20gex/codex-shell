@@ -4,7 +4,7 @@ import { role } from "./companion";
 import { frameLeft, pageFor, pages } from "./dogAtlas";
 import { useActionSheet } from "./useActionSheet";
 import { frameOffset } from "./spriteTiming";
-import { performanceTrack, playbackClock, switchPause, type Pace, type Position, type ScheduleEnd } from "./spritePlayback";
+import { buffered, performanceTrack, playbackClock, switchPause, type Pace, type Position, type ScheduleEnd } from "./spritePlayback";
 
 type Props = {
   sprite: Sprite;
@@ -27,7 +27,7 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
   const size = thumbnail ? 112 : cell;
   const sourceTrack = sprite.tracks[row] ?? sheet?.tracks[index];
   const begin = pace ? onReady : undefined;
-  const track = useMemo(() => pace && sourceTrack ? performanceTrack(sourceTrack, row, pace === "notice") : sourceTrack, [pace, sourceTrack, row]);
+  const track = useMemo(() => pace && sourceTrack ? performanceTrack(sourceTrack, row, pace) : sourceTrack, [pace, sourceTrack, row]);
   useLayoutEffect(() => { if (failed) onUnavailable?.(); }, [failed, onUnavailable]);
   useLayoutEffect(() => { ready.current = onReady; }, [onReady]);
   useLayoutEffect(() => {
@@ -57,7 +57,7 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
       return draw(row, start ?? 0);
     }
     const clock = playbackClock(sprite.tracks, previous, row, start, track, { settle: !failed && pose?.settle, pace });
-    const pause = (pace === "auto" || pace === "story") && previous && previous.row !== row ? switchPause : 0;
+    const pause = buffered(pace) && previous && previous.row !== row ? switchPause : 0;
     let origin = performance.now() + pause;
     let boundary = 0;
     let end: { at: number; finish: () => void } | undefined;

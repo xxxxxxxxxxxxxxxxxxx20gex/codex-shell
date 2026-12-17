@@ -9,6 +9,7 @@ import { actionKeys, isMealPreset, poolsFor, type Clip } from "./petRules";
 import { companionPack, whitePack, type Sprite } from "./sprite";
 import { performanceTrack, transition, playbackClock } from "./spritePlayback";
 import { PetPlayer } from "./PetPlayer";
+import * as sheets from "./useActionSheet";
 import { usePetCue } from "./usePetCue";
 import { SpriteFrame } from "./SpriteFrame";
 import type { WorkspacePhase } from "../../plugins/api";
@@ -143,6 +144,71 @@ it("repeats only complete short gestures and keeps their original cell indices",
   }
 });
 
+it("replays seamless idle cycles only during visits, without multiplying short feedback or repeating arrivals", () => {
+  for (const [row, count, ms, passes] of [[dog.ears,12,90,3], [dog.cushion,14,100,3], [dog.pat,11,100,3],
+    [dog.rub,9,100,4], [dog.cheek,6,80,6], [dog.ready,8,80,5]]) {
+    const source = { delays: Array<number>(count).fill(ms), duration: count * ms };
+    const track = performanceTrack(source, row, "visit");
+    expect(track.passes).toBe(passes);
+    expect(track.duration).toBe(count * Math.round(ms * 1.3) * passes);
+    const clock = playbackClock(tracks, undefined, row, undefined, track, { pace: "visit" });
+    for (let i = 0; i < count * passes; i++) expect(clock(i * track.delays[0]).frame).toBe(i % count);
+    expect(clock(track.duration)).toMatchObject({ frame: count - 1, resting: 0 });
+    for (const pace of ["direct", "auto", "story"] as const) {
+      expect(performanceTrack(source, row, pace)).toEqual(performanceTrack(source, row));
+    }
+  }
+  for (const row of [role.stretch, dog.watch, dog.sleepyHug, dog.close, dog.reassure, dog.friends]) {
+    expect(performanceTrack(tracks[0], row, "visit").passes).toBeUndefined();
+  }
+  const edited = { ...tracks[0], duration: 650 };
+  expect(performanceTrack(edited, dog.ears, "visit")).toBe(edited);
+});
+
+it("draws all three solo ear cycles, then rests, and cancels the next replay on click", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 3, 2, 14, 0));
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const start = Date.now();
+  vi.spyOn(performance, "now").mockImplementation(() => Date.now() - start);
+  const canvas = document.createElement("canvas");
+  const sheet = { canvas: document.createElement("canvas"), tracks: [tracks[0], { delays: Array<number>(12).fill(90), duration: 1080 }] };
+  vi.spyOn(sheets, "useActionSheet").mockImplementation(row => {
+    const index = pages.whiteRest.findIndex(p => p.row === row);
+    return { sheet: index < 0 ? undefined : sheet, index, pose: pages.whiteRest[index], meeting: undefined, failed: false };
+  });
+  const cells: number[] = [];
+  const drawImage = (image: HTMLCanvasElement, x: number, y: number) => {
+    if (image !== sheet.canvas) return;
+    const cell = (y - 8) / 256 * 8 + (x - 8) / 256;
+    if (cells[cells.length - 1] !== cell) cells.push(cell);
+  };
+  vi.spyOn(canvas.constructor.prototype, "getContext").mockReturnValue({ clearRect: vi.fn(), drawImage, resetTransform: vi.fn(), setTransform: vi.fn() });
+  const sprite: Sprite = { canvas, png: new Blob(), columns: 8, pack: "white-v1", tracks };
+  const view = render(<PetPlayer sprite={sprite} clips={clips} rules={rules} />);
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const pose = () => view.getByRole("img").getAttribute("aria-label");
+  advance(10_000);
+  advance(299);
+  expect(cells).toEqual([]);
+  advance(4212);
+  expect(cells).toEqual(Array.from({ length: 36 }, (_, i) => 2 + i % 12));
+  expect(pose()).toBe("甩耳朵");
+  advance(1);
+  expect(pose()).toBe("待机");
+  advance(60_000 - 14_512);
+  advance(10_000);
+  advance(2200);
+  expect(pose()).toBe("甩耳朵");
+  fireEvent.click(view.getByRole("button"));
+  expect(pose()).toBe("等待");
+  const drawn = cells.length;
+  advance(6000);
+  expect(cells).toHaveLength(drawn);
+  view.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it("finishes the five-frame glance, then waves once without skipping or wrapping after a late tick", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 3, 2, 14, 0));
@@ -193,7 +259,7 @@ it("continues the quiet handoff during long naps and wakes the dog still on scre
   expect(pose()).toBe("晃脚脚");
 });
 
-it("visits three idle scenes without advancing the cast or postponing the next solo nap", () => {
+it("spaces two visits per minute, drops the follow-up on typing and keeps the next solo nap", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 3, 2, 14, 0));
   vi.spyOn(Math, "random").mockReturnValue(0);
@@ -202,15 +268,20 @@ it("visits three idle scenes without advancing the cast or postponing the next s
   const view = render(show(false));
   const pose = () => view.getByRole("img").getAttribute("aria-label");
   const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
-  advance(5999);
+  advance(9999);
   expect(pose()).toBe("待机");
   advance(1);
   expect(pose()).toBe("甩耳朵");
-  advance(16_000);
+  advance(12_000);
+  expect(pose()).toBe("待机");
+  advance(13_000);
   expect(pose()).toBe("伸懒腰");
-  advance(18_000);
+  view.rerender(show(true));
+  advance(10_000);
   expect(pose()).toBe("等待");
-  advance(140_000);
+  view.rerender(show(false));
+  expect(pose()).toBe("待机");
+  advance(180_000);
   view.rerender(show(true));
   view.rerender(show(false));
   advance(597_000);

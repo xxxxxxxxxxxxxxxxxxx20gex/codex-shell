@@ -4,18 +4,22 @@ import { actorOf, dog, pageFor, pages, whiteOnLeft } from "./dogAtlas";
 
 export type Position = { row: number; frame: number; mirror?: boolean };
 type Step = Position & { ms: number };
-export type Pace = "auto" | "direct" | "notice" | "story";
+export type Pace = "auto" | "direct" | "notice" | "story" | "visit";
 export type ScheduleEnd = (after: number, finish: () => void) => void;
 export const switchPause = 300;
 
-// Only these tiny, seamless loops need more than one pass. A yawn, an
-// arrival or a prop change must never restart just to fill time.
+export function buffered(pace?: Pace) {
+  return pace === "auto" || pace === "story" || pace === "visit";
+}
+
+// Repeat only seamless cycles, not a yawn, arrival or prop change.
 const shortLoops = new Set([dog.handshake, dog.applause, dog.cheek, dog.poke, dog.ready]);
+const idleLoops = new Set([dog.ears, dog.cushion, dog.pat, dog.rub, dog.cheek, dog.ready]);
 type PlaybackTrack = Timing & { passes?: number };
 
 // Derive a performance, not a new source sheet. Preserve slow expressions,
 // breathing loops and explicit edits to the user's playback duration.
-export function performanceTrack(track: Timing, row: number, notice = false): PlaybackTrack {
+export function performanceTrack(track: Timing, row: number, pace?: Pace): PlaybackTrack {
   if (row === role.idle || row === role.sleep || track.duration !== originalDuration(loopDelays(track))) return track;
   const { enter = 0, exit = 0 } = track;
   const delays = [...track.delays];
@@ -23,13 +27,14 @@ export function performanceTrack(track: Timing, row: number, notice = false): Pl
   for (let i = enter; i <= last; i++) {
     if (delays[i] < 140) delays[i] = Math.min(140, Math.max(90, Math.round(delays[i] * 1.3)));
   }
-  if (notice) {
+  const replay = pace === "visit" && idleLoops.has(row);
+  if (pace === "notice") {
     // Keep the ear lift and the glint, shortening only the stationary holds.
     delays[enter] = Math.min(delays[enter], 170);
     delays[last] = Math.min(delays[last], 310);
-  } else if (shortLoops.has(row)) {
+  } else if (replay || shortLoops.has(row)) {
     const cycle = originalDuration(delays.slice(enter, last + 1));
-    const passes = Math.min(3, Math.ceil(1400 / cycle));
+    const passes = replay ? Math.min(6, Math.ceil(4000 / cycle)) : Math.min(3, Math.ceil(1400 / cycle));
     return { ...track, delays, passes, duration: cycle * passes };
   } else {
     delays[last] = Math.max(delays[last], row === role.work ? 210 : 450);
@@ -127,7 +132,7 @@ export function playbackClock(tracks: Timing[], from: Position | undefined, targ
       for (let i = resume; i < enter; i++) steps.push({ row: target, frame: i, ms: delays[i] });
     }
   }
-  const relaxed = pace === "auto" || pace === "story";
+  const relaxed = buffered(pace);
   if (relaxed) for (const step of steps) step.ms = Math.max(60, Math.round(step.ms * 1.3));
   const total = steps.reduce((sum, step) => sum + step.ms, 0);
   // A deliberate gesture or an approval can still take the shorter route.
@@ -144,7 +149,7 @@ export function playbackClock(tracks: Timing[], from: Position | undefined, targ
         if (elapsed < end) return { row, frame, mirror, remaining: end - elapsed, looping: false };
       }
     }
-    if ((settle || pace === "story" || pace === "notice") && elapsed >= budget + duration) {
+    if ((settle || pace === "story" || pace === "visit" || pace === "notice") && elapsed >= budget + duration) {
       return { row: target, frame: delays.length - exit - 1, remaining: 120, looping: true, resting: elapsed - budget - duration };
     }
     const { frame, remaining } = loop(elapsed - budget);

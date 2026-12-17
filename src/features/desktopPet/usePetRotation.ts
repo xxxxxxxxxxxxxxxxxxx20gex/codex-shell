@@ -5,7 +5,7 @@ import { curated, picks } from "./petCatalog";
 import { usePetCue } from "./usePetCue";
 import { role } from "./companion";
 import { day, sameCast, thinkingRow, workShifts } from "./dogLife";
-import { performanceTrack, switchPause } from "./spritePlayback";
+import { performanceTrack, switchPause, type Pace } from "./spritePlayback";
 import type { Sprite } from "./sprite";
 
 const phaseSeconds = { working: 20, waitingOnApproval: 90, waitingOnUserInput: 18 };
@@ -132,9 +132,9 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
         const { visit } = day[scene.current];
         const start = Math.floor(Math.random() * visit.length);
         visits.length = 0;
-        [6000, 22000, 40000].forEach((after, i) => {
+        [10_000, 35_000].forEach((after, i) => {
           const [first, ...follow] = visit[(start + i) % visit.length];
-          visits.push(window.setTimeout(() => play("visit", `sprite:${first}`, 1, ...follow.map(row => `sprite:${row}`)), after + Math.random() * 3500));
+          visits.push(window.setTimeout(() => play("visit", `sprite:${first}`, 2000, ...follow.map(row => `sprite:${row}`)), after + Math.random() * 3500));
         });
       }
       schedule();
@@ -196,6 +196,7 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
   }, [daily, fixed, phase, pools.doze, library, themed, play, pick, clear, companion, friends, nextScene]);
 
   const current = persistent ? phaseName : fixed ?? (resting || name);
-  const oneShot = cue ? cue.kind === "visit" || cue.kind === "break" : !!resting && !pools.doze.some(c => c.name === resting);
-  return { active: !!persistent, sleeping: !!resting, oneShot, clip: byName.get(cue?.name ?? current) ?? initial, ready: cue?.ready, setName };
+  const story = cue ? cue.kind === "break" : !!resting && !pools.doze.some(c => c.name === resting);
+  const pace: Pace = cue?.kind === "visit" ? "visit" : story ? "story" : "auto";
+  return { active: !!persistent, sleeping: !!resting, pace, clip: byName.get(cue?.name ?? current) ?? initial, ready: cue?.ready, setName };
 }

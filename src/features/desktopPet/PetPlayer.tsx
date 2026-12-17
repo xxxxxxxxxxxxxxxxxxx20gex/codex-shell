@@ -146,7 +146,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   }, [event, companion]);
   const ready = action ? acknowledge : noticing ? look : cue ? cue.ready : rotation.ready;
   const direct = pinned || cue || event?.kind === "turnFailed" || phase === "waitingOnApproval" || phase === "waitingOnUserInput";
-  const pace = noticing && visible === feedback ? "notice" : direct ? "direct" : visible === rotation.clip && rotation.oneShot ? "story" : "auto";
+  const pace = noticing && visible === feedback ? "notice" : direct ? "direct" : visible === rotation.clip ? rotation.pace : "auto";
   return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作"
     aria-haspopup={onDrag ? "menu" : undefined} aria-keyshortcuts={onDrag ? "Shift+F10" : undefined}
     title={onDrag ? undefined : rules.automatic ? "点击、长按或来回抚摸" : "点击切换动作"} {...gestures}>
