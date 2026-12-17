@@ -51,6 +51,10 @@ try {
           return {src:match.src,durationMs:2000};
         }
         if(cmd==='plugin:desktop-pet|count') return window.clips.length+custom().length;
+        if(cmd==='plugin:desktop-pet|show_menu') {
+          (window.petMenus??=[]).push(args);
+          return null;
+        }
         if(cmd==='plugin:event|listen') {events.set(args.event,args.handler);return args.handler;}
         if(cmd==='plugin:dialog|open') return ['hello.gif'];
         if(cmd==='plugin:desktop-pet|edit_library') {
@@ -251,6 +255,21 @@ try {
   await floating.locator('img').waitFor();
   assert.equal(await overlay.locator('.app-shell').count(),0);
   await assertPlaying(floating);
+  for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700],[162,123]]) {
+    await overlay.setViewportSize({width,height});
+    for (const theme of ['light','dark']) {
+      await overlay.evaluate(t => { document.documentElement.dataset.theme=t; window.petMenus=[]; },theme);
+      await floating.hover();
+      assert.equal(await overlay.locator('button').count(),1);
+      assert.equal(await floating.getAttribute('title'),null);
+      assert.deepEqual(await overlay.evaluate(()=>window.petMenus),[]);
+      await floating.click({button:'right'});
+      await floating.press('Shift+F10');
+      await floating.press('ContextMenu');
+      assert.deepEqual(await overlay.evaluate(()=>window.petMenus.map(m=>m.keyboard)),[false,true,true]);
+      if (width===162) assert.deepEqual(await floating.boundingBox(),{x:0,y:0,width,height});
+    }
+  }
   if (send) {
     await page.evaluate(()=>window.reportActivity('messageAccepted'));
     await overlay.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, send);

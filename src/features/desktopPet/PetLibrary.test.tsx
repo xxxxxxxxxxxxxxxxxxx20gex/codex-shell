@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() })
 vi.mock("./PetImage", () => ({ PetImage: ({clip,alt}: {clip: {src: string}; alt?: string}) => <img src={clip.src} alt={alt} /> }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {}, TauriEvent: { WINDOW_DESTROYED: "tauri://destroyed" } }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
-afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); vi.useRealTimers(); });
 
 const original = { name: "sleep", src: "sleep.gif" };
 const wave = { name: "custom:7", label: "招手", src: "wave.gif" };
@@ -155,6 +155,8 @@ it("imports multiple GIFs without an original pack, recovers after cancellation 
 });
 
 it("uses saved bindings, retains them across rename, and only removes deleted references from saved and draft rules", async () => {
+  // Keep scheduled playback outside this test of draft vs applied bindings.
+  vi.setSystemTime(new Date(2026, 0, 1, 9, 30));
   const rules = defaultRules(clips);
   rules.windows = [wave, nod].map(c => ({from:"10:00",to:"11:00",clip:c.name}));
   rules.bindings.hover = [nod.name];

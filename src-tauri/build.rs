@@ -69,6 +69,7 @@ fn main() {
         "clip_media",
         "count",
         "edit_library",
+        "show_menu",
         "set_visible",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().plugin("desktop-pet", pet))

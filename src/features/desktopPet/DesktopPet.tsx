@@ -1,8 +1,9 @@
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { PawPrint, X } from "lucide-react";
+import { PawPrint } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { libraryKey, loadClips, mountPetController, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
-import { PetPlayer } from "./PetPlayer";
+import { PetPlayer, type PetControls } from "./PetPlayer";
 import { PetPage } from "./PetPage";
 import { usePetReaction, type Mood } from "./usePetReaction";
 import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "../../plugins/api";
@@ -38,6 +39,9 @@ function FloatingPet(): ReactElement {
   const reaction = usePetReaction("overlay");
   const [pack, setPack] = useState<ReturnType<typeof playback> | null>(null);
   const [error, setError] = useState("");
+  const [operationError, setOperationError] = useState("");
+  const controls = useRef<PetControls>(null);
+  const menuOpen = useRef(false);
   useEffect(() => {
     let revision = 0;
     async function load() {
@@ -58,16 +62,33 @@ function FloatingPet(): ReactElement {
     window.addEventListener("storage", changed);
     return () => { revision = -1; window.removeEventListener("storage", changed); };
   }, []);
-  const report = (reason: unknown) => setError(String(reason));
+  const report = (reason: unknown) => setOperationError(String(reason));
   const close = () => void getCurrentWindow().close().catch(report);
   function drag() {
-    setError("");
+    setOperationError("");
     void getCurrentWindow().startDragging().catch(report);
   }
-  return <div className="pet-overlay" onContextMenu={event => event.preventDefault()} onKeyDown={event => { if (event.key === "Escape") close(); }}>
-    {pack?.rules && <PetPlayer key={JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={drag} />}
-    <button className="pet-close" title="关闭桌宠" aria-label="关闭桌宠" onClick={close}><X /></button>
-    {error && <span role="alert">{error}</span>}
+  async function showMenu(keyboard: boolean) {
+    if (menuOpen.current) return;
+    menuOpen.current = true;
+    setOperationError("");
+    const snapshot = controls.current;
+    try {
+      const choice = await invoke<"change" | "pin" | "resume" | "close" | null>("plugin:desktop-pet|show_menu", {
+        keyboard, canChange: snapshot?.canChange ?? false, pinned: snapshot?.pinned ?? null,
+      });
+      if (choice === "close") close();
+      if (choice === "change") controls.current?.change();
+      if (choice === "pin" && snapshot) controls.current?.pin(snapshot.current);
+      if (choice === "resume") controls.current?.pin(null);
+    } catch (reason) { report(reason); }
+    finally { menuOpen.current = false; }
+  }
+  return <div className="pet-overlay" tabIndex={pack?.rules ? undefined : 0}
+    onContextMenu={event => { event.preventDefault(); void showMenu(event.button !== 2); }}
+    onKeyDown={event => { if (event.key === "Escape" && !menuOpen.current && !event.repeat) close(); }}>
+    {pack?.rules && <PetPlayer ref={controls} key={JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={drag} />}
+    {(operationError || error) && <span role="alert">{operationError || error}</span>}
   </div>;
 }
 

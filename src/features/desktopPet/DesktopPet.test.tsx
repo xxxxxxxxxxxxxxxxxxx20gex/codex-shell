@@ -475,13 +475,71 @@ it("only reads previews on opening the page while off, reusing them on enable", 
   expect(invoke).toHaveBeenCalledExactlyOnceWith("plugin:desktop-pet|clips");
 });
 
+it("keeps the overlay bare and dismisses the menu without triggering a click, drag or close", async () => {
+  let dismiss!: () => void;
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockReturnValueOnce(new Promise<void>(resolve => { dismiss = resolve; }));
+  render(<PluginHost label="desktop-pet" />);
+  const player = await screen.findByLabelText("切换桌宠动作");
+  fireEvent.pointerEnter(player);
+  fireEvent.pointerDown(player, {button:2});
+  expect(screen.getAllByRole("button")).toEqual([player]);
+  expect(player.getAttribute("title")).toBeNull();
+  expect(fireEvent.contextMenu(player, { button:2 })).toBe(false);
+  expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|show_menu", {keyboard:false, canChange:true, pinned:false});
+  fireEvent.contextMenu(player);
+  fireEvent.keyDown(player, { key:"Escape" });
+  await act(async () => dismiss());
+  expect(invoke).toHaveBeenCalledTimes(2);
+  expect(startDragging).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  expect(player.querySelector("img")?.getAttribute("src")).toBe("one.gif");
+});
+
+it("pins the clip from menu opening, switches it manually and resumes without persisting changes", async () => {
+  vi.useFakeTimers();
+  let choose!: (choice: string) => void;
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockReturnValueOnce(new Promise(resolve => { choose = resolve; }))
+    .mockResolvedValueOnce("change").mockResolvedValueOnce("resume");
+  render(<PluginHost label="desktop-pet" />);
+  await act(async () => {});
+  const player = screen.getByLabelText("切换桌宠动作");
+  const src = () => player.querySelector("img")?.getAttribute("src");
+  fireEvent.click(player);
+  expect(src()).toBe("two.gif");
+  fireEvent.contextMenu(player, {button:0});
+  expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|show_menu", {keyboard:true, canChange:true, pinned:false});
+  act(() => vi.advanceTimersByTime(6000));
+  expect(src()).toBe("one.gif");
+  await act(async () => choose("pin"));
+  act(() => vi.advanceTimersByTime(70000));
+  expect(src()).toBe("two.gif");
+  await act(async () => { fireEvent.contextMenu(player, {button:2}); });
+  expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|show_menu", {keyboard:false, canChange:true, pinned:true});
+  expect(src()).toBe("one.gif");
+  fireEvent.click(player);
+  expect(src()).toBe("two.gif");
+  await act(async () => { fireEvent.contextMenu(player, {button:0}); });
+  expect(src()).toBe("one.gif");
+  expect(localStorage.getItem(rulesKey)).toBeNull();
+});
+
+it("keeps close available when assets or the menu fail and retries without playback controls", async () => {
+  vi.mocked(invoke).mockRejectedValueOnce("读取失败").mockRejectedValueOnce("菜单失败").mockResolvedValueOnce("close");
+  close.mockResolvedValueOnce(undefined);
+  render(<PluginHost label="desktop-pet" />);
+  const alert = await screen.findByText("读取失败");
+  fireEvent.contextMenu(alert, {button:2});
+  fireEvent.contextMenu(await screen.findByText("菜单失败"), {button:2});
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|show_menu", {keyboard:false, canChange:false, pinned:null});
+});
+
 it("does not change the saved preference when native close fails", async () => {
   localStorage.setItem(key, "floating");
   close.mockRejectedValueOnce(new Error("无法关闭"));
-  vi.mocked(invoke).mockResolvedValueOnce(clips);
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockResolvedValueOnce("close");
   render(<PluginHost label="desktop-pet" />);
-  await screen.findByLabelText("切换桌宠动作");
-  fireEvent.click(screen.getByLabelText("关闭桌宠"));
+  fireEvent.contextMenu(await screen.findByLabelText("切换桌宠动作"), {button:2});
   expect((await screen.findByRole("alert")).textContent).toContain("无法关闭");
   expect(localStorage.getItem(key)).toBe("floating");
 });

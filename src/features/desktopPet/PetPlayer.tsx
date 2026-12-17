@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type Ref, type RefObject } from "react";
 import { poolsFor, type Clip, type PetRules } from "./petRules";
 import { picks } from "./petCatalog";
 import { PetImage } from "./PetImage";
@@ -14,22 +14,33 @@ function subscribeVisibility(notify: () => void): () => void {
   return () => document.removeEventListener("visibilitychange", notify);
 }
 
-type Props = { clips: Clip[]; rules: PetRules; phase?: WorkspacePhase; typing?: boolean; reaction?: Reaction | null; onDrag?: () => void; docked?: boolean; lastMeal?: RefObject<string> };
+export type PetControls = {
+  current: string;
+  pinned: boolean | null;
+  canChange: boolean;
+  change: () => void;
+  pin: (name: string | null) => void;
+};
 
-export function PetPlayer({ clips, rules, phase = "idle", typing = false, reaction, onDrag, docked, lastMeal }: Props): ReactElement {
+type Props = { clips: Clip[]; rules: PetRules; phase?: WorkspacePhase; typing?: boolean; reaction?: Reaction | null; onDrag?: () => void; docked?: boolean; lastMeal?: RefObject<string>; ref?: Ref<PetControls> };
+
+export function PetPlayer({ clips, rules, phase = "idle", typing = false, reaction, onDrag, docked, lastMeal, ref }: Props): ReactElement {
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
   const { pools, manual, byName, themed, customized } = library;
   const { cue, play, clear } = usePetCue(hidden);
   const [dismissed, setDismissed] = useState<Reaction | null>();
   const [broken, setBroken] = useState(false);
+  const [locked, setLocked] = useState<string | null>(null);
+  const pinned = locked === null ? undefined : byName.get(locked);
+  const automatic = rules.automatic && !pinned;
   const recent = useRef<string[]>([]);
   const pick = useCallback((choices: Clip[]) => {
     const history = recent.current.slice(0, Math.max(0, choices.length - 1));
     const fresh = choices.filter(c => !history.includes(c.name));
     return fresh[Math.floor(Math.random() * fresh.length)].name;
   }, []);
-  const event = rules.automatic && reaction && reaction !== dismissed ? reaction : null;
+  const event = automatic && reaction && reaction !== dismissed ? reaction : null;
   const action = useMemo(() => {
     if (!event) return;
     const special = event.accent && !customized(event.kind) ? themed(picks[event.accent]) : [];
@@ -38,8 +49,8 @@ export function PetPlayer({ clips, rules, phase = "idle", typing = false, reacti
     return options[Math.floor((event.sample ?? 0) * options.length)];
   }, [event, pools, themed, customized]);
   const localMeal = useRef("");
-  const rotation = usePetRotation(library, rules, phase, hidden || !!action || !!cue, typing, pick, lastMeal ?? localMeal);
-  const visible = action ?? (cue && byName.get(cue.name)) ?? rotation.clip;
+  const rotation = usePetRotation(library, rules, phase, hidden || !!pinned || !!action || !!cue, typing, pick, lastMeal ?? localMeal);
+  const visible = pinned ?? action ?? (cue && byName.get(cue.name)) ?? rotation.clip;
 
   useLayoutEffect(() => {
     recent.current = [visible.name, ...recent.current.filter(id => id !== visible.name)].slice(0, 3);
@@ -54,7 +65,10 @@ export function PetPlayer({ clips, rules, phase = "idle", typing = false, reacti
     if (hidden || (kind === "hover" && !canHover)) return false;
     if (kind !== "click" && action && (event?.kind === "turnFailed" || kind === "drag")) return false;
     if (kind === "click") setBroken(false);
-    if (!rules.automatic) { rotation.setName(pick(manual)); return true; }
+    if (!automatic) {
+      if (pinned) setLocked(pick(manual)); else rotation.setName(pick(manual));
+      return true;
+    }
     let choices: Clip[];
     if ((kind === "hold" || kind === "stroke") && !pools[kind].length) return false;
     if (rotation.sleeping && kind !== "drag") choices = pools.wake.length ? pools.wake : [library.initial];
@@ -69,9 +83,22 @@ export function PetPlayer({ clips, rules, phase = "idle", typing = false, reacti
     play(kind, pick(choices), 2000);
     return true;
   }
-  const gestures = usePetGestures(rules.automatic, hidden, canHover, respond, () => clear("hover"), onDrag);
+  useImperativeHandle(ref, () => ({
+    current: visible.name,
+    pinned: rules.automatic && (!broken || pinned) ? !!pinned : null,
+    canChange: broken || manual.some(clip => clip !== visible),
+    change: () => respond("click"),
+    pin(name) {
+      if (!rules.automatic || (name !== null && !byName.has(name))) return;
+      clear();
+      setDismissed(reaction);
+      setLocked(name);
+    },
+  }));
+  const gestures = usePetGestures(automatic, hidden, canHover, respond, () => clear("hover"), onDrag);
   return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作"
-    title={rules.automatic ? "点击、长按或来回抚摸" : "点击切换动作"} {...gestures}>
+    aria-haspopup={onDrag ? "menu" : undefined} aria-keyshortcuts={onDrag ? "Shift+F10" : undefined}
+    title={onDrag ? undefined : rules.automatic ? "点击、长按或来回抚摸" : "点击切换动作"} {...gestures}>
     {broken && "无法播放，点击切换"}
     {!broken && !hidden && <PetImage clip={visible} onBroken={() => setBroken(true)} onReady={action ? event?.ready : cue ? cue.ready : rotation.ready} />}
   </button>;

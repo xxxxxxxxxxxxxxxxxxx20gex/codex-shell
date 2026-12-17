@@ -7,6 +7,7 @@ mod collection;
 mod gif_data;
 mod library;
 mod media;
+mod menu;
 use gif_data::valid_header;
 
 const LIMIT: u64 = 256 * 1024;
@@ -142,10 +143,10 @@ async fn set_visible(window: WebviewWindow, visible: bool) -> Result<(), String>
     let area = monitor.work_area();
     let scale = monitor.scale_factor();
     let x = (f64::from(area.position.x) + f64::from(area.size.width)) / scale - 184.;
-    let y = (f64::from(area.position.y) + f64::from(area.size.height)) / scale - 164.;
+    let y = (f64::from(area.position.y) + f64::from(area.size.height)) / scale - 147.;
     WebviewWindowBuilder::new(app, PET, WebviewUrl::App("index.html".into()))
         .title("栖舟桌宠")
-        .inner_size(162., 140.)
+        .inner_size(162., 123.)
         .position(x, y)
         .transparent(true)
         .decorations(false)
@@ -166,6 +167,7 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             media::clip_media,
             count,
             library::edit_library,
+            menu::show_menu,
             set_visible
         ])
         .on_event(|app, event| {
