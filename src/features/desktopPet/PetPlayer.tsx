@@ -4,7 +4,8 @@ import { picks } from "./petCatalog";
 import { PetImage } from "./PetImage";
 import { SpriteFrame } from "./SpriteFrame";
 import { companionPack, sleepPack, sleepRow, spritePack, whitePack, type Sprite } from "./sprite";
-import { extra, pageFor } from "./whiteActions";
+import { dog, pageFor } from "./dogAtlas";
+import { friendsGesture, friendsPack, sameCast, thinkingRow } from "./dogLife";
 import { role, roleCount } from "./companion";
 import type { Mood, Reaction } from "./usePetReaction";
 import { usePetRotation } from "./usePetRotation";
@@ -29,7 +30,8 @@ type Props = Partial<Mood> & { clips: Clip[]; rules: PetRules; onDrag?: () => vo
 
 export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, reaction, onDrag, docked, lastMeal, ref, ...gif }: Props & { sprite?: Sprite }): ReactElement {
   const companion = sprite?.tracks.length === roleCount ? sprite : undefined;
-  const { clips, rules } = companion?.whiteDog ? whitePack : companion ? companionPack :
+  const friends = companion?.pack === "friends-v1";
+  const { clips, rules } = friends ? friendsPack : companion?.pack === "white-v1" ? whitePack : companion ? companionPack :
     sprite ? (sprite.tracks[sleepRow] ? sleepPack : spritePack) : gif;
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
@@ -49,11 +51,11 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   const event = automatic && reaction && reaction !== dismissed ? reaction : null;
   const action = useMemo(() => {
     if (!event) return;
-    const special = event.accent && !customized(event.kind) ? themed(picks[event.accent]) : [];
+    const special = event.accent && (friends || !customized(event.kind)) ? themed(picks[event.accent]) : [];
     const pool = special.length ? special : pools[event.kind];
     const options = pool.length > 1 ? pool.filter(c => c.name !== event.avoid) : pool;
     return options[Math.floor((event.sample ?? 0) * options.length)];
-  }, [event, pools, themed, customized]);
+  }, [event, pools, themed, customized, friends]);
   const localMeal = useRef("");
   const pondering = !!companion && thinking && phase === "working";
   const rotation = usePetRotation(library, rules, phase, hidden || !!pinned || !!action || !!cue || !!pondering, typing, pick, lastMeal ?? localMeal, companion);
@@ -69,7 +71,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   }, [noticing, cue, looking, hidden]);
   const attention = phase === "idle" ? role.wait : role.look;
   const feedback = noticing ? companionPack.clips[attention] : chosen;
-  const thought = pondering ? companionPack.clips[role.think] : undefined;
+  const thought = pondering ? friends ? friendsPack.clips[thinkingRow(rotation.clip.row ?? role.work)] : companionPack.clips[role.think] : undefined;
   const response = event?.kind === "messageAccepted" && thought ? thought : action;
   const visible = pinned ?? response ?? feedback ?? thought ?? rotation.clip;
 
@@ -92,9 +94,13 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     }
     let choices: Clip[];
     if ((kind === "hold" || kind === "stroke") && !pools[kind].length) return false;
-    if (companion?.whiteDog && phase === "idle" && rotation.clip.row === role.sleep && kind !== "drag") {
-      choices = kind === "stroke" ? [whitePack.clips[extra.listening]] : pools.wake;
-    } else if (companion?.whiteDog && phase === "idle" && kind !== "click" && kind !== "hover") {
+    if (friends) {
+      const row = visible.row ?? role.idle;
+      choices = rotation.sleeping && kind !== "drag" ? sameCast(pools.wake, row) :
+        friendsGesture(kind, row, phase !== "idle", kind === "click" || kind === "puzzled" ? [] : pools[kind]);
+    } else if (companion?.pack && phase === "idle" && rotation.clip.row === role.sleep && kind !== "drag") {
+      choices = kind === "stroke" ? [whitePack.clips[dog.listening]] : pools.wake;
+    } else if (companion?.pack && phase === "idle" && kind !== "click" && kind !== "hover") {
       choices = pools[kind === "puzzled" ? "hold" : kind];
     } else if (companion && kind !== "hover") {
       const friendly = phase !== "idle" ? role.reply : kind === "repeatedClick" || kind === "puzzled" ? role.done : role.wave;

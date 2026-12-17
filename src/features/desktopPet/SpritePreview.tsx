@@ -3,7 +3,8 @@ import { ChevronRight, Copy, Import, ListVideo, Pause, Play, Square } from "luci
 import { sleepRow, spriteLabels, type Sprite } from "./sprite";
 import { SpriteFrame } from "./SpriteFrame";
 import { rehearsals, role, roleCount } from "./companion";
-import { extraClips, linkedPreview } from "./whiteActions";
+import { actorOf, atlasClips, linkedPreview } from "./dogAtlas";
+import { stories } from "./dogLife";
 import { loopDelays, maxDuration, minimumDuration, originalDuration, setLoop, type Timing } from "./spriteTiming";
 
 function Duration({ label, track, disabled, change }: {
@@ -62,6 +63,8 @@ const FrameLine = memo(function FrameLine({ sprite, variable, r, offset, current
 
 const classic = [[1, 1920], [0, 620], [sleepRow, 2240], [1, 960]];
 const full = rehearsals.flatMap(run => run.steps);
+const together = stories.flatMap(run => run.steps);
+const casts = ["小白", "小黄", "双狗"].map(actor => ({ actor, clips: atlasClips.filter(c => actorOf(c.row) === actor) }));
 const groups = [
   { label: "日常", slots: [role.idle, role.wait, role.done, role.sad, role.wave] },
   { label: "办公", slots: [role.work, role.think, role.cheer, role.look, role.reply] },
@@ -74,7 +77,9 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
 }) {
   const hasSleep = !!sprite.tracks[sleepRow];
   const companion = sprite.tracks.length === roleCount;
-  const all = companion ? full : classic;
+  const friends = sprite.pack === "friends-v1";
+  const all = friends ? together : companion ? full : classic;
+  const sequences = friends ? stories : sprite.pack ? [...rehearsals, linkedPreview] : rehearsals;
   const [run, setRun] = useState(hasSleep && rehearse ? { steps: all, index: 0 } : null);
   const [unavailable, setUnavailable] = useState(false);
   const stopOnFailure = useCallback(() => { setRun(null); setUnavailable(true); }, []);
@@ -112,7 +117,7 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
 
   return <section className="pet-frame-preview" aria-label="动作预览">
     <div className="pet-row">
-      <h2>动作预览</h2>
+      <h2>{friends ? "小白 · 小黄 · 双狗" : "动作预览"}</h2>
       {unavailable ? <p role="alert">扩展动作加载失败，请重新试播联动</p> : <p role="status">{status}</p>}
     </div>
     <div className="pet-frame-layout">
@@ -125,15 +130,21 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
               onClick={() => setCursor({ row, start: Math.min(frame, count - 1), paused: !paused })}>
               {paused ? <Play /> : <Pause />}
             </button>}
-          <span>{spriteLabels[row] ?? extraClips.find(clip => clip.row === row)?.label}</span>
+          <span>{friends && `${actorOf(row)} · `}{spriteLabels[row] ?? atlasClips.find(clip => clip.row === row)?.label}</span>
           <span>{run ? `${run.index + 1}/${run.steps.length}` : `${Math.min(frame + 1, count)}/${count}`}</span>
         </div>
       </div>
       <div>
         {hasSleep && <div className="pet-sequences" role="group" aria-label="试播行为链">
           <button onClick={() => play(all)} aria-pressed={run?.steps === all}><ListVideo />动作连播</button>
-          {companion && (sprite.whiteDog ? [...rehearsals, linkedPreview] : rehearsals).map(({ name, steps }) => <button key={name} aria-pressed={run?.steps === steps}
+          {companion && sequences.map(({ name, steps }) => <button key={name} aria-pressed={run?.steps === steps}
             onClick={() => play(steps)}>{name}</button>)}
+          {friends && <select aria-label="试播扩展动作" value="" onChange={e => play([[Number(e.target.value), 0]])}>
+            <option disabled value="">更多动作</option>
+            {casts.map(({ actor, clips }) => <optgroup key={actor} label={actor}>
+              {clips.map(clip => <option key={clip.row} value={clip.row}>{clip.label}</option>)}
+            </optgroup>)}
+          </select>}
         </div>}
         {companion ? <div className="pet-pose-groups">{groups.map(({ label, slots }) =>
           <div key={label} role="group" aria-label={`${label}动作`}><span>{label}</span>{slots.map(pose)}</div>

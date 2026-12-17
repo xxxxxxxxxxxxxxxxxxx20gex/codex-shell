@@ -1,9 +1,9 @@
 import { frameClock, loopDelays, type Timing } from "./spriteTiming";
 import { atDesk, role } from "./companion";
-import { pageFor, pages } from "./whiteActions";
+import { actorOf, dog, pageFor, pages, whiteOnLeft } from "./dogAtlas";
 
-type Step = { row: number; frame: number; ms: number };
-export type Position = { row: number; frame: number };
+export type Position = { row: number; frame: number; mirror?: boolean };
+type Step = Position & { ms: number };
 
 // Extra sheets join the base tracks at a loop pose, never midway through a
 // shared transition. Partial moves keep their actual frame for reversal.
@@ -12,7 +12,7 @@ function junction(row: number) {
   return page === pages.lying ? role.sleep : page ? role.idle : row;
 }
 
-export function transition(tracks: Timing[], from: Position | undefined, destination: number) {
+function baseTransition(tracks: Timing[], from: Position | undefined, destination: number) {
   const target = junction(destination);
   if (from && pageFor(from.row)) {
     const row = junction(from.row);
@@ -55,7 +55,30 @@ export function transition(tracks: Timing[], from: Position | undefined, destina
   return steps;
 }
 
-export function playbackClock(tracks: Timing[], from: Position | undefined, target: number, resume?: number, track = tracks[target]) {
+// The peek clip begins with white alone; the hug begins with yellow alone.
+// Reversing the joining motion lets one dog stay behind when the other leaves.
+export function transition(tracks: Timing[], from: Position | undefined, destination: number) {
+  if (!from || actorOf(from.row) === actorOf(destination)) return baseTransition(tracks, from, destination);
+  const source = actorOf(from.row);
+  const target = actorOf(destination);
+  const left = source === "双狗" ? from.mirror || whiteOnLeft.has(from.row) : whiteOnLeft.has(destination);
+  const steps = baseTransition(tracks, from, role.idle);
+  function meet(actor: "小白" | "小黄", entering: boolean) {
+    const row = actor === "小白" ? dog.peek : left ? dog.reassure : dog.hug;
+    if (entering && (destination === row || (actor === "小黄" && [dog.hug, dog.cuddle, dog.sleepyHug].includes(destination)))) return;
+    const first = row === dog.reassure ? 5 : 0;
+    const end = row === dog.peek ? 4 : first + 5;
+    const last = !entering && from?.row === row ? Math.min(from.frame, end) : end;
+    for (let i = first; i <= last; i++) {
+      steps.push({ row, frame: entering ? i : last - i + first, ms: 55, mirror: row === dog.peek && left });
+    }
+  }
+  if (source !== "双狗") meet(source, true);
+  if (target !== "双狗") meet(target, false);
+  return steps.concat(baseTransition(tracks, { row: role.idle, frame: tracks[role.idle].enter ?? 0 }, destination));
+}
+
+export function playbackClock(tracks: Timing[], from: Position | undefined, target: number, resume?: number, track = tracks[target], settle = false) {
   const { enter = 0, exit = 0, duration, delays } = track;
   const steps = resume === undefined ? transition(tracks, from, target) : [];
   let start = 0;
@@ -77,10 +100,13 @@ export function playbackClock(tracks: Timing[], from: Position | undefined, targ
   return (elapsed: number) => {
     if (elapsed < budget) {
       let end = 0;
-      for (const { row, frame, ms } of steps) {
+      for (const { row, frame, ms, mirror } of steps) {
         end += ms * budget / total;
-        if (elapsed < end) return { row, frame, remaining: end - elapsed, looping: false };
+        if (elapsed < end) return { row, frame, mirror, remaining: end - elapsed, looping: false };
       }
+    }
+    if (settle && elapsed >= budget + duration) {
+      return { row: target, frame: delays.length - exit - 1, remaining: 120, looping: true, resting: elapsed - budget - duration };
     }
     const { frame, remaining } = loop(elapsed - budget);
     return { row: target, frame: frame + enter, remaining, looping: true };

@@ -289,6 +289,10 @@ try {
   await overlay.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, clips[0]);
   await checkSprites(page,overlay);
   await overlay.close();
+  // Drop the sprite IPC reader and its base64 cache before exercising the
+  // gallery fixture, which identifies the active GIF by its original URL.
+  await page.reload();
+  await page.waitForFunction(()=>typeof window.mount==='function');
   // Use a full page of thumbnails, even when the playback fixture has only two clips.
   await page.evaluate(tags => {
     window.clips.push(...tags.map(tag => ({name:tag,tag,src:'/bundled/desktop-pets/'+tag+'.gif'})));

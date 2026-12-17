@@ -150,7 +150,7 @@ export function withoutClip(rules: PetRules, id: string, remaining: Clip[]): Pet
 }
 
 export function isMealPreset(slot: Slot, clip: Clip) {
-  return (clip.name === "mealtime" || (!clip.label && clip.tag && picks.meal.includes(clip.tag))) &&
+  return (clip.name === "mealtime" || ((!clip.label || clip.row !== undefined) && clip.tag && picks.meal.includes(clip.tag))) &&
     presets.some(([from,to,name]) => from === slot.from && to === slot.to && (name === "mealtime" || name === "originalMeal"));
 }
 

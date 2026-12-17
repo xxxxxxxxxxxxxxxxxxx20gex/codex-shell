@@ -3,13 +3,13 @@ import { gifBlob } from "./PetImage";
 import { cell, columns, encodeSprite, validateFrames } from "./sprite";
 import { frameOffset, maxFrames, originalDuration, type Timing } from "./spriteTiming";
 import { role, roleCount } from "./companion";
+import { baseSources as sources } from "./dogAtlas";
 
 // Choreography for the bundled artwork only. Coordinates are in its 240px GIF space.
-const sources = ["待机/坐起_19弹", "开心/完成_3弹", "倾听/盯_19弹", "开心/好的_17弹", "害羞/不了不了_7弹", "打招呼/挥手_17弹", "睡觉/困_28弹"];
 type Paint = (ctx: CanvasRenderingContext2D) => void;
 type Frame = { paint: Paint; ms: number };
 
-export async function whiteDog(signal: AbortSignal) {
+export async function whiteDog(signal: AbortSignal, pack: "white-v1" | "friends-v1") {
   const files: Blob[] = [];
   for (const tag of sources) {
     signal.throwIfAborted();
@@ -112,5 +112,5 @@ export async function whiteDog(signal: AbortSignal) {
     ctx.restore();
   });
   validateFrames(ctx, timing);
-  return { ...await encodeSprite(sheet, timing), whiteDog: true };
+  return { ...await encodeSprite(sheet, timing), pack };
 }

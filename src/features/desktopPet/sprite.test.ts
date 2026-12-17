@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { actionKeys, poolsFor } from "./petRules";
 import { actionPrompt, columns, companionPack, prepareSprite, rows, sleepPack, sleepRow, spritePack, spritePrompt, whitePack } from "./sprite";
-import { extra, extraClips, linkedPreview, pages } from "./whiteActions";
+import { dog as extra, whiteClips as extraClips, linkedPreview, pages } from "./dogAtlas";
 import { role, roleCount } from "./companion";
 import { playbackClock, transition } from "./spritePlayback";
 import { frameClock, pngTiming, setLoop, withTiming } from "./spriteTiming";
@@ -12,10 +12,10 @@ const plain = { delays: [100, 200], duration: 300 };
 it("keeps extra pages local to marked packets, with all six clips reachable from the shared scheduler", async () => {
   const header = new Uint8Array(33);
   new DataView(header.buffer).setUint32(8, 13);
-  for (const marked of [false, true]) {
+  for (const marked of [undefined, "white-v1", "friends-v1"] as const) {
     const file = withTiming(new Blob([header]), companionPack.clips.map(() => plain), marked);
     const decoded = pngTiming(new DataView(await file.arrayBuffer()), rows.length, file);
-    expect(decoded.whiteDog).toBe(marked);
+    expect(decoded.pack).toBe(marked);
     expect(decoded.tracks).toEqual(companionPack.clips.map(() => plain));
   }
   const { pools, idle } = poolsFor(whitePack.clips, whitePack.rules);

@@ -133,6 +133,7 @@
 .pet-transport span:last-child { color: var(--text-muted); }
 .pet-sequences { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-3); }
 .pet-sequences button { justify-content: center; padding-inline: var(--space-3); }
+.pet-page .pet-sequences select { font-size: var(--text-label); min-height: var(--control-height-compact); padding-block: 0; }
 .pet-studio .pet-sequences button[aria-pressed=true] { color: var(--text-on-action); background: var(--surface-action); }
 .pet-pose-groups { display: grid; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-block: var(--space-3); }
 .pet-pose-groups > div { display: grid; grid-template-columns: 3em repeat(5, minmax(0, 1fr)); align-items: center; gap: var(--space-1); max-width: 460px; }

@@ -40,6 +40,6 @@ export async function replaceLoop(sprite: Sprite, row: number, file: Blob) {
       });
     });
     validateFrames(ctx, tracks);
-    return { ...await encodeSprite(canvas, tracks), whiteDog: sprite.whiteDog };
+    return { ...await encodeSprite(canvas, tracks), pack: sprite.pack };
   } finally { strip.close(); }
 }

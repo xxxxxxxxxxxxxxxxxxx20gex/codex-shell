@@ -36,7 +36,7 @@ function InlinePet({ docked }: { docked?: boolean }): ReactElement | null {
   const pet = useContext(PetContext);
   const reaction = useContext(ReactionContext);
   const sprite = useContext(SpriteContext)?.active;
-  return pet?.mode === "inline" && pet.rules ? <PetPlayer sprite={sprite} docked={docked} key={sprite ? "sprite" : JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} {...reaction} /> : null;
+  return pet?.mode === "inline" && pet.rules ? <PetPlayer sprite={sprite} docked={docked} key={sprite ? sprite.pack ?? "sprite" : JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} {...reaction} /> : null;
 }
 
 function FloatingPet(): ReactElement {
@@ -92,7 +92,7 @@ function FloatingPet(): ReactElement {
   return <div className="pet-overlay" tabIndex={pack?.rules ? undefined : 0}
     onContextMenu={event => { event.preventDefault(); void showMenu(event.button !== 2); }}
     onKeyDown={event => { if (event.key === "Escape" && !menuOpen.current && !event.repeat) close(); }}>
-    {pack?.rules && <PetPlayer sprite={sprite} ref={controls} key={sprite ? "sprite" : JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={drag} />}
+    {pack?.rules && <PetPlayer sprite={sprite} ref={controls} key={sprite ? sprite.pack ?? "sprite" : JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={drag} />}
     {(operationError || error || spriteError) && <span role="alert">{operationError || error || spriteError}</span>}
   </div>;
 }

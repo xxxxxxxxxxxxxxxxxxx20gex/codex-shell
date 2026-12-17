@@ -1,7 +1,7 @@
 import { actionKeys, type Action, type PetRules } from "./petRules";
 import { extras, role, roleCount } from "./companion";
-import { extra, extraClips } from "./whiteActions";
-import { frameOffset, maxTimingBytes, pngTiming, withTiming, type Timing } from "./spriteTiming";
+import { dog, whiteClips } from "./dogAtlas";
+import { frameOffset, maxTimingBytes, pngTiming, withTiming, type SpritePack, type Timing } from "./spriteTiming";
 
 // Row order is the portable PNG format. Each pose is [x, y, degrees, scaleX, scaleY]
 // in a 256px cell, pivoting at the character's feet.
@@ -59,12 +59,12 @@ export const companionPack = {
   } },
 };
 const whiteBindings = { ...companionPack.rules.bindings,
-  hold: [`sprite:${extra.question}`], wake: [`sprite:${extra.curious}`], undo: [`sprite:${extra.question}`],
+  hold: [`sprite:${dog.question}`], wake: [`sprite:${dog.curious}`], undo: [`sprite:${dog.question}`],
 };
 // These slots use the same curated gesture pools as GIF playback.
 for (const key of ["stroke", "repeatedClick", "drag"] as const) delete whiteBindings[key];
 export const whitePack = {
-  clips: [...companionPack.clips, ...extraClips],
+  clips: [...companionPack.clips, ...whiteClips],
   rules: { ...companionPack.rules, bindings: whiteBindings },
 };
 export const columns = 8;
@@ -94,7 +94,7 @@ async function checkPng(blob: Blob, sheet: boolean, strip = false) {
     throw new Error("请选择 PNG 图片");
   }
   const width = view.getUint32(16), height = view.getUint32(20);
-  const { tracks, png, whiteDog } = pngTiming(view, rows.length, blob);
+  const { tracks, png, pack } = pngTiming(view, rows.length, blob);
   if (strip && (tracks || width !== columns * cell || height !== cell)) throw new Error("请选择 2048×256 透明 PNG 动作条");
   if (!sheet && (!width || !height || width > 2048 || height > 2048)) throw new Error("立绘宽高须在 1–2048 像素内");
   const cols = sheet ? width / cell : columns;
@@ -103,7 +103,7 @@ async function checkPng(blob: Blob, sheet: boolean, strip = false) {
   if (sheet && !full && (![4, columns].includes(cols) || height !== cell * (total ? Math.ceil(total / cols) : rows.length))) {
     throw new Error(`请选择栖舟导出的精灵图、${packSize}、${sheetSize} 或旧版 1024×1536。单张立绘请选「从立绘生成」。`);
   }
-  return { columns: cols, height: sheet ? height : rows.length * cell, png, whiteDog,
+  return { columns: cols, height: sheet ? height : rows.length * cell, png, pack,
     tracks: sheet && tracks ? tracks : full ? packTracks() : rows.map(({ duration }) => ({ duration, delays: Array<number>(cols).fill(duration / cols) })) };
 }
 
@@ -159,10 +159,10 @@ function drawPoses(ctx: CanvasRenderingContext2D, source: ImageBitmap) {
   }));
 }
 
-export type Sprite = { canvas: HTMLCanvasElement; png: Blob; columns: number; tracks: Timing[]; whiteDog?: boolean };
+export type Sprite = { canvas: HTMLCanvasElement; png: Blob; columns: number; tracks: Timing[]; pack?: SpritePack };
 
-export function spriteFile({ png, tracks, whiteDog }: Sprite) {
-  return withTiming(png, tracks, whiteDog);
+export function spriteFile({ png, tracks, pack }: Sprite) {
+  return withTiming(png, tracks, pack);
 }
 
 export async function encodeSprite(canvas: HTMLCanvasElement, tracks: Timing[]): Promise<Sprite> {
@@ -175,7 +175,7 @@ export async function encodeSprite(canvas: HTMLCanvasElement, tracks: Timing[]):
 
 export async function prepareSprite(blob: Blob, kind: "portrait" | "sheet" | "stored"): Promise<Sprite> {
   const sheet = kind !== "portrait";
-  const { columns, height, tracks, png, whiteDog } = await checkPng(blob, sheet);
+  const { columns, height, tracks, png, pack } = await checkPng(blob, sheet);
   const canvas = document.createElement("canvas");
   canvas.width = cell * columns; canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -189,7 +189,7 @@ export async function prepareSprite(blob: Blob, kind: "portrait" | "sheet" | "st
   } finally { source.close(); }
   validateFrames(ctx, tracks);
   // Saved PNGs are already normalized.
-  return kind === "stored" ? { canvas, png, columns, tracks, whiteDog } : { ...await encodeSprite(canvas, tracks), whiteDog: sheet && whiteDog };
+  return kind === "stored" ? { canvas, png, columns, tracks, pack } : { ...await encodeSprite(canvas, tracks), pack: sheet ? pack : undefined };
 }
 
 export function validateFrames(ctx: CanvasRenderingContext2D, tracks: Timing[]) {

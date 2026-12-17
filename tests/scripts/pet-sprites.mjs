@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { screenshot } from './screenshot.mjs';
+import { checkFriends } from './pet-friends.mjs';
 
 // Alternating blue/white 2px frames with unequal holds. No external fixture needed.
 function gif(count) {
@@ -88,7 +89,7 @@ async function installBundled(page) {
     window.readTags=[];
     const invoke=window.__TAURI_INTERNALS__.invoke;
     window.__TAURI_INTERNALS__.invoke=async(cmd,args)=>{
-      if(cmd!=='plugin:desktop-pet|clip_media'||!args.name.startsWith('小白/'))return invoke(cmd,args);
+      if(cmd!=='plugin:desktop-pet|clip_media'||!/^(小白|小金毛|双狗)\//.test(args.name))return invoke(cmd,args);
       window.readTags.push(args.name);
       if(window.failNext){window.failNext=false;throw Error('暂不可用');}
       const blob=await (await fetch('/bundled/desktop-pets/'+args.name+'.gif')).blob();
@@ -150,11 +151,11 @@ async function checkTransitions(page,panel,button,choose,player) {
   await button('停止连播').click();
   const timings=await page.evaluate(async()=>{
     const {decodeGifs}=await import('../../src/features/desktopPet/gifSprite.ts');
-    const {pages}=await import('../../src/features/desktopPet/whiteActions.ts');
+    const {pages}=await import('../../src/features/desktopPet/dogAtlas.ts');
     const {gifBlob}=await import('../../src/features/desktopPet/PetImage.tsx');
     const values=[];
-    for(const page of Object.values(pages)) {
-      const files=await Promise.all(page.map(({tag})=>gifBlob(`小白/${tag}`)));
+    for(const page of [pages.seated,pages.lying]) {
+      const files=await Promise.all(page.map(({tag})=>gifBlob(tag)));
       const {tracks}=await decodeGifs(files,new AbortController().signal,page.map(item=>item.label));
       for(const t of tracks)values.push(t.delays);
     }
@@ -280,6 +281,7 @@ export async function checkSprites(page,overlay) {
   assert(await panel.getByText(/循环帧：2048×256/).isHidden());
   await checkGifMaker(page,panel,button,choose,player);
   await checkTransitions(page,panel,button,choose,player);
+  await checkFriends(page,panel,button,choose,player);
   await panel.getByLabel('制作方式').selectOption('pack');
   await panel.getByLabel('角色描述').fill('原创角色');
   await button('复制制作指令').click();

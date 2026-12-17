@@ -57,9 +57,11 @@ function checksum(data: Uint8Array) {
   return (crc ^ -1) >>> 0;
 }
 
-export function withTiming(png: Blob, tracks: Timing[], whiteDog = false) {
+export type SpritePack = "white-v1" | "friends-v1";
+
+export function withTiming(png: Blob, tracks: Timing[], pack?: SpritePack) {
   const payload = new TextEncoder().encode(JSON.stringify(tracks.map((t, i) => t.useIdle ? { useIdle: true, duration: t.duration } :
-    whiteDog && !i ? { ...t, pack: "white-v1" } : t)));
+    pack && !i ? { ...t, pack } : t)));
   const chunk = new Uint8Array(payload.length + 12);
   const view = new DataView(chunk.buffer);
   view.setUint32(0, payload.length);
@@ -69,7 +71,7 @@ export function withTiming(png: Blob, tracks: Timing[], whiteDog = false) {
   return new Blob([png.slice(0, 33), chunk, png.slice(33)], { type: "image/png" });
 }
 
-function readTracks(data: Uint8Array, count: number) {
+function readTracks(data: Uint8Array, count: number): { tracks: Timing[]; pack?: SpritePack } {
   const invalid = new Error("精灵图动作时长信息无效，请重新导出");
   let raw: unknown;
   try { raw = JSON.parse(new TextDecoder().decode(data)); }
@@ -98,12 +100,13 @@ function readTracks(data: Uint8Array, count: number) {
     if (!Number.isInteger(duration) || duration < minimumDuration(loopDelays(track)) || duration > maxDuration) throw invalid;
     tracks.push(track);
   }
-  return { tracks, whiteDog: raw.length === roleCount && raw[0].pack === "white-v1" };
+  const pack: unknown = raw.length === roleCount && raw[0].pack;
+  return { tracks, pack: pack === "white-v1" || pack === "friends-v1" ? pack : undefined };
 }
 
 export function pngTiming(view: DataView, count: number, png: Blob) {
   let tracks: Timing[] | undefined;
-  let whiteDog = false;
+  let pack: SpritePack | undefined;
   for (let pos = 8; pos + 12 <= view.byteLength;) {
     const length = view.getUint32(pos);
     const tag = view.getUint32(pos + 4);
@@ -114,10 +117,10 @@ export function pngTiming(view: DataView, count: number, png: Blob) {
       if (tracks || length + 12 > maxTimingBytes) throw new Error("精灵图动作信息异常");
       const bytes = new Uint8Array(view.buffer, view.byteOffset + pos + 4, length + 4);
       if (checksum(bytes) !== view.getUint32(end)) throw new Error("精灵图动作信息已损坏");
-      ({ tracks, whiteDog } = readTracks(bytes.subarray(4), count));
+      ({ tracks, pack } = readTracks(bytes.subarray(4), count));
       png = new Blob([png.slice(0, pos), png.slice(end + 4)], { type: "image/png" });
     }
     pos = end + 4;
   }
-  return { tracks, png, whiteDog };
+  return { tracks, png, pack };
 }

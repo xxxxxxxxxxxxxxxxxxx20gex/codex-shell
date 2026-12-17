@@ -21,7 +21,7 @@ const rules = defaultRules(clips);
 
 it("dispatches white-pack sleep gestures, ignores late sheet requests and keeps work feedback at the desk", async () => {
   vi.useFakeTimers();
-  const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8, whiteDog: true,
+  const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8, pack: "white-v1",
     tracks: companionPack.clips.map(() => ({ delays: [500, 500], duration: 1000 })) };
   let resolve!: (media: {src:string;durationMs:number}) => void;
   vi.mocked(invoke).mockImplementation(() => new Promise(done => { resolve = done; }));

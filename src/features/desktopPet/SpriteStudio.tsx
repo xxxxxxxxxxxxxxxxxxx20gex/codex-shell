@@ -10,6 +10,7 @@ import type { Clip } from "./petRules";
 import { SpritePreview } from "./SpritePreview";
 import type { SpriteStore } from "./useSprite";
 import { whiteDog } from "./whiteDog";
+import type { SpritePack } from "./spriteTiming";
 
 export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean }) {
   const [draft, setDraft] = useState<Sprite>();
@@ -41,6 +42,14 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
     importing.current = kind;
     input.current?.click();
   }
+  function tryPack(pack: SpritePack) {
+    void run(async () => {
+      const task = new AbortController();
+      sample.current = task;
+      const dog = await whiteDog(task.signal, pack);
+      if (!task.signal.aborted) { setDraft(dog); setTrial(n => n + 1); }
+    });
+  }
   function commit(sprite: Sprite | undefined, active: boolean) {
     void run(async () => {
       await store.save(sprite, active);
@@ -57,6 +66,13 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   }
 
   return <div className="pet-studio">
+    <div className="pet-row">
+      <h2><PawPrint aria-hidden="true" />内置角色</h2>
+      <div className="pet-options">
+        <button disabled={busy || removing || making} onClick={() => tryPack("white-v1")}>试用小白</button>
+        <button className="pet-import" disabled={busy || removing || making} onClick={() => tryPack("friends-v1")}>试用双狗联动</button>
+      </div>
+    </div>
     <div className="pet-row">
       <h2><Sparkles aria-hidden="true" />AI 制作</h2>
       <select aria-label="制作方式" value={method} onChange={e => { setMethod(e.target.value); setStatus(""); }}>
@@ -76,12 +92,6 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
     <div className="pet-row">
       <h2>本地制作</h2>
       <div className="pet-options">
-        <button disabled={busy || removing || making} onClick={() => run(async () => {
-          const task = new AbortController();
-          sample.current = task;
-          const dog = await whiteDog(task.signal);
-          if (!task.signal.aborted) { setDraft(dog); setTrial(n => n + 1); }
-        })}><PawPrint />试用小白</button>
         <button disabled={busy || removing || making} onClick={() => pick("portrait")}><ImagePlus />从立绘生成</button>
         <button disabled={busy || removing} aria-expanded={making} onClick={() => {
           setMaking(!making); setError(""); setStatus("");
@@ -117,7 +127,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
     {(error || store.error) && <p role="alert">{error || store.error}</p>}
     {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
     {!making && preview && <>
-      <SpritePreview key={`${preview.columns}:${preview.tracks.map(t => t.delays.length).join()}:${trial}`} sprite={preview} rehearse={trial > 0}
+      <SpritePreview key={`${preview.pack}:${preview.columns}:${preview.tracks.map(t => t.delays.length).join()}:${trial}`} sprite={preview} rehearse={trial > 0}
         initialRow={draft && !trial && preview.tracks[editedRow] ? editedRow : 0}
         onReplace={pick} onPrompt={row => run(async () => {
           await writeClipboardText(actionPrompt(row, description));

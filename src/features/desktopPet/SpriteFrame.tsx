@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { cell, columns, spriteLabels, type Sprite } from "./sprite";
 import { role } from "./companion";
+import { frameLeft, pageFor, pages } from "./dogAtlas";
 import { useActionSheet } from "./useActionSheet";
 import { frameOffset } from "./spriteTiming";
 import { playbackClock, type Position } from "./spritePlayback";
@@ -17,7 +18,7 @@ type Props = {
 };
 
 export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, onReady, onFrame, onUnavailable }: Props) {
-  const { sheet, index, pose, failed } = useActionSheet(requested);
+  const { sheet, index, pose, meeting, failed } = useActionSheet(requested);
   const row = failed ? role.idle : requested;
   const ref = useRef<HTMLCanvasElement>(null);
   const last = useRef<{ sprite: Sprite; position: Position; looping: boolean } | null>(null);
@@ -32,31 +33,51 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
     const previous = last.current?.sprite === sprite ? last.current.position : undefined;
     last.current = null;
     const draw = (r: number, frame: number) => {
-      ctx.clearRect(0, 0, size, size);
-      if (sheet && pose && r === requested) {
-        const at = frameOffset(sheet.tracks, index) + frame;
-        ctx.drawImage(sheet.canvas, at % columns * cell + 8, Math.floor(at / columns) * cell + 8, 240, 240,
-          128 - pose.x * pose.scale, 209 - pose.y * pose.scale, 240 * pose.scale, 240 * pose.scale);
+      const page = pageFor(r);
+      if (page) {
+        const source = page === pages.meeting ? meeting : sheet;
+        if (!source) return;
+        const slot = page.findIndex(item => item.row === r);
+        const anchor = page[slot];
+        const at = frameOffset(source.tracks, slot) + Math.min(frame, source.tracks[slot].delays.length - 1);
+        const scale = anchor.scale;
+        ctx.drawImage(source.canvas, at % columns * cell + 8, Math.floor(at / columns) * cell + 8, 240, 240,
+          frameLeft(anchor, frame), 209 - anchor.y * scale, 240 * scale, 240 * scale);
       } else {
         const at = frameOffset(sprite.tracks, r) + frame;
         ctx.drawImage(sprite.canvas, (at % sprite.columns)*cell, Math.floor(at / sprite.columns)*cell, cell, cell, 0, 0, size, size);
       }
       if (r === row) onFrame?.(frame);
     };
-    if (paused || thumbnail) return draw(row, start ?? 0);
-    const clock = playbackClock(sprite.tracks, previous, row, start, track);
+    if (paused || thumbnail) {
+      ctx.clearRect(0, 0, size, size);
+      return draw(row, start ?? 0);
+    }
+    const clock = playbackClock(sprite.tracks, previous, row, start, track, !failed && pose?.settle);
     const origin = performance.now();
     let timer: number;
+    let lastRow = previous?.row;
+    let landing = -Infinity;
     const tick = () => {
-      const { row: r, frame, remaining, looping } = clock(performance.now() - origin);
+      const now = performance.now();
+      const { row: r, frame, remaining, looping, resting, mirror } = clock(now - origin);
+      // Keep the ink opaque. A small landing at the shared floor avoids a
+      // double outline when two different drawings meet.
+      if (lastRow !== undefined && r !== lastRow && (pageFor(lastRow) || pageFor(r))) landing = now;
+      lastRow = r;
+      const settle = Math.min(1, (now - landing) / 140);
+      const height = resting === undefined ? 1 - .07 * (1 - settle) ** 3 : 1 + .013 * (1 - Math.cos(resting * Math.PI / 1450));
+      ctx.clearRect(0, 0, size, size);
+      ctx.setTransform(mirror ? -1 : 1, 0, 0, height, mirror ? size : 0, 209 * (1 - height));
       draw(r, frame);
+      ctx.resetTransform();
       if (looping && last.current?.looping === false) ready.current?.(track.duration);
-      last.current = { sprite, position: { row: r, frame }, looping };
-      timer = window.setTimeout(tick, Math.ceil(remaining));
+      last.current = { sprite, position: { row: r, frame, mirror }, looping };
+      timer = window.setTimeout(tick, Math.ceil(settle < 1 ? Math.min(16, remaining) : remaining));
     };
     tick();
     return () => window.clearTimeout(timer);
-  }, [sprite, row, track, size, start, paused, thumbnail, onFrame, sheet, index, pose, requested]);
+  }, [sprite, row, track, size, start, paused, thumbnail, onFrame, sheet, meeting, pose, failed]);
   useLayoutEffect(() => {
     if (track && last.current?.looping) onReady?.(track.duration);
   }, [onReady, track, sprite, row]);
