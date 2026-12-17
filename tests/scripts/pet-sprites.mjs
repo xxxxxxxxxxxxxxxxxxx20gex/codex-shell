@@ -104,7 +104,29 @@ async function checkTransitions(page,panel,button,choose,player) {
   await showing('伸懒腰');
   await button('互动链').click();
   await showing('探头');
+  assert.equal(await button('互动链').getAttribute('aria-pressed'),'true');
+  assert.equal(await panel.getByRole('progressbar',{name:'连播进度'}).getAttribute('max'),'4');
+  await button('试用小白').click();
+  await panel.locator('.pet-run-progress[max="15"]').waitFor({timeout:20000});
+  assert.equal(await button('动作连播').getAttribute('aria-pressed'),'true');
+  for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+    await page.setViewportSize({width,height});
+    await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
+    for(const theme of ['light','dark']) {
+      await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.querySelector('.app-shell').dataset.theme=t;},theme);
+      await panel.evaluate(el=>el.scrollTop=el.scrollHeight);
+      const groups=panel.locator('.pet-pose-groups');
+      assert.equal(await groups.getByRole('button').count(),13);
+      assert(await groups.evaluate(el=>[...el.children].every(group=>{
+        const rects=[...group.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+        return rects.every(r=>r.top===rects[0].top && r.height===28 && r.width>=28);
+      })));
+      assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await screenshot(panel,`${theme}-playback-${width}.png`);
+    }
+  }
   await button('停止连播').click();
+  assert.equal(await panel.getByRole('progressbar').count(),0);
   await button('睡觉').click();
   await button('工作').click();
   await button('工作 第 16 帧').click();
@@ -178,13 +200,14 @@ export async function checkSprites(page,overlay) {
   const button=name=>panel.getByRole('button',{name,exact:true});
   const png=async mode=>Buffer.from(await page.evaluate(kind=>{
     const c=document.createElement('canvas');
-    c.width=kind==='empty'||kind==='pack'?2048:kind==='legacy'?1024:320;
+    c.width=['empty','pack','sheet'].includes(kind)?2048:kind==='legacy'?1024:320;
     c.height=kind==='pack'?3328:c.width===320?320:1536;
     const ctx=c.getContext('2d');
     ctx.fillStyle='#45809f';
     if(kind==='opaque')ctx.fillRect(0,0,320,320);
     for(let y=0;y+256<=c.height;y+=256)for(let x=0;x+256<=c.width;x+=256){
       if(kind==='empty'&&x===1792&&y===1280)continue;
+      if(kind==='sheet')ctx.fillStyle=`hsl(${(y/32+x/256)*7} 55% 55%)`;
       ctx.fillRect(x+50,y+50,120,120);
     }
     return c.toDataURL().split(',')[1];
@@ -195,6 +218,11 @@ export async function checkSprites(page,overlay) {
     await (await pending).setFiles({name:animated?'test.gif':'pet.png',mimeType:animated?'image/gif':'image/png',buffer});
   }
   await button('精灵图 · AI 制作').press('Enter');
+  const formats=panel.getByText('图片规格',{exact:true});
+  await formats.press('Enter');
+  await panel.getByText(/循环帧：2048×256/).waitFor();
+  await formats.press('Space');
+  assert(await panel.getByText(/循环帧：2048×256/).isHidden());
   await checkGifMaker(page,panel,button,choose,player);
   await checkTransitions(page,panel,button,choose,player);
   await panel.getByLabel('制作方式').selectOption('pack');
@@ -210,7 +238,7 @@ export async function checkSprites(page,overlay) {
   await button('停止连播').click();
   await button('取消预览').click();
   await panel.getByLabel('制作方式').selectOption({label:'逐帧绘制 · 48 格'});
-  await panel.getByLabel('角色描述').fill('戴橘色围巾的灰蓝小海豹');
+  await panel.getByLabel('角色描述').fill('戴橘色围巾的小猫');
   await button('复制制作指令').click();
   await panel.getByText(/已复制，返回会话/).waitFor();
   await choose('从立绘生成',await png('opaque'));
@@ -223,7 +251,7 @@ export async function checkSprites(page,overlay) {
   await button('GIF 表情').click();
   await button('精灵图 · AI 制作').click();
   await canvas.waitFor();
-  assert.equal(await panel.getByLabel('角色描述').inputValue(),'戴橘色围巾的灰蓝小海豹');
+  assert.equal(await panel.getByLabel('角色描述').inputValue(),'戴橘色围巾的小猫');
   for(const name of ['工作','等待','完成','失落','招呼','待机']) {
     await button(name).click();
     assert.equal(await canvas.getAttribute('aria-label'),name);
@@ -236,7 +264,7 @@ export async function checkSprites(page,overlay) {
   assert.equal(sheet.readUInt32BE(20),1536);
   await button('取消预览').click();
   await canvas.waitFor({state:'detached'});
-  await button('试用小海豹').click();
+  await choose('导入精灵图',await png('sheet'));
   await canvas.or(panel.getByRole('alert')).first().waitFor({timeout:15000});
   assert(await canvas.isVisible(), await panel.innerText());
   const grid=panel.getByRole('table',{name:'动作帧表'});

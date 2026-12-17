@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, Download, Film, ImagePlus, Import, PawPrint, Sparkles, Trash2 } from "lucide-react";
+import { ChevronRight, Copy, Download, Film, ImagePlus, Import, PawPrint, Sparkles, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
 import { writeClipboardText } from "../threads/clipboard";
 import { actionPrompt, columns, packSize, prepareSprite, rows, sheetSize, spriteFile, spriteLabels, spritePrompt, type Sprite } from "./sprite";
@@ -8,13 +8,12 @@ import { roleCount } from "./companion";
 import { GifMaker, type GifSources } from "./GifMaker";
 import type { Clip } from "./petRules";
 import { SpritePreview } from "./SpritePreview";
-import sealUrl from "./seal.png";
 import type { SpriteStore } from "./useSprite";
 import { whiteDog } from "./whiteDog";
 
 export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean }) {
   const [draft, setDraft] = useState<Sprite>();
-  const [rehearse, setRehearse] = useState(false);
+  const [trial, setTrial] = useState(0);
   const [making, setMaking] = useState(false);
   const [sources, setSources] = useState<GifSources>([]);
   const [description, setDescription] = useState("");
@@ -45,8 +44,8 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   function commit(sprite: Sprite | undefined, active: boolean) {
     void run(async () => {
       await store.save(sprite, active);
-      setDraft(undefined); setRemoving(false); setRehearse(false);
-      setStatus(active ? off ? "已选用精灵图，请在上方选择显示方式" : "已启用精灵图" : "已切回 GIF");
+      setDraft(undefined); setRemoving(false); setTrial(0);
+      if (!active) setStatus(sprite ? "已切回 GIF" : "已移除精灵图");
     });
   }
   function download(sprite: Sprite) {
@@ -66,7 +65,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
       </select>
     </div>
     <div className="pet-description">
-      <input aria-label="角色描述" maxLength={600} placeholder="描述原创角色，例如：戴着橘色围巾的灰蓝小海豹" value={description}
+      <input aria-label="角色描述" maxLength={600} placeholder="描述角色的外形、配色和特征" value={description}
         onChange={e => { setDescription(e.target.value); setStatus(""); }} />
       <button className="pet-import" disabled={busy || !description.trim()} onClick={() => run(async () => {
         await writeClipboardText(spritePrompt(description, method !== "portrait", method === "pack"));
@@ -81,14 +80,8 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
           const task = new AbortController();
           sample.current = task;
           const dog = await whiteDog(task.signal);
-          if (!task.signal.aborted) { setDraft(dog); setRehearse(true); }
+          if (!task.signal.aborted) { setDraft(dog); setTrial(n => n + 1); }
         })}><PawPrint />试用小白</button>
-        <button disabled={busy || removing || making} onClick={() => run(async () => {
-          const result = await fetch(sealUrl, { signal: AbortSignal.timeout(12000) });
-          if (!result.ok) throw new Error("无法读取内置示例");
-          setDraft(await prepareSprite(await result.blob(), "stored"));
-          setRehearse(false); setEditedRow(0);
-        })}>试用小海豹</button>
         <button disabled={busy || removing || making} onClick={() => pick("portrait")}><ImagePlus />从立绘生成</button>
         <button disabled={busy || removing} aria-expanded={making} onClick={() => {
           setMaking(!making); setError(""); setStatus("");
@@ -110,29 +103,34 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
           setDraft(await prepareSprite(file, target));
           setEditedRow(0);
         }
-        setRehearse(false);
+        setTrial(0);
       });
     }} />
     {making ? <GifMaker sources={sources} clips={clips} onChange={setSources} onCancel={() => setMaking(false)}
-      onPreview={sprite => { setDraft(sprite); setMaking(false); setRehearse(false); setEditedRow(0); }} /> :
-      <p>透明 PNG。立绘最长边 2048 px、最多 8 MiB；精灵图 {sheetSize}、{packSize}、旧版 4 列或栖舟导出图，最多 32 MiB。</p>}
+      onPreview={sprite => { setDraft(sprite); setMaking(false); setTrial(0); setEditedRow(0); }} /> :
+      <details className="pet-formats">
+        <summary><ChevronRight aria-hidden="true" />图片规格</summary>
+        <p>立绘：透明 PNG，最长边 2048 px，最多 8 MiB。</p>
+        <p>精灵图：{sheetSize}、{packSize}、旧版 4 列或栖舟导出的 PNG，最多 32 MiB。</p>
+        <p>循环帧：2048×256 透明 PNG，横排 8 格，最多 8 MiB。</p>
+      </details>}
     {(error || store.error) && <p role="alert">{error || store.error}</p>}
     {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
     {!making && preview && <>
-      <SpritePreview key={`${preview.columns}:${preview.tracks.map(t => t.delays.length).join()}:${rehearse}`} sprite={preview} rehearse={rehearse}
-        initialRow={draft && !rehearse && preview.tracks[editedRow] ? editedRow : 0}
+      <SpritePreview key={`${preview.columns}:${preview.tracks.map(t => t.delays.length).join()}:${trial}`} sprite={preview} rehearse={trial > 0}
+        initialRow={draft && !trial && preview.tracks[editedRow] ? editedRow : 0}
         onReplace={pick} onPrompt={row => run(async () => {
           await writeClipboardText(actionPrompt(row, description));
           setStatus("已复制，请随指令附上角色参考图。生成后选择「替换循环帧」导入 2048×256 PNG");
         })}
-        status={draft ? "尚未启用" : store.active ? "使用中" : "已保存"} disabled={busy || removing}
+        status={draft ? "尚未启用" : !store.active ? "已保存" : off ? "已选用，请在上方选择显示方式" : "使用中"} disabled={busy || removing}
         onTrack={(row, next) => {
           setStatus("");
           setDraft({ ...preview, tracks: preview.tracks.map((t, i) => i === row ? next : t) });
         }} />
       <footer>
         <button className="pet-export" onClick={() => download(preview)}><Download />导出 PNG</button>
-        {draft ? <button disabled={busy} onClick={() => { setDraft(undefined); setError(""); setStatus(""); setRehearse(false); }}>取消预览</button> : removing ? <>
+        {draft ? <button disabled={busy} onClick={() => { setDraft(undefined); setError(""); setStatus(""); setTrial(0); }}>取消预览</button> : removing ? <>
           <p>仅删除本地副本，保留原文件。</p>
           <button disabled={busy} onClick={() => setRemoving(false)}>取消</button>
           <button disabled={busy} onClick={() => commit(undefined, false)}>确认移除</button>

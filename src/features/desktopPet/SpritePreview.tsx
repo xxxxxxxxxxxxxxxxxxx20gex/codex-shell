@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useState, type KeyboardEvent } from "react";
-import { ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronRight, Copy, Import, ListVideo, Pause, Play, Square } from "lucide-react";
 import { sleepRow, spriteLabels, type Sprite } from "./sprite";
 import { SpriteFrame } from "./SpriteFrame";
-import { rehearsals, roleCount } from "./companion";
+import { rehearsals, role, roleCount } from "./companion";
 import { loopDelays, maxDuration, minimumDuration, originalDuration, setLoop, type Timing } from "./spriteTiming";
 
 function Duration({ label, track, disabled, change }: {
@@ -61,6 +61,11 @@ const FrameLine = memo(function FrameLine({ sprite, variable, r, offset, current
 
 const classic = [[1, 1920], [0, 620], [sleepRow, 2240], [1, 960]];
 const full = rehearsals.flatMap(run => run.steps);
+const groups = [
+  { label: "日常", slots: [role.idle, role.wait, role.done, role.sad, role.wave] },
+  { label: "办公", slots: [role.work, role.think, role.cheer, role.look, role.reply] },
+  { label: "休息", slots: [role.stretch, role.tired, role.sleep] },
+];
 
 export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onReplace, onPrompt, initialRow }: {
   sprite: Sprite; status: string; disabled: boolean; onTrack: (row: number, track: Timing) => void; rehearse: boolean;
@@ -95,38 +100,49 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
   const width = sprite.columns;
   const lines = variable ? Array.from({ length: Math.ceil(count / width) }, (_, i) => ({ r: row, offset: i * width }))
     : sprite.tracks.map((_, r) => ({ r, offset: 0 }));
+  function pose(r: number) {
+    return <button key={r} aria-pressed={r === row} onClick={() => {
+      setRun(null); setCursor({ row: r, start: 0, paused: false });
+    }}>{spriteLabels[r]}</button>;
+  }
 
   return <section className="pet-frame-preview" aria-label="动作预览">
     <div className="pet-row">
-      {run ? <h2>动作连播 · {spriteLabels[row]} {run.index + 1}/{run.steps.length}</h2> : <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        <ChevronRight aria-hidden="true" />逐帧预览 · {variable ? `${count} 帧` : `${width} 列 × ${sprite.tracks.length} 行`}
-      </button>}
-      <p>{status}</p>
+      <h2>动作预览</h2>
+      <p role="status">{status}</p>
     </div>
-    <div className="pet-frame-layout" data-long={lines.length > 6}>
+    <div className="pet-frame-layout">
       <div className="pet-sheet">
         <SpriteFrame sprite={sprite} row={row} start={paused || start ? start : undefined} paused={paused} onFrame={setFrame}
           onReady={rehearsing ? begin : undefined} />
-        {rehearsing ? <button onClick={() => setRun(null)}><Pause />停止连播</button> :
-        <button onClick={() => setCursor({ row, start: Math.min(frame, count - 1), paused: !paused })}>
-          {paused ? <Play /> : <Pause />}{paused ? "播放" : "暂停"}
-          <span aria-hidden="true">{spriteLabels[row]} {frame + 1}/{count}</span>
-        </button>}
+        <div className="pet-transport">
+          {run ? <button aria-label="停止连播" title="停止连播" onClick={() => setRun(null)}><Square /></button> :
+            <button aria-label={paused ? "播放" : "暂停"} title={paused ? "播放" : "暂停"}
+              onClick={() => setCursor({ row, start: Math.min(frame, count - 1), paused: !paused })}>
+              {paused ? <Play /> : <Pause />}
+            </button>}
+          <span>{spriteLabels[row]}</span>
+          <span>{run ? `${run.index + 1}/${run.steps.length}` : `${Math.min(frame + 1, count)}/${count}`}</span>
+        </div>
       </div>
       <div>
-        {(variable || !expanded) && <div className="pet-poses">{sprite.tracks.map((_, r) =>
-          <button key={r} aria-pressed={r === row} onClick={() => { setRun(null); setCursor({ row: r, start: 0, paused: false }); }}>{spriteLabels[r]}</button>)}
-        </div>}
-        {hasSleep && <div className="pet-poses" role="group" aria-label="试播行为链">
-          <button onClick={() => play(all)} aria-pressed={run?.steps === all}><Play />动作连播</button>
+        {hasSleep && <div className="pet-sequences" role="group" aria-label="试播行为链">
+          <button onClick={() => play(all)} aria-pressed={run?.steps === all}><ListVideo />动作连播</button>
           {companion && rehearsals.map(({ name, steps }) => <button key={name} aria-pressed={run?.steps === steps}
             onClick={() => play(steps)}>{name}</button>)}
         </div>}
+        {companion ? <div className="pet-pose-groups">{groups.map(({ label, slots }) =>
+          <div key={label} role="group" aria-label={`${label}动作`}><span>{label}</span>{slots.map(pose)}</div>
+        )}</div> : (variable || !expanded) && <div className="pet-poses">{sprite.tracks.map((_, r) => pose(r))}</div>}
+        {run && <progress className="pet-run-progress" aria-label="连播进度" max={run.steps.length} value={run.index + 1} />}
+        {!run && <button className="pet-frame-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <ChevronRight aria-hidden="true" />逐帧预览 · {variable ? `${count} 帧` : `${width} 列 × ${sprite.tracks.length} 行`}
+        </button>}
         {!rehearsing && <Duration key={`${row}:${track.duration}`} label={spriteLabels[row]} track={track} disabled={disabled} change={duration => onTrack(row, { ...track, duration })} />}
         {!rehearsing && !!(track.enter || track.exit) && <p>入场 {first} 帧 · 循环第 {first+1}–{last+1} 帧 · 退场 {track.exit ?? 0} 帧</p>}
         {!rehearsing && <div className="pet-poses">
-          <button disabled={disabled} onClick={() => onPrompt(row)}>复制动作指令</button>
-          <button disabled={disabled} onClick={() => onReplace(row)}>替换循环帧</button>
+          <button disabled={disabled} onClick={() => onPrompt(row)}><Copy />复制动作指令</button>
+          <button disabled={disabled} onClick={() => onReplace(row)}><Import />替换循环帧</button>
         </div>}
         {paused && !track.useIdle && <div className="pet-poses">
           <button disabled={disabled || start > last || start === first} onClick={() => onTrack(row, setLoop(track, start, last))}>设为循环起点</button>

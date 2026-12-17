@@ -178,7 +178,7 @@ export async function prepareSprite(blob: Blob, kind: "portrait" | "sheet" | "st
     } else drawPoses(ctx, source);
   } finally { source.close(); }
   validateFrames(ctx, tracks);
-  // Only re-encode external files. The bundled sample and saved PNGs are already normalized.
+  // Saved PNGs are already normalized.
   return kind === "stored" ? { canvas, png, columns, tracks } : encodeSprite(canvas, tracks);
 }
 
