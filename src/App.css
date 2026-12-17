@@ -114,7 +114,8 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .composer-goal-status + .composer { border-radius: var(--radius-composer); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-composer); padding: var(--space-4) var(--space-4) var(--space-2); }
 .composer { position: relative; padding: var(--space-4) var(--space-4) var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-composer); background: var(--surface-composer); box-shadow: var(--shadow-composer); }
 .composer:focus-within { border-color: var(--border-composer-focus); }
-.composer > .attachment-gallery { margin-bottom: 9px; }
+.composer > :is(.mention-chips, .attachment-gallery) { margin-bottom: var(--space-2); gap: var(--space-2); }
+.composer-resize-handle + :is(.mention-chips, .attachment-gallery) { padding-right: var(--control-height-compact); }
 .composer textarea { width: 100%; min-height: calc(var(--control-height) * 2); max-height: 320px; padding-right: var(--control-height-compact); overflow-y: auto; resize: none; transition-property: none; border: 0; outline: 0; color: var(--text-primary); background: transparent; font-size: var(--text-conversation); line-height: 24px; }
 .composer .composer-resize-handle { position: absolute; top: var(--space-1); right: var(--space-1); cursor: ns-resize; touch-action: none; user-select: none; }
 .composer textarea::placeholder { color: var(--text-muted); }
@@ -442,14 +443,23 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .turn-file-changes .added { color: var(--accent-success); }
 .turn-file-changes .removed { color: var(--accent-danger); }
 
-.mention-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }.mention-chips > span { padding: 4px 5px 4px 7px; border: 1px solid var(--border-default); border-radius: var(--radius-sm); color: var(--text-secondary); background: var(--surface-raised); font-size: var(--text-meta); }.mention-chips button { margin-left: 5px; padding: 0; border: 0; color: var(--text-muted); background: transparent; cursor: pointer; }
-.mention-chips > span.skill-chip { border-color: color-mix(in srgb, var(--accent-info) 40%, var(--border-default)); color: var(--accent-info); background: var(--surface-raised); }
-.mention-chips > span { display: inline-flex; min-height: 26px; box-sizing: border-box; align-items: center; line-height: 16px; }
-.mention-chips > span.skill-chip { gap: 5px; border-color: color-mix(in srgb, var(--accent-info) 32%, var(--border-default)); color: var(--text-secondary); background: color-mix(in srgb, var(--accent-info) 7%, var(--surface-raised)); }
-.mention-chips > span.skill-chip > svg { width: 15px; height: 15px; color: var(--accent-info); stroke-width: 1.75; }
-.mention-chips button { display: grid; width: 20px; height: 20px; margin-left: 1px; place-items: center; border-radius: var(--radius-sm); }
-.mention-chips button:hover { color: var(--text-primary); background: var(--surface-selected); }
-.mention-chips button svg { width: 14px; height: 14px; }
+.mention-chips { display: flex; flex-wrap: wrap; }
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: var(--control-height-compact);
+  padding: 0 2px 0 var(--space-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--accent-info) 6%, var(--surface-input));
+  color: var(--text-secondary);
+  font-size: var(--text-label);
+  line-height: 16px;
+}
+.skill-chip > svg { flex: none; width: var(--icon-size-inline); height: var(--icon-size-inline); color: var(--accent-info); stroke-width: 1.75; }
+.skill-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-chip .inline-remove:is(:hover, :focus-visible) { background: var(--surface-panel); }
 .file-mention-menu { position: absolute; z-index: 9; right: 10px; bottom: 45px; left: 10px; max-height: 250px; overflow-y: auto; padding: var(--space-1) 0; border: 1px solid var(--border-default); border-radius: var(--radius-panel); background: var(--surface-panel); box-shadow: var(--shadow-popover); }
 .file-mention-menu header { display: flex; justify-content: space-between; padding: var(--space-1) var(--space-3); color: var(--text-secondary); font-size: var(--text-label); }
 .file-mention-menu header small { color: var(--text-muted); }

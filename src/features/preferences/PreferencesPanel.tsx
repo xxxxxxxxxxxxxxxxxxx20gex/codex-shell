@@ -117,7 +117,17 @@ export function PreferencesPanel({
               <div className="preferences-section">
                 <h3>外观</h3>
                 <div className="theme-options" role="radiogroup" aria-label="界面主题">
-                  {themeOptions.map((option) => <label key={option.value} className={`theme-option ${draft.theme === option.value ? "active" : ""}`}><input type="radio" name="appearance-theme" checked={draft.theme === option.value} onChange={() => setDraft({ ...draft, theme: option.value })} /><span className={`theme-swatch ${option.value}`} aria-hidden="true"><i className="theme-mini-window"><i /></i></span><span><strong>{option.label}{draft.theme === option.value && <Check aria-hidden="true" />}</strong></span></label>)}
+                  {themeOptions.map(({ value, label }) => (
+                    <label key={value} className={`theme-option ${draft.theme === value ? "active" : ""}`}>
+                      <input type="radio" name="appearance-theme" checked={draft.theme === value} onChange={() => setDraft({ ...draft, theme: value })} />
+                      <span className={`theme-swatch ${value}`} aria-hidden="true">
+                        {(value === "system" ? ["light", "dark"] : [value]).map((mode) => (
+                          <span key={mode} className={`theme-sample ${mode}`}><i className="theme-mini-window"><i /></i></span>
+                        ))}
+                      </span>
+                      <span><strong>{label}{draft.theme === value && <Check aria-hidden="true" />}</strong></span>
+                    </label>
+                  ))}
                 </div>
               </div>
             )}

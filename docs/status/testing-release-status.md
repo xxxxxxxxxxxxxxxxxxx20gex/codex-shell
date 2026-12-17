@@ -21,6 +21,7 @@
 
 | 范围 | 验证依据 | 已验证与限制 |
 | --- | --- | --- |
+| 草稿移除与外观预览 | 2026-12-17，`check-composer-layout.mjs`、`check-soft-notebook-layout.mjs`、`check-studio-workspace.mjs` | Chrome 四尺寸双主题验证 320px 输入框内附件移除、键盘与指针操作、系统预览内外取色；工作台另测 1920×1080。主界面模拟草稿对比中，长技能名的移除按钮与手柄水平间隔 14px，无横向溢出。未验收原生 WebView2。 |
 | 对话阅读与输入 | 2026-12-16，`test:studio-workspace`、`test:composer-timeline-layout`、`test:file-citation-layout`、Windows UI Automation | Chrome 四尺寸双主题检查主栏与侧聊排版、加粗链接、附件、三档列宽、拖高避让与滚动锚点。隔离 Debug WebView2 禁用 Runtime，验证从技能、桌宠返回后草稿保留。 |
 | 输入框缩放与导航 | 2026-12-14，`test:composer-timeline-layout`；2026-10-20、2026-10-23 联合探针 | Chrome 四尺寸及 1920×1080 验证回合对齐、拖动与方向键调高、Escape 恢复。联合探针覆盖提示、队列、输入边界和减少动态效果；扣除两栏后，320px 输入区仍可点击导航，滚动轨道固定。未覆盖完整 WebView2。 |
 | Markdown 表格 | 2026-12-16，Vitest、`test:markdown-code-layout`、`test:side-chat-layout` | Chrome 四尺寸双主题验证表格与正文等宽、表头与图标对比度、行悬停、窄侧聊横滚与按钮定位。另验流式追加保留横滚位置、键盘复制、完整 TSV 和失败重试。使用模拟剪贴板，未实测 WebView2 与 Excel 粘贴。 |

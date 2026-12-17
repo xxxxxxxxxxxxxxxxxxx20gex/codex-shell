@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：悬浮桌宠移除悬停关闭按钮与顶部留白，改用 Windows 原生右键菜单控制播放、显示主窗或单独关闭。临时固定动作不改写规则，见[播放与互动](../../src/features/desktopPet/README.md#播放与互动)。
+- 最近变更：草稿中的技能、图片和文件共用紧凑移除按钮，长技能名截断并避让右上角缩放手柄。外观设置的「跟随系统」以相同布局并排展示浅深两种主题，主题选择和保存方式不变。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-17
 
@@ -41,7 +41,7 @@
 
 ## 风险与验证
 
-- 已知问题：文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。附件和提及标签的移除按钮尚未全部收敛到契约；`App.css` 仍有部分多规则单行。
+- 已知问题：文件／会话完整键盘导航、队列与侧聊状态播报仍不完整；会话重命名使用系统 `window.prompt`。`App.css` 仍有部分多规则单行。
 - 下一步：补齐上述键盘与播报边界；验收真实 WebView2 手写触控、长期动画性能和跨实体显示器行为，不将浏览器夹具结果视作完整桌面验收。
 - 验证证据：[对话与输入](testing-release-status.md#对话与输入)和[工作台与插件](testing-release-status.md#工作台与插件)分别记录浏览器、隔离桌面端与未验收范围。
 - 2026-12-03，Windows UI Automation 验证真实 Debug 窗口打开技能、返回工作台、打开外观和关闭设置。

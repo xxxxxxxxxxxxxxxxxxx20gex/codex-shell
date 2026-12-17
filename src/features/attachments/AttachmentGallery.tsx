@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, File, FolderOpen, Pencil, Trash2, X } from "lucide-react";
+import { CompactIconButton } from "../../shared/CompactIconButton";
 import { errorMessage } from "../../shared/errors";
 import type { FileMention, ImageAttachment } from "../runtime/sessionInput";
 import { decodeFilePreview, formatFileSize, type FilePreview } from "../workspaces/filePreview";
@@ -203,7 +204,7 @@ export function AttachmentGallery({
               <ImageThumbnail image={image} readFile={readFile} />
               <span>{image.name}</span>
             </button>
-            {onRemoveImage && <button type="button" className="attachment-remove" onClick={() => onRemoveImage(index)} aria-label={`移除 ${image.name}`}><X aria-hidden="true" /></button>}
+            {onRemoveImage && <CompactIconButton className="inline-remove attachment-remove" onClick={() => onRemoveImage(index)} label={`移除 ${image.name}`} icon={<X aria-hidden="true" />} />}
           </div>
         ))}
         {files.map((file) => (
@@ -212,7 +213,7 @@ export function AttachmentGallery({
               <File className="attachment-file-icon" aria-hidden="true" />
               <span><strong>{file.name}</strong><small>{fileKind(file.name)}</small></span>
             </button>
-            {onRemoveFile && <button type="button" className="attachment-remove" onClick={() => onRemoveFile(file.path)} aria-label={`移除 ${file.name}`}><X aria-hidden="true" /></button>}
+            {onRemoveFile && <CompactIconButton className="inline-remove attachment-remove" onClick={() => onRemoveFile(file.path)} label={`移除 ${file.name}`} icon={<X aria-hidden="true" />} />}
           </div>
         ))}
       </div>

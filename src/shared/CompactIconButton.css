@@ -2,3 +2,10 @@
 .compact-icon-button:hover, .compact-icon-button:focus-visible { color: var(--text-primary); background: var(--surface-raised); }
 .compact-icon-button:disabled { color: var(--text-disabled); background: transparent; cursor: not-allowed; }
 .compact-icon-button svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.compact-icon-button.inline-remove {
+  width: var(--control-height-inline);
+  height: var(--control-height-inline);
+  flex-basis: var(--control-height-inline);
+  border-radius: var(--radius-sm);
+}
+.compact-icon-button.inline-remove svg { width: 12px; height: 12px; stroke-width: 2; }

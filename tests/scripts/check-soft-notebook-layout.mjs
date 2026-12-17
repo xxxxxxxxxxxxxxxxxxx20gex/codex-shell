@@ -4,6 +4,28 @@ import { pathToFileURL } from "node:url";
 
 // Actual UI components with inert fixture data; no Runtime or credential access.
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
+async function checkThemePreview(page) {
+  // Sample the background and the inside of the window on both sides of the seam.
+  const samples = {};
+  for (const mode of ['light', 'dark', 'system']) {
+    const png = await page.locator(`.theme-swatch.${mode}`).screenshot();
+    samples[mode] = await page.evaluate(async data => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      return [0.40, 0.65].map(x => [0.08, 0.55].map(y =>
+        ctx.getImageData(image.width * x, image.height * y, 1, 1).data[0]));
+    }, png.toString('base64'));
+  }
+  for (const [side, mode] of ['light', 'dark'].entries()) {
+    samples.system[side].forEach((value, part) => {
+      assert(samples.light[side][part] > samples.dark[side][part], 'theme swatches must differ');
+      assert(Math.abs(value - samples[mode][side][part]) <= 3, `system preview: ${mode}, part ${part}`);
+    });
+  }
+}
 const browser = await chromium.launch({ executablePath: process.argv[3], headless: true });
 try {
   const page = await browser.newPage();
@@ -278,6 +300,9 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(await page.getByRole('radio',{name:/浅色/}).evaluate(el=>getComputedStyle(el.closest('label')).outlineStyle),'solid');
           await page.getByRole('radio',{name:/深色/}).click();
           assert.equal(await page.getByRole('radio',{name:/深色/}).isChecked(),true);
+          const system = page.getByRole('radio',{name:'跟随系统'});
+          await system.check();
+          await checkThemePreview(page);
           await page.getByRole('radio',{name:theme === 'light' ? /浅色/ : /深色/}).click();
         }
         const undersized = await locator.locator('button,input,textarea,small,p,strong,span').evaluateAll(elements => elements.filter(el=>el.getClientRects().length && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize)<11).map(el=>el.textContent));

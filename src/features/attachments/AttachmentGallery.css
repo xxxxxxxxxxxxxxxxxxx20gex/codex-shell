@@ -11,8 +11,18 @@
 .attachment-file-preview strong { overflow: hidden; font-size: var(--text-label); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .attachment-file-preview small { color: var(--text-muted); font-size: var(--text-meta); }
 .attachment-file-icon { width: 24px; height: 24px; flex: none; color: var(--accent-info); stroke-width: 1.75; }
-.attachment-remove { position: absolute; z-index: 1; top: 4px; right: 4px; display: grid; width: 20px; height: 20px; place-items: center; padding: 0; border: 1px solid var(--border-default); border-radius: 50%; color: var(--text-primary); background: var(--surface-canvas); font-size: var(--text-ui); line-height: 1; cursor: pointer; }
-.attachment-remove svg, .attachment-preview-dialog header > button svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.attachment-remove { position: absolute; top: var(--space-1); right: var(--space-1); }
+.attachment-file-card:has(.attachment-remove) .attachment-file-preview { padding-right: var(--control-height); }
+.attachment-image-card .compact-icon-button.attachment-remove {
+  top: 2px;
+  right: 2px;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background: var(--surface-panel) padding-box;
+  color: var(--text-primary);
+}
+.attachment-image-card .attachment-remove:is(:hover, :focus-visible) { background-color: var(--surface-selected); }
+.attachment-preview-dialog header > button svg { width: 16px; height: 16px; stroke-width: 1.75; }
 .attachment-image-preview:hover, .attachment-file-preview:hover { border-color: var(--border-strong); background: var(--surface-raised); }
 .attachment-image-preview:focus-visible, .attachment-file-preview:focus-visible, .attachment-remove:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
 .attachment-loading { display: inline-block; width: 15px; height: 15px; margin: auto; border: 2px solid var(--border-strong); border-top-color: var(--accent-action); border-radius: 50%; animation: attachment-spin .75s linear infinite; }

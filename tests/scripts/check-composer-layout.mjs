@@ -40,6 +40,17 @@ try {
         onQueue:()=>setDraft(false),onSteer:()=>{window.guided=true},onInterrupt:()=>{window.interrupted=true}});
     }
     const {ComposerResizeHandle} = await import("/src/features/composer/ComposerResizeHandle.tsx");
+    const {AttachmentGallery} = await import("/src/features/attachments/AttachmentGallery.tsx");
+    function DraftAttachments() {
+      const [images,setImages] = React.useState([]);
+      const [files,setFiles] = React.useState([]);
+      window.showAttachments = () => {
+        setImages([{name:'样图.svg',url:thumbnail}]);
+        setFiles([{name:'测试报告'.repeat(10)+'.md',path:'fixture.md'}]);
+      };
+      return React.createElement(AttachmentGallery,{images,files,readFile:async()=>'',
+        onRemoveImage:()=>setImages([]),onRemoveFile:()=>setFiles([])});
+    }
     const {WorkspaceSelector} = await import("/src/features/workspaces/WorkspaceSelector.tsx");
     const thumbnail = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#292d2e"/><path d="M4 23L12 11L19 19L24 13L29 23" fill="none" stroke="#b8d957"/></svg>');
     const queued = Array.from({length:6},(_,i)=>({id:String(i),text:i===0?"请参考这张图优化输入区域":"请检查最近的界面改动，统一按钮、提示和列表的大小比例，同时保留现有的消息和附件内容，并检查不同窗口尺寸下长消息截断和操作按钮的稳定布局",mentions:[],images:i===0?[{name:"参考图.svg",url:thumbnail}]:[]}));
@@ -56,6 +67,7 @@ try {
       React.createElement(ComposerGoalStatus,{goal,onClear:()=>{window.__cleared=true;}}),
       React.createElement("div",{className:"composer"},
         React.createElement(ComposerResizeHandle,{inputRef}),
+        React.createElement(DraftAttachments),
         React.createElement("textarea",{ref:inputRef,placeholder:"输入下一条消息，当前回答完成后发送…"}),
         React.createElement("div",{className:"composer-toolbar"},
           React.createElement("div",{className:"composer-tools"},
@@ -202,6 +214,23 @@ try {
     assert(await steer.isVisible());
     await steer.click({timeout:2000});
     assert(await page.evaluate(()=>window.guided));
+    await input.evaluate(el=>el.style.height='64px');
+    for (const theme of ['light','dark']) {
+      await page.evaluate(t=>{document.documentElement.dataset.theme=t;window.showAttachments()},theme);
+      const gallery = page.locator('.composer .attachment-gallery');
+      await gallery.waitFor();
+      assert(await gallery.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      const remove = gallery.getByRole('button',{name:/^移除/});
+      assert.equal(await remove.count(),2);
+      for (const button of await remove.all()) {
+        const target = await button.boundingBox(), icon = await button.locator('svg').boundingBox();
+        assert.deepEqual([target.width,target.height,icon.width,icon.height],[24,24,12,12]);
+      }
+      await remove.first().click({position:{x:3,y:12}});
+      await remove.last().press('Enter');
+      assert.equal(await gallery.count(),0);
+      assert.equal(await page.locator('.attachment-preview-dialog').count(),0);
+    }
     assert.deepEqual(errors, []);
     console.log(`${width}x${height} passed`);
   }

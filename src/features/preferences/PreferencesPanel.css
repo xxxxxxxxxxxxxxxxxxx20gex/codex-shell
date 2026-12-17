@@ -105,9 +105,11 @@
 .channel-probe.ok { color: var(--accent-success); }
 .channel-probe.error { color: var(--accent-danger); }
 
-.theme-swatch { --mini-canvas: var(--theme-preview-dark); --mini-ink: var(--theme-preview-dark-selection); display: grid; place-items: center; background: color-mix(in srgb, var(--mini-ink) 28%, var(--mini-canvas)); }
-.theme-swatch.light { --mini-canvas: var(--theme-preview-light); --mini-ink: var(--theme-preview-selection); background: color-mix(in srgb, var(--mini-ink) 26%, var(--mini-canvas)); }
-.theme-swatch.system { background: linear-gradient(112deg, var(--theme-preview-light) 50%, var(--theme-preview-dark) 50%); }
+.theme-sample { position: absolute; inset: 0; display: grid; place-items: center; --mini-canvas: var(--theme-preview-dark); --mini-ink: var(--theme-preview-dark-selection); background: color-mix(in srgb, var(--mini-ink) 28%, var(--mini-canvas)); }
+.theme-sample.light { --mini-canvas: var(--theme-preview-light); --mini-ink: var(--theme-preview-selection); background: color-mix(in srgb, var(--mini-ink) 26%, var(--mini-canvas)); }
+/* Keep the light layer away from the antialiased right corners, but overlap the seam. */
+.theme-swatch.system .theme-sample.light { clip-path: inset(0 25% 0 0); }
+.theme-swatch.system .theme-sample.dark { clip-path: polygon(61% 0, 100% 0, 100% 100%, 39% 100%); }
 .theme-mini-window { position: relative; width: 72%; height: 68%; overflow: hidden; border-radius: var(--radius-control); background: var(--mini-canvas); box-shadow: var(--shadow-composer); }
 .theme-mini-window::before { content: ""; position: absolute; inset: 0 78% 0 0; background: color-mix(in srgb, var(--mini-ink) 40%, var(--mini-canvas)); }
 .theme-mini-window::after { content: ""; position: absolute; inset: auto 8% 12% 29%; height: 17%; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--mini-ink) 42%, var(--mini-canvas)); }

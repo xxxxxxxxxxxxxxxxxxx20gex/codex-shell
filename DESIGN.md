@@ -18,6 +18,12 @@ Resolve conflicts in this order: correctness and safety, accessibility and opera
 - Use the same label, icon and interaction for the same action. Give immediate feedback, distinguish pending from confirmed, and offer a recovery path on failure. Do not move the target or steal focus during updates.
 - When space is tight, collapse secondary content before shrinking text or hit targets. Keep essential actions reachable by keyboard and do not rely on color alone to explain state.
 
+### Extending Studio Notebook
+
+- Start from the nearest shipped pattern. Identify the user's next decision in each region, then align labels, content and actions to existing axes. Preserve the working surface and reading position. An empty state may center its message; a populated list should support scanning, not repeat the welcome treatment.
+- Let space express grouping: keep gaps within a group smaller than gaps between groups. Align text by baseline, center icon-and-label groups by their visible bounds, and inspect mixed Chinese, Latin, filenames and changing numbers. Fix shared geometry before adding offsets. Do not force prose, code and tables into a single measure.
+- Separate structure, depth and state. Adjacent panes use tone or a single edge; floating controls may add one soft shadow. In dark mode, lift the active plane locally, not every nested row. Distinguish selection from hover and keyboard focus even when they coincide. Reserve texture and directional lighting for artwork rather than reading surfaces.
+
 ### Built-in plugin surfaces
 
 The host places sidebar pages after Skills and owns the welcome stack and conversation dock. Widgets must fit the supplied space, leave no gap when empty, and never cover the composer. If a widget fails, remove only that widget. Failed pages offer retry and return; failed secondary windows offer retry and close. Never replace the conversation with a plugin error.
@@ -131,6 +137,7 @@ Rules:
 - Light mode uses the same semantic surface, border, text, and accent roles; feature CSS must never branch on a theme name.
 - System mode resolves through `prefers-color-scheme` and must remain live when Windows changes its appearance.
 - Theme preview colors are tokens owned by `src/styles/tokens.css`; feature styles do not introduce literal colors.
+- Show the same miniature layout in all appearance choices. The system example splits complete light and dark previews along one continuous seam through background, navigation, text and input. The example illustrates both modes regardless of the current OS preference.
 
 ## Spacing And Geometry
 
@@ -170,6 +177,7 @@ Radii:
 - Icon-only buttons require an accessible name and a tooltip after approximately `300ms` hover.
 - Use one icon for one concept across the app: add, close, send, archive, delete, copy, fork, plan, goal, settings, collapse, and expand must not have local variants.
 - Chevron orientation communicates expansion state; do not use chevrons as decorative separators.
+- Size the glyph, visible backing, pointer target and focus ring separately. Dense removal controls on draft attachments and skill chips use a 12px X centered in a 24px inline target. Keep a small opaque backing on images, a quiet ghost treatment on plain surfaces and the full name available for clipped labels. Keep targets clear of the resize grip and reserve text space beside the action. Do not scale down the whole button.
 
 ### Product mark
 
@@ -201,6 +209,7 @@ Radii:
 - Animate only opacity and transform for transient overlays. Panel width changes (sidebar/inspector open, close, and resize) apply immediately; do not transition grid columns or other layout properties.
 - Respect `prefers-reduced-motion` for interface transitions. This does not freeze optional desktop pet media. The active Turn indicator is exempt: its fixed 5px dot may continue a slow opacity-only status pulse because it has no movement, scaling, or layout effect.
 - Hover must not move, resize, or reflow controls.
+- Direct manipulation follows the pointer without easing. Feedback belongs to the initiating control; interrupted transitions settle on the latest state. Avoid staggered entrances or spring movement in frequently used controls. A static state must remain understandable when motion is reduced.
 
 ## Lists And Navigation
 
@@ -293,7 +302,7 @@ Radii:
 - Composer height is adjusted from a compact handle at the upper right, with space reserved so it never covers text. Dragging upward expands the input upward while the bottom toolbar stays anchored; dragging downward shrinks it. Preserve the 64–320px input range, support Up/Down keys, and let Escape cancel an active drag. Disable the native bottom-right textarea resizer.
 - An active goal uses a single compact status strip immediately above the composer. Its icon and readable objective lead; status and elapsed time are secondary metadata; a separate right-side icon button owns the clear action. Long objectives truncate with their full text available on hover. The strip has no bounding box and does not remove the composer’s top corners.
 - Nearby runtime, error, success, and queue notices use `--text-label` for actionable text; reserve `--text-meta` for counts, elapsed time, and secondary state. Notices keep their main message readable and truncate only when space is constrained.
-- Repeated icon-only actions around the composer share the 28px compact-button geometry, 16px Lucide icon, focus ring, and descriptive hover title. Status text itself does not trigger destructive or dismiss actions.
+- Repeated icon-only actions around the composer use the 28px compact button with a 16px Lucide icon by default. Draft removal uses the [inline exception](#icons). Both keep a focus ring and descriptive hover title. Status text itself does not trigger destructive or dismiss actions.
 - Permission triggers are borderless 28px ghost controls with regular 12px labels. Full access retains an amber shield only.
 - Group add, permission, mode, context usage and special status on the left. Keep model, effort and task controls on the right.
 - In the main composer, replace Send in place with Stop during a task. An information-blue stroke travels around its stationary square during execution and stays still under reduced motion. Keep waiting and submission states textual.
@@ -331,6 +340,7 @@ Apply the [review level](AGENTS.md#ui-验收分级) to the affected components a
 - No standard action represented by Unicode or emoji.
 - No nested cards or double borders.
 - Button, icon, and row geometry is stable across hover, loading, and selection.
+- Inspect visual bounds and hit-test near the edges beside any overlapping previews, drag regions or resize handles. Check the longest label at the narrowest usable pane width; verify that focus is not clipped and that the adjacent action still works.
 - Light/dark contrast is not inferred from screenshots; verify computed colors.
 - Verify keyboard access, visible focus and focus return, accessible names, Escape and outside-click behavior where applicable. Check reduced motion, long text, truncation and Chinese/Latin alignment.
 - Check relevant empty, loading, disabled, success and error states. Confirm that status changes preserve the user's input, scroll position and access to controls unless the action requires a change.

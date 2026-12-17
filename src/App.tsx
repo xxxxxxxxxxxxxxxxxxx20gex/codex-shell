@@ -396,7 +396,11 @@ function App() {
             <div ref={composerRef} className="composer">
               <ComposerResizeHandle inputRef={composerInputRef} />
               {skills.length > 0 && <div className="mention-chips">
-                {skills.map((skill) => <span className="skill-chip" key={skill.path} title={skill.path}><Sparkles aria-hidden="true" />{skill.name}<button type="button" aria-label={`移除 Skill ${skill.name}`} onClick={() => toggleSkill(skill)}><X aria-hidden="true" /></button></span>)}
+                {skills.map((skill) => <span className="skill-chip" key={skill.path} title={`${skill.name}\n${skill.path}`}>
+                  <Sparkles aria-hidden="true" />
+                  <span>{skill.name}</span>
+                  <CompactIconButton className="inline-remove" label={`移除 Skill ${skill.name}`} icon={<X aria-hidden="true" />} onClick={() => toggleSkill(skill)} />
+                </span>)}
               </div>}
               <AttachmentGallery
                 files={mentions}
