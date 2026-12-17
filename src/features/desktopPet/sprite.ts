@@ -5,13 +5,31 @@ import { actionKeys, type Action, type PetRules } from "./petRules";
 type Pose = [number, number, number, number, number];
 const rest: Pose = [0, 0, 0, 1, 1];
 export const rows = [
-  { label: "待机", ms: 480, cue: "放松呼吸、眨眼", poses: [rest, [0,0,0,1.01,.98], rest, [0,0,0,.99,1.02]] },
-  { label: "工作", ms: 160, cue: "专注交替敲键盘", poses: [[-3,0,-3,1,.97],rest,[3,0,3,1,.97],rest] },
-  { label: "等待", ms: 380, cue: "抬头好奇地侧耳倾听", poses: [rest,[0,0,5,1,1],[0,0,7,1,1.02],[0,0,4,1,1]] },
-  { label: "完成", ms: 180, cue: "蓄力、跳起庆祝、落地", poses: [[0,0,0,1.08,.9],[0,-16,-3,.97,1.04],[0,-24,3,1,1],[0,0,0,1.04,.94]] },
-  { label: "失落", ms: 300, cue: "垂头、耷拉下来再轻轻摇头", poses: [rest,[0,0,0,1.04,.92],[-3,0,-4,1.06,.89],[3,0,3,1.05,.92]] },
-  { label: "招呼", ms: 240, cue: "微笑挥手、左右摇摆", poses: [[0,0,-7,1,1],[0,-4,0,1,1],[0,0,7,1,1],rest] },
-] satisfies { label: string; ms: number; cue: string; poses: Pose[] }[];
+  { label: "待机", duration: 1920, cue: "放松呼吸、眨眼", poses: [
+    rest, [0,0,-.5,1.005,.99], [0,0,-1,1.01,.98], [0,0,-1,1.005,.99],
+    [0,0,-.5,1,1], [0,0,0,.995,1.01], [0,0,.5,.99,1.02], [0,0,.5,.995,1.01],
+  ] },
+  { label: "工作", duration: 640, cue: "专注交替敲键盘", poses: [
+    [-3,0,-3,1,.97], [-2,0,-2,1,.99], rest, [2,0,2,1,.98],
+    [3,0,3,1,.97], [2,0,2,1,.99], [0,0,0,1,1.01], [-2,0,-2,1,.98],
+  ] },
+  { label: "等待", duration: 1520, cue: "抬头好奇地侧耳倾听", poses: [
+    rest, [0,0,2,1,1], [0,0,5,1,1], [0,0,7,1,1.01],
+    [0,0,7,1,1.02], [0,0,6,1,1.02], [0,0,4,1,1.01], [0,0,1,1,1],
+  ] },
+  { label: "完成", duration: 720, cue: "蓄力、跳起庆祝、落地", poses: [
+    rest, [0,0,0,1.08,.9], [0,-12,-3,.97,1.04], [0,-22,-2,.99,1.01],
+    [0,-24,1,1,1], [0,-15,3,.98,1.02], [0,0,0,1.05,.93], [0,0,0,.99,1.02],
+  ] },
+  { label: "失落", duration: 1200, cue: "垂头、耷拉下来再轻轻摇头", poses: [
+    rest, [0,0,0,1.02,.96], [0,0,0,1.04,.92], [-2,0,-2,1.05,.9],
+    [-3,0,-4,1.06,.89], [0,0,0,1.06,.9], [3,0,3,1.05,.92], [1,0,1,1.02,.96],
+  ] },
+  { label: "招呼", duration: 960, cue: "微笑挥手、左右摇摆", poses: [
+    [0,0,-7,1,1], [0,-2,-5,1,1], [0,-4,0,1,1], [0,-2,5,1,1],
+    [0,0,7,1,1], [0,0,5,1,.99], rest, [0,0,-5,1,.99],
+  ] },
+] satisfies { label: string; duration: number; cue: string; poses: Pose[] }[];
 
 const mapping: Record<Action, number> = {
   working: 1, messageAccepted: 1, longRunning: 1, typing: 2, waitingOnApproval: 2, waitingOnUserInput: 2,
@@ -24,27 +42,30 @@ const rules: PetRules = {
   bindings: Object.fromEntries(actionKeys.map(key => [key, [clips[mapping[key]].name]])),
 };
 export const spritePack = { clips, rules };
-export const columns = 4;
-const cell = 256;
+export const columns = 8;
+export const cell = 256;
+export const sheetSize = `${columns * cell}×${rows.length * cell}`;
+const maxBytes = 8 * 1024 * 1024;
 
 export function spritePrompt(description: string, sheet: boolean) {
-  const layout = sheet ? `制作 1024×1536 透明 PNG 精灵图，严格 4 列 6 行，每格 256×256，无外边框、间隔、网格线或文字。每格仅一位同一角色，比例、视角和脚底基线一致，四周留出 10% 透明安全区。每行从左到右画四个不同姿势，首尾可循环。按行：${rows.map((r,i)=>`${i+1}. ${r.cue}`).join("；")}。按格检查非空、透明和越界，必要时本地切分、对齐后拼回。`
+  const layout = sheet ? `制作 ${sheetSize} 透明 PNG 精灵图，严格 ${columns} 列 ${rows.length} 行，每格 ${cell}×${cell}，无外边框、间隔、网格线或文字。每格仅一位同一角色，比例、视角和脚底基线一致，四周留出 10% 透明安全区。每行从左到右画 ${columns} 个连续不同的姿势，首尾可循环。按行：${rows.map((r,i)=>`${i+1}. ${r.cue}`).join("；")}。按格检查非空、透明和越界，必要时本地切分、对齐后拼回。`
     : "制作一张 1024×1024 透明 PNG 单人立绘。只画一个完整角色，正面站立，居中，主体占画面约 75%，无道具背景、文字和投影。由栖舟本地生成六组动作，无需画分镜。";
   return `请用 image-gen 为栖舟制作原创桌宠。角色描述：${JSON.stringify(description.trim())}。轮廓简洁，小尺寸清晰。${layout}只生成一张；若渠道不支持透明，请用与角色反差明显的纯色底，生成后本地去底。核验 PNG 尺寸与透明通道，交付可打开的本地文件路径。失败不要自动重试。`;
 }
 
 async function checkPng(blob: Blob, sheet: boolean) {
-  if (blob.size > 8 * 1024 * 1024) throw new Error("请选择不超过 8 MiB 的 PNG");
+  if (blob.size > maxBytes) throw new Error("请选择不超过 8 MiB 的 PNG");
   const view = new DataView(await blob.arrayBuffer());
   if (view.byteLength < 33 || view.getUint32(0) !== 0x89504e47 || view.getUint32(4) !== 0x0d0a1a0a || view.getUint32(12) !== 0x49484452) {
     throw new Error("请选择 PNG 图片");
   }
   const width = view.getUint32(16), height = view.getUint32(20);
-  if (sheet && (width !== columns * cell || height !== rows.length * cell)) throw new Error("精灵图须为 1024 × 1536，4 列 6 行。单张立绘请选「从立绘生成」。");
+  if (sheet && (![4, columns].includes(width / cell) || height !== rows.length * cell)) throw new Error(`精灵图须为 ${sheetSize} 或旧版 1024×1536。单张立绘请选「从立绘生成」。`);
   if (!width || !height || width > 2048 || height > 2048) throw new Error("立绘宽高须在 1–2048 像素内");
   for (let pos = 8; pos + 12 <= view.byteLength; pos += view.getUint32(pos) + 12) {
     if (view.getUint32(pos + 4) === 0x6163544c) throw new Error("请选择静态 PNG，不支持 APNG");
   }
+  return sheet ? width / cell : columns;
 }
 
 function bounds(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, label: string) {
@@ -80,11 +101,11 @@ function drawPoses(ctx: CanvasRenderingContext2D, source: ImageBitmap) {
   }));
 }
 
-export type Sprite = { canvas: HTMLCanvasElement; png: Blob };
+export type Sprite = { canvas: HTMLCanvasElement; png: Blob; columns: number };
 
 export async function prepareSprite(blob: Blob, kind: "portrait" | "sheet" | "stored"): Promise<Sprite> {
   const sheet = kind !== "portrait";
-  await checkPng(blob, sheet);
+  const columns = await checkPng(blob, sheet);
   const canvas = document.createElement("canvas");
   canvas.width = cell * columns; canvas.height = cell * rows.length;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -100,9 +121,10 @@ export async function prepareSprite(blob: Blob, kind: "portrait" | "sheet" | "st
     bounds(ctx, c*cell, r*cell, cell, cell, `第 ${r+1} 行第 ${c+1} 格`);
   }
   // Only re-encode external files. The bundled sample and saved PNGs are already normalized.
-  if (kind === "stored") return { canvas, png: blob };
+  if (kind === "stored") return { canvas, png: blob, columns };
   const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(result => {
     if (result) resolve(result); else reject(new Error("无法生成 PNG"));
   }));
-  return { canvas, png };
+  if (png.size > maxBytes) throw new Error("生成的精灵图超过 8 MiB，请简化画面后重试");
+  return { canvas, png, columns };
 }

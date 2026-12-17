@@ -297,7 +297,8 @@ try {
   }, [...new Set(Object.values(picks).flat())]);
   const settings = page.locator('.pet-page');
   const grid = settings.getByRole('group',{name:'选择默认表情'});
-  await grid.waitFor();
+  // The previous two-clip gallery may still be mounted until the full fixture loads.
+  await grid.locator('button').nth(23).waitFor();
   await settings.getByLabel('场景分类').selectOption({label:'精选'});
   assert.equal(await grid.locator('button').count(),24);
   for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {

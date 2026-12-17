@@ -112,9 +112,25 @@
 .pet-description { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
 .pet-description input { flex: 1 1 15rem; }
 .pet-studio p[role] { margin-top: var(--space-2); }
-.pet-sheet { display: grid; grid-template-columns: minmax(0, 144px) minmax(0, 1fr); align-items: center; gap: var(--space-5); margin-top: var(--space-4); }
-.pet-sheet canvas { width: 100%; border-radius: var(--radius-panel); background: var(--surface-panel); }
+.pet-export { margin-right: auto; }
+.pet-frame-preview { margin-top: var(--space-4); border-top: 1px solid var(--border-subtle); font-variant-numeric: tabular-nums; }
+.pet-frame-preview .pet-row { margin-top: var(--space-2); }
+.pet-frame-preview button[aria-expanded] { color: var(--text-primary); font-weight: 500; padding-left: 0; }
+.pet-frame-preview button[aria-expanded=true] svg { transform: rotate(90deg); }
+.pet-frame-layout { display: grid; grid-template-columns: minmax(144px, 26%) minmax(0, 1fr); align-items: center; gap: var(--space-5); }
+.pet-sheet { display: grid; justify-items: center; gap: var(--space-2); }
+.pet-sheet canvas { width: 100%; max-width: 192px; border-radius: var(--radius-panel); background: var(--surface-panel); }
+.pet-sheet button span { color: var(--text-muted); font-size: var(--text-label); }
+.pet-frames { width: 100%; table-layout: fixed; border-spacing: var(--space-1); }
+.pet-frames :is(th,td) { padding: 0; text-align: center; }
+.pet-frames th { font-weight: 400; font-size: var(--text-label); color: var(--text-muted); }
+.pet-frames th:first-child { width: 44px; }
+.pet-frames button { width: 100%; padding: 0; justify-content: center; }
+.pet-frames td button { background: var(--surface-panel); }
+.pet-frames td button[data-current=true] { box-shadow: inset 0 0 0 2px var(--accent-action); }
+.pet-frames canvas { display: block; width: 100%; max-width: 56px; pointer-events: none; }
 .pet-poses { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-block: var(--space-2); }
-@container (max-width: 420px) {
-  .pet-sheet { grid-template-columns: minmax(0, 32%) minmax(0, 1fr); gap: var(--space-2); }
+@container (max-width: 540px) {
+  .pet-frame-layout { grid-template-columns: 1fr; gap: var(--space-2); }
+  .pet-sheet { grid-template-columns: minmax(0, 112px) auto; align-items: center; justify-content: center; }
 }
