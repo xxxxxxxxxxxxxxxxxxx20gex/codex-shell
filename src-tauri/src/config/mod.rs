@@ -116,11 +116,13 @@ pub struct PersonalizationSettings {
     pub theme: String,
     #[serde(default)]
     pub content_width: ContentWidth,
-    #[serde(default = "default_smart_titles")]
+    #[serde(default = "default_enabled")]
     pub smart_titles: bool,
+    #[serde(default = "default_enabled")]
+    pub ui_animations: bool,
 }
 
-fn default_smart_titles() -> bool {
+fn default_enabled() -> bool {
     true
 }
 
@@ -134,7 +136,8 @@ impl Default for PersonalizationSettings {
             custom_instructions: String::new(),
             theme: default_theme(),
             content_width: ContentWidth::default(),
-            smart_titles: default_smart_titles(),
+            smart_titles: default_enabled(),
+            ui_animations: default_enabled(),
         }
     }
 }

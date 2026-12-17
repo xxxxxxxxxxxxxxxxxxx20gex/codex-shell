@@ -66,7 +66,10 @@ export function PreferencesPanel({
   onSave,
 }: Props) {
   const [section, setSection] = useState<PreferencesSection>(initialSection);
-  const [draft, setDraft] = useState({ theme: settings.theme, customInstructions: settings.customInstructions, smartTitles: settings.smartTitles });
+  const [draft, setDraft] = useState({
+    theme: settings.theme, uiAnimations: settings.uiAnimations,
+    customInstructions: settings.customInstructions, smartTitles: settings.smartTitles,
+  });
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const dialogRef = useSettingsDialog(onClose);
@@ -109,7 +112,7 @@ export function PreferencesPanel({
                 <h3>个性化</h3>
                 <label className="preferences-field"><span>自定义提示词</span><textarea value={draft.customInstructions} onChange={(event) => setDraft({ ...draft, customInstructions: event.target.value })} placeholder="例如：回答时优先给出结论，代码改动前先说明风险。" rows={8} /></label>
                 <small className="preferences-hint">保存后仅对新对话生效。</small>
-                <div className="preferences-smart-titles">
+                <div className="preferences-toggle-row">
                   <div>智能命名<small className="preferences-hint" id="title-cost">新会话首轮完成后，用首条消息生成标题。最多额外调用一次模型，可能计费。</small></div>
                   <button type="button" role="switch" className="skill-enable-switch" aria-label="智能命名" aria-describedby="title-cost" aria-checked={draft.smartTitles} onClick={() => setDraft({ ...draft, smartTitles: !draft.smartTitles })}><span /></button>
                 </div>
@@ -130,6 +133,11 @@ export function PreferencesPanel({
                       <span><strong>{label}{draft.theme === value && <Check aria-hidden="true" />}</strong></span>
                     </label>
                   ))}
+                </div>
+                <div className="preferences-toggle-row">
+                  <span id="ui-animations-label">界面动画</span>
+                  <button type="button" role="switch" className="skill-enable-switch" aria-labelledby="ui-animations-label"
+                    aria-checked={draft.uiAnimations} onClick={() => setDraft({ ...draft, uiAnimations: !draft.uiAnimations })}><span /></button>
                 </div>
               </div>
             )}

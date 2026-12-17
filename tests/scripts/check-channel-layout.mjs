@@ -160,7 +160,7 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => (window.__closed ?? 0) > 0, null, { timeout: 3000 });
 
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => document.documentElement.toggleAttribute('data-animations-off',true));
   await page.evaluate(() => window.show("providers"));
   const transition = await page.getByRole("button", { name: /模型渠道/ }).first().evaluate((element) => getComputedStyle(element).transitionDuration);
   assert.ok(parseFloat(transition) <= 0.001, `reduced motion transition ${transition}`);

@@ -500,9 +500,12 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
   .template-grid { grid-template-columns: 1fr 1fr; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
-  .turn-activity-indicator.active { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
+:root[data-animations-off] *,
+:root[data-animations-off] *::before,
+:root[data-animations-off] *::after {
+  scroll-behavior: auto !important;
+  animation: none !important;
+  transition: none !important;
 }
 
 .channel-picker-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

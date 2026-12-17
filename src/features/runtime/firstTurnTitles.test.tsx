@@ -13,7 +13,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.mocked(invoke).mockReset()
 
 function setup(smartTitles = true) {
   const { result } = renderHook(() => useAgentSession(settings, "workspace", "user", "C:/work", {
-    theme: "dark", contentWidth: "standard", customInstructions: "unrelated", smartTitles,
+    theme: "dark", contentWidth: "standard", customInstructions: "unrelated", smartTitles, uiAnimations: true,
   }, false));
   const [client, events] = vi.mocked(subscribeToSessionEvents).mock.lastCall!;
   const thread = { ...fakeThread(), ephemeral: false, threadSource: null, id: "new" };

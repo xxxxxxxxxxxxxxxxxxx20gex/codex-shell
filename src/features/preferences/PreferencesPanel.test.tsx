@@ -40,7 +40,7 @@ const providerSettings: ProviderSettings = {
 
 function panelProps() {
   return {
-    settings: { customInstructions: "", theme: "dark" as const, contentWidth: "standard" as const, smartTitles: true },
+    settings: { customInstructions: "", theme: "dark" as const, contentWidth: "standard" as const, smartTitles: true, uiAnimations: true },
     providerSettings,
     onSaveProviderSettings: vi.fn(async () => undefined),
     codexHome: "C:\\Users\\example\\.codex-shell",
@@ -200,6 +200,7 @@ describe("PreferencesPanel", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
       customInstructions: "先给结论",
       smartTitles: false,
+      uiAnimations: true,
       theme: "dark",
     }));
   });
@@ -215,13 +216,22 @@ describe("PreferencesPanel", () => {
     expect(document.activeElement).toBe(textarea);
   });
 
-  it("switches appearance without mixing model settings into the page", () => {
-    render(<PreferencesPanel {...panelProps()} onSave={async () => undefined} />);
+  it("saves interface animations independently of the theme and title setting", async () => {
+    const onSave = vi.fn(async () => undefined);
+    render(<PreferencesPanel {...panelProps()} onSave={onSave} />);
 
     fireEvent.click(screen.getByRole("button", { name: "外观" }));
     expect(screen.queryByText("预览宽度")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /浅色/ }));
     expect((screen.getByRole("radio", { name: /浅色/ }) as HTMLInputElement).checked).toBe(true);
+    const animations = screen.getByRole("switch", { name: "界面动画" });
+    expect(animations.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(animations);
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({
+      theme: "light", uiAnimations: false, smartTitles: true, customInstructions: "",
+    }));
   });
 
   it("moves runtime configuration and diagnostics into dedicated sections", () => {

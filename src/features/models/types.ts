@@ -48,6 +48,7 @@ export type ThemePreference = "dark" | "light" | "system";
 
 export interface PersonalizationSettings {
   smartTitles: boolean;
+  uiAnimations: boolean;
   customInstructions: string;
   theme: ThemePreference;
   contentWidth: "standard" | "wide" | "full";

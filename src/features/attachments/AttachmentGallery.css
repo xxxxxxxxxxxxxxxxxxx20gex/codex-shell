@@ -73,7 +73,6 @@
 }
 .image-annotation-editor svg { width: 16px; height: 16px; stroke-width: 1.75; }
 .attachment-preview-dialog :is(button, textarea):focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .attachment-loading { animation: none; } }
 .attachment-pdf-preview { width: 100%; min-height: 560px; border: 0; background: var(--surface-panel); }
 .attachment-preview-content.is-sketching { display: block; padding: 0; }
 .attachment-annotation-dot { display: grid; width: 16px; height: 16px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: var(--text-meta); font-weight: 600; }

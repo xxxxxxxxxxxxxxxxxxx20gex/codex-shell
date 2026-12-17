@@ -160,6 +160,11 @@ function App() {
       else document.documentElement.dataset.theme = previous;
     };
   }, [personalization.theme]);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-animations-off", !personalization.uiAnimations);
+    return () => root.removeAttribute("data-animations-off");
+  }, [personalization.uiAnimations]);
   const openSideChat = session.sideChat.openChat;
   const listModels = session.listModels;
   const loadModels = useCallback(async () => {

@@ -153,6 +153,7 @@ function setup() {
     },
     personalization: {
       smartTitles: true,
+      uiAnimations: true,
       customInstructions: "",
       theme: "dark" as const,
       contentWidth: "standard" as const,
@@ -420,6 +421,7 @@ describe("useThreadController", () => {
     const { client, props } = setup();
     props.personalization = {
       smartTitles: true,
+      uiAnimations: true,
       customInstructions: "Answer with the conclusion first.",
       theme: "dark",
       contentWidth: "standard",

@@ -207,7 +207,7 @@ Radii:
 - Keyboard focus uses a 2px `--accent-info` ring with 2px offset.
 - Hover feedback: `120ms` (`--motion-fast`); popover entry: `160ms` (`--motion-popover`); no interaction exceeds `200ms`.
 - Animate only opacity and transform for transient overlays. Panel width changes (sidebar/inspector open, close, and resize) apply immediately; do not transition grid columns or other layout properties.
-- Respect `prefers-reduced-motion` for interface transitions. This does not freeze optional desktop pet media. The active Turn indicator is exempt: its fixed 5px dot may continue a slow opacity-only status pulse because it has no movement, scaling, or layout effect.
+- Interface animations default to on, independently of Windows motion and color preferences. Settings → Appearance controls motion for the whole workbench, including portals. When off, suppress CSS animations and transitions centrally; keep the task stroke and active dot static. This does not freeze optional desktop pet media.
 - Hover must not move, resize, or reflow controls.
 - Direct manipulation follows the pointer without easing. Feedback belongs to the initiating control; interrupted transitions settle on the latest state. Avoid staggered entrances or spring movement in frequently used controls. A static state must remain understandable when motion is reduced.
 

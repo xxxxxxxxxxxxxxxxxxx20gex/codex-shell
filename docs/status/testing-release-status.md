@@ -26,7 +26,7 @@
 | 输入框缩放与导航 | 2026-12-14，`test:composer-timeline-layout`；2026-10-20、2026-10-23 联合探针 | Chrome 四尺寸及 1920×1080 验证回合对齐、拖动与方向键调高、Escape 恢复。联合探针覆盖提示、队列、输入边界和减少动态效果；扣除两栏后，320px 输入区仍可点击导航，滚动轨道固定。未覆盖完整 WebView2。 |
 | Markdown 表格 | 2026-12-16，Vitest、`test:markdown-code-layout`、`test:side-chat-layout` | Chrome 四尺寸双主题验证表格与正文等宽、表头与图标对比度、行悬停、窄侧聊横滚与按钮定位。另验流式追加保留横滚位置、键盘复制、完整 TSV 和失败重试。使用模拟剪贴板，未实测 WebView2 与 Excel 粘贴。 |
 | 消息时间与操作 | 2026-12-16，`test:workbench-layout`、`test:side-chat-layout`、`test:soft-notebook-layout` | Chrome 四尺寸双主题检查主会话与窄侧聊同排、图标及点击尺寸和主题对比度。主会话另验键盘焦点、模拟剪贴板拒绝后重试和复制内容，未验证 WebView2 原生剪贴板。 |
-| 主输入框任务按钮 | 2026-12-16，Vitest、`test:composer-layout` | Chrome 四尺寸双主题验证停止键位置、描边、排队菜单与用量提示，另验 320px 宽高输入框跨草稿引导和减少动态效果。单测覆盖快捷键、禁用状态、焦点恢复和防重复压缩。使用模拟回调，未验收 WebView2 真实任务。 |
+| 主输入框任务按钮与界面动画 | 2026-12-17，Vitest、Rust、`test:composer-layout`、`test:studio-workspace`、`test:soft-notebook-layout`、`test:mcp-layout`、`test:channel-layout`、Debug WebView2 | Chrome 四尺寸双主题验证系统减少动态效果时停止键描边仍移动、位置稳定、排队菜单、用量提示及 320px 输入框引导；工作台另验 1920×1080、开关取消与保存、恢复动效。MCP 和渠道页验证关闭过渡。Rust 验证缺省开启与关闭值序列化。Windows 关闭系统动画时，原生 Debug 验证外观开关默认开启、切换和取消；未验真实任务动效及重启后回读。 |
 | 智能命名 | 2026-12-16，Vitest、Rust、Chrome、`runtime:probe-upgrade` | 首轮提前完成、重复通知、手动改名、开关关闭、失败及迟到响应通过。回环 HTTP 验证输入截取、输出上限与流式解析。真实 0.177.4 验证名称通知、读取及冷恢复；四尺寸双主题验证开关和键盘。未使用收费渠道或实测 WebView2 端到端命名。 |
 | PDF 内部预览 | 2026-11-05，`test:pdf-preview` 与真实 Debug WebView2 | 指定两页 PDF 在四尺寸浏览器中像素非空、翻页／键盘、损坏输入和卸载通过；打包后在真实 WebView2 从原会话链接打开同一 PDF，两页内容与翻页正常，无 CSP／Worker／渲染错误。未覆盖所有 PDF 编码、加密文件输入或交互表单。 |
 | 文件引用 | 2026-11-05，`test:file-citation-layout`、定向测试 | 四尺寸双主题验证链接、附件、键盘和溢出；覆盖指令解析、特殊路径、代码保护、非法地址与资源去重。打开回调为模拟，未验证系统 PDF 阅读器。 |

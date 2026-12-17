@@ -234,8 +234,12 @@ fn personalization_defaults_to_light_and_preserves_saved_themes() {
     let missing: super::PersonalizationSettings = serde_json::from_str("{}").unwrap();
     assert_eq!(missing.theme, "light");
     assert!(missing.smart_titles);
-    let disabled: super::PersonalizationSettings = serde_json::from_str(r#"{"smartTitles":false}"#).unwrap();
-    assert_eq!(serde_json::to_value(super::normalize_preferences(disabled)).unwrap()["smartTitles"], false);
+    assert_eq!(missing, super::PersonalizationSettings::default());
+    assert!(missing.ui_animations);
+    let disabled: super::PersonalizationSettings = serde_json::from_str(r#"{"smartTitles":false,"uiAnimations":false}"#).unwrap();
+    let saved = serde_json::to_value(super::normalize_preferences(disabled)).unwrap();
+    assert_eq!(saved["smartTitles"], false);
+    assert_eq!(saved["uiAnimations"], false);
     assert_eq!(super::PersonalizationSettings::default().theme, "light");
     for theme in ["dark", "light", "system"] {
         let saved: super::PersonalizationSettings = serde_json::from_value(

@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：桌宠[精灵图与 AI 制作](../../src/features/desktopPet/README.md#精灵图与-ai-制作)支持从表情库与本地 GIF 按动作制作、逐帧预览和独立调速。制作页、窗口内和悬浮共用逐帧时间轴，时序随 PNG 保存；标准 8 列和旧 4 列图仍可导入。GIF 设置独立，制作指令仅复制。
+- 最近变更：「设置 → 外观 → 界面动画」默认开启，不再跟随 Windows 动画偏好。保存后即时应用到工作台和弹层。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-17
 
@@ -20,6 +20,7 @@
 - 「运行环境 → 数据存储」可打开、更改或恢复默认目录，提供仅切换与校验复制后切换。任务或沙箱配置期间禁用切换，详见[Runtime](runtime-status.md)。
 
 - 「个性化」提供[智能命名](workspace-thread-status.md#目录与历史)开关，提示额外模型调用可能计费。`smartTitles` 缺省为开启，随偏好保存，新主会话创建时读取。
+- `uiAnimations` 与主题相互独立，旧偏好缺少该字段时按开启处理。关闭后统一停用界面动画和过渡，停止键描边和处理圆点保持静态，计时、桌宠媒体及主题跟随系统不变。见[动效契约](../../DESIGN.md#focus-and-motion)。
 - 默认窗口：启动最大化；标题栏还原按钮和双击共用 `toggle_window_maximized`，按当前显示器工作区宽、高的 85% 居中。最小外框为 900×640 逻辑像素，换算 DPI 并受工作区上限约束。普通窗口跨显示器、DPI 或工作区变化时只校正不再适配的边界，最大化／最小化时暂缓；不保存退出位置和大小。原生拖拽／快捷键还原沿用 Windows 保存位置。自绘标题栏不保证 Windows 11 Snap Layout 悬停菜单。
 - 设置：提供个性化、外观、模型渠道、运行环境、诊断、关于六类；侧栏分为偏好／连接与系统。个性化与外观显示共享保存动作，其他分类仅关闭或执行本页操作；高级设置和主设置均支持焦点循环和 Escape。渠道编辑替换列表；切换分类或关闭设置会丢弃未保存的渠道草稿。模型与凭据事务见 [模型配置](model-config-status.md)。
 - 沙箱配置：已就绪时隐藏管理员配置入口和旧错误；未配置或需要更新时才显示入口。提交后禁止重复操作，以 Runtime 完成通知为准，关闭设置不丢进度。失败时提供重试和可展开的错误详情；状态查询失败显示“未确认”。

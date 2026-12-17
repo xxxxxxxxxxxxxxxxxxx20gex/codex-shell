@@ -205,9 +205,10 @@ it("activates the advanced editor's chosen channel and only closes after restart
 
 it("saves header width and settings edits without resetting each other", async () => {
   const { result } = renderHook(useAppController);
-  await act(() => result.current.savePersonalization({ theme: "dark", customInstructions: "keep" }));
+  expect(result.current.personalization.uiAnimations).toBe(true);
+  await act(() => result.current.savePersonalization({ theme: "dark", customInstructions: "keep", uiAnimations: false }));
   await act(() => result.current.savePersonalization({ contentWidth: "wide" }));
-  expect(result.current.personalization).toEqual({ theme: "dark", customInstructions: "keep", contentWidth: "wide", smartTitles: true });
+  expect(result.current.personalization).toEqual({ theme: "dark", customInstructions: "keep", contentWidth: "wide", smartTitles: true, uiAnimations: false });
   await act(() => result.current.savePersonalization({ theme: "light", customInstructions: "edited" }));
   expect(result.current.personalization.contentWidth).toBe("wide");
 });

@@ -104,9 +104,24 @@ try {
       await page.keyboard.press('ArrowRight');
       assert(await dialog.getByRole('radio',{name:/深色/}).isChecked());
       assert.equal(await dialog.getByText('预览宽度').count(),0);
+      const motion = dialog.getByRole('switch',{name:'界面动画'});
+      assert.equal(await motion.getAttribute('aria-checked'),'true');
+      await motion.press('Space');
+      assert.equal(await motion.getAttribute('aria-checked'),'false');
       await page.keyboard.press('Escape');
       assert(!await dialog.count());
       assert(await settingsButton.evaluate(e=>e===document.activeElement));
+      const mode = page.locator('.workspace-modes label').first();
+      assert(await mode.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)>0));
+      for (const enabled of [false,true]) {
+        await settingsButton.click();
+        await dialog.getByRole('button',{name:'外观'}).click();
+        assert.equal(await motion.getAttribute('aria-checked'),String(!enabled));
+        await motion.click();
+        await dialog.getByRole('button',{name:'保存',exact:true}).click();
+        await dialog.waitFor({state:'detached'});
+        assert.equal(await mode.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)>0),enabled);
+      }
       const pane = page.locator('.conversation');
       assert.equal(await pane.getAttribute('data-content-width'),'standard');
       const titleBar = page.locator('.window-titlebar');

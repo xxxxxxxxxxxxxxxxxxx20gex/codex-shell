@@ -42,7 +42,7 @@ try {
     const add=page.getByRole("button",{name:"添加服务器",exact:true});
     await add.focus();
     assert.equal(await add.evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
-    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.evaluate(()=>document.documentElement.toggleAttribute('data-animations-off',true));
     assert.equal(await page.locator('[role="switch"] span').first().evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)<=0.001),true);
     await screenshot(page, `list-${width}.png`);
     await page.getByRole("button",{name:"编辑 browser",exact:true}).click();

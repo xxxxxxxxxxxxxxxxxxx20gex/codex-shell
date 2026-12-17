@@ -82,7 +82,7 @@ try {
 
   for (const [width, height] of [[1440, 900], [1280, 780], [1024, 720], [900, 700]]) {
     await page.setViewportSize({ width, height });
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}/composer-layout-check`);
     const strip = page.locator(".composer-goal-status");
     await strip.waitFor();
@@ -110,7 +110,10 @@ try {
       const stop = page.getByRole('button',{name:'停止任务'});
       const queue = page.getByRole('button',{name:'排队发送'});
       const beforeStop = await stop.boundingBox();
-      assert.equal(await stop.locator('rect').first().evaluate(el=>getComputedStyle(el).animationName),'task-orbit');
+      const orbit = stop.locator('.task-orbit rect');
+      assert.equal(await orbit.evaluate(el=>getComputedStyle(el).animationName),'task-orbit');
+      const offset = await orbit.evaluate(el=>getComputedStyle(el).strokeDashoffset);
+      await page.waitForFunction(initial => getComputedStyle(document.querySelector('.task-orbit rect')).strokeDashoffset !== initial, offset, {timeout:2000});
       await page.locator('textarea').fill('也看看和现有工作台怎么集成。');
       await page.evaluate(()=>window.setDraft(true));
       await queue.hover();
@@ -143,7 +146,9 @@ try {
     await page.keyboard.press('Tab');
     await clear.focus();
     assert.equal(await clear.evaluate((element) => getComputedStyle(element).outlineStyle), "solid");
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.equal(await page.locator('.task-orbit rect').evaluate(el=>getComputedStyle(el).animationName),'task-orbit');
+    await page.evaluate(()=>document.documentElement.toggleAttribute('data-animations-off',true));
     assert.equal(await clear.evaluate((element) => getComputedStyle(element).transitionDuration), "0s");
     await screenshot(page, `composer-${width}.png`);
     const list = page.locator(".queued-message-list");

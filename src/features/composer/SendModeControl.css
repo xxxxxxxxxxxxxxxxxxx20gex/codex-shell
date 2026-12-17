@@ -31,10 +31,8 @@
   stroke-dasharray: 26 74;
   pointer-events: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .task-orbit rect { animation: task-orbit 1.92s linear infinite; }
-  .send-mode-anchor > button { animation: queue-reveal var(--motion-fast); }
-}
+.task-orbit rect { animation: task-orbit 1.92s linear infinite; }
+.send-mode-anchor > button { animation: queue-reveal var(--motion-fast); }
 @keyframes task-orbit { to { stroke-dashoffset: -100; } }
 @keyframes queue-reveal { from { opacity: 0; transform: translateX(3px); } }
 .send-mode-menu-bridge {
