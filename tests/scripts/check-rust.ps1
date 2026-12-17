@@ -11,7 +11,7 @@ Import-Module $devShellModule
 Enter-VsDevShell -VsInstallPath $installationPath -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
 
 $projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$env:CARGO_TARGET_DIR = Join-Path ([System.IO.Path]::GetTempPath()) "codex-shell-quality-target"
+$env:CARGO_TARGET_DIR = Join-Path $projectRoot ".codex-shell-cargo-check"
 $cargoCommand = Get-Command cargo.exe -ErrorAction SilentlyContinue
 if ($cargoCommand) {
     $cargo = $cargoCommand.Source

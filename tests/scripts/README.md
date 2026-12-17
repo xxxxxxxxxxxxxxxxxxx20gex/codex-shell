@@ -5,7 +5,7 @@
 ## 日常检查
 
 - `pnpm test:quality`：依次运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:amap`、`pnpm build`、`pnpm quality:knip`、Rust 检查及 `git diff --check`。高德离线测试需要 Bun。此命令不构建桌面程序，不包含下面的专项探针。
-- `pnpm rust:check`：加载 Windows C++ 编译环境，在独立 target 目录执行 Cargo check、库测试与严格 Clippy。首次准备见[源码运行](../../README.md#从源码运行)。
+- `pnpm rust:check`：加载 Windows C++ 编译环境，在仓库根目录的 `.codex-shell-cargo-check/` 执行 Cargo check、库测试与严格 Clippy。该目录与桌面构建隔离，不随系统临时目录变化。首次准备见[源码运行](../../README.md#从源码运行)。
 - `pnpm test:protocol-surface`：单独测试协议调用面检查逻辑，不代替[候选内核门禁](../../README.md#升级内核)。
 
 ## Runtime 专项

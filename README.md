@@ -229,7 +229,7 @@ Tauri 开发与构建会准备并校验 `rg.exe`，无需修改系统 PATH。网
 
 ## 构建与质量验证
 
-从仓库根目录运行 `pnpm test:quality`。完整门禁额外需要 Bun，用于高德离线测试；日常桌面构建不需要 Bun。单项检查和浏览器探针见[测试脚本说明](tests/scripts/README.md)。质量门禁不生成桌面程序，需单独执行 `pnpm desktop:build`。
+从仓库根目录运行 `pnpm test:quality`。完整门禁额外需要 Bun，用于高德离线测试；日常桌面构建不需要 Bun。单项检查和浏览器探针见[测试脚本说明](tests/scripts/README.md)。质量门禁不生成桌面程序，需单独执行 `pnpm desktop:build`。`pnpm rust:check` 和完整门禁共用仓库内的 `.codex-shell-cargo-check/` 缓存，停止检查后可删除，下次运行会重新编译。
 
 ### 升级内核
 
