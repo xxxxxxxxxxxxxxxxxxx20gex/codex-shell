@@ -237,14 +237,20 @@ describe("useThreadController", () => {
     const { result } = renderHook(() => useThreadController(props));
     await act(async () => { await result.current.openThread("thread-a"); await result.current.send("start"); result.current.queue("pending"); });
     const id = result.current.queuedTurns[0].id;
-    let finish!: (response: { deleted: boolean }) => void;
-    client.deleteQueuedSubmission.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    expect(result.current.hasQueuedTurns).toBe(true);
+    let finish!: () => void;
+    const remove = client.deleteQueuedSubmission.getMockImplementation()!;
+    client.deleteQueuedSubmission.mockImplementationOnce(async (params) => {
+      await new Promise<void>((resolve) => { finish = resolve; });
+      return remove(params);
+    });
     let cancel!: Promise<void>;
     act(() => { cancel = result.current.removeQueued(id); });
     await waitFor(() => expect(finish).toBeDefined());
     await act(async () => { expect(await result.current.openThread("thread-b")).toBe(false); });
     expect(result.current.currentThreadId()).toBe("thread-a");
-    await act(async () => { finish({ deleted: true }); await cancel; });
+    await act(async () => { finish(); await cancel; });
+    expect(result.current.hasQueuedTurns).toBe(false);
     await act(async () => { expect(await result.current.openThread("thread-b")).toBe(true); });
   });
 

@@ -65,9 +65,12 @@ it("keeps minimize and close actions on the frameless shell", async () => {
   vi.stubGlobal("__TAURI_INTERNALS__", {});
   render(<WindowTitleBar />);
   fireEvent.click(screen.getByRole("button", { name: "最小化窗口" }));
-  const close = screen.getByRole("button", { name: "关闭窗口，最小化到系统托盘" });
-  expect(close.title).toBe("最小化到系统托盘");
+  const close = screen.getByRole("button", { name: "收起到后台，按住 Shift 点击退出栖舟" });
+  expect(close.title).toContain("收起到后台");
   fireEvent.click(close);
+  expect(mocks.invoke).not.toHaveBeenCalled();
+  fireEvent.click(close, { shiftKey: true });
+  expect(mocks.invoke).toHaveBeenCalledWith("quit_application");
   await waitFor(() => {
     expect(mocks.minimize).toHaveBeenCalledOnce();
     expect(mocks.close).toHaveBeenCalledOnce();

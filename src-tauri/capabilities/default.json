@@ -11,6 +11,6 @@
     "core:window:allow-close",
     "dialog:allow-open",
     "opener:default",
-    "updater:default"
+    "updater:allow-check"
   ]
 }

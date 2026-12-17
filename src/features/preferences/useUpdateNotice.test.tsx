@@ -2,12 +2,12 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { check } from "@tauri-apps/plugin-updater";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { APP_VERSION } from "../../appVersion";
 import { useUpdateNotice } from "./useUpdateNotice";
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn() }));
-vi.mock("@tauri-apps/api/core", () => ({ isTauri: vi.fn(() => true) }));
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: vi.fn(() => true), invoke: vi.fn() }));
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
@@ -21,15 +21,14 @@ const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAs
 
 it("checks after startup, closes native resource and persists a low-frequency notice across remounts", async () => {
   const close = vi.fn(async () => undefined);
-  const downloadAndInstall = vi.fn();
-  vi.mocked(check).mockResolvedValueOnce({ version: "0.4.0", close, downloadAndInstall } as unknown as NonNullable<Awaited<ReturnType<typeof check>>>);
+  vi.mocked(check).mockResolvedValueOnce({ version: "0.4.0", close } as unknown as NonNullable<Awaited<ReturnType<typeof check>>>);
   const view = renderHook(useUpdateNotice);
   await advance(19_999);
   expect(check).not.toHaveBeenCalled();
   await advance(1);
   expect(view.result.current.availableVersion).toBe("0.4.0");
   expect(close).toHaveBeenCalledOnce();
-  expect(downloadAndInstall).not.toHaveBeenCalled();
+  expect(invoke).not.toHaveBeenCalled();
   view.unmount();
   const second = renderHook(useUpdateNotice);
   expect(second.result.current.availableVersion).toBe("0.4.0");

@@ -36,7 +36,7 @@ const session = vi.hoisted(() => ({
   steer: vi.fn(async () => true),
   updateThreadSettings: vi.fn(async () => true),
   getThreadGoal: vi.fn(async () => null),
-  acquireProviderSwitch: vi.fn(() => () => {}),
+  acquireRuntimeChange: vi.fn(() => () => {}),
   restart: vi.fn(async () => true),
   listModels: vi.fn(async () => []),
   removeQueued: vi.fn(async () => {}),

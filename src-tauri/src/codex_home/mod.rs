@@ -276,7 +276,8 @@ pub async fn storage_info(app: AppHandle) -> Result<storage::Usage, String> {
     .map_err(|e| e.to_string())?
 }
 
-pub(crate) fn lock_storage(app: &AppHandle) -> Result<fs::File, String> {
+pub(crate) fn lock_storage(app: &AppHandle) -> Result<(fs::File, std::sync::MutexGuard<'_, bool>), String> {
+    let active = app.state::<crate::app_server::AppServerState>().inner().active()?;
     let path = settings_path(app)?.with_extension("lock");
     fs::create_dir_all(path.parent().ok_or("缺少配置目录")?).map_err(|e| e.to_string())?;
     let lock = fs::File::options()
@@ -287,7 +288,7 @@ pub(crate) fn lock_storage(app: &AppHandle) -> Result<fs::File, String> {
         .map_err(|e| format!("无法打开数据目录锁：{e}"))?;
     lock.try_lock()
         .map_err(|_| "正在切换或清理数据目录，请稍后重试")?;
-    Ok(lock)
+    Ok((lock, active))
 }
 
 #[tauri::command]

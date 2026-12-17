@@ -476,6 +476,7 @@ export function useThreadController(props: Props) {
     loadMoreHistory,
     send,
     queue,
+    hasQueuedTurns: queuedTurnsByThread.size > 0,
     queuedTurns: threadIdRef.current ? queuedTurnsByThread.get(threadIdRef.current) ?? [] : [],
     removeQueued,
     resumeQueued,

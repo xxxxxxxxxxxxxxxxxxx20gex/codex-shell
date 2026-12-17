@@ -7,7 +7,7 @@ use serde::Serialize;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter, State};
 
@@ -62,10 +62,35 @@ impl AppServerOutput {
 #[derive(Default)]
 pub struct AppServerState {
     session: Mutex<Option<AppServerSession>>,
+    exiting: Mutex<bool>,
     next_generation: AtomicU64,
 }
 
 impl AppServerState {
+    pub(crate) fn active(&self) -> Result<MutexGuard<'_, bool>, String> {
+        let guard = self.exiting.try_lock().map_err(|_| {
+            "正在处理数据目录、切换执行核心或退出栖舟，请稍后再试"
+        })?;
+        if *guard {
+            return Err("栖舟正在退出".into());
+        }
+        Ok(guard)
+    }
+
+    pub(crate) fn shutdown(&self, finish: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+        let mut exiting = self.active()?;
+        self.stop_on_exit()?;
+        finish()?;
+        // AppHandle::exit posts a request; prevent a restart before it runs.
+        *exiting = true;
+        Ok(())
+    }
+
+    pub(crate) fn stop_on_exit(&self) -> Result<(), String> {
+        let mut session = self.session.try_lock().map_err(|_| "执行核心正忙，请稍后再试")?;
+        stop(&mut session)
+    }
+
     pub fn while_stopped<T>(&self, action: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         let session = self.session.try_lock().map_err(|_| "执行核心正忙，请稍后重试")?;
         if session.is_some() {
@@ -80,10 +105,7 @@ impl Drop for AppServerState {
         let Ok(session) = self.session.get_mut() else {
             return;
         };
-        if let Some(mut current) = session.take() {
-            let _ = current.child.kill();
-            let _ = current.child.wait();
-        }
+        let _ = stop(session);
     }
 }
 
@@ -92,6 +114,7 @@ pub fn app_server_start(
     app: AppHandle,
     state: State<'_, AppServerState>,
 ) -> Result<StartedServer, String> {
+    let _active = state.active()?;
     let mut session = state
         .session
         .try_lock()
@@ -304,7 +327,11 @@ pub fn app_server_stop(state: State<'_, AppServerState>) -> Result<(), String> {
         .session
         .lock()
         .map_err(|_| "app-server 状态锁已损坏".to_string())?;
-    if let Some(mut current) = session.take() {
+    stop(&mut session)
+}
+
+fn stop(session: &mut Option<AppServerSession>) -> Result<(), String> {
+    if let Some(current) = session.as_mut() {
         current
             .child
             .kill()
@@ -313,6 +340,7 @@ pub fn app_server_stop(state: State<'_, AppServerState>) -> Result<(), String> {
             .child
             .wait()
             .map_err(|error| format!("等待 app-server 退出失败：{error}"))?;
+        *session = None;
     }
     Ok(())
 }

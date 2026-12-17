@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：Windows 主窗口关闭改为隐藏到系统托盘，保留草稿和悬浮桌宠；托盘与桌宠菜单共用恢复主窗的逻辑。
+- 最近变更：重复启动恢复主窗口；托盘不可用时最小化到任务栏。退出与手动更新共用执行核心清理流程。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-17
 
@@ -14,7 +14,7 @@
 
 ## 窗口与设置
 
-- [系统托盘](../../src-tauri/src/window_tray.rs)创建成功后仅拦截主窗 `CloseRequested`，不拦截应用退出或插件关窗。最小化仍使用任务栏。托盘左键或「显示栖舟」恢复原窗口并请求焦点；「退出栖舟」请求应用退出。托盘创建失败时保留原关闭行为，避免窗口隐藏后失去入口。
+- [系统托盘](../../src-tauri/src/window_tray.rs)仅拦截主窗 `CloseRequested`。关闭时查不到托盘图标或隐藏失败则最小化；最小化按钮始终使用任务栏。托盘左键、「显示栖舟」、桌宠菜单与[再次启动](../../src-tauri/src/single_instance.rs)共用恢复逻辑。Windows 登录会话内 Debug 和正式版各保留一个实例，不区分数据目录。托盘「退出栖舟」与 Shift 点击 × 共用[退出保护](runtime-status.md)。
 - 「运行环境」在数据存储下方独立显示普通对话工作目录，支持打开、更改和恢复默认。目录不可用时仍可更换位置。适用范围见[工作区与线程](workspace-thread-status.md#目录与历史)。
 
 - 「运行环境 → 数据存储」可打开、更改或恢复默认目录，提供仅切换与校验复制后切换。任务或沙箱配置期间禁用切换，详见[Runtime](runtime-status.md)。
@@ -23,7 +23,7 @@
 - 默认窗口：启动最大化；标题栏还原按钮和双击共用 `toggle_window_maximized`，按当前显示器工作区宽、高的 85% 居中。最小外框为 900×640 逻辑像素，换算 DPI 并受工作区上限约束。普通窗口跨显示器、DPI 或工作区变化时只校正不再适配的边界，最大化／最小化时暂缓；不保存退出位置和大小。原生拖拽／快捷键还原沿用 Windows 保存位置。自绘标题栏不保证 Windows 11 Snap Layout 悬停菜单。
 - 设置：提供个性化、外观、模型渠道、运行环境、诊断、关于六类；侧栏分为偏好／连接与系统。个性化与外观显示共享保存动作，其他分类仅关闭或执行本页操作；高级设置和主设置均支持焦点循环和 Escape。渠道编辑替换列表；切换分类或关闭设置会丢弃未保存的渠道草稿。模型与凭据事务见 [模型配置](model-config-status.md)。
 - 沙箱配置：已就绪时隐藏管理员配置入口和旧错误；未配置或需要更新时才显示入口。提交后禁止重复操作，以 Runtime 完成通知为准，关闭设置不丢进度。失败时提供重试和可展开的错误详情；状态查询失败显示“未确认”。
-- [后台检查](../../src/features/preferences/useUpdateNotice.ts)只提醒，不下载安装。按应用版本保存检查时间和提示，每 24 小时最多检查一次，失败也限频；窗口隐藏时暂停，恢复可见时按间隔判断。[手动「检查并更新」](../../src/features/preferences/RuntimePreferences.tsx)不受该间隔限制，发现新版后直接下载、验签并启动安装器。
+- [后台检查](../../src/features/preferences/useUpdateNotice.ts)只提醒，不下载安装。按应用版本保存检查时间和提示，每 24 小时最多检查一次，失败也限频；窗口隐藏时暂停，恢复可见时按间隔判断。[手动更新](../../src/features/preferences/RuntimePreferences.tsx)在检查前和下载验签后核对主会话、侧聊、待发队列与沙箱配置。离开运行环境页后，未完成的下载结果不再触发安装。安装期间暂停提交；失败时释放暂停并显示错误。
 - Studio Notebook 新配置默认浅色，保留已有偏好。主界面与右键 Portal 共用主题并可跟随系统。`contentWidth` 与主题共用本地个性化设置，顶栏和设置页分别更新自己的字段。缺失或未知档位按标准显示；独立侧聊、文件预览和对话框不继承主栏宽度。宽度保存失败保留原档，菜单内可重试；菜单已收起时在按钮下方短暂提示，不抢焦点。
 - Windows 名称：产品名、文件描述和发布者为“栖舟”。安装路径、旧注册键与快捷方式归属见[安装兼容说明](../../src-tauri/installer/README.md)。从 v0.4.0 起，普通安装创建快捷方式时也会检查同名冲突。
 - 品牌母版为 [xizhou-app-icon.svg](../../assets/branding/xizhou-app-icon.svg)，标题栏引用 SVG，安装和卸载共用派生 ICO。`build.rs` 跟踪图标资源，不修改系统图标缓存或固定快捷方式。

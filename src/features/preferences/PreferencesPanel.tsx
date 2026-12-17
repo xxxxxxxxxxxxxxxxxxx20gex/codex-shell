@@ -10,11 +10,11 @@ import type { RuntimeLogStore } from "../runtime/runtimeLogStore";
 import type { RuntimeNoticeStore } from "../runtime/runtimeNoticeStore";
 import type { SandboxSetup } from "../runtime/windowsSandbox";
 import { DiagnosticsPreferences } from "./DiagnosticsPreferences";
-import { RuntimePreferences } from "./RuntimePreferences";
+import { RuntimePreferences, type UpdateGuard } from "./RuntimePreferences";
 import type { WorkspaceSettingsProps } from "./WorkspacePreferences";
 import "./PreferencesPanel.css";
 
-interface Props extends WorkspaceSettingsProps {
+interface Props extends WorkspaceSettingsProps, UpdateGuard {
   availableVersion?: string | null;
   onUpdateChecked?: (version: string | null) => void;
   settings: PersonalizationSettings;
@@ -52,6 +52,8 @@ export function PreferencesPanel({
   initialSection = "personalization",
   codexHome,
   codexHomeDisabled,
+  hasQueuedTurns,
+  acquireRuntimeChange,
   windowsSandboxReadiness,
   noticeStore,
   logStore,
@@ -133,6 +135,7 @@ export function PreferencesPanel({
             )}
             {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={onSaveProviderSettings} switchDisabled={providerSwitchBlocked} />}
             {section === "runtime" && <RuntimePreferences availableVersion={availableVersion} onUpdateChecked={onUpdateChecked}
+              hasQueuedTurns={hasQueuedTurns} acquireRuntimeChange={acquireRuntimeChange}
               codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} onChangeHome={onChangeHome}
               windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox}
               workspace={workspace} onWorkspaceChange={onWorkspaceChange} />}

@@ -546,6 +546,7 @@ function App() {
         initialSection={preferencesSection}
         codexHome={session.codexHome}
         codexHomeDisabled={session.runningThreadCount > 0 || session.submitting || session.sideChat.anySubmitting}
+        hasQueuedTurns={session.hasQueuedTurns} acquireRuntimeChange={session.acquireRuntimeChange}
         windowsSandboxReadiness={session.windowsSandboxReadiness}
         noticeStore={session.runtimeNoticeStore}
         logStore={session.runtimeLogStore}

@@ -27,7 +27,7 @@ export function useProviderSettingsSave(
       || previous?.baseUrl !== target?.baseUrl || previous?.vendor !== target?.vendor
       || previous?.conversation.verbosity !== target?.conversation.verbosity
       || (secretChange !== undefined && secretChange.channelId === target?.id);
-    const release = restart ? session.acquireProviderSwitch() : () => {};
+    const release = restart ? session.acquireRuntimeChange() : () => {};
     saving.current = true;
     let committed = false;
     try {

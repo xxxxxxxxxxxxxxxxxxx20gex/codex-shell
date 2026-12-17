@@ -18,7 +18,7 @@ function setup(ready = true) {
   const initial: ProviderSettings = { schemaVersion: 2, channels, activeChannelId: channels[0].id };
   const next = { ...initial, activeChannelId: channels[1].id };
   const release = vi.fn();
-  const session = { acquireProviderSwitch: vi.fn(() => release), restart: vi.fn(async () => true), listModels: vi.fn(async () => []) };
+  const session = { acquireRuntimeChange: vi.fn(() => release), restart: vi.fn(async () => true), listModels: vi.fn(async () => []) };
   const synchronize = vi.fn(async () => {});
   const hook = renderHook(() => {
     const [settings, setSettings] = useState(initial);
@@ -53,7 +53,7 @@ it("keeps committed settings and retries failed restarts even without another ed
 
 it("does not commit if background tasks prevent acquiring the switch", async () => {
   const { result, next, session } = setup();
-  session.acquireProviderSwitch.mockImplementationOnce(() => { throw new Error("后台任务运行中"); });
+  session.acquireRuntimeChange.mockImplementationOnce(() => { throw new Error("后台任务运行中"); });
   await expect(result.current.save(next)).rejects.toThrow("后台任务");
   expect(invoke).not.toHaveBeenCalled();
   expect(session.restart).not.toHaveBeenCalled();

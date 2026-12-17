@@ -1,4 +1,7 @@
 mod app_server;
+mod application_update;
+#[cfg(windows)]
+mod single_instance;
 mod attachments;
 mod builtin_skills;
 mod catalog;
@@ -22,27 +25,36 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    let Some(activation) = single_instance::claim().expect("无法注册栖舟窗口唤醒事件") else {
+        return;
+    };
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(desktop_pet::init())
         .manage(AppServerState::default())
-        .setup(|app| {
+        .setup(move |app| {
             let window = app.get_webview_window("main").ok_or("主窗口不存在")?;
             #[cfg(windows)]
             window_icon::set_taskbar_icon(&window)?;
             window_layout::restore_to_monitor(&window).map_err(std::io::Error::other)?;
             window_layout::watch_monitor_changes(&window).map_err(std::io::Error::other)?;
             #[cfg(windows)]
-            if let Err(error) = window_tray::install(&window) {
-                eprintln!("系统托盘不可用，保留默认关闭行为：{error}");
+            {
+                window_tray::install(&window);
+                single_instance::listen(app.handle().clone(), activation)?;
             }
             window.maximize()?;
             window.show()?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(windows)]
+            window_tray::quit_application,
+            application_update::download_update,
+            application_update::install_update,
             window_layout::toggle_window_maximized,
             app_server::app_server_send,
             app_server::app_server_start,
@@ -77,7 +89,7 @@ pub fn run() {
         .expect("failed to build xizhou")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit)
-                && let Err(error) = app_server::app_server_stop(app.state())
+                && let Err(error) = app.state::<AppServerState>().stop_on_exit()
             {
                 eprintln!("退出时停止执行核心失败：{error}");
             }

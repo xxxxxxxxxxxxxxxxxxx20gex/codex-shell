@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { check } from "@tauri-apps/plugin-updater";
+import { invoke, Resource } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ProviderSettings } from "../models/types";
 import { RuntimeLogStore } from "../runtime/runtimeLogStore";
@@ -11,9 +12,18 @@ import { PreferencesPanel } from "./PreferencesPanel";
 import bundleConfig from "../../../src-tauri/tauri.conf.json";
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@tauri-apps/api/core")>(),
+  invoke: vi.fn(async () => undefined),
+}));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => undefined) }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.mocked(invoke).mockReset();
+  vi.clearAllMocks();
+});
 
 const providerSettings: ProviderSettings = {
   schemaVersion: 2,
@@ -35,6 +45,8 @@ function panelProps() {
     onSaveProviderSettings: vi.fn(async () => undefined),
     codexHome: "C:\\Users\\example\\.codex-shell",
     codexHomeDisabled: false,
+    hasQueuedTurns: false,
+    acquireRuntimeChange: vi.fn(() => vi.fn()),
     workspace: { rootPath: "C:/work", rootPaths: ["C:/work"], path: "C:/work/2026-12-16", custom: false, error: null },
     onWorkspaceChange: vi.fn(),
     windowsSandboxReadiness: "notConfigured" as const,
@@ -104,15 +116,52 @@ describe("PreferencesPanel", () => {
   });
 
   it("explains network failure during installer download", async () => {
-    const downloadAndInstall = vi.fn().mockRejectedValue(new Error("error sending request for url (https://github.com/example/setup.exe)"));
+    vi.mocked(invoke).mockImplementation(async (method) => {
+      if (method === "download_update") throw new Error("error sending request for url (https://github.com/example/setup.exe)");
+    });
     const close = vi.fn(async () => undefined);
-    vi.mocked(check).mockResolvedValueOnce({ downloadAndInstall, close } as unknown as Awaited<ReturnType<typeof check>>);
+    vi.mocked(check).mockResolvedValueOnce({ rid: 3, close } as unknown as Awaited<ReturnType<typeof check>>);
     render(<PreferencesPanel {...panelProps()} initialSection="runtime" onSave={async () => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
     expect((await screen.findByRole("alert")).textContent).toContain("代理/VPN");
-    expect(downloadAndInstall).toHaveBeenCalledOnce();
+    expect(invoke).toHaveBeenCalledWith("download_update", { rid: 3 });
     expect(close).toHaveBeenCalledOnce();
     expect((screen.getByRole("button", { name: "检查并更新" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it.each(["busy", "queued", "sandbox", "closed", "failed", "success"])("guards installation after download: %s", async (scenario) => {
+    const props = { ...panelProps(), onSave: vi.fn(), initialSection: "runtime" as const };
+    const release = vi.fn();
+    props.acquireRuntimeChange.mockReturnValue(release);
+    const close = vi.fn();
+    const dispose = vi.spyOn(Resource.prototype, "close").mockResolvedValue(undefined);
+    if (scenario === "failed") {
+      dispose.mockRejectedValueOnce(new Error("resource already closed"));
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+    }
+    vi.mocked(check).mockResolvedValueOnce({ rid: 4, close } as unknown as Awaited<ReturnType<typeof check>>);
+    let finish!: (rid: number) => void;
+    vi.mocked(invoke).mockImplementation(async (method) => {
+      if (method === "download_update") return new Promise<number>((resolve) => { finish = resolve; });
+      if (method === "install_update" && scenario === "failed") throw new Error("安装器启动失败");
+    });
+    const view = render(<PreferencesPanel {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
+    await waitFor(() => expect(finish).toBeDefined());
+    expect(props.acquireRuntimeChange).not.toHaveBeenCalled();
+    if (scenario === "closed") view.unmount();
+    else view.rerender(<PreferencesPanel {...props} codexHomeDisabled={scenario === "busy"} hasQueuedTurns={scenario === "queued"} sandboxSetup={{ pending: scenario === "sandbox", error: "" }} />);
+    finish(7);
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(dispose).toHaveBeenCalledOnce();
+    if (scenario === "success" || scenario === "failed") {
+      expect(invoke).toHaveBeenCalledWith("install_update", { rid: 7 });
+      expect(release).toHaveBeenCalledOnce();
+      if (scenario === "failed") expect(screen.getByRole("alert").textContent).toContain("安装器启动失败");
+    } else {
+      expect(props.acquireRuntimeChange).not.toHaveBeenCalled();
+      expect(invoke).not.toHaveBeenCalledWith("install_update", expect.anything());
+      if (scenario !== "closed") expect((screen.getByRole("button", { name: "检查并更新" }) as HTMLButtonElement).disabled).toBe(true);
+    }
   });
   it("keeps the default dialog with only a close control and supports channel editing", () => {
     const props = panelProps();

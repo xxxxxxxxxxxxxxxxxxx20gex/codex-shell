@@ -4,6 +4,70 @@ use crate::config::{
 };
 use std::path::Path;
 
+#[test]
+fn shutdown_never_waits_for_storage_or_core_and_can_retry() {
+    let state = super::AppServerState::default();
+    let storage = state.active().unwrap();
+    assert!(state.shutdown(|| panic!("busy storage")).is_err());
+    drop(storage);
+    state
+        .while_stopped(|| {
+            assert!(state.shutdown(|| panic!("busy session")).is_err());
+            Ok(())
+        })
+        .unwrap();
+    assert!(state.shutdown(|| Err("installer failed".into())).is_err());
+    state
+        .shutdown(|| {
+            assert!(state.active().is_err());
+            Ok(())
+        })
+        .unwrap();
+    assert!(state.active().is_err());
+    assert!(state.shutdown(|| panic!("second shutdown")).is_err());
+}
+
+#[cfg(windows)]
+#[test]
+fn installer_runs_only_after_child_exit() {
+    use std::os::windows::io::{AsHandle, AsRawHandle};
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    use windows::Win32::{
+        Foundation::{HANDLE, WAIT_OBJECT_0},
+        System::Threading::WaitForSingleObject,
+    };
+
+    let state = super::AppServerState::default();
+    let mut child = Command::new("cmd.exe")
+        .args(["/D", "/Q", "/K"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .creation_flags(super::CREATE_NO_WINDOW)
+        .spawn()
+        .unwrap();
+    let handle = child.as_handle().try_clone_to_owned().unwrap();
+    *state.session.lock().unwrap() = Some(super::AppServerSession {
+        stdin: child.stdin.take().unwrap(),
+        child,
+        channel: channel(
+            VENDOR_OPENAI,
+            "https://example.invalid",
+            ChannelConversationSettings::default(),
+        ),
+        _startup_dir: None,
+    });
+    state
+        .shutdown(|| {
+            assert_eq!(
+                unsafe { WaitForSingleObject(HANDLE(handle.as_raw_handle()), 0) },
+                WAIT_OBJECT_0
+            );
+            Ok(())
+        })
+        .unwrap();
+}
+
 fn channel(vendor: &str, base_url: &str, conversation: ChannelConversationSettings) -> Channel {
     Channel {
         id: format!("{vendor}-00000001"),

@@ -263,7 +263,7 @@ Radii:
 - The whole non-interactive title-bar area remains draggable; double-click toggles maximize and restore.
 - Place the single preview width menu immediately before Minimize. Pair the bounded-column icon with “预览宽度” to distinguish content width from window resizing. Keep its trigger and menu outside the drag target and the caption button group.
 - Minimize, maximize/restore, and close stay in a fixed right-side control group. Maximize/restore uses the Rust window-layout command so monitor geometry stays in the system layer; minimize and close call Tauri window APIs directly.
-- On Windows, Minimize keeps the taskbar entry. The main Close button and system close requests hide to the tray without dismissing auxiliary windows. State the tray behavior in the accessible label and tooltip. Left-click restores the same window; the native tray menu offers Show and Quit. Never hide without a recovery path.
+- On Windows, Minimize keeps the taskbar entry. Main Close and system close requests hide to the tray without dismissing auxiliary windows; fall back to taskbar minimization if the tray is unavailable. Describe backgrounding and Shift-click to quit in the label and tooltip. Left-click or launching again restores the same window; the native tray menu offers Show and Quit.
 - Window buttons are borderless and rectangular. Only the close button uses danger color, and only on hover.
 - The custom title bar does not promise the Windows 11 native Snap Layout hover menu; resizing and explicit maximize/restore remain available.
 
