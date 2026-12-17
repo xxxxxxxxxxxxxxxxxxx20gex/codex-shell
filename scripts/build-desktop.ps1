@@ -42,6 +42,8 @@ try {
     # src-tauri\target\debug open on Windows. Stop only processes launched
     # from this project's target directory; never touch an installed Codex.
     $targetRoot = [IO.Path]::GetFullPath((Join-Path $projectRoot "src-tauri\target")).TrimEnd('\')
+    # Keep the build, runtime verification and pinned Debug shortcut on the same output.
+    $env:CARGO_TARGET_DIR = $targetRoot
     $targetPrefix = "$targetRoot\"
     $runningProjectProcesses = Get-CimInstance Win32_Process | Where-Object {
         $_.ExecutablePath -and (
@@ -61,7 +63,7 @@ try {
         throw "Tauri 桌面构建失败，退出码：$LASTEXITCODE"
     }
     $manifest = Get-Content -Raw (Join-Path $projectRoot "bundled/runtime-manifest.json") | ConvertFrom-Json
-    $debugDirectory = Join-Path $projectRoot "src-tauri/target/debug"
+    $debugDirectory = Join-Path $targetRoot "debug"
     $debugExecutable = Join-Path $debugDirectory "xizhou.exe"
     if (-not (Test-Path -LiteralPath $debugExecutable -PathType Leaf)) {
         throw "Debug application missing: $debugExecutable. Check tauri.conf.json."

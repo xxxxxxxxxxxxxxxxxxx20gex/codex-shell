@@ -10,7 +10,7 @@
 ## 当前验证基线
 
 - 全量门禁结果只记在[项目总状态](PROJECT_STATUS.md#完整验证基线)。下列构建与专项单独执行，复现步骤见[测试脚本](../../tests/scripts/README.md)。
-- `pnpm desktop:build` 通过，Debug Runtime 与三个 helper 匹配 0.177.4 manifest；`runtime:probe-tools` 验证隔离 PATH 下可使用随包 rg。
+- `pnpm desktop:build` 固定覆盖 `src-tauri/target/debug/xizhou.exe`，与 Rust 检查缓存隔离。2026-12-17 验证构建路径、Runtime 与三个 helper 的 0.177.4 哈希及随包技能；`pnpm rust:check` 未生成第二份桌面程序。`runtime:probe-tools` 验证隔离 PATH 下可使用随包 rg。
 - `pnpm test:protocol-surface` 通过。`check-brand-shortcuts.ps1` 在临时目录编译模板创建函数及迁移宏，验证桌面、开始菜单的冲突保护；`check-release-output.ps1` 覆盖缺失、空、同版本、残缺、版本不匹配和混合目录。生产包验证见[最近发布](#最近发布)。
 
 ## 专项覆盖与边界

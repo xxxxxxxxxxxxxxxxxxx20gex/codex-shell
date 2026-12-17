@@ -229,7 +229,7 @@ pnpm desktop:build
 
 ### 运行已构建的桌面端
 
-直接运行 `src-tauri/target/debug/xizhou.exe`，无需安装。调试界面可用 `pnpm dev`；调试完整桌面端用 `pnpm tauri dev`。首次运行新内核前先按[升级说明](#下载-windows-安装包)备份数据，Debug 默认与安装版使用相同的数据目录。
+直接运行 `src-tauri/target/debug/xizhou.exe`，无需安装。`pnpm desktop:build` 每次覆盖这个固定路径，任务栏只需固定这一个程序。调试界面可用 `pnpm dev`；调试完整桌面端用 `pnpm tauri dev`。首次运行新内核前先按[升级说明](#下载-windows-安装包)备份数据，Debug 默认与安装版使用相同的数据目录。
 
 首次构建必须先暂存内核，`desktop:build` 只自动准备 ripgrep。临时指定来源可用 `pnpm runtime:stage -Source "C:\tools\candidate\codex.exe"`。`CODEX_SHELL_RUNTIME` 还会影响实际启动；[暂存与运行时的查找顺序](docs/status/runtime-status.md#内核来源)不同。
 
