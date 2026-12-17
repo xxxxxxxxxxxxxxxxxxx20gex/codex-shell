@@ -4,7 +4,7 @@ import type { ComponentType, PropsWithChildren } from "react";
 // Type-only boundary. A separately built package needs no runtime import from the shell.
 export type WorkspacePhase = "working" | "waitingOnApproval" | "waitingOnUserInput" | "idle";
 export type WorkspaceActivity = WorkspacePhase | "messageAccepted" | "turnCompleted" | "turnFailed" | "turnInterrupted"
-  | "longRunning" | "threadDeleted" | "threadArchived" | "newConversation" | "undo";
+  | "longRunning" | "threadDeleted" | "threadArchived" | "newConversation" | "undo" | "typingStarted" | "typingStopped";
 export type Subscribe = <K extends WorkspaceActivity>(kinds: readonly K[], receive: (kind: K) => void | Promise<void>) => () => void;
 export type PluginPageProps = { onClose: () => void };
 export type PluginProviderProps = PropsWithChildren<{ subscribe: Subscribe }>;

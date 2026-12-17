@@ -5,10 +5,40 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Notebook } from "lucide-react";
 import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "./api";
 import { createPluginHost, PluginSlot } from "./host";
-import { reportActivity, watchActivity } from "./workspaceActivity";
+import { reportActivity, useComposerActivity, watchActivity } from "./workspaceActivity";
 import { rejected } from "./registry";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+it("sends only typing boundaries and closes a burst on timeout, blur, thread changes or unmount", () => {
+  vi.useFakeTimers();
+  const receive = vi.fn();
+  const stop = watchActivity(["typingStarted", "typingStopped"], receive);
+  function Composer({thread}: {thread:string}) {
+    const [text, setText] = useState("");
+    const typing = useComposerActivity(thread, !!text);
+    return <textarea value={text} onChange={event=>{typing.input();setText(event.target.value);}} onBlur={typing.stop} />;
+  }
+  try {
+    const view = render(<Composer thread="a" />);
+    const input = screen.getByRole("textbox");
+    const type = (value:string) => fireEvent.change(input, {target:{value}});
+    type("a");
+    act(() => vi.advanceTimersByTime(1500));
+    type("ab");
+    act(() => vi.advanceTimersByTime(1999));
+    expect(receive.mock.calls).toEqual([["typingStarted"]]);
+    act(() => vi.advanceTimersByTime(1));
+    type("abc");
+    fireEvent.blur(input);
+    type("abcd");
+    view.rerender(<Composer thread="b" />);
+    type("abcde");
+    view.unmount();
+    expect(receive.mock.calls).toEqual(Array(4).fill([["typingStarted"],["typingStopped"]]).flat());
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { stop(); vi.useRealTimers(); }
+});
 
 // These fixtures import no application features and must never appear in the production catalog.
 const notes = {

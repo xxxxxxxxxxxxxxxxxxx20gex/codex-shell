@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PawPrint, X } from "lucide-react";
-import { createContext, useContext, useEffect, useState, type ReactElement } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { libraryKey, loadClips, mountPetController, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 import { PetPage } from "./PetPage";
@@ -8,14 +8,15 @@ import { usePetReaction, type Mood } from "./usePetReaction";
 import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "../../plugins/api";
 
 const PetContext = createContext<PetState | null>(null);
-const ReactionContext = createContext<Mood>({ phase: "idle", reaction: null });
+const ReactionContext = createContext<Mood & { lastMeal?: RefObject<string> }>({ phase: "idle", reaction: null });
 
 function PetProvider({ children, subscribe }: PluginProviderProps): ReactElement {
   const [state, setState] = useState<PetState | null>(null);
   const reaction = usePetReaction(state?.mode ?? "off", subscribe);
+  const lastMeal = useRef("");
   useEffect(() => mountPetController(setState), []);
   return <PetContext.Provider value={state}>
-    <ReactionContext.Provider value={reaction}>{children}</ReactionContext.Provider>
+    <ReactionContext.Provider value={{...reaction, lastMeal}}>{children}</ReactionContext.Provider>
   </PetContext.Provider>;
 }
 

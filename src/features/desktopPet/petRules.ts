@@ -4,9 +4,10 @@ import { curated, groupOf, picks } from "./petCatalog";
 export type Clip = { name: string; label?: string; tag?: string; duplicate?: boolean };
 export const petActivities = ["messageAccepted", "turnCompleted", "turnFailed", "turnInterrupted", "newConversation", "threadArchived", "longRunning", "threadDeleted", "undo"] as const satisfies readonly WorkspaceActivity[];
 export const phases = ["working", "waitingOnApproval", "waitingOnUserInput", "idle"] as const satisfies readonly WorkspacePhase[];
-export type Action = typeof petActivities[number] | Exclude<WorkspacePhase,"idle"> | "opening" | "hover" | "repeatedClick" | "drag" | "doze";
+export type Action = typeof petActivities[number] | Exclude<WorkspacePhase,"idle"> | "opening" | "hover" | "repeatedClick" | "drag" | "doze" | "typing" | "stroke" | "hold" | "wake";
 export const actions = {
   opening: ["启用桌宠", "turn on"],
+  typing: ["输入消息", "sleep"],
   newConversation: ["新建对话", "heart"],
   messageAccepted: ["发送消息", "send"],
   working: ["执行中", "morning-reading"],
@@ -20,6 +21,9 @@ export const actions = {
   threadDeleted: ["删除会话", "delete"],
   undo: ["撤销操作", "scroll"],
   hover: ["鼠标悬停", "jump"],
+  stroke: ["来回抚摸", "special"],
+  hold: ["长按", "heart"],
+  wake: ["睡醒", "turn on"],
   repeatedClick: ["连续点击", "music-dance"],
   drag: ["拖动悬浮窗", "scroll"],
   doze: ["对话空闲 10 分钟", "sleepy2"],
@@ -37,7 +41,7 @@ const companions: Partial<Record<Action, string[]>> = {
 
 export function clipTime(duration: number, minimum = 1800) {
   if (!duration) return 3000;
-  return Math.min(12_000, duration * Math.ceil(minimum / duration));
+  return Math.min(12_000, duration * Math.min(3, Math.ceil(minimum / duration)));
 }
 
 type Slot = { from: string; to: string; clip: string };
@@ -89,7 +93,7 @@ const presets = [
 ];
 
 export function defaultRules(clips: Clip[]): PetRules {
-  const preview = clips.find(c => !c.label && c.tag && picks.rest.includes(c.tag));
+  const preview = clips.find(c => !c.label && c.tag && picks.calm.includes(c.tag));
   const first = preview ?? clips.find(c => c.name === "sleep") ?? clips.find(c => c.tag && picks.rest.includes(c.tag)) ?? clips[0];
   const meals = clips.filter(c => !c.duplicate && c.tag && picks.meal.includes(c.tag));
   let mealIndex = 0;
@@ -128,9 +132,13 @@ export function poolsFor(clips: Clip[], rules: PetRules) {
   const reserved = new Set(actionKeys.flatMap(key => pools[key]));
   const idle = recommended.filter(c => !reserved.has(c) && (c.tag ? picks.rest.includes(c.tag) :
     !!c.label || c.name === "music" || ["待机","爱心","其他"].includes(groupOf(c)[1])));
-  const initial = byName.get(rules.initial) ?? idle[0] ?? available[0];
+  const themed = (tags: string[]) => recommended.filter(c => c.tag && tags.includes(c.tag));
+  const calm = themed(picks.calm);
+  const initial = byName.get(rules.initial) ?? calm[0] ?? idle[0] ?? available[0];
   const manual = recommended.filter(c => !c.tag || curated.has(c.tag) || c === initial || reserved.has(c));
-  return { pools, idle, initial, manual: manual.length ? manual : available, byName };
+  // A special variation must never override a user's explicit choices, including a disabled action.
+  const customized = (key: Action) => !!rules.bindings[key] && (!rules.role || !rules.scopes[key] || rules.scopes[key].includes(rules.role));
+  return { pools, idle, initial, calm, themed, customized, manual: manual.length ? manual : available, byName };
 }
 
 export function withoutClip(rules: PetRules, id: string, remaining: Clip[]): PetRules {
@@ -141,11 +149,16 @@ export function withoutClip(rules: PetRules, id: string, remaining: Clip[]): Pet
     windows: rules.windows.filter(slot => slot.clip !== id) };
 }
 
-export function scheduledClip(rules: PetRules, date: Date, available?: ReadonlyMap<string, Clip>): string | undefined {
+export function isMealPreset(slot: Slot, clip: Clip) {
+  return (clip.name === "mealtime" || (!clip.label && clip.tag && picks.meal.includes(clip.tag))) &&
+    presets.some(([from,to,name]) => from === slot.from && to === slot.to && (name === "mealtime" || name === "originalMeal"));
+}
+
+export function scheduledSlot(rules: PetRules, date: Date, available?: ReadonlyMap<string, Clip>): Slot | undefined {
   if (!rules.automatic) return;
   const now = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
   return rules.windows.find(({ from, to, clip }) => (!available || available.has(clip)) &&
-    (from < to ? from <= now && now < to : now >= from || now < to))?.clip;
+    (from < to ? from <= now && now < to : now >= from || now < to));
 }
 
 function fields(value: unknown, keys: string[]): value is Record<string, unknown> {

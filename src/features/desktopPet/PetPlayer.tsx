@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
-import { clipTime, poolsFor, type Clip, type PetRules } from "./petRules";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from "react";
+import { poolsFor, type Clip, type PetRules } from "./petRules";
+import { picks } from "./petCatalog";
 import { PetImage } from "./PetImage";
 import type { WorkspacePhase } from "../../plugins/api";
 import type { Reaction } from "./usePetReaction";
-import { randomClip, usePetRotation } from "./usePetRotation";
+import { usePetRotation } from "./usePetRotation";
+import { usePetCue } from "./usePetCue";
+import { usePetGestures, type Gesture } from "./usePetGestures";
 import "./DesktopPet.css";
 
 function subscribeVisibility(notify: () => void): () => void {
@@ -11,102 +14,65 @@ function subscribeVisibility(notify: () => void): () => void {
   return () => document.removeEventListener("visibilitychange", notify);
 }
 
-type Props = { clips: Clip[]; rules: PetRules; phase?: WorkspacePhase; reaction?: Reaction | null; onDrag?: () => void; docked?: boolean };
-type Interaction = {
-  kind: "click" | "repeatedClick" | "hover" | "drag";
-  name: string;
-  until: number;
-  ready?: (duration: number) => void;
-};
+type Props = { clips: Clip[]; rules: PetRules; phase?: WorkspacePhase; typing?: boolean; reaction?: Reaction | null; onDrag?: () => void; docked?: boolean; lastMeal?: RefObject<string> };
 
-export function PetPlayer({ clips, rules, phase = "idle", reaction, onDrag, docked }: Props): ReactElement {
+export function PetPlayer({ clips, rules, phase = "idle", typing = false, reaction, onDrag, docked, lastMeal }: Props): ReactElement {
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
-  const { pools, manual: choices, byName } = library;
-  const [interaction, setInteraction] = useState<Interaction | null>(null);
-  const lastClick = useRef(0);
+  const { pools, manual, byName, themed, customized } = library;
+  const { cue, play, clear } = usePetCue(hidden);
   const [dismissed, setDismissed] = useState<Reaction | null>();
-  const hoverTimer = useRef<number | undefined>(undefined);
   const [broken, setBroken] = useState(false);
-  const origin = useRef<{ x: number; y: number } | null>(null);
-  const dragged = useRef(false);
+  const recent = useRef<string[]>([]);
+  const pick = useCallback((choices: Clip[]) => {
+    const history = recent.current.slice(0, Math.max(0, choices.length - 1));
+    const fresh = choices.filter(c => !history.includes(c.name));
+    return fresh[Math.floor(Math.random() * fresh.length)].name;
+  }, []);
   const event = rules.automatic && reaction && reaction !== dismissed ? reaction : null;
-  const pool = event ? pools[event.kind] : [];
-  const options = pool.length > 1 ? pool.filter(c => c.name !== event?.avoid) : pool;
-  const action = options[Math.floor((event?.sample ?? 0) * options.length)];
-  const rotation = usePetRotation(library, rules, phase, hidden || !!action || !!interaction);
-  const visible = action ?? (interaction && byName.get(interaction.name)) ?? rotation.clip;
+  const action = useMemo(() => {
+    if (!event) return;
+    const special = event.accent && !customized(event.kind) ? themed(picks[event.accent]) : [];
+    const pool = special.length ? special : pools[event.kind];
+    const options = pool.length > 1 ? pool.filter(c => c.name !== event.avoid) : pool;
+    return options[Math.floor((event.sample ?? 0) * options.length)];
+  }, [event, pools, themed, customized]);
+  const localMeal = useRef("");
+  const rotation = usePetRotation(library, rules, phase, hidden || !!action || !!cue, typing, pick, lastMeal ?? localMeal);
+  const visible = action ?? (cue && byName.get(cue.name)) ?? rotation.clip;
 
+  useLayoutEffect(() => {
+    recent.current = [visible.name, ...recent.current.filter(id => id !== visible.name)].slice(0, 3);
+  }, [visible]);
   useEffect(() => { if (action) event?.selected?.(action.name); }, [action, event]);
   useEffect(() => { setBroken(false); }, [visible]);
-  useEffect(() => { setInteraction(null); }, [phase]);
-  useEffect(() => {
-    if (action) setInteraction(null);
-    if (hidden) cancelHover();
-    return () => window.clearTimeout(hoverTimer.current);
-  }, [action, hidden, phase]);
-  useEffect(() => {
-    if (!interaction || hidden) return;
-    const timer = window.setTimeout(() => setInteraction(null), Math.max(0, interaction.until - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [interaction, hidden]);
+  useLayoutEffect(() => { clear(); }, [phase, clear]);
+  useLayoutEffect(() => { if (action) clear(); else if (hidden || typing) clear("hover"); }, [action, hidden, typing, clear]);
 
-  function interact(kind: Interaction["kind"], candidates: Clip[]) {
-    if (!candidates.length) return;
-    const name = randomClip(candidates, visible.name);
-    if (!rules.automatic) { rotation.setName(name); return; }
-    const next: Interaction = { kind, name, until: Date.now() + (kind === "click" ? 5000 : 3000) };
-    if (kind !== "click") {
-      next.ready = duration => {
-        const until = Date.now() + clipTime(duration, 2000);
-        setInteraction(current => current && current.ready === next.ready ? { ...current, ready: undefined, until } : current);
-      };
-    }
-    setInteraction(next);
+  const canHover = !action && !rotation.active && !rotation.sleeping && !cue;
+  function respond(kind: Gesture) {
+    if (hidden || (kind === "hover" && !canHover)) return false;
+    if (kind !== "click" && action && (event?.kind === "turnFailed" || kind === "drag")) return false;
+    if (kind === "click") setBroken(false);
+    if (!rules.automatic) { rotation.setName(pick(manual)); return true; }
+    let choices: Clip[];
+    if ((kind === "hold" || kind === "stroke") && !pools[kind].length) return false;
+    if (rotation.sleeping && kind !== "drag") choices = pools.wake.length ? pools.wake : [library.initial];
+    else if (kind === "click") {
+      const taps = themed(picks.tap);
+      choices = taps.some(c => c !== visible) ? taps : manual;
+    } else if (kind === "puzzled") {
+      choices = customized("repeatedClick") ? pools.repeatedClick : themed(picks.puzzled);
+    } else choices = pools[kind];
+    if (!choices.length || (kind === "repeatedClick" && choices.every(c => c === visible))) return false;
+    setDismissed(reaction);
+    play(kind, pick(choices), 2000);
+    return true;
   }
-
-  function cancelHover() {
-    window.clearTimeout(hoverTimer.current);
-    setInteraction(current => current?.kind === "hover" ? null : current);
-  }
-
-  function endPointer() {
-    origin.current = null;
-  }
-
-  return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作" title="点击切换动作"
-    onPointerEnter={event => {
-      if (!rules.automatic || event.pointerType === "touch" || event.buttons || action || rotation.active || interaction) return;
-      hoverTimer.current = window.setTimeout(() => interact("hover", pools.hover), 250);
-    }}
-    onPointerLeave={cancelHover}
-    onPointerDown={onDrag && (event => {
-      dragged.current = false;
-      origin.current = event.button === 0 ? { x: event.screenX, y: event.screenY } : null;
-    })}
-    onPointerMove={onDrag && (event => {
-      const from = origin.current;
-      if (!from || !(event.buttons & 1) || Math.hypot(event.screenX - from.x, event.screenY - from.y) < 5) return;
-      dragged.current = true;
-      cancelHover();
-      endPointer();
-      // The native request is not a mouse-release signal. Time one response per gesture.
-      onDrag();
-      if (rules.automatic && !action) interact("drag", pools.drag);
-    })}
-    onPointerCancel={onDrag && endPointer} onPointerUp={onDrag && endPointer}
-    onClick={event => {
-      if (event.detail && dragged.current) return;
-      cancelHover();
-      setDismissed(reaction);
-      setBroken(false);
-      const now = Date.now();
-      const repeat = rules.automatic && now - lastClick.current < 500 && pools.repeatedClick.some(c => c !== visible);
-      lastClick.current = now;
-      if (repeat) interact("repeatedClick", pools.repeatedClick);
-      else interact("click", choices);
-    }}>
+  const gestures = usePetGestures(rules.automatic, hidden, canHover, respond, () => clear("hover"), onDrag);
+  return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作"
+    title={rules.automatic ? "点击、长按或来回抚摸" : "点击切换动作"} {...gestures}>
     {broken && "无法播放，点击切换"}
-    {!broken && !hidden && <PetImage clip={visible} onBroken={() => setBroken(true)} onReady={action ? event?.ready : interaction?.ready} />}
+    {!broken && !hidden && <PetImage clip={visible} onBroken={() => setBroken(true)} onReady={action ? event?.ready : cue ? cue.ready : rotation.ready} />}
   </button>;
 }

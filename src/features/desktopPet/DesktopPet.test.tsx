@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
 import { PluginSlot } from "../../plugins/host";
 import { PluginHost, pluginPages } from "../../plugins/registry";
-import { defaultRules, parseRules, scheduledClip, type Clip } from "./petRules";
+import { defaultRules, parseRules, scheduledSlot, type Clip } from "./petRules";
 import { rulesKey } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 import { reportActivity, useExecutionActivity, watchActivity } from "../../plugins/workspaceActivity";
@@ -103,10 +103,10 @@ it("ignores missing clips, manual mode, hidden events and canceled hover", () =>
   const src = () => button.querySelector("img")?.getAttribute("src");
   fireEvent.pointerOver(button);
   fireEvent.pointerOut(button);
-  act(() => vi.advanceTimersByTime(250));
+  act(() => vi.advanceTimersByTime(300));
   expect(src()).toBe("sleep.gif");
   fireEvent.pointerOver(button);
-  act(() => vi.advanceTimersByTime(250));
+  act(() => vi.advanceTimersByTime(300));
   expect(src()).toBe("jump.gif");
   fireEvent.pointerOut(button);
   expect(src()).toBe("sleep.gif");
@@ -151,11 +151,11 @@ it("honors overnight ranges, priority, exclusive ends and manual mode", () => {
     { from:"23:00", to:"06:00", clip:"one" }, { from:"05:00", to:"08:00", clip:"two" },
   ] };
   const at = (hour:number) => new Date(2026, 11, 14, hour, 0);
-  expect(scheduledClip(config,at(23))).toBe("one");
-  expect(scheduledClip(config,at(5))).toBe("one");
-  expect(scheduledClip(config,at(6))).toBe("two");
-  expect(scheduledClip(config,at(8))).toBeUndefined();
-  expect(scheduledClip({...config,automatic:false},at(23))).toBeUndefined();
+  expect(scheduledSlot(config,at(23))?.clip).toBe("one");
+  expect(scheduledSlot(config,at(5))?.clip).toBe("one");
+  expect(scheduledSlot(config,at(6))?.clip).toBe("two");
+  expect(scheduledSlot(config,at(8))).toBeUndefined();
+  expect(scheduledSlot({...config,automatic:false},at(23))).toBeUndefined();
 });
 
 it("keeps rotating during an unbound phase but only dozes after ten idle minutes", () => {
@@ -183,7 +183,7 @@ it("returns from hover even without pointer leave, rotates naps and wakes on cli
   const button = screen.getByRole("button");
   const src = () => button.querySelector("img")?.getAttribute("src");
   fireEvent.pointerOver(button);
-  act(() => vi.advanceTimersByTime(250));
+  act(() => vi.advanceTimersByTime(300));
   expect(src()).toBe("hello.gif");
   act(() => vi.advanceTimersByTime(3000));
   expect(src()).toBe("base.gif");

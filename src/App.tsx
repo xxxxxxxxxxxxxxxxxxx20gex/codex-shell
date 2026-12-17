@@ -49,6 +49,7 @@ import { ContextMenuPolicy } from "./features/window/ContextMenuPolicy";
 import { EmptyWorkspace } from "./features/layout/EmptyWorkspace";
 import { pluginPages, type PluginId } from "./plugins/registry";
 import { PluginSlot } from "./plugins/host";
+import { useComposerActivity } from "./plugins/workspaceActivity";
 import { CompactIconButton } from "./shared/CompactIconButton";
 import { TransientNotice } from "./shared/TransientNotice";
 import { QueuedMessageList } from "./features/composer/QueuedMessageList";
@@ -148,6 +149,7 @@ function App() {
     setSkillEnabled,
     clearActiveGoal,
   } = useAppController({ onOpenSketch: () => setSketchOpen(true) });
+  const typing = useComposerActivity(session.thread?.id, mainView === "conversation" && !!draft);
 
   useLayoutEffect(() => {
     // Body portals (context menus and previews) must inherit the selected theme too.
@@ -404,7 +406,10 @@ function App() {
                 onRemoveFile={(path) => setMentions((current) => current.filter((item) => item.path !== path))}
                 onRemoveImage={(index) => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
               />
-              <textarea aria-label="任务内容" ref={composerInputRef} value={draft} onChange={(event) => { setDraft(event.target.value); setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false); }} onPaste={(event) => void handleComposerPaste(event)} onKeyDown={handleComposerKeyDown}
+              <textarea aria-label="任务内容" ref={composerInputRef} value={draft} onChange={(event) => {
+                if (event.target.value) typing.input(); else typing.stop();
+                setDraft(event.target.value); setUiError(""); setCommandNotice(""); setSlashMenuDismissed(false);
+              }} onBlur={typing.stop} onPaste={(event) => void handleComposerPaste(event)} onKeyDown={handleComposerKeyDown}
                 placeholder={session.running ? "输入下一条消息，当前回答完成后发送…"
                   : !currentProjectPath && defaultProjectDirectory?.error ? "工作目录不可用，请选择项目或在运行环境中更改位置"
                   : composerIntent === "goal" ? "描述你的目标，最好包含可衡量的结果…"

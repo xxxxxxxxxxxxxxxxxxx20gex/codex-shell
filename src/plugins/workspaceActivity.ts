@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { Subscribe, WorkspaceActivity, WorkspacePhase } from "./api";
 
 // Only semantic signals leave the workspace. Never forward notification payloads.
@@ -7,6 +7,25 @@ let phase: WorkspacePhase = "idle";
 
 export function reportActivity(kind: WorkspaceActivity) {
   activity.dispatchEvent(new Event(kind));
+}
+
+// One pair per editing burst. Neither keystrokes nor draft changes cross the plugin boundary.
+export function useComposerActivity(threadId: string | undefined, active: boolean) {
+  const timer = useRef<number | undefined>(undefined);
+  const stop = useCallback(() => {
+    if (timer.current === undefined) return;
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    reportActivity("typingStopped");
+  }, []);
+  useEffect(() => stop, [threadId, stop]);
+  useEffect(() => { if (!active) stop(); }, [active, stop]);
+  function input() {
+    if (timer.current === undefined) reportActivity("typingStarted");
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(stop, 2000);
+  }
+  return { input, stop };
 }
 
 export const watchActivity: Subscribe = (kinds, receive) => {

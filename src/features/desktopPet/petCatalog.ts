@@ -2,7 +2,7 @@ import type { Action, Clip } from "./petRules";
 import selections from "./petPicks.json";
 
 // The native build embeds the unique paths from this same list.
-export const picks: Record<Action | "rest" | "meal", string[]> = selections;
+export const picks = selections satisfies Record<Action | "rest" | "meal", string[]> & Record<string, string[]>;
 export const curated = new Set(Object.values(picks).flat());
 
 const original: Record<string, [string, string]> = {

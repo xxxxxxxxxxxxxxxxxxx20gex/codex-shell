@@ -52,7 +52,7 @@ it("excludes old duplicate copies from recommendations without breaking explicit
 });
 
 it("times short clips in complete loops, with a fallback and hard ceiling", () => {
-  expect([420, 500, 900, 1280, 3280, 0, 15000].map(ms => clipTime(ms))).toEqual([2100, 2000, 1800, 2560, 3280, 3000, 12000]);
+  expect([420, 500, 900, 1280, 3280, 0, 15000].map(ms => clipTime(ms))).toEqual([1260, 1500, 1800, 2560, 3280, 3000, 12000]);
 });
 
 it("starts short tasks with fresh clips and rotates only while the phase is visible", async () => {
@@ -73,7 +73,7 @@ it("starts short tasks with fresh clips and rotates only while the phase is visi
     await act(async () => view.rerender(show("idle")));
   }
   expect(recent.size).toBe(4);
-  for (const [phase, seconds] of [["working",20],["waitingOnApproval",15],["waitingOnUserInput",18]] as const) {
+  for (const [phase, seconds] of [["working",20],["waitingOnUserInput",18]] as const) {
     await act(async () => view.rerender(show(phase)));
     const first = current();
     act(() => vi.advanceTimersByTime(seconds*1000-1));
@@ -141,7 +141,7 @@ it("resumes work after a full clip, supersedes on approval, and replays only the
   vi.useFakeTimers();
   const work=renderHook((phase: WorkspacePhase)=>useExecutionActivity("id",phase),{initialProps:"working" as WorkspacePhase});
   const mood=renderHook(()=>usePetReaction("inline",watchActivity));
-  expect(mood.result.current).toEqual({phase:"working",reaction:null});
+  expect(mood.result.current).toEqual({phase:"working",reaction:null,typing:false});
   act(()=>reportActivity("messageAccepted"));
   const first=mood.result.current.reaction!;
   first.ready?.(4740);
@@ -149,7 +149,7 @@ it("resumes work after a full clip, supersedes on approval, and replays only the
   expect(mood.result.current.reaction).toBe(first);
   first.ready?.(4740);
   act(()=>vi.advanceTimersByTime(1));
-  expect(mood.result.current).toEqual({phase:"working",reaction:null});
+  expect(mood.result.current).toEqual({phase:"working",reaction:null,typing:false});
   act(()=>reportActivity("messageAccepted"));
   mood.result.current.reaction?.ready?.(1280);
   first.ready?.(9000);
@@ -157,7 +157,7 @@ it("resumes work after a full clip, supersedes on approval, and replays only the
   expect(mood.result.current.reaction).toBeNull();
   act(()=>reportActivity("longRunning"));
   work.rerender("waitingOnApproval");
-  expect(mood.result.current).toEqual({phase:"waitingOnApproval",reaction:null});
+  expect(mood.result.current).toEqual({phase:"waitingOnApproval",reaction:null,typing:false});
   work.rerender("waitingOnUserInput");
   expect(mood.result.current.phase).toBe("waitingOnUserInput");
   work.unmount();

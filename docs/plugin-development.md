@@ -46,12 +46,13 @@ export const notes = {
 
 从 `PluginProviderProps` 取 `subscribe`，例如 `useEffect(() => subscribe(["turnCompleted"], onDone), [subscribe, onDone])`。回调只收到订阅的名称，不含原始消息、会话 ID、路径或凭据。单次订阅去重，取消后不再接收；回调抛错或拒绝不影响其他订阅。不要依赖所有事件都有本插件对应的配置。
 
-类型包 1.2 起增加 `WorkspacePhase`，注册仍用 `apiVersion: 1`。订阅包含当前阶段时会立即收到一次该阶段，后续随当前主会话状态变化更新。其余均为瞬时事件，不回放。切换到同阶段的另一个会话不保证再次通知。
+类型包 1.2 起增加 `WorkspacePhase`，1.3 增加主输入区编辑事件，注册仍用 `apiVersion: 1`。订阅包含当前阶段时会立即收到一次该阶段，后续随当前主会话状态变化更新。其余均为瞬时事件，不回放。切换到同阶段的另一个会话不保证再次通知。
 
 | 事件 | 触发条件 |
 | --- | --- |
 | `working`、`waitingOnApproval`、`waitingOnUserInput`、`idle` | 持续阶段：执行、等待审批、等待回答、无活动回合；同时等待时审批优先 |
 | `newConversation` | 工作台切入新对话，不代表 Core 已创建线程 |
+| `typingStarted`、`typingStopped` | 主输入区开始编辑非空文本时通知一次，停输 2 秒、失焦、清空、换会话或离开对话页时结束。不发送输入内容或逐键事件，恢复草稿不触发。 |
 | `messageAccepted` | 内核确认当前主会话的用户消息，不是点击发送 |
 | `turnCompleted`、`turnFailed`、`turnInterrupted` | 当前主会话的回合结束通知，分别对应成功、失败或带错误、中断 |
 | `longRunning` | 同一回合连续执行三分钟后一次；等待或切换回合重新计时 |

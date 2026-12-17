@@ -5,7 +5,7 @@ import type { PluginPageProps } from "../../plugins/api";
 import { errorMessage } from "../../shared/errors";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { petModes, type PetState } from "./petController";
-import { actionKeys, actions, clipLabel, defaultRules, editBinding, poolsFor, withoutClip, type Action, type Clip, type PetRules } from "./petRules";
+import { actionKeys, actions, clipLabel, defaultRules, editBinding, isMealPreset, poolsFor, withoutClip, type Action, type Clip, type PetRules } from "./petRules";
 import { curated, groupOf } from "./petCatalog";
 import { PetGallery, PetPicker } from "./PetGallery";
 import { PetImage } from "./PetImage";
@@ -179,13 +179,14 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
       <div className="pet-row"><h2>每日时段</h2><button disabled={draft.windows.length>=24} onClick={()=>change({ windows:[...draft.windows,{from:"08:00",to:"09:00",clip:draft.initial}] })}><Plus />添加时段</button></div>
       <p>按本地时间播放，可跨午夜。重叠时优先使用靠前的规则。</p>
       {draft.windows.map((slot,i) => {
+        const clip = clips.find(c=>c.name===slot.clip)!;
         function edit(field: keyof typeof slot, value: string) {
           change({ windows:draft.windows.map((s,j)=>i===j ? {...s,[field]:value} : s) });
         }
         return <div className="pet-slot" key={i}>
           <input type="time" aria-label={`时段 ${i+1} 开始`} value={slot.from} onChange={e=>edit("from",e.target.value)} />
           <span>至</span><input type="time" aria-label={`时段 ${i+1} 结束`} value={slot.to} onChange={e=>edit("to",e.target.value)} />
-          <button className="pet-slot-choice" aria-label={`时段 ${i+1} 表情`} onClick={()=>setPicker(i)}><span>{clipLabel(clips.find(c=>c.name===slot.clip)!)}{!gallery.some(c=>c.name===slot.clip) && " · 已跳过"}</span><ChevronRight /></button>
+          <button className="pet-slot-choice" aria-label={`时段 ${i+1} 表情`} onClick={()=>setPicker(i)}><span>{clipLabel(clip)}{!byName.has(slot.clip) ? " · 已跳过" : isMealPreset(slot,clip) ? " · 短播" : ""}</span><ChevronRight /></button>
           <button title="删除时段" aria-label={`删除时段 ${i+1}`} onClick={()=>change({windows:draft.windows.filter((_,j)=>j!==i)})}><Trash2 /></button>
         </div>;
       })}

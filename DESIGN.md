@@ -28,9 +28,9 @@ Use original GIFs without recoloring or redrawing. Reserve 162×123px on the wel
 
 With turns present, dock the inline pet in the lower-left gutter beside the main composer. Fit the available space without shifting the column, covering navigation, or following the timeline scroll. Keep the compact hit target even with both side panels open.
 
-Click or Enter/Space switches clips at random, skipping the current clip when possible. Enabled pets play local GIFs as media, including under reduced motion. Pause rotation and unmount the image while hidden. On return, respect the current schedule. Keep Off available on the pet page. Do not monitor system input or load remote scripts.
+Click or Enter/Space selects a friendly response in automatic mode or a random clip in manual mode, skipping the current clip when possible. Stroking and holding are local to the pet; neither a hold nor a drag should also trigger a click. Enabled pets play local GIFs as media, including under reduced motion. Pause rotation and unmount the image while hidden. On return, respect the current schedule. Keep Off available on the pet page. Do not monitor system input or load remote scripts.
 
-In automatic mode, respond briefly to confirmed workspace actions in place, without moving the hit target or interrupting input. A newer action replaces the current one. Manual activation can interrupt a reaction; hover must not mask a workspace action. Keep event-specific clips out of random idle rotation.
+In automatic mode, respond briefly to confirmed workspace actions in place, without moving the hit target or interrupting input. Keep attention cues brief, then resume the current activity without queuing stale actions. Input awareness uses only semantic start/stop signals. Manual activation can interrupt a reaction; hover and incidental events must not mask a critical workspace action. Keep event-specific clips out of random idle rotation.
 
 ## Workbench hierarchy
 

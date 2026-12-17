@@ -341,6 +341,32 @@ try {
       assert.equal(await sendAction.textContent(),'2 个随机动作');
     }
   }
+  await role.selectOption('双狗');
+  await settings.getByText('应用规则').click();
+  await settings.getByText('窗口内').click();
+  await settings.getByRole('button',{name:'窗口内',pressed:true}).waitFor();
+  await settings.getByText('返回会话').click();
+  await pet.waitFor();
+  async function shows(tags) {
+    await page.waitForFunction(list=>{
+      const img=document.querySelector('.pet-player img');
+      return img?.naturalWidth && list.some(tag=>decodeURI(img.src).endsWith('/'+tag+'.gif'));
+    },tags);
+  }
+  const box = await pet.boundingBox();
+  for (const fraction of [0.2,0.8,0.2,0.8]) await page.mouse.move(box.x+box.width*fraction,box.y+box.height/2);
+  await shows(picks.stroke);
+  await page.mouse.down();
+  await shows(picks.hold);
+  await page.mouse.up();
+  await shows(picks.hold);
+  await page.evaluate(()=>window.reportActivity('waitingOnApproval'));
+  await shows(picks.waitingOnApproval);
+  await shows(picks.calm);
+  await page.evaluate(()=>{window.reportActivity('idle');window.reportActivity('typingStarted');});
+  await shows(picks.typing);
+  await page.evaluate(()=>window.reportActivity('typingStopped'));
+  await shows(picks.calm);
   assert.deepEqual(errors,[]);
   console.log(`${clips.length} GIFs decoded, inline and floating frames changed under reduced motion, four sizes and two themes passed`);
 } finally { await browser.close(); }
