@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import docs from "../../../bundled/skills/cs-docs/SKILL.md?raw";
 import { buildHostInstructions } from "./hostInstructions";
 
 describe("xizhou host context", () => {
@@ -10,8 +11,16 @@ describe("xizhou host context", () => {
     expect(buildHostInstructions("  ")).toBe(instructions);
   });
 
-  it("retains user instructions after the separate host context", () => {
-    const custom = "先给结论。\n保留详细验证结果。";
+  it("uses the current host name in both the default instructions and the bundled documentation skill metadata", () => {
+    const metadata = docs.split(/^---\r?$/m)[1];
+    for (const context of [buildHostInstructions(), metadata]) {
+      expect(context).toContain("栖舟（xizhou）");
+      expect(context).not.toMatch(/codex[ _-]?shell/i);
+    }
+  });
+
+  it("retains user instructions and real paths after the separate host context", () => {
+    const custom = "先给结论。\n检查 ~/.codex-shell/skills 下的文件。";
     expect(buildHostInstructions(`  ${custom}  `)).toBe(`${buildHostInstructions()}\n\n${custom}`);
   });
 });
