@@ -1,9 +1,27 @@
-import { frameClock, loopDelays, type Timing } from "./spriteTiming";
+import { frameClock, loopDelays, originalDuration, type Timing } from "./spriteTiming";
 import { atDesk, role } from "./companion";
 import { actorOf, dog, pageFor, pages, whiteOnLeft } from "./dogAtlas";
 
 export type Position = { row: number; frame: number; mirror?: boolean };
 type Step = Position & { ms: number };
+export type Pace = "auto" | "direct" | "story";
+export const switchPause = 300;
+
+// Derive a performance, not a new source sheet. Preserve slow expressions,
+// breathing loops and explicit edits to the user's playback duration.
+export function performanceTrack(track: Timing, row: number) {
+  if (row === role.idle || row === role.sleep || track.duration !== originalDuration(loopDelays(track))) return track;
+  const { enter = 0, exit = 0 } = track;
+  const delays = [...track.delays];
+  const last = delays.length - exit - 1;
+  for (let i = enter; i <= last; i++) {
+    if (delays[i] < 140) delays[i] = Math.min(140, Math.max(90, Math.round(delays[i] * 1.3)));
+  }
+  // A short beat at the end keeps a wave or a high five readable. Typing
+  // needs a smaller pause so it still feels like continuous work.
+  delays[last] = Math.max(delays[last], row === role.work ? 210 : 450);
+  return { ...track, delays, duration: originalDuration(delays.slice(enter, last + 1)) };
+}
 
 // Extra sheets join the base tracks at a loop pose, never midway through a
 // shared transition. Partial moves keep their actual frame for reversal.
@@ -78,7 +96,8 @@ export function transition(tracks: Timing[], from: Position | undefined, destina
   return steps.concat(baseTransition(tracks, { row: role.idle, frame: tracks[role.idle].enter ?? 0 }, destination));
 }
 
-export function playbackClock(tracks: Timing[], from: Position | undefined, target: number, resume?: number, track = tracks[target], settle = false) {
+export function playbackClock(tracks: Timing[], from: Position | undefined, target: number, resume?: number,
+  track = tracks[target], { settle, pace }: { settle?: boolean; pace?: Pace } = {}) {
   const { enter = 0, exit = 0, duration, delays } = track;
   const steps = resume === undefined ? transition(tracks, from, target) : [];
   let start = 0;
@@ -93,9 +112,11 @@ export function playbackClock(tracks: Timing[], from: Position | undefined, targ
       for (let i = resume; i < enter; i++) steps.push({ row: target, frame: i, ms: delays[i] });
     }
   }
+  const relaxed = pace === "auto" || pace === "story";
+  if (relaxed) for (const step of steps) step.ms = Math.max(60, Math.round(step.ms * 1.3));
   const total = steps.reduce((sum, step) => sum + step.ms, 0);
-  // Even imported long holds must not block a new task or approval request.
-  const budget = Math.min(total, 850);
+  // A deliberate gesture or an approval can still take the shorter route.
+  const budget = Math.min(total, relaxed ? 1650 : 850);
   const loop = frameClock({ delays: loopDelays(track), duration }, start);
   return (elapsed: number) => {
     if (elapsed < budget) {
@@ -105,7 +126,7 @@ export function playbackClock(tracks: Timing[], from: Position | undefined, targ
         if (elapsed < end) return { row, frame, mirror, remaining: end - elapsed, looping: false };
       }
     }
-    if (settle && elapsed >= budget + duration) {
+    if ((settle || pace === "story") && elapsed >= budget + duration) {
       return { row: target, frame: delays.length - exit - 1, remaining: 120, looping: true, resting: elapsed - budget - duration };
     }
     const { frame, remaining } = loop(elapsed - budget);

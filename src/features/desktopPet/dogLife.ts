@@ -7,13 +7,19 @@ import type { Gesture } from "./usePetGestures";
 const clips = [...companionPack.clips, ...atlasClips];
 const names = (...rows: number[]) => rows.map(row => clips[row].name);
 
+// The brief lead-in is played once; the last pose keeps working until the
+// next shift. A handoff never implies that the user's task has succeeded.
+export const workShifts: ([number] | [number, number])[] = [
+  [role.work], [dog.pairWork, dog.write], [dog.record, dog.pairWork], [dog.read, dog.note],
+];
+
 // Share the GIF catalog's event pools and meal slots. Only override cues
 // that need a staged entrance, an editable base action or a stable loop.
 export const friendsPack = { clips, rules: {
   ...defaultRules(clips), initial: clips[role.idle].name,
   bindings: {
     opening: names(role.wave, dog.wave, dog.friends),
-    working: names(role.work, dog.write, dog.pairWork, dog.note, dog.record, dog.read),
+    working: names(...new Set(workShifts.flat())),
     waitingOnUserInput: names(role.look, dog.watch, dog.peek),
     typing: names(role.wait, dog.look, dog.peek),
     turnCompleted: names(role.cheer, dog.clap, dog.highFive, dog.hooray, dog.applause),
@@ -28,10 +34,10 @@ export const friendsPack = { clips, rules: {
 // A solo doesn't turn into its partner by chance. Bring the pair together
 // before passing the leading role to the other dog.
 export const day = [
-  { rest: role.idle, visit: [dog.cushion, dog.ears, dog.read] },
-  { rest: dog.pairRest, visit: [dog.rub, dog.pat, dog.close, dog.cheek] },
-  { rest: dog.look, visit: [dog.ready, dog.legs, dog.lounge] },
-  { rest: dog.peek, visit: [dog.reassure, dog.friends, dog.sleepyHug] },
+  { rest: role.idle, tired: role.tired, visit: [[dog.ears], [role.stretch, dog.cushion], [role.wait, dog.ears]] },
+  { rest: dog.pairRest, tired: dog.sleepyHug, visit: [[dog.pat, dog.rub], [dog.close, dog.cheek], [dog.cheek, dog.pat]] },
+  { rest: dog.look, tired: dog.sleepy, visit: [[dog.ready, dog.legs], [dog.lounge], [dog.legs, dog.lounge]] },
+  { rest: dog.peek, tired: dog.sleepyHug, visit: [[dog.reassure, dog.friends], [dog.sleepyHug], [dog.friends, dog.close]] },
 ];
 
 export function sameCast(options: Clip[], row: number) {
@@ -63,7 +69,7 @@ export function friendsGesture(kind: Gesture, row: number, working: boolean, can
 }
 
 export const stories = [
-  { name: "一起工作", steps: [[role.work, 1500], [role.think, 1100], [dog.pairWork, 0], [dog.write, 0], [dog.highFive, 0]] },
+  { name: "一起工作", steps: [[role.work, 1500], [role.think, 1100], ...workShifts[1].map(row => [row, 0]), [dog.highFive, 0]] },
   { name: "打个盹", steps: [[role.work, 1000], [role.tired, 0], [role.sleep, 1600], [dog.curious, 0],
     [dog.pairRest, 0], [dog.sleepy, 0], [dog.bed, 0], [dog.wake, 0]] },
   { name: "来贴贴", steps: [[dog.wave, 0], [dog.hug, 0], [dog.rub, 0], [dog.cheek, 1200], [role.wave, 0]] },

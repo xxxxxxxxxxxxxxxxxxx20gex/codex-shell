@@ -116,7 +116,7 @@ async function checkTransitions(page,panel,button,choose,player) {
   assert.equal(await button('互动链').getAttribute('aria-pressed'),'true');
   assert.equal(await panel.getByRole('progressbar',{name:'连播进度'}).getAttribute('max'),'4');
   await button('试用小白').click();
-  await panel.locator('.pet-run-progress[max="15"]').waitFor({timeout:20000});
+  await panel.locator('.pet-run-progress[max="14"]').waitFor({timeout:20000});
   assert.equal(await button('动作连播').getAttribute('aria-pressed'),'true');
   for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({width,height});
@@ -142,19 +142,19 @@ async function checkTransitions(page,panel,button,choose,player) {
   await panel.getByRole('alert').filter({hasText:'扩展动作加载失败'}).waitFor({timeout:8000});
   assert.equal(await panel.getByRole('progressbar').count(),0);
   await button('联动').click();
-  for(const label of ['工作','睡觉','睡眼惺忪','趴着听','待机','期待','疑问','惊讶','吓一跳','工作']) {
-    await panel.locator(`.pet-sheet canvas[aria-label="${label}"][aria-busy="false"]`).waitFor({timeout:6500});
+  for(const label of ['工作','睡觉','睡眼惺忪','趴着听','待机','甩耳朵','晃脚脚','期待','疑问','惊讶','吓一跳','工作']) {
+    await panel.locator(`.pet-sheet canvas[aria-label="${label}"][aria-busy="false"]`).waitFor({timeout:8500});
     if(label==='趴着听')assert.equal(await page.evaluate(()=>new Set(window.readTags).size),9);
   }
-  assert.equal(await page.evaluate(()=>new Set(window.readTags).size),13);
-  assert.equal(await page.evaluate(()=>window.readTags.length),14);
+  assert.equal(await page.evaluate(()=>new Set(window.readTags).size),15);
+  assert.equal(await page.evaluate(()=>window.readTags.length),16);
   await button('停止连播').click();
   const timings=await page.evaluate(async()=>{
     const {decodeGifs}=await import('../../src/features/desktopPet/gifSprite.ts');
     const {pages}=await import('../../src/features/desktopPet/dogAtlas.ts');
     const {gifBlob}=await import('../../src/features/desktopPet/PetImage.tsx');
     const values=[];
-    for(const page of [pages.seated,pages.lying]) {
+    for(const page of [pages.seated,pages.lying,pages.whiteRest]) {
       const files=await Promise.all(page.map(({tag})=>gifBlob(tag)));
       const {tracks}=await decodeGifs(files,new AbortController().signal,page.map(item=>item.label));
       for(const t of tracks)values.push(t.delays);
@@ -164,7 +164,7 @@ async function checkTransitions(page,panel,button,choose,player) {
   // Frame holds from the original GIF graphic-control blocks, in milliseconds.
   assert.deepEqual(timings,[Array(16).fill(80),[500,...Array(6).fill(80),1000],
     [500,...Array(8).fill(80),1000],[500,100,100,100,100,1000],[500,...Array(7).fill(80),1500],
-    [90,1000,90,90,90,800,90,90,1000,90,90,90,90,90,500,90,800]]);
+    [90,1000,90,90,90,800,90,90,1000,90,90,90,90,90,500,90,800],Array(14).fill(100),Array(12).fill(90)]);
   await button('睡觉').click();
   await button('工作').click();
   await button('工作 第 16 帧').click();

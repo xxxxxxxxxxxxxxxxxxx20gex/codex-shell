@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useState, type KeyboardEvent } from "reac
 import { ChevronRight, Copy, Import, ListVideo, Pause, Play, Square } from "lucide-react";
 import { sleepRow, spriteLabels, type Sprite } from "./sprite";
 import { SpriteFrame } from "./SpriteFrame";
+import { switchPause } from "./spritePlayback";
 import { rehearsals, role, roleCount } from "./companion";
 import { actorOf, atlasClips, linkedPreview } from "./dogAtlas";
 import { stories } from "./dogLife";
@@ -63,6 +64,8 @@ const FrameLine = memo(function FrameLine({ sprite, variable, r, offset, current
 
 const classic = [[1, 1920], [0, 620], [sleepRow, 2240], [1, 960]];
 const full = rehearsals.flatMap(run => run.steps);
+// Consecutive scenes share one full idle cycle at the handoff.
+const solo = full.filter(([row], i) => row !== role.idle || full[i - 1]?.[0] !== row);
 const together = stories.flatMap(run => run.steps);
 const casts = ["小白", "小黄", "双狗"].map(actor => ({ actor, clips: atlasClips.filter(c => actorOf(c.row) === actor) }));
 const groups = [
@@ -78,7 +81,7 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
   const hasSleep = !!sprite.tracks[sleepRow];
   const companion = sprite.tracks.length === roleCount;
   const friends = sprite.pack === "friends-v1";
-  const all = friends ? together : companion ? full : classic;
+  const all = friends ? together : sprite.pack ? solo : companion ? full : classic;
   const sequences = friends ? stories : sprite.pack ? [...rehearsals, linkedPreview] : rehearsals;
   const [run, setRun] = useState(hasSleep && rehearse ? { steps: all, index: 0 } : null);
   const [unavailable, setUnavailable] = useState(false);
@@ -89,9 +92,11 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
   useEffect(() => {
     if (!run || ready?.run !== run) return;
     const { steps, index } = run;
-    const timer = window.setTimeout(() => setRun(index + 1 === steps.length ? null : { steps, index: index + 1 }), steps[index][1] || ready.duration);
+    const dwell = sprite.pack ? Math.max(steps[index][1], ready.duration) : steps[index][1] || ready.duration;
+    const last = index + 1 === steps.length;
+    const timer = window.setTimeout(() => setRun(last ? null : { steps, index: index + 1 }), dwell + (sprite.pack && last ? switchPause : 0));
     return () => window.clearTimeout(timer);
-  }, [ready, run]);
+  }, [ready, run, sprite.pack]);
   const [expanded, setExpanded] = useState(true);
   const [cursor, setCursor] = useState({ row: initialRow, start: 0, paused: false });
   const [frame, setFrame] = useState(0);
@@ -123,7 +128,7 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
     <div className="pet-frame-layout">
       <div className="pet-sheet">
         <SpriteFrame sprite={sprite} row={row} start={paused || start ? start : undefined} paused={paused} onFrame={setFrame}
-          onReady={rehearsing ? begin : undefined} onUnavailable={stopOnFailure} />
+          pace={sprite.pack && rehearsing ? "story" : undefined} onReady={rehearsing ? begin : undefined} onUnavailable={stopOnFailure} />
         <div className="pet-transport">
           {run ? <button aria-label="停止连播" title="停止连播" onClick={() => setRun(null)}><Square /></button> :
             <button aria-label={paused ? "播放" : "暂停"} title={paused ? "播放" : "暂停"}

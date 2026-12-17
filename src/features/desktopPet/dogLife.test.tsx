@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { actorOf, atlasClips, baseSources, dog, pages } from "./dogAtlas";
-import { day, friendsGesture, friendsPack, sameCast, stories, thinkingRow } from "./dogLife";
+import { day, friendsGesture, friendsPack, sameCast, stories, thinkingRow, workShifts } from "./dogLife";
 import { role } from "./companion";
 import { curated, picks } from "./petCatalog";
 import { actionKeys, isMealPreset, poolsFor, type Clip } from "./petRules";
-import { companionPack, type Sprite } from "./sprite";
-import { transition, playbackClock } from "./spritePlayback";
+import { companionPack, whitePack, type Sprite } from "./sprite";
+import { performanceTrack, transition, playbackClock } from "./spritePlayback";
 import { PetPlayer } from "./PetPlayer";
+import { usePetCue } from "./usePetCue";
+import { SpriteFrame } from "./SpriteFrame";
 import type { WorkspacePhase } from "../../plugins/api";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: () => new Promise(() => {}) }));
@@ -37,16 +39,19 @@ it("registers every source exactly once with the right cast and a stable key", (
   expect(atlasClips.filter(c => actorOf(c.row) === "小黄")).toHaveLength(25);
 });
 
-it("routes every extension through a live event, gesture, meal or day scene, without counting manual preview", () => {
+it("routes all 81 actions through live events, gestures, meals or scenes, without counting manual preview", () => {
   for (const key of actionKeys) expect(pools[key].length, key).toBeGreaterThan(0);
   const reachable = new Set<number | undefined>();
   function include(options: Clip[]) { for (const clip of options) reachable.add(clip.row); }
   for (const key of actionKeys) {
-    if (!["hover", "hold", "drag", "stroke", "repeatedClick"].includes(key)) include(pools[key]);
+    if (!["hover", "hold", "drag", "stroke", "repeatedClick", "working"].includes(key)) include(pools[key]);
   }
-  for (const { rest, visit } of day) {
+  for (const { rest, visit, tired } of day) {
     reachable.add(rest);
-    visit.forEach(row => reachable.add(row));
+    for (const row of [tired, ...visit.flat()]) {
+      expect(actorOf(row)).toBe(actorOf(rest));
+      reachable.add(row);
+    }
     for (const kind of ["click", "stroke", "hover", "hold", "repeatedClick", "puzzled", "drag"] as const) {
       include(friendsGesture(kind, rest, false, kind === "click" || kind === "puzzled" ? [] : pools[kind]));
     }
@@ -54,14 +59,19 @@ it("routes every extension through a live event, gesture, meal or day scene, wit
       expect(sameCast(pools[key], rest).every(clip => actorOf(clip.row!) === actorOf(rest))).toBe(true);
     }
   }
-  for (const c of pools.working) reachable.add(thinkingRow(c.row!));
+  for (const row of day[0].visit.flat()) expect(whitePack.clips[row]?.row).toBe(row);
+  for (const row of workShifts.flat()) {
+    reachable.add(row);
+    reachable.add(thinkingRow(row));
+    include(friendsGesture("click", row, true, []));
+  }
   include(themed(picks.celebrate)); include(themed(picks.comfort));
   for (const slot of rules.windows) {
     const clip = byName.get(slot.clip)!;
     expect(isMealPreset(slot, clip)).toBe(true);
     reachable.add(clip.row);
   }
-  expect(atlasClips.filter(c => !reachable.has(c.row))).toEqual([]);
+  expect(clips.filter(c => !reachable.has(c.row))).toEqual([]);
   for (const { steps } of stories) for (const [row] of steps) expect(clips[row]).toBeDefined();
 });
 
@@ -82,10 +92,30 @@ it("closes props before a partner joins and can reverse a half-finished arrival"
 it("holds the final sleeping pose instead of unpacking the blanket every loop", () => {
   const pose = pages.whiteBed.find(p => p.row === dog.blanket)!;
   const track = { delays: [50, 180, 70], duration: 300 };
-  const frame = playbackClock(tracks, undefined, pose.row, undefined, track, pose.settle);
+  const frame = playbackClock(tracks, undefined, pose.row, undefined, track, { settle: pose.settle });
   expect(frame(50)).toMatchObject({ frame: 1, remaining: 180 });
   expect(frame(300)).toMatchObject({ frame: 2, resting: 0 });
   expect(frame(180_000)).toMatchObject({ frame: 2, resting: 179_700 });
+});
+
+it("spaces quick drawings, holds the last one and preserves edited speeds and source data", () => {
+  const source = { delays: [50, 70, 1000, 80, 60], enter: 1, exit: 1, duration: 1150 };
+  const paced = performanceTrack(source, dog.cheek);
+  expect(paced.delays).toEqual([50, 91, 1000, 450, 60]);
+  expect(paced.duration).toBe(1541);
+  expect(source.delays).toEqual([50, 70, 1000, 80, 60]);
+  const edited = { ...source, duration: 900 };
+  expect(performanceTrack(edited, role.work)).toBe(edited);
+  expect(performanceTrack(source, role.sleep)).toBe(source);
+  const start = {row: role.idle, frame: 0};
+  const sequence = playbackClock(tracks, start, dog.ears, undefined, paced, { pace: "story" });
+  expect(sequence(0).frame).toBe(1);
+  expect(sequence(1541)).toMatchObject({frame:3, resting:0});
+  const slow = tracks.map(t => ({...t, delays:t.delays.map(() => 500)}));
+  const play = (pace: "direct" | "auto") => playbackClock(slow, start, role.work, undefined, slow[1], { pace });
+  expect(play("direct")(850).looping).toBe(true);
+  expect(play("auto")(850).looping).toBe(false);
+  expect(play("auto")(1650).looping).toBe(true);
 });
 
 it("continues the quiet handoff during long naps and wakes the dog still on screen", () => {
@@ -104,6 +134,103 @@ it("continues the quiet handoff during long naps and wakes the dog still on scre
   expect(pose()).toBe("醒来");
   act(() => vi.advanceTimersByTime(5000));
   expect(pose()).toBe("看看");
+});
+
+it("visits three idle scenes without advancing the cast or postponing the next solo nap", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 3, 2, 14, 0));
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8, pack: "friends-v1", tracks };
+  const show = (typing: boolean) => <PetPlayer sprite={sprite} clips={clips} rules={rules} typing={typing} />;
+  const view = render(show(false));
+  const pose = () => view.getByRole("img").getAttribute("aria-label");
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  advance(5999);
+  expect(pose()).toBe("待机");
+  advance(1);
+  expect(pose()).toBe("甩耳朵");
+  advance(16_000);
+  expect(pose()).toBe("伸懒腰");
+  advance(18_000);
+  expect(pose()).toBe("等待");
+  advance(140_000);
+  view.rerender(show(true));
+  view.rerender(show(false));
+  advance(597_000);
+  expect(pose()).toBe("犯困");
+  advance(3000);
+  expect(pose()).toBe("睡觉");
+});
+
+it("leaves time for yellow to finish yawning and cancels bedtime when work resumes", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 3, 2, 14, 0));
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8, pack: "friends-v1", tracks };
+  const show = (phase: WorkspacePhase) => <PetPlayer sprite={sprite} clips={clips} rules={rules} phase={phase} />;
+  const view = render(show("idle"));
+  const pose = () => view.getByRole("img").getAttribute("aria-label");
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  advance(60_000);
+  view.rerender(show("working"));
+  view.rerender(show("idle"));
+  advance(595_000);
+  expect(pose()).toBe("困");
+  advance(4999);
+  expect(pose()).toBe("困");
+  view.rerender(show("working"));
+  advance(1);
+  expect(pose()).toBe("工作");
+});
+
+it("advances a visit only after drawing a full clip and drops the entire tail on interruption", () => {
+  vi.useFakeTimers();
+  const visit = renderHook(() => usePetCue(false));
+  const play = () => act(() => visit.result.current.play("visit", "stretch", 1, "rest"));
+  const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  play();
+  tick(650);
+  act(() => visit.result.current.cue!.ready!(1750));
+  tick(1749);
+  expect(visit.result.current.cue?.name).toBe("stretch");
+  tick(1);
+  expect(visit.result.current.cue?.name).toBe("rest");
+  act(() => visit.result.current.clear());
+  play();
+  const late = visit.result.current.cue!.ready!;
+  act(() => visit.result.current.play("approval", "wait"));
+  act(() => late(450));
+  play();
+  tick(1500);
+  expect(visit.result.current.cue?.name).toBe("wait");
+  tick(1500);
+  expect(visit.result.current.cue).toBeNull();
+  play();
+  tick(3000);
+  expect(visit.result.current.cue).toBeNull();
+});
+
+it("buffers a change without acknowledging stale frames and lets direct feedback interrupt immediately", () => {
+  vi.useFakeTimers();
+  const canvas = document.createElement("canvas");
+  const ctx = { clearRect: vi.fn(), drawImage: vi.fn(), resetTransform: vi.fn(), setTransform: vi.fn() };
+  vi.spyOn(canvas.constructor.prototype, "getContext").mockReturnValue(ctx);
+  const sprite: Sprite = { canvas, png: new Blob(), columns: 8, pack: "friends-v1", tracks: tracks.map(() => tracks[0]) };
+  const ready = vi.fn();
+  const show = (row: number, pace: "auto" | "direct" = "auto") => <SpriteFrame sprite={sprite} row={row} pace={pace} onReady={ready} />;
+  const view = render(show(role.idle));
+  view.rerender(show(role.stretch));
+  act(() => vi.advanceTimersByTime(299));
+  expect(ctx.drawImage).toHaveBeenCalledTimes(1);
+  expect(ready).toHaveBeenCalledTimes(1);
+  view.rerender(show(role.wave, "direct"));
+  expect(ctx.drawImage).toHaveBeenCalledTimes(2);
+  view.rerender(show(role.wait));
+  act(() => vi.advanceTimersByTime(300));
+  expect(ctx.drawImage).toHaveBeenCalledTimes(3);
+  expect(ready).toHaveBeenCalledTimes(3);
+  view.unmount();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it("rests with the current partner, wakes on input, switches work, and drops stale actions on approval", () => {
@@ -129,11 +256,24 @@ it("rests with the current partner, wakes on input, switches work, and drops sta
   advance(3000);
   view.rerender(show("working"));
   advance(19_999);
-  expect(pose()).not.toBe("看书");
+  expect(pose()).toBe("思考");
   advance(1);
-  expect(pose()).toBe("看书");
+  expect(pose()).toBe("一起读书");
+  advance(3000);
+  expect(pose()).toBe("写字");
   view.rerender(show("working", true));
-  expect(pose()).toBe("等待");
+  expect(pose()).toBe("有了");
+  view.rerender(show("working"));
+  advance(42_000);
+  expect(pose()).toBe("记下");
+  advance(3000);
+  expect(pose()).toBe("一起读书");
+  advance(42_000);
+  expect(pose()).toBe("看书");
+  advance(3000);
+  expect(pose()).toBe("记下");
+  advance(42_000);
+  expect(pose()).toBe("工作");
   view.rerender(show("waitingOnApproval"));
   expect(pose()).toBe("期待");
   random.mockReturnValue(.99);

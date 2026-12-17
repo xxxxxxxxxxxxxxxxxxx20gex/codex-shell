@@ -1,10 +1,10 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { cell, columns, spriteLabels, type Sprite } from "./sprite";
 import { role } from "./companion";
 import { frameLeft, pageFor, pages } from "./dogAtlas";
 import { useActionSheet } from "./useActionSheet";
 import { frameOffset } from "./spriteTiming";
-import { playbackClock, type Position } from "./spritePlayback";
+import { performanceTrack, playbackClock, switchPause, type Pace, type Position } from "./spritePlayback";
 
 type Props = {
   sprite: Sprite;
@@ -12,19 +12,22 @@ type Props = {
   start?: number;
   paused?: boolean;
   thumbnail?: boolean;
+  pace?: Pace;
   onReady?: (duration: number) => void;
   onFrame?: (frame: number) => void;
   onUnavailable?: () => void;
 };
 
-export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, onReady, onFrame, onUnavailable }: Props) {
+export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, pace, onReady, onFrame, onUnavailable }: Props) {
   const { sheet, index, pose, meeting, failed } = useActionSheet(requested);
   const row = failed ? role.idle : requested;
   const ref = useRef<HTMLCanvasElement>(null);
   const last = useRef<{ sprite: Sprite; position: Position; looping: boolean } | null>(null);
   const ready = useRef(onReady);
   const size = thumbnail ? 112 : cell;
-  const track = sprite.tracks[row] ?? sheet?.tracks[index];
+  const sourceTrack = sprite.tracks[row] ?? sheet?.tracks[index];
+  const paced = !!pace;
+  const track = useMemo(() => paced && sourceTrack ? performanceTrack(sourceTrack, row) : sourceTrack, [paced, sourceTrack, row]);
   useLayoutEffect(() => { if (failed) onUnavailable?.(); }, [failed, onUnavailable]);
   useLayoutEffect(() => { ready.current = onReady; }, [onReady]);
   useLayoutEffect(() => {
@@ -53,14 +56,15 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
       ctx.clearRect(0, 0, size, size);
       return draw(row, start ?? 0);
     }
-    const clock = playbackClock(sprite.tracks, previous, row, start, track, !failed && pose?.settle);
-    const origin = performance.now();
+    const clock = playbackClock(sprite.tracks, previous, row, start, track, { settle: !failed && pose?.settle, pace });
+    const pause = pace && pace !== "direct" && previous && previous.row !== row ? switchPause : 0;
+    const origin = performance.now() + pause;
     let timer: number;
     let lastRow = previous?.row;
     let landing = -Infinity;
     const tick = () => {
       const now = performance.now();
-      const { row: r, frame, remaining, looping, resting, mirror } = clock(now - origin);
+      const { row: r, frame, remaining, looping, resting, mirror } = clock(Math.max(0, now - origin));
       // Keep the ink opaque. A small landing at the shared floor avoids a
       // double outline when two different drawings meet.
       if (lastRow !== undefined && r !== lastRow && (pageFor(lastRow) || pageFor(r))) landing = now;
@@ -71,16 +75,21 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
       ctx.setTransform(mirror ? -1 : 1, 0, 0, height, mirror ? size : 0, 209 * (1 - height));
       draw(r, frame);
       ctx.resetTransform();
-      if (looping && last.current?.looping === false) ready.current?.(track.duration);
+      if (!failed && looping && last.current?.looping === false) ready.current?.(track.duration);
       last.current = { sprite, position: { row: r, frame, mirror }, looping };
       timer = window.setTimeout(tick, Math.ceil(settle < 1 ? Math.min(16, remaining) : remaining));
     };
-    tick();
+    if (pause && previous) {
+      // Keep the last drawing until the new intent is stable. A replacement
+      // cancels the pending tick and still reverses from the visible pose.
+      last.current = { sprite, position: previous, looping: false };
+      timer = window.setTimeout(tick, pause);
+    } else tick();
     return () => window.clearTimeout(timer);
-  }, [sprite, row, track, size, start, paused, thumbnail, onFrame, sheet, meeting, pose, failed]);
+  }, [sprite, row, track, size, start, paused, thumbnail, onFrame, sheet, meeting, pose, failed, pace]);
   useLayoutEffect(() => {
-    if (track && last.current?.looping) onReady?.(track.duration);
-  }, [onReady, track, sprite, row]);
+    if (!failed && track && last.current?.looping) onReady?.(track.duration);
+  }, [onReady, track, sprite, row, failed]);
   return <canvas ref={ref} width={size} height={size} role="img" aria-hidden={thumbnail} aria-busy={!track}
     aria-label={spriteLabels[row] ?? pose?.label} aria-description={failed ? "联动素材读取失败，已恢复待机" : undefined} />;
 }

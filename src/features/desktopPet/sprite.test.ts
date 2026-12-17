@@ -9,7 +9,7 @@ import { frameClock, pngTiming, setLoop, withTiming } from "./spriteTiming";
 const staged = { delays: [40, 40, 60, 140, 50, 50], enter: 2, exit: 2, duration: 400 };
 const plain = { delays: [100, 200], duration: 300 };
 
-it("keeps extra pages local to marked packets, with all six clips reachable from the shared scheduler", async () => {
+it("keeps extra pages local to marked packets and previews each solo extension", async () => {
   const header = new Uint8Array(33);
   new DataView(header.buffer).setUint32(8, 13);
   for (const marked of [undefined, "white-v1", "friends-v1"] as const) {
@@ -25,6 +25,7 @@ it("keeps extra pages local to marked packets, with all six clips reachable from
   expect(pools.hold).toEqual(pools.undo);
   expect(pools.wake[0].row).toBe(extra.curious);
   for (const key of actionKeys) expect(pools[key].length).toBeGreaterThan(0);
+  expect(extraClips).toHaveLength(8);
   for (const clip of extraClips) {
     expect(whitePack.clips[clip.row]).toBe(clip);
     expect(linkedPreview.steps).toContainEqual([clip.row, 0]);

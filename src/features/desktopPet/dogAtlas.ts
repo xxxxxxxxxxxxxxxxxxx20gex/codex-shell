@@ -20,15 +20,15 @@ const layout = {
     curious: ["小白/倾听/什么_3弹", 106, 186, 1.2, "睡眼惺忪"],
     listening: ["小白/倾听/我在听_2弹", 105, 187, 1.1, "趴着听"],
   },
+  whiteRest: {
+    cushion: ["小白/待机/晃脚脚_12弹", 120, 200, 1.19],
+    ears: ["小白/待机/甩耳朵_9弹", 119, 210, 1.17],
+  },
   whiteStudy: {
     read: ["小白/工作/看书_特辑", 117, 198, 1.18],
     note: ["小白/工作/记下_13弹", 129, 208, 1.14],
     letter: ["小白/倾听/收到_22弹", 121, 189, 1.17],
     support: ["小白/开心/加油_10弹", 117, 211, 1.2],
-  },
-  whiteRest: {
-    cushion: ["小白/待机/晃脚脚_12弹", 120, 200, 1.19],
-    ears: ["小白/待机/甩耳朵_9弹", 119, 210, 1.17],
   },
   whiteBed: {
     blanket: ["小白/待机/躺下_15弹", 112, 215, 1.13, "盖被子", true],
@@ -156,8 +156,8 @@ export function frameLeft(pose: Pose, frame: number) {
   return 128 + shift - pose.x * pose.scale;
 }
 
-export const whiteClips = atlasClips.filter(c => pageFor(c.row) === pages.seated || pageFor(c.row) === pages.lying);
+export const whiteClips = atlasClips.filter(c => pageFor(c.row) === pages.seated || pageFor(c.row) === pages.lying || pageFor(c.row) === pages.whiteRest);
 export const linkedPreview = { name: "联动", steps: [
   [role.work, 960], [role.sleep, 900], [dog.curious, 0], [dog.listening, 0], [role.idle, 420],
-  [dog.eager, 0], [dog.question, 0], [dog.surprise, 0], [dog.startle, 0], [role.work, 960],
+  [dog.ears, 0], [dog.cushion, 0], [dog.eager, 0], [dog.question, 0], [dog.surprise, 0], [dog.startle, 0], [role.work, 960],
 ] };

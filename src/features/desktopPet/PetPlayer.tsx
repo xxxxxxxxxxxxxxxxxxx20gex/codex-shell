@@ -138,12 +138,14 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     event?.ready?.(duration, minimum);
   }, [event]);
   const ready = action ? (companion ? acknowledge : event?.ready) : noticing ? look : cue ? cue.ready : rotation.ready;
+  const direct = pinned || cue || event?.kind === "turnFailed" || phase === "waitingOnApproval" || phase === "waitingOnUserInput";
+  const pace = direct ? "direct" : visible === rotation.clip && rotation.oneShot ? "story" : "auto";
   return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作"
     aria-haspopup={onDrag ? "menu" : undefined} aria-keyshortcuts={onDrag ? "Shift+F10" : undefined}
     title={onDrag ? undefined : rules.automatic ? "点击、长按或来回抚摸" : "点击切换动作"} {...gestures}>
     {broken && "无法播放，点击切换"}
     {!broken && !hidden && (sprite && visible.row !== undefined
-      ? <SpriteFrame sprite={sprite} row={visible.row} onReady={ready} />
+      ? <SpriteFrame sprite={sprite} row={visible.row} pace={sprite.pack ? pace : undefined} onReady={ready} />
       : <PetImage clip={visible} onBroken={() => setBroken(true)} onReady={ready} />)}
   </button>;
 }

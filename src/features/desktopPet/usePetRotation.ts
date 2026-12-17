@@ -4,8 +4,8 @@ import { isMealPreset, scheduledSlot, type Clip, type PetRules, type poolsFor } 
 import { curated, picks } from "./petCatalog";
 import { usePetCue } from "./usePetCue";
 import { role } from "./companion";
-import { actorOf, dog } from "./dogAtlas";
-import { day, friendsPack, sameCast, thinkingRow } from "./dogLife";
+import { day, sameCast, thinkingRow, workShifts } from "./dogLife";
+import { performanceTrack, switchPause } from "./spritePlayback";
 import type { Sprite } from "./sprite";
 
 const phaseSeconds = { working: 20, waitingOnApproval: 90, waitingOnUserInput: 18 };
@@ -16,11 +16,12 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
   const { pools, initial, byName, idle, calm, themed } = library;
   const friends = companion?.pack === "friends-v1";
   const scene = useRef(0);
+  const shift = useRef(0);
   const workLeft = useRef(workCycle);
   const listening = rules.automatic && phase === "idle" && typing && !!pools.typing.length;
   const persistent = !rules.automatic ? undefined : listening ? pools.typing :
     phase !== "idle" && pools[phase].length ? pools[phase] : undefined;
-  const approval = phase === "waitingOnApproval" && !!persistent && !!calm.length;
+  const approval = phase === "waitingOnApproval" && !!persistent && !!calm.length && (!companion || friends);
   const { cue, play, clear } = usePetCue(paused);
   const [phaseName, setPhaseName] = useState("");
   const recent = useRef(new Map<WorkspacePhase, string[]>());
@@ -33,11 +34,17 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
   // Draw once per phase entry, not on each render or when a short reaction ends.
   const drawPhase = useCallback((starting = false) => {
     if (!persistent) return;
+    if (friends && phase === "working") {
+      shift.current = starting ? 0 : (shift.current + 1) % workShifts.length;
+      const [first, task] = workShifts[shift.current];
+      if (task !== undefined) play("break", `sprite:${first}`, 1);
+      setPhaseName(`sprite:${task ?? first}`);
+      return;
+    }
     const history = recent.current.get(phase) ?? [];
     const cast = friends && phase === "idle" ? sameCast(persistent, day[scene.current].rest) : persistent;
     const fresh = cast.filter(c => !history.includes(c.name));
-    const next = friends && starting && phase === "working" ? `sprite:${role.work}` :
-      pick(fresh.length ? fresh : cast);
+    const next = pick(fresh.length ? fresh : cast);
     recent.current.set(phase, [next, ...history].slice(0, Math.min(3, persistent.length - 1)));
     if (approval) {
       const row = byName.get(next)?.row;
@@ -48,9 +55,9 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
 
   useLayoutEffect(() => {
     workLeft.current = workCycle;
-    if (persistent) clear(); else clear("approval");
+    if (persistent || companion?.pack) clear(); else clear("approval");
     drawPhase(true);
-  }, [drawPhase, clear, persistent]);
+  }, [drawPhase, clear, persistent, companion?.pack]);
   useLayoutEffect(() => { if (paused) clear(); }, [paused, clear]);
   useEffect(() => {
     if (paused || !persistent || (!approval && persistent.length < 2) || phase === "idle") return;
@@ -113,25 +120,39 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
 
   const nextScene = useCallback(() => {
     scene.current = (scene.current + 1) % day.length;
-    const next = day[scene.current];
-    setName(`sprite:${next.rest}`);
-    return next;
+    setName(`sprite:${day[scene.current].rest}`);
   }, []);
   useEffect(() => {
-    if (!daily || fixed || resting || (!friends && !idle.length)) return;
-    const timer = window.setInterval(() => {
-      if (friends) {
-        const { visit } = nextScene();
-        play("idle", pick(visit.map(row => friendsPack.clips[row])), 3600);
-        return;
+    if (!daily || fixed || resting) return;
+    if (companion?.pack) {
+      // Leave room at either end for the arrival and the next handoff. A
+      // visit never restarts the ten-minute sleep timer or advances the cast.
+      const visits: number[] = [];
+      function schedule() {
+        const { visit } = day[scene.current];
+        const start = Math.floor(Math.random() * visit.length);
+        visits.length = 0;
+        [6000, 22000, 40000].forEach((after, i) => {
+          const [first, ...follow] = visit[(start + i) % visit.length];
+          visits.push(window.setTimeout(() => play("visit", `sprite:${first}`, 1, ...follow.map(row => `sprite:${row}`)), after + Math.random() * 3500));
+        });
       }
+      schedule();
+      const timer = window.setInterval(() => {
+        if (friends) nextScene();
+        schedule();
+      }, 60_000);
+      return () => { window.clearInterval(timer); visits.forEach(id => window.clearTimeout(id)); };
+    }
+    if (!idle.length) return;
+    const timer = window.setInterval(() => {
       const next = pick(idle);
       const clip = byName.get(next)!;
       if (calm.length && clip.tag && !calm.includes(clip)) play("idle", next);
       else setName(next);
     }, rules.intervalSeconds * 1000);
     return () => window.clearInterval(timer);
-  }, [daily, fixed, resting, idle, rules.intervalSeconds, pick, byName, calm, play, friends, nextScene]);
+  }, [daily, fixed, resting, idle, rules.intervalSeconds, pick, byName, calm, play, friends, nextScene, companion]);
 
   useEffect(() => {
     setResting("");
@@ -139,18 +160,22 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
     let rotate: number | undefined;
     const transitions: number[] = [];
     if (friends) {
+      // The longest wind-down (yellow) takes 3.86s plus loading and the handoff.
       transitions.push(window.setTimeout(() => {
-        const actor = actorOf(day[scene.current].rest);
-        const row = actor === "小黄" ? dog.sleepy : actor === "双狗" ? dog.sleepyHug : role.tired;
         clear();
-        setResting(`sprite:${row}`);
-      }, 597_000));
+        setResting(`sprite:${day[scene.current].tired}`);
+      }, 595_000));
     } else if (companion) {
       // Finish one stretch and one yawn just before bedtime, not a full minute of yawning.
       let before = 0;
       for (const row of [role.tired, role.stretch]) {
-        before += Math.min(6000, companion.tracks[row].duration) + 260;
-        transitions.push(window.setTimeout(() => setResting(`sprite:${row}`), 600_000 - before));
+        const track = companion.tracks[row];
+        const duration = companion.pack ? performanceTrack(track, row).duration : track.duration;
+        before += Math.min(6000, duration) + (companion.pack ? switchPause + 400 : 260);
+        transitions.push(window.setTimeout(() => {
+          if (companion.pack) clear();
+          setResting(`sprite:${row}`);
+        }, 600_000 - before));
       }
     } else if (!library.customized("doze")) {
       for (const [after, tags] of [[180_000, picks.settle], [540_000, picks.tired]] as const) {
@@ -171,5 +196,6 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
   }, [daily, fixed, phase, pools.doze, library, themed, play, pick, clear, companion, friends, nextScene]);
 
   const current = persistent ? phaseName : fixed ?? (resting || name);
-  return { active: !!persistent, sleeping: !!resting, clip: byName.get(cue?.name ?? current) ?? initial, ready: cue?.ready, setName };
+  const oneShot = cue ? cue.kind === "visit" || cue.kind === "break" : !!resting && !pools.doze.some(c => c.name === resting);
+  return { active: !!persistent, sleeping: !!resting, oneShot, clip: byName.get(cue?.name ?? current) ?? initial, ready: cue?.ready, setName };
 }
