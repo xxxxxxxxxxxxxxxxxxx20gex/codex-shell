@@ -14,6 +14,8 @@ mod workspace;
 mod window_layout;
 #[cfg(windows)]
 mod window_icon;
+#[cfg(windows)]
+mod window_tray;
 
 use app_server::AppServerState;
 use tauri::Manager;
@@ -32,6 +34,10 @@ pub fn run() {
             window_icon::set_taskbar_icon(&window)?;
             window_layout::restore_to_monitor(&window).map_err(std::io::Error::other)?;
             window_layout::watch_monitor_changes(&window).map_err(std::io::Error::other)?;
+            #[cfg(windows)]
+            if let Err(error) = window_tray::install(&window) {
+                eprintln!("系统托盘不可用，保留默认关闭行为：{error}");
+            }
             window.maximize()?;
             window.show()?;
             Ok(())
@@ -67,6 +73,13 @@ pub fn run() {
             workspace::set_default_project_directory,
             workspace::reveal_path_in_explorer,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to run xizhou");
+        .build(tauri::generate_context!())
+        .expect("failed to build xizhou")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit)
+                && let Err(error) = app_server::app_server_stop(app.state())
+            {
+                eprintln!("退出时停止执行核心失败：{error}");
+            }
+        });
 }

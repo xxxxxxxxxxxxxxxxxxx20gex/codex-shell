@@ -14,7 +14,7 @@
 | 源码基线 | 0.4.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。未发布功能包括[普通对话目录设置、智能命名](workspace-thread-status.md#目录与历史)、[侧聊独立换模](workspace-thread-status.md#排队引导与临时侧聊)、[桌宠批量导入与动作关联](../../src/features/desktopPet/README.md#使用与配置)和[文档质量治理技能](agent-capabilities-status.md#技能来源与能力边界)。 |
 | 最近发布 | v0.4.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.4.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
-- **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。所有会话共用一个[激活渠道](model-config-status.md)，切换时重启内核；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
+- **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。主窗[收起到托盘](ui-shell-status.md#窗口与设置)不停止内核。所有会话共用一个[激活渠道](model-config-status.md)，切换时重启内核；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
 - **会话与文件**：[项目与线程](workspace-thread-status.md)负责恢复、分叉、排队、临时只读侧聊和文件预览；[时间线](timeline-status.md)呈现消息、工具过程、审批和[文件变更摘要](diff-status.md)。
 - **数据与扩展**：[运行目录](runtime-status.md)与官方 Codex 隔离，支持仅切换或校验复制后切换，迁移后可单独确认清理重复历史和粘贴图片；渠道密钥只存于 Windows Credential Manager；[可选凭证技能](credentials-status.md)另用明文文件。[技能与 MCP](agent-capabilities-status.md)由工作台管理，[内置 UI 插件](../plugin-development.md)可独立开发、随应用编译接入，不接入 Core 插件市场。
 

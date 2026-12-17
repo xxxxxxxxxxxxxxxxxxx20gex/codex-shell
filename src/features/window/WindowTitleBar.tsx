@@ -51,7 +51,7 @@ export function WindowTitleBar({ children }: { children?: ReactNode }) {
       <div className="window-controls">
         <button type="button" onClick={() => run("minimize")} aria-label="最小化窗口" title="最小化"><Minus aria-hidden="true" /></button>
         <button type="button" onClick={() => run("toggle")} aria-label={maximized ? "还原窗口" : "最大化窗口"} title={maximized ? "还原" : "最大化"}>{maximized ? <Copy aria-hidden="true" /> : <Square aria-hidden="true" />}</button>
-        <button type="button" className="window-close" onClick={() => run("close")} aria-label="关闭窗口" title="关闭"><X aria-hidden="true" /></button>
+        <button type="button" className="window-close" onClick={() => run("close")} aria-label="关闭窗口，最小化到系统托盘" title="最小化到系统托盘"><X aria-hidden="true" /></button>
       </div>
     </header>
   );

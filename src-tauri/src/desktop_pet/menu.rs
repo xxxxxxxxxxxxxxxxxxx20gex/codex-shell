@@ -99,13 +99,7 @@ fn popup(
             "pin"
         })),
         3 => {
-            let main = window.get_webview_window("main").ok_or("主窗口不可用")?;
-            if main.is_minimized().map_err(|e| e.to_string())? {
-                main.unminimize().map_err(|e| e.to_string())?;
-            }
-            main.show()
-                .and_then(|()| main.set_focus())
-                .map_err(|e| e.to_string())?;
+            crate::window_tray::show_main(window.app_handle())?;
             Ok(None)
         }
         4 => Ok(Some("close")),

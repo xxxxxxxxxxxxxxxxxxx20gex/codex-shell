@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：草稿中的技能、图片和文件共用紧凑移除按钮，长技能名截断并避让右上角缩放手柄。外观设置的「跟随系统」以相同布局并排展示浅深两种主题，主题选择和保存方式不变。
+- 最近变更：Windows 主窗口关闭改为隐藏到系统托盘，保留草稿和悬浮桌宠；托盘与桌宠菜单共用恢复主窗的逻辑。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-17
 
@@ -14,6 +14,7 @@
 
 ## 窗口与设置
 
+- [系统托盘](../../src-tauri/src/window_tray.rs)创建成功后仅拦截主窗 `CloseRequested`，不拦截应用退出或插件关窗。最小化仍使用任务栏。托盘左键或「显示栖舟」恢复原窗口并请求焦点；「退出栖舟」请求应用退出。托盘创建失败时保留原关闭行为，避免窗口隐藏后失去入口。
 - 「运行环境」在数据存储下方独立显示普通对话工作目录，支持打开、更改和恢复默认。目录不可用时仍可更换位置。适用范围见[工作区与线程](workspace-thread-status.md#目录与历史)。
 
 - 「运行环境 → 数据存储」可打开、更改或恢复默认目录，提供仅切换与校验复制后切换。任务或沙箱配置期间禁用切换，详见[Runtime](runtime-status.md)。
