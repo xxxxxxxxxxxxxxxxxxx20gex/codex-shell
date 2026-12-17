@@ -59,7 +59,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:explorer-menu-layout` | 1435 | 文件树上下文菜单与窗口边界。 |
 | `pnpm test:image-annotation-layout` | 1435 | 图片批注与草图编辑。 |
 | `pnpm test:pdf-preview` | 固定 1436 | **第三个参数必须是两页 PDF 的绝对路径**。真实 PDF.js 和 Worker 验证渲染、翻页、损坏文件和卸载。 |
-| `pnpm test:channel-layout` | 1435 | 渠道列表、编辑、删除确认、高级设置与焦点循环。 |
+| `pnpm test:channel-layout` | 1435 | 渠道列表、编辑、删除确认、高级设置焦点循环、切换时的目录请求与保存／重试位置稳定性。 |
 | `pnpm test:mcp-layout` | 1435 | 列表、编辑、刷新保留草稿、删除确认与关闭。 |
 | `pnpm test:workspace-dogs` | 1441 | 通过插件宿主验证欢迎页、停靠和悬浮页，覆盖 GIF 播放、模拟拖放失败与选图导入、改名、删除、动作关联、规则保存和恢复默认、双页同步；[精灵图专项](pet-sprites.mjs)验证小白三条链及联动试播、扩展页按需加载与失败恢复、原始帧时长、工作信号、打断恢复、角色模板与循环帧替换、立绘生成、GIF 转换、独立调速、分段、变长及 4/8 列 PNG 往返与恢复 GIF。悬浮菜单仅测右键和键盘命令触发，系统菜单另用 Windows Debug 验收。 |
 

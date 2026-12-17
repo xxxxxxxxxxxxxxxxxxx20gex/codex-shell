@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import type { ComponentProps } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Model } from "../../generated/app-server/v2/Model";
 import type { Channel, ProviderSettings } from "./types";
@@ -88,6 +88,31 @@ describe("ModelSettingsPanel", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ conversation: expect.objectContaining({ serviceTier: "priority" }) })));
   });
 
+  it("ignores late catalog failures while saving and keeps the real failure on screen", async () => {
+    let rejectRead!: (error: Error) => void;
+    let rejectSave!: (error: Error) => void;
+    const read = vi.fn(() => new Promise<Model[]>((_, reject) => { rejectRead = reject; }));
+    renderPanel({
+      loadModels: read,
+      onSave: () => new Promise<void>((_, reject) => { rejectSave = reject; }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "适中" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
+    await act(async () => rejectRead(new Error("app-server 已停止")));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => rejectSave(new Error("重启失败")));
+    expect(screen.getByRole("alert").textContent).toBe("重启失败");
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it("reports a genuine catalog error only for its own channel", async () => {
+    renderPanel({ loadModels: async () => { throw new Error("连接失败"); } });
+    expect((await screen.findByRole("alert")).textContent).toContain("连接失败");
+    fireEvent.click(screen.getByRole("button", { name: /DeepSeek 官方/ }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("重启执行核心");
+  });
+
   it("keeps the draft and reports restart failures", async () => {
     const onClose = vi.fn();
     renderPanel({ onClose, onSave: vi.fn(async () => { throw new Error("重启失败"); }) });
@@ -101,9 +126,13 @@ describe("ModelSettingsPanel", () => {
   it("blocks verbosity restarts if a task starts while the editor is open", async () => {
     const { onSave } = renderPanel({ switchDisabled: true });
     fireEvent.click(screen.getByRole("button", { name: "适中" }));
+    expect(screen.getByRole("button", { name: "保存配置" }).hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
     expect(await screen.findByText(/完成后再保存需要重启/)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole("button", { name: "默认" })[1]);
+    expect(screen.queryByText(/完成后再保存需要重启/)).toBeNull();
+    expect(screen.getByRole("button", { name: "保存配置" }).hasAttribute("disabled")).toBe(false);
   });
   it("selects a channel instead of asking for a route and key again", () => {
     const onManageChannels = vi.fn();

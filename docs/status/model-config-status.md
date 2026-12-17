@@ -2,12 +2,13 @@
 
 - 模块职责：管理厂商渠道、模型目录、路由与对话参数；[凭据安全](credentials-status.md)负责密钥与配置失败补偿。
 - 当前状态：OpenAI、DeepSeek 按厂商分组。渠道可增删、编辑、激活及测试连接，所有会话共用一个 `activeChannelId`。高级设置区分模型连接与回答偏好；视觉规范见 [DESIGN.md](../../DESIGN.md)。
-- 最近变更：主对话和[临时侧聊](workspace-thread-status.md#排队引导与临时侧聊)共用模型目录、快捷选择器与回合参数映射。侧聊选择仅存内存，不调用渠道保存或主会话设置更新，不改变权限。
+- 最近变更：高级设置保存时暂停弹窗的目录读取，由保存流程负责重启后的参数校准。保存进度只显示在按钮中，重启说明和失败提示复用底栏空间。
 - 当前接口：`ModelSettingsPanel`、`ProviderChannelsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence` 和 `test_channel_connection`。
-- 最后更新：2026-12-16
+- 最后更新：2026-12-17
 
 ## 目录与参数
 
+- 主对话和[临时侧聊](workspace-thread-status.md#排队引导与临时侧聊)共用模型目录、快捷选择器与回合参数映射。侧聊选择仅存内存，不调用渠道保存或主会话设置更新，不改变权限。
 - [智能命名](../../src-tauri/src/app_server/thread_title.rs)仅为标题生成文本，不执行工具。`thread/sample` 会带上原会话上下文，因此由 Rust 对当前进程绑定的渠道单发 `/responses`，使用首轮模型、简短指令和首条消息最多 160 个字符，`max_output_tokens=96`，15 秒超时，不重试。密钥仅在后端读取。渠道不支持该请求或未返回完整标题时保留原预览。
 - OpenAI 使用 Core 目录，DeepSeek 使用随包目录。通过 `modelProvider/list` 找到默认提供方，固定其 ID 分页读取 `model/list`（每页 100 项，最多 10 页）。默认提供方缺失或超限时报错，不用部分结果校准。目录接口不负责切换渠道或写入密钥。
 - 快捷 ID 及排序以 [channels.ts](../../src/features/models/channels.ts) 为准。按 `id` 或 `model` 忽略大小写匹配，优先保留 Core 元数据及 `hidden`；无原生条目时使用内置参数，不声明服务层级。列表仅隐藏已知旧系列，不删除已有配置或阻止手动输入。

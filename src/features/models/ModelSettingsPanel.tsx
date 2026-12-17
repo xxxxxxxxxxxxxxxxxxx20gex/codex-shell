@@ -30,28 +30,33 @@ export function ModelSettingsPanel({
   const activeChannelId = providerSettings.activeChannelId ?? providerSettings.channels[0]?.id ?? "";
   const [channelId, setChannelId] = useState(activeChannelId);
   const [draft, setDraft] = useState(settings);
-  const [status, setStatus] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const dialogRef = useSettingsDialog(() => { if (!saving) onClose(); });
-  const [models, setModels] = useState<Model[]>([]);
+  const [catalog, setCatalog] = useState<{ channelId: string; models: Model[]; error?: string }>();
 
   useEffect(() => {
+    // 配置先落盘，内核随后重启。目录校准由保存流程负责，失败时也不从弹窗自动重连。
+    if (saving || saveError) return;
     let active = true;
     void loadModels().then((items) => {
-      if (active) setModels(items);
+      if (active) setCatalog({ channelId: activeChannelId, models: items });
     }).catch((loadError) => {
-      if (active) setStatus(`模型参数目录读取失败，仅保留标准服务层级：${errorMessage(loadError)}`);
+      if (active) setCatalog({ channelId: activeChannelId, models: [], error: `模型参数目录读取失败：${errorMessage(loadError)}` });
     });
     return () => {
       active = false;
     };
-  }, [loadModels]);
+  }, [activeChannelId, loadModels, saving, saveError]);
 
   // 模型目录属于当前运行的渠道；选择其他渠道时不能拿它的目录冒充。
-  const catalogApplies = channelId === activeChannelId;
-  const selectedModel = catalogApplies
-    ? models.find((model) => model.model === draft.modelId || model.id === draft.modelId)
-    : undefined;
+  const currentCatalog = channelId === activeChannelId && catalog?.channelId === channelId ? catalog : undefined;
+  const error = saveError || currentCatalog?.error;
+  const requiresRestart = channelId !== activeChannelId || draft.verbosity !== settings.verbosity;
+  const restartBlocked = requiresRestart && switchDisabled;
+  const restartHint = restartBlocked ? "有任务正在执行，完成后再保存需要重启的配置。"
+    : channelId !== activeChannelId && "保存后会重启执行核心，并按新渠道校准模型参数。";
+  const selectedModel = currentCatalog?.models.find((model) => model.model === draft.modelId || model.id === draft.modelId);
   const availableServiceTiers = useMemo(
     () => selectedModel?.serviceTiers.filter((tier) => tier.id === "priority" || tier.id === "flex") ?? [],
     [selectedModel],
@@ -65,16 +70,11 @@ export function ModelSettingsPanel({
         ? draft.serviceTier
         : "default",
     };
-    const requiresRestart = channelId !== activeChannelId || normalizedDraft.verbosity !== settings.verbosity;
-    if (requiresRestart && switchDisabled) { setStatus("有任务正在执行，完成后再保存需要重启的配置"); return; }
+    setSaveError("");
     setSaving(true);
     try {
-      await onSave({
-      conversation: normalizedDraft,
-      channelId,
-      requiresRestart,
-    });
-    } catch (error) { setStatus(errorMessage(error)); }
+      await onSave({ conversation: normalizedDraft, channelId, requiresRestart });
+    } catch (error) { setSaveError(errorMessage(error)); }
     finally { setSaving(false); }
   }
 
@@ -103,7 +103,6 @@ export function ModelSettingsPanel({
                 </button>
               ))}
             </div>
-            {channelId !== activeChannelId && <small>{switchDisabled ? "有回合正在执行，完成或中断后才能切换渠道。" : "保存后会重启执行核心，并按新渠道校准模型参数。"}</small>}
           </div>
           <label className="field"><span>自定义模型 ID</span><input value={draft.modelId} onChange={(event) => setDraft({ ...draft, modelId: event.target.value })} placeholder="留空则使用该渠道目录的默认模型" /></label>
           </section>
@@ -112,9 +111,14 @@ export function ModelSettingsPanel({
           <div className="field"><span>回答冗余度</span><div className="segmented four"><button aria-pressed={draft.verbosity === null} className={draft.verbosity === null ? "active" : ""} onClick={() => setDraft({ ...draft, verbosity: null })}>默认</button>{(["low", "medium", "high"] as Verbosity[]).map((verbosity) => <button key={verbosity} aria-pressed={draft.verbosity === verbosity} className={draft.verbosity === verbosity ? "active" : ""} onClick={() => setDraft({ ...draft, verbosity })}>{verbosity === "low" ? "简洁" : verbosity === "medium" ? "适中" : "详细"}</button>)}</div></div>
           {(availableServiceTiers.length > 0 || draft.serviceTier !== "default") && <div className="field"><span>服务层级</span><div className="segmented tier-options"><button aria-pressed={draft.serviceTier === "default"} className={draft.serviceTier === "default" ? "active" : ""} onClick={() => setDraft({ ...draft, serviceTier: "default" })}>标准</button>{availableServiceTiers.map((tier) => <button key={tier.id} aria-pressed={draft.serviceTier === tier.id} title={tier.description} className={draft.serviceTier === tier.id ? "active" : ""} onClick={() => setDraft({ ...draft, serviceTier: tier.id as ServiceTier })}>{tier.name || tier.id}</button>)}</div></div>}
           </section>
-          {status && <div className="form-status">{status}</div>}
         </div>
-        <footer><button className="secondary-button" disabled={saving} onClick={onClose}>取消</button><button className="primary-button" disabled={saving} onClick={() => void save()}>{saving ? "保存中…" : "保存配置"}</button></footer>
+        <footer>
+          {!saving && (error || restartHint) && (
+            <div className="model-settings-feedback" role={error ? "alert" : "status"}>{error || restartHint}</div>
+          )}
+          <button className="secondary-button" disabled={saving} onClick={onClose}>取消</button>
+          <button className="primary-button" disabled={saving || restartBlocked} onClick={() => void save()}>{saving ? "正在保存" : "保存配置"}</button>
+        </footer>
       </section>
     </div>
   );

@@ -25,10 +25,34 @@ const models = [{id:"deepseek-flash",model:"deepseek-flash",upgrade:null,upgrade
 function SettingsHost() {
   return React.createElement(PreferencesPanel,{availableVersion:"0.4.0",settings:{customInstructions:"",theme:"dark"},providerSettings,onSaveProviderSettings:async()=>{},initialSection:"providers",codexHome:"C:/cs",codexHomeDisabled:false,windowsSandboxReadiness:"notConfigured",noticeStore:new RuntimeNoticeStore(),logStore:new RuntimeLogStore(),onSetupWindowsSandbox:async()=>true,onRestart:async()=>{},onClose:()=>{window.__closed=(window.__closed||0)+1;},onSave:async()=>{}});
 }
+function AdvancedHost() {
+  const [settings, setSettings] = React.useState(providerSettings);
+  const switching = React.useRef(false);
+  const session = {
+    acquireRuntimeChange() { switching.current = true; return () => { switching.current = false; }; },
+    restart: () => new Promise(resolve => { window.finishRestart = resolve; }),
+    listModels: async () => models,
+  };
+  const {save} = useProviderSettingsSave(settings, setSettings, session, true, noop);
+  const loadModels = React.useCallback(async () => {
+    window.panelReads = (window.panelReads ?? 0) + 1;
+    if (switching.current) throw new Error('运行环境正在切换，请稍后重试');
+    return models;
+  }, [settings]);
+  return React.createElement(ModelSettingsPanel, {
+    settings: settings.channels.find(item => item.id === settings.activeChannelId).conversation,
+    providerSettings: settings, loadModels, onClose:noop,
+    onManageChannels:()=>{window.__managed=(window.__managed||0)+1;},
+    onSave: async ({channelId, requiresRestart}) => {
+      await save({...settings, activeChannelId:channelId}, requiresRestart);
+      root.render(null);
+    },
+  });
+}
 window.show = (kind) => {
   const content = kind === "providers"
     ? React.createElement(SettingsHost)
-    : React.createElement(ModelSettingsPanel,{settings:conversation,providerSettings,loadModels:async()=>models,loadProviderCapabilities:async()=>({namespaceTools:false,imageGeneration:false,webSearch:false}),onManageChannels:()=>{window.__managed=(window.__managed||0)+1;},onClose:noop,onSave:noop});
+    : React.createElement(AdvancedHost);
   root.render(content);
 };
 `;
@@ -47,6 +71,7 @@ await import("/src/App.css");
 await import("/src/features/preferences/PreferencesPanel.css");
 const {PreferencesPanel} = await import("/src/features/preferences/PreferencesPanel.tsx");
 const {ModelSettingsPanel} = await import("/src/features/models/ModelSettingsPanel.tsx");
+const {useProviderSettingsSave} = await import("/src/features/models/useProviderSettingsSave.ts");
 const {RuntimeLogStore} = await import("/src/features/runtime/runtimeLogStore.ts");
 const {RuntimeNoticeStore} = await import("/src/features/runtime/runtimeNoticeStore.ts");
 const root = ReactDOM.createRoot(document.getElementById("root"));
@@ -108,6 +133,31 @@ try {
           await choice.locator("strong").evaluate(el => { el.textContent = "长渠道名称".repeat(30); });
           await assertSurface(kind, viewport);
           assert.equal(await page.locator('.channel-picker button[aria-pressed="true"] strong').evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis"), true);
+          const save = dialog.locator('footer .primary-button');
+          assert.match(await dialog.getByRole('status').innerText(), /保存后会重启/);
+          const reads = await page.evaluate(() => window.panelReads);
+          const bounds = await dialog.boundingBox();
+          const button = await save.boundingBox();
+          await save.click();
+          await dialog.getByRole('button', { name: '正在保存' }).waitFor();
+          assert(await save.isDisabled());
+          await page.keyboard.press('Escape');
+          await screenshot(page, `saving-${theme}-${width}.png`);
+          assert.deepEqual({errors: await dialog.getByRole('alert').allTextContents(), bounds: await dialog.boundingBox(), button: await save.boundingBox()},
+            {errors: [], bounds, button}, `${viewport} ${theme} channel save`);
+          if (width === 900) {
+            await page.evaluate(() => window.finishRestart(false));
+            await dialog.getByText(/配置已保存，但运行状态同步失败/).waitFor();
+            assert.deepEqual(await dialog.boundingBox(), bounds, 'restart failure must not shift the dialog');
+            assert.deepEqual(await save.boundingBox(), button, 'restart failure must not shift the button');
+            await screenshot(page, `failed-${theme}-${width}.png`);
+            await save.click();
+            await dialog.getByRole('button', { name: '正在保存' }).waitFor();
+            assert.equal(await dialog.getByRole('alert').count(), 0);
+          }
+          await page.evaluate(() => window.finishRestart(true));
+          await dialog.waitFor({state:'detached'});
+          assert.equal(await page.evaluate(() => window.panelReads), reads, 'panel must not reload the catalog during a switch or retry');
         }
         if (kind === "providers") {
           await page.getByRole("button", { name: "编辑 DeepSeek 官方直连备用路由" }).click();
