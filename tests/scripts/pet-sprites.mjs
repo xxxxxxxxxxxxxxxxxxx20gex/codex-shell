@@ -83,6 +83,64 @@ async function checkGifMaker(page,panel,button,choose,player) {
   await player.locator('img').waitFor();
 }
 
+async function checkTransitions(page,panel,button,choose,player) {
+  await button('试用小白').click();
+  await panel.getByRole('alert').filter({hasText:'素材已移除'}).waitFor({timeout:4000});
+  await page.evaluate(()=>{
+    const invoke=window.__TAURI_INTERNALS__.invoke;
+    window.__TAURI_INTERNALS__.invoke=async(cmd,args)=>{
+      if(cmd!=='plugin:desktop-pet|clip_media'||!args.name.startsWith('小白/'))return invoke(cmd,args);
+      const blob=await (await fetch('/bundled/desktop-pets/'+args.name+'.gif')).blob();
+      const src=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsDataURL(blob);});
+      return {src,durationMs:2000};
+    };
+  });
+  await button('试用小白').press('Enter');
+  const canvas=panel.locator('.pet-sheet canvas');
+  await canvas.waitFor({timeout:20000}).catch(async error=>assert.fail(`${error.message} ${await panel.innerText()}`));
+  const showing=label=>panel.locator(`.pet-sheet canvas[aria-label="${label}"]`).waitFor({timeout:5500});
+  for(const name of ['工作','待机','睡觉','工作'])await showing(name);
+  await button('停止连播').click();
+  await button('睡觉').click();
+  await button('工作').click();
+  await button('工作 第 16 帧').click();
+  await button('设为循环起点').click();
+  await button('工作 第 24 帧').click();
+  await button('设为循环终点').click();
+  assert.equal(await panel.getByLabel('工作时长（秒）').inputValue(),'0.72');
+  for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+    await page.setViewportSize({width,height});
+    await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
+    for(const theme of ['light','dark']) {
+      await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.querySelector('.app-shell').dataset.theme=t;},theme);
+      await panel.evaluate(el=>el.scrollTop=el.scrollHeight);
+      assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await screenshot(panel,`${theme}-transition-${width}.png`);
+    }
+  }
+  const pending=page.waitForEvent('download');
+  await button('导出 PNG').click();
+  const png=await readFile(await (await pending).path());
+  await button('取消预览').click();
+  await choose('导入精灵图',png);
+  await canvas.waitFor({timeout:20000}).catch(async error=>assert.fail(`${error.message} ${await panel.innerText()}`));
+  await button('工作').click();
+  await panel.getByText(/循环第 16–24 帧/).waitFor();
+  await button('动作连播').click();
+  await button('停止连播').click();
+  await showing('待机');
+  await button('启用精灵图').click();
+  await player.locator('canvas').waitFor();
+  await page.evaluate(()=>window.reportActivity('working'));
+  await player.getByRole('img',{name:'工作'}).waitFor();
+  await page.evaluate(()=>window.reportActivity('idle'));
+  await player.getByRole('img',{name:'待机'}).waitFor();
+  await button('移除精灵图').click();
+  await button('确认移除').click();
+  await canvas.waitFor({state:'detached'});
+  await player.locator('img').waitFor();
+}
+
 export async function checkSprites(page,overlay) {
   const panel=page.locator('.pet-page');
   const player=overlay.locator('.pet-player');
@@ -109,6 +167,7 @@ export async function checkSprites(page,overlay) {
   }
   await button('精灵图 · AI 制作').press('Enter');
   await checkGifMaker(page,panel,button,choose,player);
+  await checkTransitions(page,panel,button,choose,player);
   await panel.getByLabel('制作方式').selectOption({label:'逐帧绘制 · 48 格'});
   await panel.getByLabel('角色描述').fill('戴橘色围巾的灰蓝小海豹');
   await button('复制制作指令').click();

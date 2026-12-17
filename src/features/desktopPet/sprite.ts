@@ -43,6 +43,12 @@ const rules: PetRules = {
   bindings: Object.fromEntries(actionKeys.map(key => [key, [clips[mapping[key]].name]])),
 };
 export const spritePack = { clips, rules };
+export const sleepRow = rows.length;
+export const spriteLabels = [...rows.map(r => r.label), "睡觉"];
+export const sleepPack = {
+  clips: [...clips, { name: `sprite:${sleepRow}`, label: spriteLabels[sleepRow], row: sleepRow }],
+  rules: { ...rules, bindings: { ...rules.bindings, doze: [`sprite:${sleepRow}`] } },
+};
 export const columns = 8;
 export const cell = 256;
 export const sheetSize = `${columns * cell}×${rows.length * cell}`;

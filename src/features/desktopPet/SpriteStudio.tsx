@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Copy, Download, Film, ImagePlus, Import, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Copy, Download, Film, ImagePlus, Import, PawPrint, Sparkles, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
 import { writeClipboardText } from "../threads/clipboard";
 import { columns, prepareSprite, rows, sheetSize, spriteFile, spritePrompt, type Sprite } from "./sprite";
@@ -8,9 +8,11 @@ import type { Clip } from "./petRules";
 import { SpritePreview } from "./SpritePreview";
 import sealUrl from "./seal.png";
 import type { SpriteStore } from "./useSprite";
+import { whiteDog } from "./whiteDog";
 
 export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean }) {
   const [draft, setDraft] = useState<Sprite>();
+  const [rehearse, setRehearse] = useState(false);
   const [making, setMaking] = useState(false);
   const [sources, setSources] = useState<GifSources>([]);
   const [description, setDescription] = useState("");
@@ -20,13 +22,15 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const sample = useRef<AbortController | null>(null);
+  useEffect(() => () => sample.current?.abort(), []);
   const importing = useRef<"portrait" | "sheet">("portrait");
   const preview = draft ?? store.saved;
   const busy = loading || store.busy;
   if (!visible) return null;
 
   async function run(task: () => Promise<void>) {
-    setLoading(true); setError(""); setStatus("");
+    setLoading(true); setError(""); setStatus(""); setRehearse(false);
     try { await task(); }
     catch (reason) { setError(errorMessage(reason)); }
     finally { setLoading(false); }
@@ -70,6 +74,12 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
       <h2>本地制作</h2>
       <div className="pet-options">
         <button disabled={busy || removing || making} onClick={() => run(async () => {
+          const task = new AbortController();
+          sample.current = task;
+          const dog = await whiteDog(task.signal);
+          if (!task.signal.aborted) { setDraft(dog); setRehearse(true); }
+        })}><PawPrint />试用小白</button>
+        <button disabled={busy || removing || making} onClick={() => run(async () => {
           const result = await fetch(sealUrl, { signal: AbortSignal.timeout(12000) });
           if (!result.ok) throw new Error("无法读取内置示例");
           setDraft(await prepareSprite(await result.blob(), "stored"));
@@ -94,11 +104,11 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
     {(error || store.error) && <p role="alert">{error || store.error}</p>}
     {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
     {!making && preview && <>
-      <SpritePreview key={`${preview.columns}:${preview.tracks.map(t => t.delays.length).join()}`} sprite={preview}
+      <SpritePreview key={`${preview.columns}:${preview.tracks.map(t => t.delays.length).join()}:${rehearse}`} sprite={preview} rehearse={rehearse}
         status={draft ? "尚未启用" : store.active ? "使用中" : "已保存"} disabled={busy || removing}
-        onDuration={(row, duration) => {
+        onTrack={(row, next) => {
           setStatus("");
-          setDraft({ ...preview, tracks: preview.tracks.map((t, i) => i === row ? { ...t, duration } : t) });
+          setDraft({ ...preview, tracks: preview.tracks.map((t, i) => i === row ? next : t) });
         }} />
       <footer>
         <button className="pet-export" onClick={() => download(preview)}><Download />导出 PNG</button>

@@ -3,7 +3,7 @@ import { poolsFor, type Clip, type PetRules } from "./petRules";
 import { picks } from "./petCatalog";
 import { PetImage } from "./PetImage";
 import { SpriteFrame } from "./SpriteFrame";
-import { spritePack, type Sprite } from "./sprite";
+import { sleepPack, sleepRow, spritePack, type Sprite } from "./sprite";
 import type { WorkspacePhase } from "../../plugins/api";
 import type { Reaction } from "./usePetReaction";
 import { usePetRotation } from "./usePetRotation";
@@ -27,7 +27,7 @@ export type PetControls = {
 type Props = { clips: Clip[]; rules: PetRules; phase?: WorkspacePhase; typing?: boolean; reaction?: Reaction | null; onDrag?: () => void; docked?: boolean; lastMeal?: RefObject<string>; ref?: Ref<PetControls> };
 
 export function PetPlayer({ sprite, phase = "idle", typing = false, reaction, onDrag, docked, lastMeal, ref, ...gif }: Props & { sprite?: Sprite }): ReactElement {
-  const { clips, rules } = sprite ? spritePack : gif;
+  const { clips, rules } = sprite ? (sprite.tracks[sleepRow] ? sleepPack : spritePack) : gif;
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
   const { pools, manual, byName, themed, customized } = library;

@@ -1,7 +1,45 @@
 import { expect, it } from "vitest";
 import { actionKeys, poolsFor } from "./petRules";
-import { columns, prepareSprite, rows, spritePack, spritePrompt } from "./sprite";
+import { columns, prepareSprite, rows, sleepPack, sleepRow, spritePack, spritePrompt } from "./sprite";
+import { playbackClock, transition } from "./spritePlayback";
 import { frameClock, pngTiming, withTiming } from "./spriteTiming";
+
+const staged = { delays: [40, 40, 60, 140, 50, 50], enter: 2, exit: 2, duration: 400 };
+const plain = { delays: [100, 200], duration: 300 };
+
+it("exits once through neutral, enters once and loops only the retimed middle", () => {
+  const clock = playbackClock([staged, staged], { row: 0, frame: 2 }, 1);
+  expect([0, 50, 100, 140, 180, 300, 580, 980].map(ms => {
+    const { row, frame, looping } = clock(ms);
+    return [row, frame, looping];
+  })).toEqual([[0,4,false],[0,5,false],[1,0,false],[1,1,false],[1,2,true],[1,3,true],[1,2,true],[1,2,true]]);
+  expect(playbackClock([plain], undefined, 0)(300)).toEqual({ row: 0, frame: 0, remaining: 100, looping: true });
+});
+
+it("reverses partial motion, discards stale targets and caps the time to react", () => {
+  const tracks = [staged, staged, plain];
+  const phases = (frame: number, to: number) => transition(tracks, { row: 0, frame }, to).map(s => s.frame);
+  expect(phases(1, 2)).toEqual([1,0]);
+  expect(phases(4, 0)).toEqual([4]);
+  expect(phases(5, 2)).toEqual([5]);
+  expect(playbackClock([{ ...staged, delays: [4000, 4000, 60, 140, 50, 50] }], undefined, 0)(850).looping).toBe(true);
+  expect(playbackClock(tracks, undefined, 0, 3)(0).frame).toBe(3);
+  expect(playbackClock(tracks, undefined, 0, 4)(180).frame).toBe(2);
+});
+
+it("round-trips optional sleep and rejects ambiguous or empty loop ranges", async () => {
+  const header = new Uint8Array(33);
+  new DataView(header.buffer).setUint32(8, 13);
+  const read = async (extra: object[]) => {
+    const file = withTiming(new Blob([header]), [...rows.map(() => plain), ...extra.map(t => ({ ...staged, ...t }))]);
+    return pngTiming(new DataView(await file.arrayBuffer()), rows.length, file).tracks;
+  };
+  expect((await read([staged]))?.[sleepRow]).toEqual(staged);
+  expect(poolsFor(sleepPack.clips, sleepPack.rules).pools.doze[0].row).toBe(sleepRow);
+  for (const invalid of [[{ enter: -1 }], [{ exit: 4 }], [{ enter: 1.5 }], [{}, {}]]) {
+    await expect(read(invalid)).rejects.toThrow("无效");
+  }
+});
 
 it("retains relative holds when scaled, starting mid-clip or missing a timer", () => {
   const clock = frameClock({ delays: [40, 180, 80], duration: 600 }, 1);

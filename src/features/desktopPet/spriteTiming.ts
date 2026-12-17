@@ -1,4 +1,5 @@
-export type Timing = { delays: number[]; duration: number; useIdle?: true };
+// duration controls only the repeating section; entrances/exits retain their own beat.
+export type Timing = { delays: number[]; duration: number; useIdle?: true; enter?: number; exit?: number };
 export const maxFrames = 240;
 export const maxDuration = 60_000;
 
@@ -8,6 +9,17 @@ export function originalDuration(delays: number[]) {
 
 export function minimumDuration(delays: number[]) {
   return Math.min(originalDuration(delays), delays.length * 20);
+}
+
+export function loopDelays({ delays, enter = 0, exit = 0 }: Timing) {
+  return delays.slice(enter, delays.length - exit);
+}
+
+export function setLoop(track: Timing, first: number, last: number): Timing {
+  const next: Timing = { delays: track.delays, duration: originalDuration(track.delays.slice(first, last + 1)) };
+  if (first) next.enter = first;
+  if (last + 1 < track.delays.length) next.exit = track.delays.length - last - 1;
+  return next;
 }
 
 export function frameOffset(tracks: Timing[], row: number) {
@@ -58,18 +70,24 @@ function readTracks(data: Uint8Array, count: number): Timing[] {
   let raw: unknown;
   try { raw = JSON.parse(new TextDecoder().decode(data)); }
   catch { throw invalid; }
-  if (!Array.isArray(raw) || raw.length !== count) throw invalid;
+  if (!Array.isArray(raw) || (raw.length !== count && raw.length !== count + 1)) throw invalid;
   let total = 0;
   const tracks: Timing[] = [];
   for (const item of raw) {
     const useIdle = item?.useIdle === true;
     const delays: number[] = useIdle ? tracks[0]?.delays : item?.delays;
     const duration = item?.duration;
-    if (!Array.isArray(delays) || delays.length < 2) throw invalid;
+    if (!Array.isArray(delays) || delays.length < 2 || (useIdle && (item.enter !== undefined || item.exit !== undefined))) throw invalid;
     if (!useIdle) total += delays.length;
+    const { enter = 0, exit = 0 } = item;
     if (total > maxFrames || !delays.every(ms => Number.isInteger(ms) && ms >= 10) || originalDuration(delays) > maxDuration ||
-      !Number.isInteger(duration) || duration < minimumDuration(delays) || duration > maxDuration) throw invalid;
-    tracks.push(useIdle ? { useIdle, delays, duration } : { delays, duration });
+      !Number.isInteger(enter) || !Number.isInteger(exit) || enter < 0 || exit < 0 || enter + exit >= delays.length) throw invalid;
+    const track: Timing = { delays, duration };
+    if (useIdle) track.useIdle = true;
+    if (enter) track.enter = enter;
+    if (exit) track.exit = exit;
+    if (!Number.isInteger(duration) || duration < minimumDuration(loopDelays(track)) || duration > maxDuration) throw invalid;
+    tracks.push(track);
   }
   return tracks;
 }
