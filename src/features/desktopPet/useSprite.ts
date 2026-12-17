@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { prepareSprite, type Sprite } from "./sprite";
+import { prepareSprite, spriteFile, type Sprite } from "./sprite";
 
 const database = "xizhou.desktop-pet.sprite";
 type Saved = { png: Blob; enabled: boolean };
@@ -60,7 +60,7 @@ export function useSprite() {
     if (!channel.current) throw new Error("本机存储不可用");
     setBusy(true);
     try {
-      await record(sprite ? { png: sprite.png, enabled: active } : null);
+      await record(sprite ? { png: spriteFile(sprite), enabled: active } : null);
       setSaved(sprite);
       setEnabled(active);
       setError("");

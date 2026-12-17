@@ -8,6 +8,14 @@ const pending = new Map<string, Promise<Media>>();
 const waiting = new Set<() => void>();
 let active = 0;
 
+export async function gifBlob(name: string) {
+  const key = `a:${name}`;
+  const { src } = cache.get(key) ?? await request(name, false, key);
+  const prefix = "data:image/gif;base64,";
+  if (!src.startsWith(prefix)) throw new Error("未能读取 GIF 原图");
+  return new Blob([Uint8Array.from(atob(src.slice(prefix.length)), c => c.charCodeAt(0))], { type: "image/gif" });
+}
+
 function request(name: string, poster: boolean, key: string) {
   const existing = pending.get(key);
   if (existing) return existing;

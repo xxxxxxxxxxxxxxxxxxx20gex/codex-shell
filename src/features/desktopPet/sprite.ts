@@ -1,4 +1,5 @@
 import { actionKeys, type Action, type PetRules } from "./petRules";
+import { frameOffset, maxTimingBytes, pngTiming, withTiming, type Timing } from "./spriteTiming";
 
 // Row order is the portable PNG format. Each pose is [x, y, degrees, scaleX, scaleY]
 // in a 256px cell, pivoting at the character's feet.
@@ -46,6 +47,7 @@ export const columns = 8;
 export const cell = 256;
 export const sheetSize = `${columns * cell}×${rows.length * cell}`;
 const maxBytes = 8 * 1024 * 1024;
+const maxSheetBytes = 32 * 1024 * 1024;
 
 export function spritePrompt(description: string, sheet: boolean) {
   const layout = sheet ? `制作 ${sheetSize} 透明 PNG 精灵图，严格 ${columns} 列 ${rows.length} 行，每格 ${cell}×${cell}，无外边框、间隔、网格线或文字。每格仅一位同一角色，比例、视角和脚底基线一致，四周留出 10% 透明安全区。每行从左到右画 ${columns} 个连续不同的姿势，首尾可循环。按行：${rows.map((r,i)=>`${i+1}. ${r.cue}`).join("；")}。按格检查非空、透明和越界，必要时本地切分、对齐后拼回。`
@@ -54,18 +56,21 @@ export function spritePrompt(description: string, sheet: boolean) {
 }
 
 async function checkPng(blob: Blob, sheet: boolean) {
-  if (blob.size > maxBytes) throw new Error("请选择不超过 8 MiB 的 PNG");
+  if (blob.size > (sheet ? maxSheetBytes : maxBytes)) throw new Error(`请选择不超过 ${sheet ? 32 : 8} MiB 的 PNG`);
   const view = new DataView(await blob.arrayBuffer());
   if (view.byteLength < 33 || view.getUint32(0) !== 0x89504e47 || view.getUint32(4) !== 0x0d0a1a0a || view.getUint32(12) !== 0x49484452) {
     throw new Error("请选择 PNG 图片");
   }
   const width = view.getUint32(16), height = view.getUint32(20);
-  if (sheet && (![4, columns].includes(width / cell) || height !== rows.length * cell)) throw new Error(`精灵图须为 ${sheetSize} 或旧版 1024×1536。单张立绘请选「从立绘生成」。`);
-  if (!width || !height || width > 2048 || height > 2048) throw new Error("立绘宽高须在 1–2048 像素内");
-  for (let pos = 8; pos + 12 <= view.byteLength; pos += view.getUint32(pos) + 12) {
-    if (view.getUint32(pos + 4) === 0x6163544c) throw new Error("请选择静态 PNG，不支持 APNG");
+  const { tracks, png } = pngTiming(view, rows.length, blob);
+  if (!sheet && (!width || !height || width > 2048 || height > 2048)) throw new Error("立绘宽高须在 1–2048 像素内");
+  const cols = sheet ? width / cell : columns;
+  const total = tracks && frameOffset(tracks, tracks.length);
+  if (sheet && (![4, columns].includes(cols) || height !== cell * (total ? Math.ceil(total / cols) : rows.length))) {
+    throw new Error(`请选择栖舟导出的精灵图、${sheetSize} 或旧版 1024×1536。单张立绘请选「从立绘生成」。`);
   }
-  return sheet ? width / cell : columns;
+  return { columns: cols, height: sheet ? height : rows.length * cell, png,
+    tracks: sheet && tracks ? tracks : rows.map(({ duration }) => ({ duration, delays: Array<number>(cols).fill(duration / cols) })) };
 }
 
 function bounds(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, label: string) {
@@ -101,13 +106,25 @@ function drawPoses(ctx: CanvasRenderingContext2D, source: ImageBitmap) {
   }));
 }
 
-export type Sprite = { canvas: HTMLCanvasElement; png: Blob; columns: number };
+export type Sprite = { canvas: HTMLCanvasElement; png: Blob; columns: number; tracks: Timing[] };
+
+export function spriteFile({ png, tracks }: Sprite) {
+  return withTiming(png, tracks);
+}
+
+export async function encodeSprite(canvas: HTMLCanvasElement, tracks: Timing[]): Promise<Sprite> {
+  const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(result => {
+    if (result) resolve(result); else reject(new Error("无法生成 PNG"));
+  }));
+  if (png.size + maxTimingBytes > maxSheetBytes) throw new Error("精灵图超过 32 MiB，请减少帧数或简化画面");
+  return { canvas, png, columns: canvas.width / cell, tracks };
+}
 
 export async function prepareSprite(blob: Blob, kind: "portrait" | "sheet" | "stored"): Promise<Sprite> {
   const sheet = kind !== "portrait";
-  const columns = await checkPng(blob, sheet);
+  const { columns, height, tracks, png } = await checkPng(blob, sheet);
   const canvas = document.createElement("canvas");
-  canvas.width = cell * columns; canvas.height = cell * rows.length;
+  canvas.width = cell * columns; canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("无法创建精灵图画布");
   const source = await createImageBitmap(blob);
@@ -117,14 +134,19 @@ export async function prepareSprite(blob: Blob, kind: "portrait" | "sheet" | "st
       ctx.drawImage(source, 0, 0);
     } else drawPoses(ctx, source);
   } finally { source.close(); }
-  for (let r = 0; r < rows.length; r++) for (let c = 0; c < columns; c++) {
-    bounds(ctx, c*cell, r*cell, cell, cell, `第 ${r+1} 行第 ${c+1} 格`);
-  }
+  validateFrames(ctx, tracks);
   // Only re-encode external files. The bundled sample and saved PNGs are already normalized.
-  if (kind === "stored") return { canvas, png: blob, columns };
-  const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(result => {
-    if (result) resolve(result); else reject(new Error("无法生成 PNG"));
-  }));
-  if (png.size > maxBytes) throw new Error("生成的精灵图超过 8 MiB，请简化画面后重试");
-  return { canvas, png, columns };
+  return kind === "stored" ? { canvas, png, columns, tracks } : encodeSprite(canvas, tracks);
+}
+
+export function validateFrames(ctx: CanvasRenderingContext2D, tracks: Timing[]) {
+  const cols = ctx.canvas.width / cell;
+  tracks.forEach(({ delays, useIdle }, r) => {
+    if (useIdle) return;
+    const offset = frameOffset(tracks, r);
+    delays.forEach((_, c) => {
+      const index = offset + c;
+      bounds(ctx, (index % cols)*cell, Math.floor(index / cols)*cell, cell, cell, `第 ${r+1} 行第 ${c+1} 格`);
+    });
+  });
 }

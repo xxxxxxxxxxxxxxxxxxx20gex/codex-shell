@@ -42,14 +42,14 @@ export function PetGallery({clips, selected, choose, disabled, label}: GalleryPr
   </div>;
 }
 
-type PickerProps = { clips: Clip[]; action?: Action; role: string; value: string[]; reserved: number; onCancel: () => void; onSave: (names: string[] | undefined) => void };
+type PickerProps = { clips: Clip[]; action?: Action; title?: string; role: string; value: string[]; reserved: number; onCancel: () => void; onSave: (names: string[] | undefined) => void };
 
-export function PetPicker({clips, action, role, value, reserved, onCancel, onSave}: PickerProps) {
+export function PetPicker({clips, action, title: heading, role, value, reserved, onCancel, onSave}: PickerProps) {
   const modal = useRef<HTMLDialogElement>(null);
   const [selected,setSelected] = useState(value);
   const [preview,setPreview] = useState(value[0]);
   const active = clips.find(c => c.name === preview);
-  const title = action ? actions[action][0] : "时段表情";
+  const title = action ? actions[action][0] : heading ?? "时段表情";
   useLayoutEffect(() => {
     const dialog = modal.current!;
     const trigger = document.activeElement;

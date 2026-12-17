@@ -32,7 +32,7 @@ export function PetPage({ pet, sprites, onClose }: PluginPageProps & { pet: PetS
     } catch (reason) { setError(errorMessage(reason)); }
   }
   useDropPaths(page, paths => {
-    if (editingSprite) setError("请通过「从立绘生成」或「导入精灵图」选择 PNG 文件");
+    if (editingSprite) setError("请通过「本地制作」选择 GIF 或 PNG 文件");
     else void importGifs(paths);
   }, setError);
   async function choose() {
@@ -97,7 +97,7 @@ export function PetPage({ pet, sprites, onClose }: PluginPageProps & { pet: PetS
             <button aria-pressed={editingSprite} onClick={() => setStudio(true)}>精灵图 · AI 制作</button>
           </div>
         </div>
-        <SpriteStudio store={sprites} off={pet.mode === "off"} visible={editingSprite} />
+        <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite} />
         {!editingSprite && sprites.active && <div className="pet-row">
           <p>正在使用精灵图，GIF 规则已保留。</p>
           <button className="pet-import" disabled={sprites.busy} onClick={() => sprites.save(sprites.saved, false).catch(reason => setError(errorMessage(reason)))}>切回 GIF</button>

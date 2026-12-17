@@ -2,6 +2,87 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { screenshot } from './screenshot.mjs';
 
+// Alternating blue/white 2px frames with unequal holds. No external fixture needed.
+function gif(count) {
+  const head=Buffer.from('474946383961020002008100000000ff000000000000000000','hex');
+  const frames=Array.from({length:count},(_,i)=>Buffer.from(i%2
+    ? '21f90401120001002c000000000200020081ffffff000000000000000000080600010804101000'
+    : '21f90400040000002c000000000200020000080600010804101000','hex'));
+  return Buffer.concat([head,...frames,Buffer.from([59])]);
+}
+
+async function checkGifMaker(page,panel,button,choose,player) {
+  await button('从 GIF 制作').click();
+  assert(await button('生成预览').isDisabled());
+  await button('待机：从表情库选择').click();
+  const dialog=panel.getByRole('dialog',{name:'选择待机动作'});
+  await dialog.locator('.pet-gallery button').first().click();
+  await dialog.getByRole('button',{name:'确定'}).click();
+  await choose('工作：选择本地 GIF',Buffer.from('bad'),true);
+  await button('生成预览').click();
+  await panel.getByText(/工作：请选择 GIF/).waitFor();
+  await choose('工作：选择本地 GIF',gif(240),true);
+  await button('生成预览').click();
+  await panel.getByText(/六个动作合计不能超过/).waitFor();
+  await choose('待机：选择本地 GIF',gif(50),true);
+  await choose('工作：选择本地 GIF',gif(12),true);
+  for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+    await page.setViewportSize({width,height});
+    await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
+    for(const theme of ['light','dark']) {
+      await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.querySelector('.app-shell').dataset.theme=t;},theme);
+      await panel.evaluate(el=>el.scrollTop=el.scrollHeight);
+      assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await screenshot(panel,`${theme}-gif-maker-${width}.png`);
+    }
+  }
+  await button('生成预览').click();
+  await button('待机 第 50 帧').waitFor({timeout:20000});
+  await button('工作').click();
+  const speed=panel.getByLabel('工作时长（秒）');
+  assert.equal(await speed.inputValue(),'1.32');
+  await button('工作 第 8 帧').click();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await button('工作 第 9 帧').getAttribute('aria-pressed'),'true');
+  await speed.fill('2.64');
+  await button('应用').click();
+  await button('招呼').click();
+  assert.equal(await panel.getByLabel('招呼时长（秒）').inputValue(),'5.5');
+  await panel.getByLabel('招呼时长（秒）').fill('4');
+  await button('应用').click();
+  await button('待机').click();
+  assert.equal(await panel.getByLabel('待机时长（秒）').inputValue(),'5.5');
+  await button('工作').click();
+  assert.equal(await speed.inputValue(),'2.64');
+  const pending=page.waitForEvent('download');
+  await button('导出 PNG').click();
+  const file=await readFile(await (await pending).path());
+  const at=file.indexOf('xzFT');
+  assert(at>4);
+  const tracks=JSON.parse(file.subarray(at+4,at+4+file.readUInt32BE(at-4)).toString());
+  assert.deepEqual(tracks[5],{useIdle:true,duration:4000});
+  assert.equal(file.readUInt32BE(20),8*256);
+  assert.deepEqual(tracks[1],{delays:Array.from({length:12},(_,i)=>i%2?180:40),duration:2640});
+  await button('取消预览').click();
+  await choose('导入精灵图',file);
+  await button('启用精灵图').click({timeout:20000});
+  await player.locator('canvas').waitFor();
+  await page.evaluate(()=>window.reportActivity('working'));
+  await player.getByRole('img',{name:'工作'}).waitFor();
+  await page.evaluate(()=>window.reportActivity('idle'));
+  await button('招呼').click();
+  assert.equal(await panel.getByLabel('招呼时长（秒）').inputValue(),'4');
+  await button('工作').click();
+  assert.equal(await speed.inputValue(),'2.64');
+  await button('恢复原速').click();
+  assert.equal(await speed.inputValue(),'1.32');
+  await button('取消预览').click();
+  assert.equal(await speed.inputValue(),'2.64');
+  await button('移除精灵图').click();
+  await button('确认移除').click();
+  await player.locator('img').waitFor();
+}
+
 export async function checkSprites(page,overlay) {
   const panel=page.locator('.pet-page');
   const player=overlay.locator('.pet-player');
@@ -21,12 +102,13 @@ export async function checkSprites(page,overlay) {
     }
     return c.toDataURL().split(',')[1];
   },mode),'base64');
-  async function choose(name,buffer) {
+  async function choose(name,buffer,animated=false) {
     const pending=page.waitForEvent('filechooser');
     await button(name).click();
-    await (await pending).setFiles({name:'pet.png',mimeType:'image/png',buffer});
+    await (await pending).setFiles({name:animated?'test.gif':'pet.png',mimeType:animated?'image/gif':'image/png',buffer});
   }
   await button('精灵图 · AI 制作').press('Enter');
+  await checkGifMaker(page,panel,button,choose,player);
   await panel.getByLabel('制作方式').selectOption({label:'逐帧绘制 · 48 格'});
   await panel.getByLabel('角色描述').fill('戴橘色围巾的灰蓝小海豹');
   await button('复制制作指令').click();

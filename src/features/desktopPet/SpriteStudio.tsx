@@ -1,14 +1,18 @@
 import { useRef, useState } from "react";
-import { Copy, Download, ImagePlus, Import, Sparkles, Trash2 } from "lucide-react";
+import { Copy, Download, Film, ImagePlus, Import, Sparkles, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
 import { writeClipboardText } from "../threads/clipboard";
-import { columns, prepareSprite, rows, sheetSize, spritePrompt, type Sprite } from "./sprite";
+import { columns, prepareSprite, rows, sheetSize, spriteFile, spritePrompt, type Sprite } from "./sprite";
+import { GifMaker, type GifSources } from "./GifMaker";
+import type { Clip } from "./petRules";
 import { SpritePreview } from "./SpritePreview";
 import sealUrl from "./seal.png";
 import type { SpriteStore } from "./useSprite";
 
-export function SpriteStudio({ store, off, visible }: { store: SpriteStore; off: boolean; visible: boolean }) {
+export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean }) {
   const [draft, setDraft] = useState<Sprite>();
+  const [making, setMaking] = useState(false);
+  const [sources, setSources] = useState<GifSources>([]);
   const [description, setDescription] = useState("");
   const [sheet, setSheet] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -40,7 +44,7 @@ export function SpriteStudio({ store, off, visible }: { store: SpriteStore; off:
   }
   function download(sprite: Sprite) {
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(sprite.png);
+    link.href = URL.createObjectURL(spriteFile(sprite));
     link.download = "xizhou-pet.png";
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -65,13 +69,16 @@ export function SpriteStudio({ store, off, visible }: { store: SpriteStore; off:
     <div className="pet-row">
       <h2>本地制作</h2>
       <div className="pet-options">
-        <button disabled={busy || removing} onClick={() => run(async () => {
+        <button disabled={busy || removing || making} onClick={() => run(async () => {
           const result = await fetch(sealUrl, { signal: AbortSignal.timeout(12000) });
           if (!result.ok) throw new Error("无法读取内置示例");
           setDraft(await prepareSprite(await result.blob(), "stored"));
         })}>试用小海豹</button>
-        <button disabled={busy || removing} onClick={() => pick("portrait")}><ImagePlus />从立绘生成</button>
-        <button className="pet-import" disabled={busy || removing} onClick={() => pick("sheet")}><Import />导入精灵图</button>
+        <button disabled={busy || removing || making} onClick={() => pick("portrait")}><ImagePlus />从立绘生成</button>
+        <button disabled={busy || removing} aria-expanded={making} onClick={() => {
+          setMaking(!making); setError(""); setStatus("");
+        }}><Film />从 GIF 制作</button>
+        <button className="pet-import" disabled={busy || removing || making} onClick={() => pick("sheet")}><Import />导入精灵图</button>
       </div>
     </div>
     <input hidden type="file" accept="image/png" ref={input} onChange={e => {
@@ -81,11 +88,18 @@ export function SpriteStudio({ store, off, visible }: { store: SpriteStore; off:
         setDraft(await prepareSprite(file, importing.current));
       });
     }} />
-    <p>透明 PNG，最多 8 MiB。立绘最长边 2048 px，精灵图 {sheetSize}（{columns} 列 × {rows.length} 行），兼容旧版 4 列。</p>
+    {making ? <GifMaker sources={sources} clips={clips} onChange={setSources} onCancel={() => setMaking(false)}
+      onPreview={sprite => { setDraft(sprite); setMaking(false); }} /> :
+      <p>透明 PNG。立绘最长边 2048 px、最多 8 MiB；精灵图 {sheetSize}、旧版 4 列或栖舟导出图，最多 32 MiB。</p>}
     {(error || store.error) && <p role="alert">{error || store.error}</p>}
     {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
-    {preview && <>
-      <SpritePreview key={preview.columns} sprite={preview} status={draft ? "尚未启用" : store.active ? "使用中" : "已保存"} />
+    {!making && preview && <>
+      <SpritePreview key={`${preview.columns}:${preview.tracks.map(t => t.delays.length).join()}`} sprite={preview}
+        status={draft ? "尚未启用" : store.active ? "使用中" : "已保存"} disabled={busy || removing}
+        onDuration={(row, duration) => {
+          setStatus("");
+          setDraft({ ...preview, tracks: preview.tracks.map((t, i) => i === row ? { ...t, duration } : t) });
+        }} />
       <footer>
         <button className="pet-export" onClick={() => download(preview)}><Download />导出 PNG</button>
         {draft ? <button disabled={busy} onClick={() => { setDraft(undefined); setError(""); }}>取消预览</button> : removing ? <>
