@@ -1,7 +1,7 @@
 import type { WorkspaceActivity, WorkspacePhase } from "../../plugins/api";
 import { curated, groupOf, picks } from "./petCatalog";
 
-export type Clip = { name: string; label?: string; tag?: string; duplicate?: boolean };
+export type Clip = { name: string; label?: string; tag?: string; duplicate?: boolean; row?: number };
 export const petActivities = ["messageAccepted", "turnCompleted", "turnFailed", "turnInterrupted", "newConversation", "threadArchived", "longRunning", "threadDeleted", "undo"] as const satisfies readonly WorkspaceActivity[];
 export const phases = ["working", "waitingOnApproval", "waitingOnUserInput", "idle"] as const satisfies readonly WorkspacePhase[];
 export type Action = typeof petActivities[number] | Exclude<WorkspacePhase,"idle"> | "opening" | "hover" | "repeatedClick" | "drag" | "doze" | "typing" | "stroke" | "hold" | "wake";

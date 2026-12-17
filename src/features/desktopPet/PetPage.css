@@ -105,3 +105,16 @@
 .pet-page footer button { flex: none; }
 .pet-page footer p { margin-right: auto; }
 .pet-page .pet-apply:enabled { background: var(--surface-action); color: var(--text-on-action); }
+.pet-studio { border-top: 1px solid var(--border-subtle); margin-top: var(--space-3); }
+.pet-studio h2 { display: flex; align-items: center; gap: var(--space-2); }
+.pet-studio h2 svg { color: var(--accent-action); }
+.pet-studio .pet-options { flex-wrap: wrap; }
+.pet-description { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.pet-description input { flex: 1 1 15rem; }
+.pet-studio p[role] { margin-top: var(--space-2); }
+.pet-sheet { display: grid; grid-template-columns: minmax(0, 144px) minmax(0, 1fr); align-items: center; gap: var(--space-5); margin-top: var(--space-4); }
+.pet-sheet canvas { width: 100%; border-radius: var(--radius-panel); background: var(--surface-panel); }
+.pet-poses { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-block: var(--space-2); }
+@container (max-width: 420px) {
+  .pet-sheet { grid-template-columns: minmax(0, 32%) minmax(0, 1fr); gap: var(--space-2); }
+}

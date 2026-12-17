@@ -2,6 +2,8 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { poolsFor, type Clip, type PetRules } from "./petRules";
 import { picks } from "./petCatalog";
 import { PetImage } from "./PetImage";
+import { SpriteFrame } from "./SpriteFrame";
+import { spritePack, type Sprite } from "./sprite";
 import type { WorkspacePhase } from "../../plugins/api";
 import type { Reaction } from "./usePetReaction";
 import { usePetRotation } from "./usePetRotation";
@@ -24,7 +26,8 @@ export type PetControls = {
 
 type Props = { clips: Clip[]; rules: PetRules; phase?: WorkspacePhase; typing?: boolean; reaction?: Reaction | null; onDrag?: () => void; docked?: boolean; lastMeal?: RefObject<string>; ref?: Ref<PetControls> };
 
-export function PetPlayer({ clips, rules, phase = "idle", typing = false, reaction, onDrag, docked, lastMeal, ref }: Props): ReactElement {
+export function PetPlayer({ sprite, phase = "idle", typing = false, reaction, onDrag, docked, lastMeal, ref, ...gif }: Props & { sprite?: Sprite }): ReactElement {
+  const { clips, rules } = sprite ? spritePack : gif;
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
   const { pools, manual, byName, themed, customized } = library;
@@ -73,7 +76,7 @@ export function PetPlayer({ clips, rules, phase = "idle", typing = false, reacti
     if ((kind === "hold" || kind === "stroke") && !pools[kind].length) return false;
     if (rotation.sleeping && kind !== "drag") choices = pools.wake.length ? pools.wake : [library.initial];
     else if (kind === "click") {
-      const taps = themed(picks.tap);
+      const taps = sprite ? [...pools.stroke, ...pools.repeatedClick] : themed(picks.tap);
       choices = taps.some(c => c !== visible) ? taps : manual;
     } else if (kind === "puzzled") {
       choices = customized("repeatedClick") ? pools.repeatedClick : themed(picks.puzzled);
@@ -96,10 +99,13 @@ export function PetPlayer({ clips, rules, phase = "idle", typing = false, reacti
     },
   }));
   const gestures = usePetGestures(automatic, hidden, canHover, respond, () => clear("hover"), onDrag);
+  const ready = action ? event?.ready : cue ? cue.ready : rotation.ready;
   return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作"
     aria-haspopup={onDrag ? "menu" : undefined} aria-keyshortcuts={onDrag ? "Shift+F10" : undefined}
     title={onDrag ? undefined : rules.automatic ? "点击、长按或来回抚摸" : "点击切换动作"} {...gestures}>
     {broken && "无法播放，点击切换"}
-    {!broken && !hidden && <PetImage clip={visible} onBroken={() => setBroken(true)} onReady={action ? event?.ready : cue ? cue.ready : rotation.ready} />}
+    {!broken && !hidden && (sprite && visible.row !== undefined
+      ? <SpriteFrame sprite={sprite} row={visible.row} onReady={ready} />
+      : <PetImage clip={visible} onBroken={() => setBroken(true)} onReady={ready} />)}
   </button>;
 }

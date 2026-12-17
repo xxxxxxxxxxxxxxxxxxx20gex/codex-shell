@@ -30,7 +30,7 @@ The host places sidebar pages after Skills and owns the welcome stack and conver
 
 ### Desktop pet
 
-Use original GIFs without recoloring or redrawing. Reserve 162×123px on the welcome screen only in inline mode with an installed pack. Floating mode uses a transparent, draggable, always-on-top window fitted to the player. Do not show controls or tooltips on hover. Group playback and window commands in a native context menu accessible by right-click or keyboard. Closing the pet must not quit the app.
+Use original GIFs without recoloring or redrawing. Sprite sheets share the same player footprint, gestures and workspace signals. Preview actions before switching the active artwork; keep GIF preferences separate. Reserve 162×123px on the welcome screen only in inline mode with an installed pack. Floating mode uses a transparent, draggable, always-on-top window fitted to the player. Do not show controls or tooltips on hover. Group playback and window commands in a native context menu accessible by right-click or keyboard. Closing the pet must not quit the app.
 
 With turns present, dock the inline pet in the lower-left gutter beside the main composer. Fit the available space without shifting the column, covering navigation, or following the timeline scroll. Keep the compact hit target even with both side panels open.
 

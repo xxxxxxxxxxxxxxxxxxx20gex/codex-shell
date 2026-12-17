@@ -1,4 +1,5 @@
 import { screenshot } from './screenshot.mjs';
+import { checkSprites } from './pet-sprites.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -286,6 +287,7 @@ try {
   await page.getByRole('button',{name:'删除表情'}).click();
   await page.getByText('确认删除').click();
   await overlay.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, clips[0]);
+  await checkSprites(page,overlay);
   await overlay.close();
   // Use a full page of thumbnails, even when the playback fixture has only two clips.
   await page.evaluate(tags => {

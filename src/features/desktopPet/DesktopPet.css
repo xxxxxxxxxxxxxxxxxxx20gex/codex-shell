@@ -1,12 +1,12 @@
 .pet-player { display: grid; place-items: center; width: 162px; height: 123px; padding: 0; background: transparent; border: 0; cursor: pointer; border-radius: var(--radius-control); }
-.pet-player img { width: 123px; height: 123px; object-fit: contain; pointer-events: none; }
+.pet-player :is(img,canvas) { width: 123px; height: 123px; object-fit: contain; pointer-events: none; }
 .pet-player.pet-docked {
   width: 100%;
   height: auto;
   aspect-ratio: 1;
   overflow: hidden;
 }
-.pet-docked img { width: 100%; height: 100%; }
+.pet-docked :is(img,canvas) { width: 100%; height: 100%; }
 html:has(.pet-overlay) { background: transparent; }
 .pet-overlay { position: relative; display: grid; align-items: end; height: 100%; user-select: none; }
 .pet-overlay .pet-player { cursor: grab; }

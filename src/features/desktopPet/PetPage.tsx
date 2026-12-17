@@ -9,14 +9,18 @@ import { actionKeys, actions, clipLabel, defaultRules, editBinding, isMealPreset
 import { curated, groupOf } from "./petCatalog";
 import { PetGallery, PetPicker } from "./PetGallery";
 import { PetImage } from "./PetImage";
+import { SpriteStudio } from "./SpriteStudio";
+import type { SpriteStore } from "./useSprite";
 import "./PetPage.css";
 
-export function PetPage({ pet, onClose }: PluginPageProps & { pet: PetState | null }) {
+export function PetPage({ pet, sprites, onClose }: PluginPageProps & { pet: PetState | null; sprites?: SpriteStore | null }) {
   const page = useRef<HTMLElement>(null);
   const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState("");
   const [folder, setFolder] = useState(false);
+  const [studio, setStudio] = useState<boolean>();
+  const editingSprite = studio ?? !!sprites?.active;
   const available = pet && !pet.busy && (pet.count === 0 || pet.clips.length > 0);
   async function importGifs(paths: string[]) {
     if (!available || !paths.length) return;
@@ -27,7 +31,10 @@ export function PetPage({ pet, onClose }: PluginPageProps & { pet: PetState | nu
       await pet.editLibrary({ type: "import", paths });
     } catch (reason) { setError(errorMessage(reason)); }
   }
-  useDropPaths(page, paths => void importGifs(paths), setError);
+  useDropPaths(page, paths => {
+    if (editingSprite) setError("请通过「从立绘生成」或「导入精灵图」选择 PNG 文件");
+    else void importGifs(paths);
+  }, setError);
   async function choose() {
     setPicking(true);
     try {
@@ -62,9 +69,9 @@ export function PetPage({ pet, onClose }: PluginPageProps & { pet: PetState | nu
   return <section ref={page} className="workspace-page pet-page" aria-label="桌宠管理">
     <div className="workspace-page-content">
       <header><button onClick={onClose}><ArrowLeft />返回会话</button>
-        {!!pet?.clips.length && add}
+        {!!pet?.clips.length && !editingSprite && add}
       </header>
-      {!!pet?.clips.length && folderActions}
+      {!!pet?.clips.length && !editingSprite && folderActions}
       {status && <p role="status">{status}</p>}
       {picking && pet?.busy && <p role="status">正在校验并导入素材…</p>}
       {pet && (pet.clips.length > 0 || pet.mode !== "off") && <div className="pet-row">
@@ -83,7 +90,21 @@ export function PetPage({ pet, onClose }: PluginPageProps & { pet: PetState | nu
           <button onClick={pet.inspectPack}>重新读取</button>
         </>}
       </div>}
-      {pet?.rules && <RuleEditor pet={pet} rules={pet.rules} />}
+      {pet?.rules && sprites && <>
+        <div className="pet-row"><h2>桌宠形象</h2>
+          <div className="pet-options" role="group" aria-label="形象设置">
+            <button aria-pressed={!editingSprite} onClick={() => setStudio(false)}>GIF 表情</button>
+            <button aria-pressed={editingSprite} onClick={() => setStudio(true)}>精灵图 · AI 制作</button>
+          </div>
+        </div>
+        <SpriteStudio store={sprites} off={pet.mode === "off"} visible={editingSprite} />
+        {!editingSprite && sprites.active && <div className="pet-row">
+          <p>正在使用精灵图，GIF 规则已保留。</p>
+          <button className="pet-import" disabled={sprites.busy} onClick={() => sprites.save(sprites.saved, false).catch(reason => setError(errorMessage(reason)))}>切回 GIF</button>
+        </div>}
+        {!editingSprite && sprites.error && <p role="alert">{sprites.error}</p>}
+      </>}
+      {pet?.rules && <div hidden={editingSprite}><RuleEditor pet={pet} rules={pet.rules} /></div>}
     </div>
   </section>;
 }

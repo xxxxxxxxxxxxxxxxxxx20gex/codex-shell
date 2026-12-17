@@ -5,20 +5,23 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactEleme
 import { libraryKey, loadClips, mountPetController, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
 import { PetPlayer, type PetControls } from "./PetPlayer";
 import { PetPage } from "./PetPage";
+import { useSprite, type SpriteStore } from "./useSprite";
 import { usePetReaction, type Mood } from "./usePetReaction";
 import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "../../plugins/api";
 
 const PetContext = createContext<PetState | null>(null);
+const SpriteContext = createContext<SpriteStore | null>(null);
 const ReactionContext = createContext<Mood & { lastMeal?: RefObject<string> }>({ phase: "idle", reaction: null });
 
 function PetProvider({ children, subscribe }: PluginProviderProps): ReactElement {
   const [state, setState] = useState<PetState | null>(null);
   const reaction = usePetReaction(state?.mode ?? "off", subscribe);
+  const sprites = useSprite();
   const lastMeal = useRef("");
   useEffect(() => mountPetController(setState), []);
-  return <PetContext.Provider value={state}>
+  return <SpriteContext.Provider value={sprites}><PetContext.Provider value={state}>
     <ReactionContext.Provider value={{...reaction, lastMeal}}>{children}</ReactionContext.Provider>
-  </PetContext.Provider>;
+  </PetContext.Provider></SpriteContext.Provider>;
 }
 
 function PetSettings(props: PluginPageProps): ReactElement {
@@ -26,16 +29,18 @@ function PetSettings(props: PluginPageProps): ReactElement {
   const inspect = pet?.inspectPack;
   const ready = pet && !pet.busy && !pet.error && pet.count !== 0;
   useEffect(() => { if (ready) inspect?.(); }, [inspect, ready]);
-  return <PetPage {...props} pet={pet} />;
+  return <PetPage {...props} pet={pet} sprites={useContext(SpriteContext)} />;
 }
 
 function InlinePet({ docked }: { docked?: boolean }): ReactElement | null {
   const pet = useContext(PetContext);
   const reaction = useContext(ReactionContext);
-  return pet?.mode === "inline" && pet.rules ? <PetPlayer docked={docked} key={JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} {...reaction} /> : null;
+  const sprite = useContext(SpriteContext)?.active;
+  return pet?.mode === "inline" && pet.rules ? <PetPlayer sprite={sprite} docked={docked} key={sprite ? "sprite" : JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} {...reaction} /> : null;
 }
 
 function FloatingPet(): ReactElement {
+  const { active: sprite, error: spriteError } = useSprite();
   const reaction = usePetReaction("overlay");
   const [pack, setPack] = useState<ReturnType<typeof playback> | null>(null);
   const [error, setError] = useState("");
@@ -87,8 +92,8 @@ function FloatingPet(): ReactElement {
   return <div className="pet-overlay" tabIndex={pack?.rules ? undefined : 0}
     onContextMenu={event => { event.preventDefault(); void showMenu(event.button !== 2); }}
     onKeyDown={event => { if (event.key === "Escape" && !menuOpen.current && !event.repeat) close(); }}>
-    {pack?.rules && <PetPlayer ref={controls} key={JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={drag} />}
-    {(operationError || error) && <span role="alert">{operationError || error}</span>}
+    {pack?.rules && <PetPlayer sprite={sprite} ref={controls} key={sprite ? "sprite" : JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={drag} />}
+    {(operationError || error || spriteError) && <span role="alert">{operationError || error || spriteError}</span>}
   </div>;
 }
 
