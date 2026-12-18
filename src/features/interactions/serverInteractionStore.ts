@@ -24,7 +24,7 @@ export type ServerInteraction = ServerInteractionPayload & { requestId: JsonRpcI
 
 const MAX_PENDING_INTERACTIONS = 32;
 
-function declineResult(interaction: ServerInteraction): JsonValue {
+export function declineResult(interaction: ServerInteractionPayload): JsonValue {
   switch (interaction.kind) {
     case "permissionsApproval":
       return { permissions: {}, scope: "turn" };

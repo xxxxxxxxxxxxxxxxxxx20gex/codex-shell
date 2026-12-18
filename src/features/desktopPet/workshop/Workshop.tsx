@@ -3,7 +3,9 @@ import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { ArrowLeft, Check, Copy, Download, Import, LayoutList, Pencil, Play, Plus, Redo2, RotateCcw, Square, Trash2, Undo2, X } from "lucide-react";
 import { CompactIconButton } from "../../../shared/CompactIconButton";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { WorkspacePhase } from "@xizhou/plugin-api";
+import type { PluginAgent, WorkspacePhase } from "@xizhou/plugin-api";
+import { Sparkles } from "lucide-react";
+import { DesignChat } from "./DesignChat";
 import { errorMessage } from "../../../shared/errors";
 import { useDropPaths } from "../../../shared/useDropPaths";
 import type { PetState } from "../petController";
@@ -20,12 +22,12 @@ import { Palette, type Drop } from "./Palette";
 import { Performance, type Run } from "./Performance";
 import "./workshop.css";
 
-type Props = { pet: PetState; close: () => void };
+type Props = { pet: PetState; close: () => void; askAgent?: PluginAgent };
 export default function Workshop(props: Props) {
   return <ReactFlowProvider><Editor {...props} /></ReactFlowProvider>;
 }
 type Snapshot = { plan: Plan; index: number };
-function Editor({ pet, close }: Props) {
+function Editor({ pet, close, askAgent }: Props) {
   const graph = useReactFlow();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -42,6 +44,8 @@ function Editor({ pet, close }: Props) {
   const [playing, focus] = useState<string>();
   const [detail, inspect] = useState<string>();
   const [busy, setBusy] = useState(true);
+  const [designing, design] = useState(false);
+  const designButton = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState(plan);
   const dirty = plan !== saved;
   const [message, status] = useState("");
@@ -297,6 +301,7 @@ function Editor({ pet, close }: Props) {
           {Array.from({length:11}, (_,i) => <option key={i}>{i}</option>)}
         </select></label>
         <span className="pw-space" />
+        {askAgent && <button ref={designButton} aria-expanded={designing} onClick={() => design(!designing)}><Sparkles />AI 编排</button>}
         <CompactIconButton label="撤销" title="撤销 (Ctrl+Z)" icon={<Undo2 />} disabled={!history.current.undo.length} onClick={() => restore("undo")} />
         <CompactIconButton label="重做" title="重做 (Ctrl+Y)" icon={<Redo2 />} disabled={!history.current.redo.length} onClick={() => restore("redo")} />
         <CompactIconButton label="自动排列" icon={<LayoutList />} onClick={() => { update(arrange(flow)); requestAnimationFrame(() => graph.fitView({maxZoom:1})); }} />
@@ -331,6 +336,15 @@ function Editor({ pet, close }: Props) {
           </div>}
         </Canvas>
       </div></Stage.Provider>
+      {askAgent && designing && <DesignChat ask={askAgent} plan={plan} index={index} selected={selected} items={items}
+        blocked={busy || !!confirm} close={() => { design(false); designButton.current?.focus(); }} apply={(next, playNow) => {
+          inspect(undefined); select(undefined);
+          if (next !== flow) {
+            update(next);
+            requestAnimationFrame(() => graph.fitView({ maxZoom: 1 }));
+          }
+          if (playNow) preview(next, "flow");
+        }} />}
     </div>
     {confirm && <div className="pw-confirm"><div>
       <strong>{{"离开":"放弃未保存的更改？", "载入方案":"载入后会替换未保存的编辑。", "删除工作流":`删除「${flow.name}」？`,

@@ -18,13 +18,17 @@ export function PluginSlot({ slot }: { slot: WidgetSlot }) {
   return <div ref={ref} className={`plugin-slot plugin-${slot}`} />;
 }
 
-function PageOutlet({ id, onClose }: PluginPageProps & { id: string }) {
+function PageOutlet({ id, onClose, askAgent }: PluginPageProps & { id: string }) {
   const set = useContext(Outlets);
   const close = useRef(onClose);
   close.current = onClose;
+  const agent = useRef(askAgent);
+  agent.current = askAgent;
+  const available = !!askAgent;
   const ref = useCallback((node: HTMLDivElement | null) => {
-    set?.(prev => ({ ...prev, page: node && { id, node, onClose: () => close.current() } }));
-  }, [id, set]);
+    set?.(prev => ({ ...prev, page: node && { id, node, onClose: () => close.current(),
+      askAgent: available ? request => agent.current!(request) : undefined } }));
+  }, [id, set, available]);
   return <div className="plugin-page-outlet" ref={ref} />;
 }
 
@@ -44,7 +48,7 @@ function PluginTree({ plugin, targets }: { plugin: ShellPlugin; targets: Targets
     <PluginFailure retry={retry} onClose={target.onClose} />, target.node);
   const views = <>
     {page && target && createPortal(<PluginBoundary fallback={retry => <PluginFailure retry={retry} onClose={target.onClose} />}>
-      <PluginView entry={page.Panel} props={{ onClose: target.onClose }} />
+      <PluginView entry={page.Panel} props={{ onClose: target.onClose, askAgent: target.askAgent }} />
     </PluginBoundary>, target.node)}
     {(["welcome", "conversationDock"] as const).map(slot => {
       const Widget = widgets?.[slot];

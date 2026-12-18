@@ -26,6 +26,7 @@ import type { ThreadQueueChangedNotification } from "../../generated/app-server/
 import { useNativeQueue } from "./useNativeQueue";
 import { useThreadRevert } from "./useThreadRevert";
 import { SIDE_CHAT_SOURCE } from "./useSideChat";
+import { PLUGIN_SOURCE } from "./pluginAgent";
 import type { RunningTurn, RunningTurnKind } from "./useRunningTurns";
 import { useThreadActions } from "./useThreadActions";
 import { useThreadHistory } from "./useThreadHistory";
@@ -376,8 +377,9 @@ export function useThreadController(props: Props) {
   }, [dispatch, renameInHistory]);
 
   const onThreadStarted = useCallback((notification: ThreadStartedNotification) => {
-    // Ephemeral side chats own their subscription until their panel closes.
-    if (notification.thread.threadSource !== SIDE_CHAT_SOURCE) subscribedThreadIdsRef.current.add(notification.thread.id);
+    // Side chats and plugin turns release their own subscriptions.
+    const source = notification.thread.threadSource;
+    if (source !== SIDE_CHAT_SOURCE && source !== PLUGIN_SOURCE) subscribedThreadIdsRef.current.add(notification.thread.id);
     applyThreadRuntimeState(notification.thread);
     if (!historyArchived && !notification.thread.ephemeral) {
       upsertHistory(notification.thread);

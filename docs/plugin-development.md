@@ -38,9 +38,17 @@ export const notes = {
 ## 边界与生命周期
 
 - [类型声明](../src/plugins/api/index.d.ts)是唯一接口定义。保留字 `main`、`conversation`、`skills` 不可作插件 ID，窗口标签保留 `main`。二者各自唯一，均以小写字母开头，仅用小写字母、数字和短横线。按注册顺序保留首个有效项，不支持的版本、无效或重复项跳过并报告。增量能力使用可选字段；破坏性变化升级 `apiVersion`，同步升级使用方和测试。
-- `page` 生成左栏入口，`Panel` 只接收 `onClose`。`widgets.welcome` 和 `widgets.conversationDock` 分别面向欢迎页和已有对话。只声明需要的入口。页面和挂件切换时可卸载，跨视图状态放在自己的 `Provider` 内。遵循[布局契约](../DESIGN.md#built-in-plugin-surfaces)，样式限于插件自己的类名，不定位其他插件或工作台 DOM。
+- `page` 生成左栏入口，`Panel` 接收 `onClose` 和可选的 `askAgent`。`widgets.welcome` 和 `widgets.conversationDock` 分别面向欢迎页和已有对话。只声明需要的入口。页面和挂件切换时可卸载，跨视图状态放在自己的 `Provider` 内。遵循[布局契约](../DESIGN.md#built-in-plugin-surfaces)，样式限于插件自己的类名，不定位其他插件或工作台 DOM。
 - `Provider` 挂在主窗，必须渲染 `children`。模块顶层只声明，不启动任务。用 effect 注册并返回清理函数，取消定时器、监听与未完成请求，忽略迟到结果；支持 StrictMode 的重复挂载。关闭时停止无用工作。`window.View` 在独立窗口运行，不继承主窗 Provider，不加载工作台；跨窗口只传必要数据。
 - 宿主隔离渲染、生命周期错误和等待加载的组件。页面可重试或返回，窗口可重试或关闭，挂件失败时隐藏。插件自行处理异步请求、用户操作错误和加载反馈；宿主无法隔离模块顶层异常、阻塞主线程或全局样式污染。
+
+## 插件对话
+
+类型包 1.5 起，主窗页面可在用户主动提交时调用 `askAgent({ prompt, instructions, tools, signal })`，返回本轮助手文本。宿主负责连接和回合生命周期，插件负责定义业务操作。未提供该能力时保留手工操作。仅可信编译期插件可用，不向主聊天、侧聊、挂件或独立窗口全局注册工具。
+
+- 宿主复用当前模型，按次创建只读临时线程，不继承主会话历史。每个客户端同时限一次插件请求；回合等待 120 秒，最多 12 次插件工具调用。协议归属和释放见[客户端状态](status/app-server-client-status.md)。
+- 插件提供带业务前缀的 `PluginTool`：`name`、`description`、`inputSchema` 和同步 `call(unknown): string`。回调自行校验参数；抛出可修正的错误时宿主返回失败结果给模型。不要在回调里直接写入正式配置，先更新临时副本，成功结束且原数据未变再合并。模型文本不作为执行指令或操作成功的依据。
+- 只发送任务所需数据，避免文件内容、路径和凭据。用户取消、页面卸载、目标切换和并发手改都应中止 `AbortSignal` 并丢弃迟到结果。测试需要覆盖失败、撤销、跨线程隔离及释放。参考[工具定义](../src/features/desktopPet/workshop/designTools.ts)和[调用方](../src/features/desktopPet/workshop/DesignChat.tsx)。
 
 ## 工作台事件
 

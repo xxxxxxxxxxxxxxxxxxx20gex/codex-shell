@@ -2,7 +2,8 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：[精灵图](../../src/features/desktopPet/README.md#精灵图)的内置包统一通过「素材包」菜单按系列试用，区分预览和当前使用状态。选择不会直接启用，也不改变动作库分类和本地导入流程。
+- 最近变更：[桌宠工坊](../../src/features/desktopPet/README.md)工具栏可展开「AI 编排」，在当前画布提出要求。成功修改可整轮撤销，保存与启用仍由用户决定。
+- 素材选择：[精灵图](../../src/features/desktopPet/README.md#精灵图)的内置包统一通过「素材包」菜单按系列试用，区分预览和当前使用状态。选择不会直接启用，也不改变动作库分类和本地导入流程。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-18
 
@@ -10,7 +11,7 @@
 
 - [插件宿主](../../src/plugins/host.tsx)按[注册表](../../src/plugins/registry.tsx)顺序接入可信编译期模块。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
-- [桌宠管理页](../../src/features/desktopPet/PetPage.tsx)由宿主按需加载，播放器不直接引入编辑器。主窗仅在窗口内播放或管理时持有精灵图，保存中离开会先完成写入与通知。[内置精选](../../src/features/desktopPet/README.md#精选清单)与本地原版包和自定义库合并展示，重复导入无新增时不刷新悬浮窗。工作台仅发布[阶段与事件名](../plugin-development.md#工作台事件)，插件不请求模型或下载表情。[验证范围](testing-release-status.md#工作台与插件)。
+- [桌宠管理页](../../src/features/desktopPet/PetPage.tsx)由宿主按需加载，播放器不直接引入编辑器。主窗仅在窗口内播放或管理时持有精灵图，保存中离开会先完成写入与通知。[内置精选](../../src/features/desktopPet/README.md#精选清单)与本地原版包和自定义库合并展示，重复导入无新增时不刷新悬浮窗。日常播放只接收[阶段与事件名](../plugin-development.md#工作台事件)，不请求模型或下载表情；工坊按用户要求发起[插件对话](../plugin-development.md#插件对话)。[验证范围](testing-release-status.md#工作台与插件)。
 
 ## 窗口与设置
 

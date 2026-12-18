@@ -37,6 +37,21 @@ export async function checkWorkshop(page, bundled, originals) {
   page.on('pageerror', e => console.error(e.message));
   page.on('console', e => {if(e.type()==='error') console.error(e.text().slice(0,400))});
   const count = await page.evaluate(async ({bundled, originals}) => {
+    window.askAgent = async ({tools,prompt,signal}) => {
+      const call = (name, args={}) => tools.find(t=>t.name===name).call(args);
+      const {steps}=JSON.parse(call('pet_read_canvas'));
+      if (prompt==='中止') return new Promise(done=>signal.addEventListener('abort',()=>done('cancelled'),{once:true}));
+      if (prompt==='错误') throw Error('测试失败');
+      if (prompt==='插入等待') {
+        steps.push({id:'pause',kind:'wait',ms:2000,next:steps[1].next});
+        steps[1].next='pause';
+      } else {
+        const wait=steps.find(s=>s.kind==='wait');
+        wait.ms=wait.max=3000;
+      }
+      call('pet_edit_canvas',{steps});
+      return '已完成';
+    };
     window.clips = [...bundled, ...(originals ? window.clips : [])];
     window.mount('main',-1);
     const {library,sheet} = await import('../../src/features/desktopPet/workshop/library.ts');
@@ -74,6 +89,47 @@ export async function checkWorkshop(page, bundled, originals) {
       JSON.stringify({area,box}));
   };
   const waitCount = n => page.waitForFunction(n=>document.querySelectorAll('.pw-card').length===n,n);
+  await button('AI 编排').click();
+  const prompt = root.getByLabel('AI 编排要求');
+  const send = async text => { await prompt.fill(text); await prompt.press('Enter'); };
+  await send('错误');
+  await root.getByText('测试失败').waitFor();
+  assert.equal(await prompt.inputValue(),'错误');
+  await send('中止');
+  await button('停止编排').click();
+  assert.equal(await prompt.inputValue(),'中止');
+  await send('中止');
+  await button('停止编排').waitFor();
+  await button('等待').click();
+  await root.getByText(/画布已更改/).waitFor();
+  await waitCount(4);
+  await button('撤销').click();
+  await waitCount(3);
+  await send('插入等待');
+  await waitCount(4);
+  await cards.getByText('2 秒').waitFor();
+  assert.equal(await root.locator('.react-flow__edge-path').count(),3);
+  await send('改成三秒');
+  await cards.getByText('3 秒').waitFor();
+  await button('撤销').click();
+  await cards.getByText('2 秒').waitFor();
+  for (const [width,height] of sizes) {
+    await page.setViewportSize({width,height});
+    for(const theme of ['light','dark']) {
+      await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.querySelector('.app-shell').dataset.theme=t;},theme);
+      await button('适应画布').click();
+      await screenshot(page,`${theme}-design-${width}.png`);
+      assert(await root.evaluate(el=>el.scrollHeight<=el.clientHeight && el.scrollWidth<=el.clientWidth));
+      await insideCanvas(cards.last());
+    }
+  }
+  await page.setViewportSize({width:1280,height:780});
+  await button('撤销').click();
+  await waitCount(3);
+  await prompt.press('Escape');
+  await prompt.waitFor({state:'hidden'});
+  assert(await button('AI 编排').evaluate(el=>el===document.activeElement));
+  await button('适应画布').click();
   const center = async target => {
     const rect = await target.boundingBox();
     return {x:rect.x + rect.width/2, y:rect.y+rect.height/2};

@@ -4,8 +4,10 @@ import type { WindowsSandboxReadiness } from "../../generated/app-server/v2/Wind
 import type { WindowsSandboxSetupMode } from "../../generated/app-server/v2/WindowsSandboxSetupMode";
 import type { ThreadProjectUpdatedNotification } from "../../generated/app-server/v2/ThreadProjectUpdatedNotification";
 import { errorMessage } from "../../shared/errors";
+import type { PluginAgent } from "@xizhou/plugin-api";
+import { ownsPluginThread, runPluginAgent } from "./pluginAgent";
 import type { ServerInteractionStore } from "../interactions/serverInteractionStore";
-import { ServerInteractionStore as InteractionStore } from "../interactions/serverInteractionStore";
+import { declineResult, ServerInteractionStore as InteractionStore } from "../interactions/serverInteractionStore";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
 import type { ApprovalReviewerMode, PermissionMode } from "../approvals/permissionModes";
 import { AppServerClient } from "./appServerClient";
@@ -226,8 +228,9 @@ export function useAgentSession(
         void titles.complete(client, notification);
         runtimeNoticeStore.dismissWhere((notice) => notice.category === "modelBuffering"
           && notice.threadId === notification.threadId && notice.turnId === notification.turn.id);
-        // The side-chat handler owns its ephemeral turn; it has no history row to refresh.
-        if (!sideChatSubscriptionHandlers.ownsThread(notification.threadId)) onTurnCompleted(notification);
+        // Ephemeral turns have no history row to refresh.
+        if (ownsPluginThread(client, notification.threadId)) markThreadStopped(notification.threadId);
+        else if (!sideChatSubscriptionHandlers.ownsThread(notification.threadId)) onTurnCompleted(notification);
         dispatchRetryingError({ type: "settled", threadId: notification.threadId });
       },
       onError: (notification) => {
@@ -405,7 +408,8 @@ export function useAgentSession(
       },
       onRuntimeLog: runtimeLogStore.enqueue,
       onProtocolError: (protocolError) => setError(protocolError.message),
-      requestInteraction: interactionStore.request,
+      requestInteraction: (id, payload) => ownsPluginThread(client, payload.params.threadId)
+        ? Promise.resolve(declineResult(payload)) : interactionStore.request(id, payload),
     });
   }, [
     clearRunningTurns,
@@ -550,6 +554,10 @@ export function useAgentSession(
   const runningThreadIds = new Set(runningTurns.keys());
 
   return {
+    askPluginAgent: async (request: Parameters<PluginAgent>[0]) => {
+      if (!settingsReady || !settings.modelId) throw Error("请先在设置中选择可用模型");
+      return runPluginAgent(await ensureConnected(), settings, request);
+    },
     acquireRuntimeChange: () => {
       if (hasRunningTurns() || submitting || sideChat.anySubmitting) throw new Error("有任务正在执行或提交，请完成后再试");
       return clientRef.current!.pauseExecution();

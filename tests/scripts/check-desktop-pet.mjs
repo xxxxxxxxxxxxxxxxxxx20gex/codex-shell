@@ -76,7 +76,7 @@ try {
     window.mount=(label,count=0)=>root.render(h(React.StrictMode,null,h(PluginHost,{label,key:window.clips.length},
       h('div',{className:'app-shell',style:{display:'block'}},count===-1 ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'桌宠'),
-          h(PetSettings,{onClose:()=>window.mount('main')})) : count ?
+          h(PetSettings,{onClose:()=>window.mount('main'),askAgent:window.askAgent})) : count ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'你好'),
           h(ConversationTimeline,{turns:turns.slice(0,count),running:false}),h(PluginSlot,{slot:'conversationDock'}),
           h('div',{className:'composer-wrap'},h('div',{className:'composer'},h('textarea',{placeholder:'描述任务'}),h('div',{className:'composer-toolbar'})))) :
