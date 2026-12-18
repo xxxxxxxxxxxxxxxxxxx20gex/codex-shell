@@ -1,5 +1,5 @@
 import { role, roleCount } from "./companion";
-import { actorOf, baseSources, dog } from "./dogAtlas";
+import { actorOf, dog } from "./dogAtlas";
 import { day, friendsGesture, spriteLibrary, thinkingRow, workShifts } from "./dogLife";
 import { groupOf, picks } from "./petCatalog";
 import { actionKeys, actions, poolsFor, type Clip } from "./petRules";
@@ -69,6 +69,5 @@ export function spriteGuide(count: number, pack?: SpritePack) {
     }
     categories.push({name: actor, count: extra.length, groups: Array.from(scenes, ([label, rows]) => ({ label, rows }))});
   }
-  const sourceCount = pack ? baseSources.length + clips.length - count : 0;
-  return { clips, usage, categories, sourceCount };
+  return { clips, usage, categories };
 }

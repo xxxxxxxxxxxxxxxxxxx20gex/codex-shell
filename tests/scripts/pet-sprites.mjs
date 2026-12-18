@@ -301,11 +301,7 @@ export async function checkSprites(page,overlay) {
     await (await pending).setFiles({name:animated?'test.gif':'pet.png',mimeType:animated?'image/gif':'image/png',buffer});
   }
   await button('精灵图').press('Enter');
-  const formats=panel.getByText('图片规格',{exact:true});
-  await formats.press('Enter');
-  await panel.getByText(/循环帧：2048×256/).waitFor();
-  await formats.press('Space');
-  assert(await panel.getByText(/循环帧：2048×256/).isHidden());
+  assert.equal(await panel.getByText('图片规格',{exact:true}).count(),0);
   await checkGifMaker(page,panel,button,choose,player);
   await checkTransitions(page,panel,button,choose,player);
   await checkFriends(page,panel,button,choose,player);

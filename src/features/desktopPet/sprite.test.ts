@@ -171,9 +171,8 @@ it("binds every event to one valid row, with no unrelated GIF or random idle sub
   }
 });
 
-it("indexes each live action once, with separate source counts and actual trigger candidates", () => {
+it("indexes each live action once with actual trigger candidates", () => {
   const guide = spriteGuide(13, "friends-v1");
-  expect(guide.sourceCount).toBe(72);
   expect(guide.categories.map(c => c.count)).toEqual([13, 18, 23, 24]);
   const rows = guide.categories.flatMap(c => c.groups.flatMap(g => g.rows));
   expect(rows.sort((a, b) => a - b)).toEqual(guide.clips.map(c => c.row));
@@ -181,13 +180,11 @@ it("indexes each live action once, with separate source counts and actual trigge
   expect(guide.usage[role.work]).toContain("工作接力");
   expect(guide.usage[guide.clips.find(c => c.label === "吃饭")!.row]).toContain("12:00–13:00");
   const white = spriteGuide(13, "white-v1");
-  expect(white.sourceCount).toBe(15);
   expect(white.categories.map(c => c.count)).toEqual([13, 8]);
   expect(white.usage[role.done].size).toBe(0);
   expect(white.usage[role.cheer]).toContain("任务完成");
   for (const count of [6, 7, 13]) {
     const local = spriteGuide(count);
-    expect(local.sourceCount).toBe(0);
     expect(local.clips).toHaveLength(count);
   }
 });

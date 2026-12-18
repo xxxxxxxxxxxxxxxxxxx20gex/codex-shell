@@ -69,8 +69,8 @@ export const whitePack = {
 };
 export const columns = 8;
 export const cell = 256;
-export const sheetSize = `${columns * cell}×${rows.length * cell}`;
-export const packSize = `${columns * cell}×${roleCount * cell}`;
+const sheetSize = `${columns * cell}×${rows.length * cell}`;
+const packSize = `${columns * cell}×${roleCount * cell}`;
 const maxBytes = 8 * 1024 * 1024;
 const maxSheetBytes = 32 * 1024 * 1024;
 

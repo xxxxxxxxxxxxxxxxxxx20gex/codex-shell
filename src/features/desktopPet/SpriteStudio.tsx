@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Download, Film, ImagePlus, Import, Trash2 } from "lucide-react";
+import { Download, Film, ImagePlus, Import, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
-import { packSize, prepareSprite, sheetSize, spriteFile, spriteLabels, type Sprite } from "./sprite";
+import { prepareSprite, spriteFile, spriteLabels, type Sprite } from "./sprite";
 import { replaceLoop } from "./replaceLoop";
 import { GifMaker, type GifSources } from "./GifMaker";
 import type { Clip } from "./petRules";
@@ -19,6 +19,7 @@ function artwork(sprite: Sprite) {
 export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean }) {
   const [draft, setDraft] = useState<Draft>();
   const [making, setMaking] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [sources, setSources] = useState<GifSources>([]);
   const [removing, setRemoving] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -30,6 +31,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   const importing = useRef<"portrait" | "sheet" | number>("portrait");
   const preview = draft?.sprite ?? store.saved;
   const busy = loading || store.busy;
+  const locked = busy || removing || editing;
   if (!visible) return null;
   const active = off ? "桌宠已关闭" : `当前使用：${store.active ? artwork(store.active) : "GIF 表情"}`;
 
@@ -73,15 +75,15 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   return <div className="pet-studio">
     <div className="pet-row pet-sources">
       <div className="pet-options" role="group" aria-label="内置角色">
-        <button disabled={busy || removing || making} onClick={() => tryPack("white-v1")}>试用小白</button>
-        <button className="pet-import" disabled={busy || removing || making} onClick={() => tryPack("friends-v1")}>试用双狗联动</button>
+        <button disabled={locked || making} onClick={() => tryPack("white-v1")}>试用小白</button>
+        <button className="pet-import" disabled={locked || making} onClick={() => tryPack("friends-v1")}>试用双狗联动</button>
       </div>
       <div className="pet-options" role="group" aria-label="本地制作">
-        <button disabled={busy || removing || making} onClick={() => pick("portrait")}><ImagePlus />从立绘生成</button>
-        <button disabled={busy || removing} aria-expanded={making} onClick={() => {
+        <button disabled={locked || making} onClick={() => pick("portrait")}><ImagePlus />从立绘生成</button>
+        <button disabled={locked} aria-expanded={making} onClick={() => {
           setMaking(!making); setError(""); setStatus("");
         }}><Film />从 GIF 制作</button>
-        <button className="pet-import" disabled={busy || removing || making} onClick={() => pick("sheet")}><Import />导入精灵图</button>
+        <button className="pet-import" disabled={locked || making} onClick={() => pick("sheet")}><Import />导入精灵图</button>
       </div>
     </div>
     <input hidden type="file" accept="image/png" ref={input} onChange={e => {
@@ -98,19 +100,13 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
         }
       });
     }} />
-    {making ? <GifMaker sources={sources} clips={clips} onChange={setSources} onCancel={() => setMaking(false)}
-      onPreview={sprite => { show(sprite); setMaking(false); }} /> :
-      <details className="pet-formats">
-        <summary><ChevronRight aria-hidden="true" />图片规格</summary>
-        <p>立绘：透明 PNG，最长边 2048 px，最多 8 MiB。</p>
-        <p>精灵图：{sheetSize}、{packSize}、旧版 4 列或栖舟导出的 PNG，最多 32 MiB。</p>
-        <p>循环帧：2048×256 透明 PNG，横排 8 格，最多 8 MiB。</p>
-      </details>}
+    {making && <GifMaker sources={sources} clips={clips} onChange={setSources} onCancel={() => setMaking(false)}
+      onPreview={sprite => { show(sprite); setMaking(false); }} />}
     {(error || store.error) && <p role="alert">{error || store.error}</p>}
     {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
     {!making && preview && <>
-      <SpritePreview key={draft?.revision ?? 0} sprite={preview} rehearse={!!draft?.rehearse} initialRow={draft?.row ?? 0}
-        onReplace={pick}
+      <SpritePreview key={`${preview.pack ?? preview.tracks.length}:${draft?.revision ?? 0}`} sprite={preview} rehearse={!!draft?.rehearse} initialRow={draft?.row ?? 0}
+        onReplace={pick} onEditing={setEditing}
         title={artwork(preview)} status={draft ? `仅预览 · ${active}` : !store.active ? `已保存 · ${active}` : off ? "已选用，桌宠已关闭" : "使用中"} disabled={busy || removing}
         onTrack={(row, next) => {
           setStatus("");
@@ -118,7 +114,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
           tracks[row] = preview.pack ? { ...next, customTiming: true } : next;
           setDraft({ sprite: { ...preview, tracks }, row, revision: draft?.revision ?? 0, rehearse: false });
         }} />
-      <footer>
+      {!editing && <footer>
         <button className="pet-export" onClick={() => download(preview)}><Download />导出 PNG</button>
         {draft ? <button disabled={busy} onClick={() => { setDraft(undefined); setError(""); setStatus(""); }}>取消预览</button> : removing ? <>
           <p>仅删除本地副本，保留原文件。</p>
@@ -127,7 +123,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
         </> : <button disabled={busy} onClick={() => setRemoving(true)}><Trash2 />移除精灵图</button>}
         {!removing && (draft || !store.active ? <button className="pet-apply" disabled={busy} onClick={() => commit(preview, true)}>
           {draft && store.saved ? "替换并启用" : "启用精灵图"}</button> : <button disabled={busy} onClick={() => commit(preview, false)}>切回 GIF</button>)}
-      </footer>
+      </footer>}
     </>}
   </div>;
 }
