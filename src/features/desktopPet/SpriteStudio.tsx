@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Film, ImagePlus, Import, Trash2 } from "lucide-react";
+import { ChevronDown, Download, Film, ImagePlus, Import, Package, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
+import { moveMenuFocus } from "../../shared/menuNavigation";
+import { useDismissiblePopover } from "../../shared/useDismissiblePopover";
 import { prepareSprite, spriteFile, spriteLabels, type Sprite } from "./sprite";
 import { replaceLoop } from "./replaceLoop";
 import { GifMaker, type GifSources } from "./GifMaker";
@@ -12,8 +14,55 @@ import type { SpritePack } from "./spriteTiming";
 
 type Draft = { sprite: Sprite; revision: number; row: number; rehearse: boolean };
 
+const packs: Record<SpritePack, { series: string; name: string }> = {
+  "white-v1": { series: "线条小狗", name: "小白" },
+  "friends-v1": { series: "线条小狗", name: "双狗联动" },
+};
+const packIds = Object.keys(packs) as SpritePack[];
+const packGroups = [...new Set(packIds.map(id => packs[id].series))].map(series => ({
+  series, ids: packIds.filter(id => packs[id].series === series),
+}));
+
 function artwork(sprite: Sprite) {
-  return sprite.pack === "friends-v1" ? "双狗联动" : sprite.pack ? "小白" : "本地精灵图";
+  return sprite.pack ? packs[sprite.pack].name : "本地精灵图";
+}
+
+function PackMenu({ preview, active, disabled, busy, onTry }: {
+  preview?: SpritePack; active?: SpritePack; disabled: boolean; busy: boolean; onTry: (id: SpritePack) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const root = useDismissiblePopover<HTMLDivElement>({ open, onClose: () => setOpen(false) });
+  useEffect(() => {
+    if (!open) return;
+    const menu = root.current!;
+    const current = menu.querySelector<HTMLButtonElement>('[aria-current=true]');
+    (current ?? menu.querySelector<HTMLButtonElement>('[role=menuitem]'))?.focus();
+  }, [open, root]);
+
+  return <div className="pet-pack-picker" ref={root}>
+    <button className="pet-import" ref={trigger} disabled={disabled} aria-disabled={disabled || busy}
+      aria-haspopup="menu" aria-expanded={open} onClick={() => { if (!busy) setOpen(!open); }}>
+      <Package aria-hidden="true" />素材包<ChevronDown aria-hidden="true" />
+    </button>
+    {open && <div className="pet-pack-menu" role="menu" aria-label="试用素材包" onKeyDown={event => {
+      if (event.key === "Tab") setOpen(false);
+      else moveMenuFocus(event, event.currentTarget);
+    }}>
+      {packGroups.map(({ series, ids }) => <div key={series} role="group" aria-label={series}>
+        <p>{series}</p>
+        {ids.map(id => <button key={id} role="menuitem" tabIndex={-1} disabled={disabled || busy} aria-current={id === (preview ?? active) || undefined}
+          onClick={() => {
+            trigger.current?.focus();
+            setOpen(false);
+            onTry(id);
+          }}>
+          {packs[id].name}
+          {id === active ? <small>使用中</small> : id === preview && <small>预览中</small>}
+        </button>)}
+      </div>)}
+    </div>}
+  </div>;
 }
 
 export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean }) {
@@ -74,10 +123,8 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
 
   return <div className="pet-studio">
     <div className="pet-row pet-sources">
-      <div className="pet-options" role="group" aria-label="内置角色">
-        <button className="pet-import" disabled={locked || making} onClick={() => tryPack("white-v1")}>试用小白</button>
-        <button className="pet-import" disabled={locked || making} onClick={() => tryPack("friends-v1")}>试用双狗联动</button>
-      </div>
+      <PackMenu active={off ? undefined : store.active?.pack} preview={draft?.sprite.pack}
+        disabled={removing || editing || making} busy={busy} onTry={tryPack} />
       <div className="pet-options" role="group" aria-label="本地制作">
         <button disabled={locked || making} onClick={() => pick("portrait")}><ImagePlus />从立绘生成</button>
         <button disabled={locked} aria-expanded={making} onClick={() => {

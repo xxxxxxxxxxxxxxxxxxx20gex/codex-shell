@@ -100,11 +100,22 @@ async function installBundled(page) {
 }
 
 async function checkTransitions(page,panel,button,choose,player) {
-  await button('试用小白').click();
+  const packs=button('素材包');
+  const menu=panel.getByRole('menu',{name:'试用素材包'});
+  const white=menu.getByRole('menuitem',{name:/^小白/});
+  await packs.click();
+  await white.click();
   await panel.getByRole('alert').filter({hasText:'素材已移除'}).waitFor({timeout:4000});
   await installBundled(page);
   await installBundled(player.page());
-  await button('试用小白').press('Enter');
+  await packs.press('Enter');
+  await page.keyboard.press('End');
+  assert(await menu.getByRole('menuitem').last().evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Escape');
+  await menu.waitFor({state:'hidden'});
+  assert(await packs.evaluate(el=>el===document.activeElement));
+  await packs.press('Enter');
+  await white.press('Enter');
   const canvas=panel.locator('.pet-sheet canvas');
   await canvas.waitFor({timeout:20000}).catch(async error=>assert.fail(`${error.message} ${await panel.innerText()}`));
   const showing=label=>panel.locator(`.pet-sheet canvas[aria-label="${label}"]`).waitFor({timeout:5500});
@@ -115,7 +126,9 @@ async function checkTransitions(page,panel,button,choose,player) {
   await showing('探头');
   assert.equal(await button('互动链').getAttribute('aria-pressed'),'true');
   assert.equal(await panel.getByRole('progressbar',{name:'连播进度'}).getAttribute('max'),'4');
-  await button('试用小白').click();
+  await packs.click();
+  await white.getByText('预览中').waitFor();
+  await white.click();
   await panel.locator('.pet-run-progress[max="14"]').waitFor({timeout:20000});
   assert.equal(await button('动作连播').getAttribute('aria-pressed'),'true');
   for(const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {

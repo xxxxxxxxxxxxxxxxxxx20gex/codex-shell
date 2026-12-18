@@ -46,7 +46,9 @@ async function verifyPages(page) {
 }
 
 export async function checkFriends(page, panel, button, choose, player) {
-  await button('试用双狗联动').press('Enter');
+  const packs = button('素材包');
+  await packs.press('Enter');
+  await panel.getByRole('menuitem',{name:'双狗联动'}).press('Enter');
   const showing = name => panel.locator(`.pet-sheet canvas[aria-label="${name}"][aria-busy="false"]`).waitFor({timeout:8000});
   await showing('工作');
   const categories = panel.getByRole('group',{name:'动作分类'});
@@ -82,6 +84,7 @@ export async function checkFriends(page, panel, button, choose, player) {
   await showing('盖被子');
   await cast('基础').click();
   await button('新建').press('Enter');
+  await panel.getByRole('button',{name:'素材包',disabled:true}).waitFor({timeout:2000});
   assert.equal(await cast('基础').getAttribute('aria-pressed'),'true');
   const name = panel.getByLabel('动作链名称');
   assert(await name.evaluate(el => document.activeElement === el));

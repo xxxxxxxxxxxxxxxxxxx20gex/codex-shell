@@ -297,6 +297,8 @@ try {
   await overlay.waitForFunction(src=>document.querySelector('.pet-player img')?.src===src, clips[0]);
   await checkSprites(page,overlay);
   await overlay.close();
+  // Test return to ordinary idle outside local presets such as the 18:00 after-work clip.
+  await page.clock.setFixedTime(await page.evaluate(()=>new Date().setHours(15,0,0,0)));
   // Drop the sprite IPC reader and its base64 cache before exercising the
   // gallery fixture, which identifies the active GIF by its original URL.
   await page.reload();
