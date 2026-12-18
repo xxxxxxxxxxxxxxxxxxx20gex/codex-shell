@@ -17,6 +17,7 @@ pub(super) fn inspect(data: &[u8], poster: bool) -> Result<(u32, Vec<u8>), Strin
     let palette = decoder.global_palette().unwrap_or_default().to_vec();
     let area = u64::from(w) * u64::from(h);
     let mut frames = 0;
+    let mut visible = false;
     let mut duration = 0;
     let mut thumbnail = Vec::new();
     while let Some(frame) = decoder.read_next_frame().map_err(|_| "GIF 帧损坏")? {
@@ -30,15 +31,44 @@ pub(super) fn inspect(data: &[u8], poster: bool) -> Result<(u32, Vec<u8>), Strin
         } else {
             u32::from(frame.delay) * 10
         };
-        if poster && frame.buffer.iter().any(|v| Some(*v) != frame.transparent) {
+        visible = visible || frame.buffer.iter().any(|v| Some(*v) != frame.transparent);
+        if poster && visible {
             let mut encoder =
                 gif::Encoder::new(&mut thumbnail, w, h, &palette).map_err(|e| e.to_string())?;
             encoder.write_frame(frame).map_err(|e| e.to_string())?;
             break;
         }
     }
-    if frames == 0 || poster && thumbnail.is_empty() {
+    if !visible {
         return Err("GIF 不含可播放的帧".into());
     }
     Ok((if frames > 1 { duration } else { 0 }, thumbnail))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::inspect;
+
+    fn gif(indices: &[u8]) -> Vec<u8> {
+        let mut data = Vec::new();
+        {
+            let mut encoder = gif::Encoder::new(&mut data, 1, 1, &[0, 0, 0, 255, 255, 255]).unwrap();
+            for &index in indices {
+                let frame = gif::Frame::from_indexed_pixels(1, 1, vec![index], Some(0));
+                encoder.write_frame(&frame).unwrap();
+            }
+        }
+        data
+    }
+
+    #[test]
+    fn requires_a_visible_frame_for_import_and_poster_but_keeps_the_full_timeline() {
+        let empty = gif(&[0, 0]);
+        assert!(inspect(&empty, false).is_err());
+        assert!(inspect(&empty, true).is_err());
+        let delayed = gif(&[0, 1, 0]);
+        assert_eq!(inspect(&delayed, false).unwrap().0, 300);
+        let poster = inspect(&delayed, true).unwrap().1;
+        assert_eq!(inspect(&poster, false).unwrap().0, 0);
+    }
 }

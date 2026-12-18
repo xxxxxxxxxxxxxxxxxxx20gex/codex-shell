@@ -93,12 +93,16 @@ const presets = [
   ["23:00", "00:00", "sleepy"], ["00:00", "02:00", "sleepy2"],
 ];
 
+function defaultClip(clips: Clip[], role = ""): Clip {
+  const available = role ? clips.filter(c => groupOf(c)[0] === role) : clips;
+  return available.find(c => !c.label && c.tag && picks.calm.includes(c.tag))
+    ?? available.find(c => c.name === "sleep") ?? available.find(c => c.tag && picks.rest.includes(c.tag)) ?? available[0];
+}
+
 export function defaultRules(clips: Clip[]): PetRules {
-  const preview = clips.find(c => !c.label && c.tag && picks.calm.includes(c.tag));
-  const first = preview ?? clips.find(c => c.name === "sleep") ?? clips.find(c => c.tag && picks.rest.includes(c.tag)) ?? clips[0];
   const meals = clips.filter(c => !c.duplicate && c.tag && picks.meal.includes(c.tag));
   let mealIndex = 0;
-  return { automatic: true, intervalSeconds: 60, initial: first.name, role: "",
+  return { automatic: true, intervalSeconds: 60, initial: defaultClip(clips).name, role: "",
     bindings: {}, scopes: {},
     windows: presets.flatMap(([from,to,name]) => {
       if (name === "originalMeal" && !meals.length) return [];
@@ -146,7 +150,7 @@ export function withoutClip(rules: PetRules, id: string, remaining: Clip[]): Pet
   const bindings = { ...rules.bindings };
   for (const key of actionKeys) if (bindings[key]) bindings[key] = bindings[key].filter(name => name !== id);
   const role = remaining.some(c => groupOf(c)[0] === rules.role) ? rules.role : "";
-  return { ...rules, role, bindings, initial: rules.initial === id ? defaultRules(remaining).initial : rules.initial,
+  return { ...rules, role, bindings, initial: rules.initial === id ? defaultClip(remaining, role).name : rules.initial,
     windows: rules.windows.filter(slot => slot.clip !== id) };
 }
 
@@ -223,7 +227,7 @@ export function parseRules(text: string, clips: Clip[], onMissing?: () => void):
   }
   if (!Array.isArray(windows) || windows.length > 24) throw new Error("最多设置 24 个时段");
   const time = (v: unknown): v is string => typeof v === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
-  const start = known(initial) ? initial : defaultRules(clips).initial;
+  const start = known(initial) && (!role || groupOf(byName.get(initial)!)[0] === role) ? initial : defaultClip(clips, role).name;
   return { automatic, intervalSeconds, initial: start, role, bindings, scopes, windows: windows.flatMap((slot, i) => {
     if (!fields(slot, ["from", "to", "clip"]) || !time(slot.from) || !time(slot.to) || slot.from === slot.to) {
       throw new Error(`第 ${i+1} 条规则的时间或表情无效`);

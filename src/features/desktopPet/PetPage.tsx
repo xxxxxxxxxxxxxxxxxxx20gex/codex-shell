@@ -197,7 +197,7 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
           </span><ChevronRight /></button>
         </div>)}</div>
       </details>
-      <div className="pet-row"><h2>每日时段</h2><button disabled={draft.windows.length>=24} onClick={()=>change({ windows:[...draft.windows,{from:"08:00",to:"09:00",clip:draft.initial}] })}><Plus />添加时段</button></div>
+      <div className="pet-row"><h2>每日时段</h2><button disabled={draft.windows.length>=24} onClick={()=>change({ windows:[...draft.windows,{from:"08:00",to:"09:00",clip:selected.name}] })}><Plus />添加时段</button></div>
       <p>按本地时间播放，可跨午夜。重叠时优先使用靠前的规则。</p>
       {draft.windows.map((slot,i) => {
         const clip = clips.find(c=>c.name===slot.clip)!;

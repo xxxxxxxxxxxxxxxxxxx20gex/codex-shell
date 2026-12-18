@@ -192,6 +192,61 @@ it("uses saved bindings, retains them across rename, and only removes deleted re
   expect(screen.getByLabelText("发送消息").textContent).toBe("不触发");
 });
 
+it("keeps the default and new time slots in the selected role when an asset disappears", async () => {
+  const saved = JSON.stringify({ ...defaultRules(clips), initial: wave.name, role: "自定义" });
+  localStorage.setItem(rulesKey, saved);
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockResolvedValue([]);
+  main();
+  await screen.findByLabelText("播放角色");
+  click("删除表情");
+  await act(async () => click("确认删除"));
+  click("添加时段");
+  expect(screen.getByLabelText("时段 1 表情").textContent).toBe(nod.label);
+  expect(JSON.parse(localStorage.getItem(rulesKey)!).initial).toBe(nod.name);
+  expect(parseRules(saved, [original, nod], vi.fn()).initial).toBe(nod.name);
+});
+
+it("resets an obsolete scene filter after deleting its last clip", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce([original, wave]).mockResolvedValue([]);
+  main();
+  fireEvent.change(await screen.findByLabelText("场景分类"), { target: { value: "其他" } });
+  click("招手");
+  click("删除表情");
+  await act(async () => click("确认删除"));
+  expect(screen.getByRole("button", { name: "摸摸头" })).toBeTruthy();
+  expect((screen.getByLabelText("场景分类") as HTMLSelectElement).value).toBe("");
+});
+
+it("resolves GIF sources from the current library without discarding local files", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce(clips).mockResolvedValue([]);
+  main();
+  await screen.findByText("精灵图 · AI 制作");
+  click("精灵图 · AI 制作");
+  click("从 GIF 制作");
+  fireEvent.change(document.querySelector('.pet-gif-maker input[type="file"]')!, {
+    target: { files: [new File(["gif"], "local.gif")] },
+  });
+  click("工作：从表情库选择");
+  fireEvent.click(screen.getByRole("dialog").querySelector('button[title="招手"]')!);
+  click("确定");
+  click("GIF 表情");
+  click("招手");
+  click("重命名");
+  fireEvent.change(screen.getByLabelText("表情名称"), {target: {value: "挥手"}});
+  await act(async () => click("保存"));
+  click("精灵图 · AI 制作");
+  expect(screen.getByLabelText("工作：从表情库选择").textContent).toBe("挥手");
+  click("GIF 表情");
+  click("删除表情");
+  await act(async () => click("确认删除"));
+  click("精灵图 · AI 制作");
+  expect(screen.getByLabelText("待机：从表情库选择").textContent).toBe("local.gif");
+  expect(screen.getByLabelText("工作：从表情库选择").textContent).toContain("已删除");
+  expect(screen.getByText("生成预览").hasAttribute("disabled")).toBe(true);
+  click("清除工作素材");
+  expect(screen.getByText("生成预览").hasAttribute("disabled")).toBe(false);
+});
+
 it("closes the overlay and clears invalid preferences when removing the only clip", async () => {
   localStorage.setItem(modeKey, "floating");
   localStorage.setItem(rulesKey, JSON.stringify(defaultRules([wave])));

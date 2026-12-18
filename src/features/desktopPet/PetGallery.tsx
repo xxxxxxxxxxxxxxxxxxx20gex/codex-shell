@@ -12,6 +12,10 @@ export function PetGallery({clips, selected, choose, disabled, label}: GalleryPr
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(0);
   const categories = [...new Set(clips.map(c => groupOf(c)[1]))];
+  if (category && category !== "精选" && !categories.includes(category)) {
+    setCategory("");
+    setPage(0);
+  }
   const keyword = search.trim().toLowerCase();
   const filtered = clips.filter(c => {
     const [role, scene] = groupOf(c);

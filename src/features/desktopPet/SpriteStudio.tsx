@@ -12,9 +12,10 @@ import type { SpriteStore } from "./useSprite";
 import { whiteDog } from "./whiteDog";
 import type { SpritePack } from "./spriteTiming";
 
+type Draft = { sprite: Sprite; revision: number; row: number; rehearse: boolean };
+
 export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean }) {
-  const [draft, setDraft] = useState<Sprite>();
-  const [trial, setTrial] = useState(0);
+  const [draft, setDraft] = useState<Draft>();
   const [making, setMaking] = useState(false);
   const [sources, setSources] = useState<GifSources>([]);
   const [description, setDescription] = useState("");
@@ -27,8 +28,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   const sample = useRef<AbortController | null>(null);
   useEffect(() => () => sample.current?.abort(), []);
   const importing = useRef<"portrait" | "sheet" | number>("portrait");
-  const [editedRow, setEditedRow] = useState(0);
-  const preview = draft ?? store.saved;
+  const preview = draft?.sprite ?? store.saved;
   const busy = loading || store.busy;
   if (!visible) return null;
 
@@ -42,18 +42,22 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
     importing.current = kind;
     input.current?.click();
   }
+  // A new canvas starts a new preview, even when its dimensions and timing match.
+  function show(sprite: Sprite, row = 0, rehearse = false) {
+    setDraft(previous => ({ sprite, revision: (previous?.revision ?? 0) + 1, row, rehearse }));
+  }
   function tryPack(pack: SpritePack) {
     void run(async () => {
       const task = new AbortController();
       sample.current = task;
       const dog = await whiteDog(task.signal, pack);
-      if (!task.signal.aborted) { setDraft(dog); setTrial(n => n + 1); }
+      if (!task.signal.aborted) show(dog, 0, true);
     });
   }
   function commit(sprite: Sprite | undefined, active: boolean) {
     void run(async () => {
       await store.save(sprite, active);
-      setDraft(undefined); setRemoving(false); setTrial(0);
+      setDraft(undefined); setRemoving(false);
       if (!active) setStatus(sprite ? "已切回 GIF" : "已移除精灵图");
     });
   }
@@ -106,18 +110,15 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
         const target = importing.current;
         if (typeof target === "number") {
           if (!preview) throw new Error("请先选择角色");
-          setDraft(await replaceLoop(preview, target, file));
-          setEditedRow(target);
+          show(await replaceLoop(preview, target, file), target);
           setStatus(`已替换${spriteLabels[target]}循环帧，请预览后启用`);
         } else {
-          setDraft(await prepareSprite(file, target));
-          setEditedRow(0);
+          show(await prepareSprite(file, target));
         }
-        setTrial(0);
       });
     }} />
     {making ? <GifMaker sources={sources} clips={clips} onChange={setSources} onCancel={() => setMaking(false)}
-      onPreview={sprite => { setDraft(sprite); setMaking(false); setTrial(0); setEditedRow(0); }} /> :
+      onPreview={sprite => { show(sprite); setMaking(false); }} /> :
       <details className="pet-formats">
         <summary><ChevronRight aria-hidden="true" />图片规格</summary>
         <p>立绘：透明 PNG，最长边 2048 px，最多 8 MiB。</p>
@@ -127,8 +128,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
     {(error || store.error) && <p role="alert">{error || store.error}</p>}
     {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
     {!making && preview && <>
-      <SpritePreview key={`${preview.pack}:${preview.columns}:${preview.tracks.map(t => t.delays.length).join()}:${trial}`} sprite={preview} rehearse={trial > 0}
-        initialRow={draft && !trial && preview.tracks[editedRow] ? editedRow : 0}
+      <SpritePreview key={draft?.revision ?? 0} sprite={preview} rehearse={!!draft?.rehearse} initialRow={draft?.row ?? 0}
         onReplace={pick} onPrompt={row => run(async () => {
           await writeClipboardText(actionPrompt(row, description));
           setStatus("已复制，请随指令附上角色参考图。生成后选择「替换循环帧」导入 2048×256 PNG");
@@ -136,11 +136,12 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
         status={draft ? "尚未启用" : !store.active ? "已保存" : off ? "已选用，请在上方选择显示方式" : "使用中"} disabled={busy || removing}
         onTrack={(row, next) => {
           setStatus("");
-          setDraft({ ...preview, tracks: preview.tracks.map((t, i) => i === row ? next : t) });
+          const tracks = preview.tracks.map((track, i) => i === row ? next : track);
+          setDraft({ sprite: { ...preview, tracks }, row, revision: draft?.revision ?? 0, rehearse: false });
         }} />
       <footer>
         <button className="pet-export" onClick={() => download(preview)}><Download />导出 PNG</button>
-        {draft ? <button disabled={busy} onClick={() => { setDraft(undefined); setError(""); setStatus(""); setTrial(0); }}>取消预览</button> : removing ? <>
+        {draft ? <button disabled={busy} onClick={() => { setDraft(undefined); setError(""); setStatus(""); }}>取消预览</button> : removing ? <>
           <p>仅删除本地副本，保留原文件。</p>
           <button disabled={busy} onClick={() => setRemoving(false)}>取消</button>
           <button disabled={busy} onClick={() => commit(undefined, false)}>确认移除</button>

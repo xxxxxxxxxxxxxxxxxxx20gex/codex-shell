@@ -247,6 +247,14 @@ async function checkTransitions(page,panel,button,choose,player) {
   await panel.getByText(/已替换思考循环帧/).waitFor();
   await showing('思考');
   await panel.getByText(/循环第 3–10 帧/).waitFor();
+  await button('思考 第 5 帧').click();
+  const speed=panel.getByLabel('思考时长（秒）');
+  const original=await speed.inputValue();
+  await speed.fill('8');
+  await choose('替换循环帧',strip);
+  await button('暂停').waitFor();
+  await showing('思考');
+  assert.equal(await speed.inputValue(),original);
   await button('取消预览').click();
   await button('移除精灵图').click();
   await button('确认移除').click();
@@ -326,6 +334,13 @@ export async function checkSprites(page,overlay) {
   const sheet=await readFile(await file.path());
   assert.equal(sheet.readUInt32BE(16),2048);
   assert.equal(sheet.readUInt32BE(20),1536);
+  await button('工作 第 4 帧').click();
+  await panel.getByLabel('工作时长（秒）').fill('8');
+  await choose('导入精灵图',await png('sheet'));
+  await button('暂停').waitFor();
+  assert.equal(await canvas.getAttribute('aria-label'),'待机');
+  await button('工作').click();
+  assert.equal(await panel.getByLabel('工作时长（秒）').inputValue(),'0.64');
   await button('取消预览').click();
   await canvas.waitFor({state:'detached'});
   await choose('导入精灵图',await png('sheet'));
