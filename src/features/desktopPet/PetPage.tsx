@@ -51,7 +51,7 @@ export default function PetPage({ onClose, askAgent }: PluginPageProps): ReactEl
   }
   useDropPaths(page, paths => {
     if (workshop) return;
-    if (editingSprite) setError("请通过「本地制作」选择 GIF 或 PNG 文件");
+    if (editingSprite) setError("请通过「制作与导入」选择 GIF 或 PNG 文件");
     else void importGifs(paths);
   }, setError);
   async function choose() {
@@ -87,25 +87,17 @@ export default function PetPage({ onClose, askAgent }: PluginPageProps): ReactEl
   </div>;
   return <section ref={page} className="workspace-page pet-page" aria-label="桌宠管理">
     <div className="workspace-page-content" style={{ minHeight: `calc(100% + ${offset}px)` }}>
-      <header><button onClick={onClose}><ArrowLeft />返回会话</button>
-        {pet && (pet.clips.length > 0 || pet.mode !== "off") && <div className="pet-display">
-          <h2>显示方式</h2>
-          <div className="pet-options" role="group" aria-label="桌宠位置">
-            {petModes.map(({ value, label }) => <button key={value} aria-pressed={pet.mode === value}
-              disabled={pet.busy || (value !== "off" && !pet.clips.length)} onClick={() => pet.selectMode(value)}>{label}</button>)}
-          </div>
-        </div>}
+      <header>
+        <button className="pet-back" onClick={onClose}><ArrowLeft />返回会话</button>
+        {pet?.rules && <button className="pet-workshop" aria-haspopup="dialog" onClick={() => setWorkshop(true)}><Workflow aria-hidden="true" />桌宠工坊</button>}
       </header>
-      {pet?.rules && <div className="pet-row pet-appearance"><h2>桌宠形象</h2>
-        <div className="pet-options">
-          <div className="pet-views" role="group" aria-label="形象设置">
-            <button aria-pressed={!editingSprite} onClick={() => switchView(false)}>GIF 表情</button>
-            <button aria-pressed={editingSprite} onClick={() => switchView(true)}>精灵图</button>
-          </div>
-          <button className="pet-import" aria-haspopup="dialog" onClick={() => setWorkshop(true)}><Workflow aria-hidden="true" />桌宠工坊</button>
+      {pet && (pet.clips.length > 0 || pet.mode !== "off") && <div className="pet-setting">
+        <h2>显示方式</h2>
+        <div className="pet-views" role="group" aria-label="桌宠位置">
+          {petModes.map(({ value, label }) => <button key={value} aria-pressed={pet.mode === value}
+            disabled={pet.busy || (value !== "off" && !pet.clips.length)} onClick={() => pet.selectMode(value)}>{label}</button>)}
         </div>
       </div>}
-      {!!pet?.clips.length && !editingSprite && <div className="pet-gif-tools">{add}{folderActions}</div>}
       {!editingSprite && status && <p role="status">{status}</p>}
       {picking && pet?.busy && <p role="status">正在校验并导入素材…</p>}
       {pet?.error && <p role="alert">{pet.error}</p>}
@@ -118,7 +110,17 @@ export default function PetPage({ onClose, askAgent }: PluginPageProps): ReactEl
         </>}
       </div>}
       {pet?.rules && <>
-        <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite} />
+        <section className="pet-appearance" aria-label="桌宠形象">
+          <div className="pet-setting"><h2>桌宠形象</h2>
+            <div className="pet-views" role="group" aria-label="形象设置">
+              <button aria-pressed={!editingSprite} onClick={() => switchView(false)}>GIF 表情</button>
+              <button aria-pressed={editingSprite} onClick={() => switchView(true)}>精灵图</button>
+            </div>
+          </div>
+          {!!pet.clips.length && !editingSprite && add}
+          <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite} />
+        </section>
+        {!!pet.clips.length && !editingSprite && folderActions}
         {!editingSprite && sprites.active && <div className="pet-row">
           <p>正在使用精灵图，GIF 规则已保留。</p>
           <button className="pet-import" disabled={sprites.busy} onClick={() => sprites.save(sprites.saved, false).catch(reason => setError(errorMessage(reason)))}>切回 GIF</button>
@@ -187,7 +189,7 @@ function RuleEditor({ pet, rules }: { pet: PetState; rules: PetRules }) {
   return <>
     <div className="pet-row"><h2 className="pet-default-heading">
       <button aria-controls={galleryId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        <ChevronRight aria-hidden="true" />默认表情
+        默认表情<ChevronRight aria-hidden="true" />
       </button>
       {!expanded && <span title={clipLabel(selected)}>{clipLabel(selected)}</span>}
     </h2><div className="pet-options">

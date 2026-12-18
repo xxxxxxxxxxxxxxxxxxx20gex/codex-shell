@@ -13,7 +13,8 @@ function gif(count) {
 }
 
 async function checkGifMaker(page,panel,button,choose,player) {
-  await button('从 GIF 制作').click();
+  await button('制作与导入').click();
+  await panel.getByRole('menuitem',{name:'从 GIF 制作'}).click();
   assert(await button('生成预览').isDisabled());
   await button('待机：从表情库选择').click();
   const dialog=panel.getByRole('dialog',{name:'选择待机动作'});
@@ -309,8 +310,10 @@ export async function checkSprites(page,overlay) {
     return c.toDataURL().split(',')[1];
   },mode),'base64');
   async function choose(name,buffer,animated=false) {
+    const fromMenu = name==='导入精灵图' || name==='从立绘生成';
+    if (fromMenu) await button('制作与导入').click();
     const pending=page.waitForEvent('filechooser');
-    await button(name).click();
+    await (fromMenu ? panel.getByRole('menuitem',{name}) : button(name)).click();
     await (await pending).setFiles({name:animated?'test.gif':'pet.png',mimeType:animated?'image/gif':'image/png',buffer});
   }
   await button('精灵图').press('Enter');

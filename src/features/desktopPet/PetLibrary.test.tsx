@@ -227,7 +227,8 @@ it("resolves GIF sources from the current library without discarding local files
   main();
   await screen.findByText("精灵图");
   click("精灵图");
-  click("从 GIF 制作");
+  click("制作与导入");
+  fireEvent.click(screen.getByRole("menuitem", { name: "从 GIF 制作" }));
   fireEvent.change(document.querySelector('.pet-gif-maker input[type="file"]')!, {
     target: { files: [new File(["gif"], "local.gif")] },
   });

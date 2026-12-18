@@ -8,17 +8,20 @@
   align-items: center;
   gap: var(--space-2);
 }
-.pet-page :is(header, .pet-row) { flex-wrap: wrap; justify-content: space-between; margin: var(--space-4) 0 var(--space-2); }
-.pet-page header { margin: 0; padding-top: var(--space-1); }
-.pet-display { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.pet-page .pet-display h2 { font-size: var(--text-label); font-weight: 400; color: var(--text-muted); }
-.pet-page .pet-appearance { margin-block: var(--space-2); }
-.pet-views { display: grid; grid-template-columns: repeat(2, minmax(5.5em, 1fr)); padding: 2px; background: var(--surface-raised); border-radius: var(--radius-panel); }
+.pet-page header, .pet-page .pet-row { flex-wrap: wrap; justify-content: space-between; margin: var(--space-4) 0 var(--space-2); }
+.pet-page header { margin: var(--space-4) 0 var(--space-5); }
+.pet-page .pet-back { margin-left: calc(-1 * var(--space-2)); color: var(--text-muted); }
+.pet-page .pet-workshop { background: var(--surface-action); color: var(--text-on-action); font-weight: 500; padding-inline: var(--space-3); }
+.pet-page .pet-workshop:enabled:hover { background: color-mix(in srgb, var(--surface-action) 90%, var(--text-on-action)); }
+.pet-setting, .pet-appearance { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.pet-appearance { margin-top: var(--space-3); justify-content: space-between; }
+.pet-views { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(5.5em, 1fr); padding: 2px; background: var(--surface-raised); border-radius: var(--radius-panel); }
 .pet-page .pet-views button { justify-content: center; font-weight: 500; }
 .pet-page .pet-views button[aria-pressed=true] { background: var(--surface-reading); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-default); }
 .pet-page .pet-views button[aria-pressed=true]:hover { background: var(--surface-reading); }
-.pet-gif-tools { border-top: 1px solid var(--border-subtle); margin-top: var(--space-3); padding-top: var(--space-2); }
-.pet-gif-tools > .pet-options { justify-content: flex-end; }
+.pet-appearance > .pet-options { gap: var(--space-1); padding: 0; }
+.pet-appearance > .pet-options button { font-size: var(--text-label); gap: var(--space-1); }
+.pet-appearance > .pet-options svg { width: var(--icon-size-inline); height: var(--icon-size-inline); }
 .pet-page h2 { font-size: var(--text-title); font-weight: 600; margin: 0; }
 .pet-page p, .pet-row > span { margin: 0; color: var(--text-muted); font-size: var(--text-label); overflow-wrap: anywhere; }
 .pet-page p[role=alert] { color: var(--accent-danger); }
@@ -114,33 +117,38 @@
 .pet-page footer button { flex: none; }
 .pet-page footer p { margin-right: auto; }
 .pet-page .pet-apply:enabled { background: var(--surface-action); color: var(--text-on-action); }
-.pet-studio { --pet-preview-width: clamp(148px, 26cqw, 192px); border-top: 1px solid var(--border-subtle); margin-top: var(--space-3); }
-.pet-page .pet-sources { margin: var(--space-2) 0 0; }
-.pet-studio .pet-options { flex-wrap: wrap; gap: var(--space-1); }
+.pet-studio { --pet-preview-width: clamp(148px, 26cqw, 192px); width: 100%; min-width: 0; }
+.pet-gif-maker { padding-top: var(--space-3); }
 .pet-studio button { font-size: var(--text-label); gap: var(--space-1); }
 .pet-studio svg { width: var(--icon-size-inline); height: var(--icon-size-inline); }
 .pet-studio > p[role] { margin-top: var(--space-2); }
 .pet-pack-picker { position: relative; }
-.pet-pack-picker > button { gap: var(--space-2); }
+.pet-sources .pet-pack-picker:first-child > button { background: var(--surface-panel); box-shadow: inset 0 0 0 1px var(--border-default); }
 .pet-pack-picker > button[aria-expanded=true] { background: var(--surface-selected); color: var(--text-primary); }
 .pet-pack-picker > button[aria-disabled=true]:enabled { cursor: progress; }
 .pet-pack-menu {
-  position: absolute; z-index: 2; top: calc(100% + var(--space-1)); left: 0;
-  width: var(--pet-preview-width); max-height: min(40vh, 20rem); overflow-y: auto; overscroll-behavior: contain;
+  position: absolute; z-index: 3; top: calc(100% + var(--space-1)); right: 0;
+  width: 176px; max-height: min(40vh, 20rem); overflow-y: auto; overscroll-behavior: contain;
   padding: var(--space-1); background: var(--surface-panel); border: 1px solid var(--border-default);
   border-radius: var(--radius-panel); box-shadow: var(--shadow-popover);
 }
 .pet-pack-menu p { padding: var(--space-1) var(--space-2); }
-.pet-pack-menu button {
-  width: 100%; min-height: var(--control-height); justify-content: space-between; text-align: left;
+.pet-appearance > .pet-options .pet-pack-menu button {
+  width: 100%; min-height: var(--control-height); gap: var(--space-2); text-align: left;
   font-size: var(--text-ui); border-radius: var(--radius-sm); overflow-wrap: anywhere; outline-offset: -2px;
 }
 .pet-pack-menu button:is(:hover:enabled,:focus-visible,[aria-current=true]) { background: var(--surface-selected); color: var(--text-primary); }
-.pet-pack-menu small { flex: none; font-size: var(--text-label); }
+.pet-pack-menu small { margin-left: auto; flex: none; font-size: var(--text-label); }
+@container (max-width: 460px) {
+  .pet-pack-picker:first-child .pet-pack-menu { left: 0; right: auto; }
+  .pet-views { grid-auto-columns: minmax(4.75em,1fr); }
+}
 .pet-gif-source { display: grid; align-items: center; grid-template-columns: 3em minmax(0,1fr) auto 32px; gap: var(--space-2); margin-top: var(--space-2); }
 .pet-gif-source button { white-space: nowrap; }
 .pet-export { margin-right: auto; }
-.pet-frame-preview { margin-top: var(--space-3); border-top: 1px solid var(--border-subtle); font-variant-numeric: tabular-nums; }
+.pet-frame-preview { margin-top: var(--space-2); border-top: 1px solid var(--border-subtle); font-variant-numeric: tabular-nums; }
+.pet-action-panel { min-width: 0; }
+.pet-page .pet-chain-tools [data-chain] { background: var(--surface-selected); color: var(--text-primary); font-weight: 500; }
 .pet-frame-preview .pet-frame-toggle { color: var(--text-secondary); font-weight: 500; padding-left: 0; }
 .pet-frame-preview button[aria-expanded=true] svg { transform: rotate(90deg); }
 .pet-frame-layout { display: grid; grid-template-columns: var(--pet-preview-width) minmax(0, 1fr); align-items: start; gap: var(--space-5); padding-top: var(--space-4); }

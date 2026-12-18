@@ -2,8 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：[桌宠工坊 AI 编排](../../src/features/desktopPet/README.md#ai-编排)输入区在画布底部居中，独立于左侧动作库，最多展开四行。发送与停止共用固定位置，错误在输入上方显示。成功修改可整轮撤销，保存与启用仍由用户决定。
-- 素材选择：[精灵图](../../src/features/desktopPet/README.md#精灵图)的内置包统一通过「素材包」菜单按系列试用，区分预览和当前使用状态。选择不会直接启用，也不改变动作库分类和本地导入流程。
+- 最近变更：[桌宠管理页](../../src/features/desktopPet/README.md#使用与配置)将工坊入口放在页顶；显示方式和形象类型分行对齐。素材操作随形象类型切换，精灵图的本地制作与导入共用一个菜单，试用内置素材包仍需手动启用。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-18
 

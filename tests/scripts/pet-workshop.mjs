@@ -37,6 +37,45 @@ async function checkTabs(page) {
     }
   }
   await panel.evaluate(el=>el.scrollTop=0);
+  await sprite.click();
+  await tab('素材包').click();
+  await panel.getByRole('menuitem',{name:'双狗联动'}).click();
+  await tab('停止连播').click({timeout:15000});
+  await tab('待机').click();
+  for (const [width,height] of sizes) {
+    await page.setViewportSize({width,height});
+    await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
+    for (const theme of ['light','dark']) {
+      await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.querySelector('.app-shell').dataset.theme=t;},theme);
+      await panel.evaluate(el=>el.scrollTop=0);
+      await screenshot(panel,`${theme}-appearance-${width}.png`);
+      assert(await panel.evaluate(el=>{
+        const [display,appearance]=[...el.querySelectorAll('.pet-setting h2')].map(h=>h.getBoundingClientRect());
+        const [modes,views]=[...el.querySelectorAll('.pet-views')].map(g=>g.getBoundingClientRect());
+        const workshop=el.querySelector('.pet-workshop').getBoundingClientRect();
+        const sources=el.querySelector('.pet-sources').getBoundingClientRect();
+        return el.scrollWidth<=el.clientWidth && display.left===appearance.left && modes.left===views.left &&
+          workshop.bottom<=display.top && modes.bottom<=views.top && views.right<=sources.left;
+      }),`Misaligned pet settings at ${width} / ${theme}`);
+      const create=tab('制作与导入');
+      await create.press('Enter');
+      const menu=panel.getByRole('menu',{name:'制作与导入'});
+      const first=menu.getByRole('menuitem').first();
+      assert(await first.evaluate(el=>el===document.activeElement));
+      await first.press('End');
+      const last=menu.getByRole('menuitem').last();
+      assert(await last.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return el===document.activeElement && el.contains(document.elementFromPoint(r.right-5,r.bottom-5));
+      }));
+      await screenshot(panel,`${theme}-sources-${width}.png`);
+      await last.press('Escape');
+      await menu.waitFor({state:'hidden'});
+      assert(await create.evaluate(el=>el===document.activeElement));
+    }
+  }
+  await tab('取消预览').click();
+  await gif.click();
   await page.setViewportSize({width:1280,height:780});
 }
 
