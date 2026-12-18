@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { actionKeys, poolsFor } from "./petRules";
-import { actionPrompt, columns, companionPack, prepareSprite, rows, sleepPack, sleepRow, spritePack, spritePrompt, whitePack } from "./sprite";
+import { columns, companionPack, prepareSprite, rows, sleepPack, sleepRow, spritePack, whitePack } from "./sprite";
+import { spriteGuide } from "./spriteGuide";
 import { dog as extra, whiteClips as extraClips, linkedPreview, pages } from "./dogAtlas";
 import { role, roleCount } from "./companion";
 import { playbackClock, transition } from "./spritePlayback";
@@ -89,8 +90,6 @@ it("retains portable desk markers, validates boundaries and never selects extra 
   for (const invalid of [0, 3, -1, 1.5]) await expect(read(invalid)).rejects.toThrow("无效");
   await expect(read(1, 2)).rejects.toThrow("无效");
   expect(poolsFor(companionPack.clips, companionPack.rules).idle).toEqual([]);
-  expect(spritePrompt("原创角色", true, true)).toContain("2048×3328");
-  expect(actionPrompt(role.reply, "")).toContain("2048×256");
 });
 
 it("exits once through neutral, enters once and loops only the retimed middle", () => {
@@ -172,13 +171,25 @@ it("binds every event to one valid row, with no unrelated GIF or random idle sub
   }
 });
 
-it("describes the same frame order the player uses, and keeps the portrait request separate", () => {
-  const prompt = spritePrompt("橘色围巾", true);
-  expect(prompt).toContain("橘色围巾");
-  expect(prompt).toContain("2048×1536");
-  expect(prompt).toContain("8 列 6 行");
-  rows.forEach((row, i) => expect(prompt).toContain(`${i+1}. ${row.cue}`));
-  expect(spritePrompt("橘色围巾", false)).not.toContain(rows[1].cue);
+it("indexes each live action once, with separate source counts and actual trigger candidates", () => {
+  const guide = spriteGuide(13, "friends-v1");
+  expect(guide.sourceCount).toBe(73);
+  expect(guide.categories.map(c => c.count)).toEqual([13, 18, 23, 25]);
+  const rows = guide.categories.flatMap(c => c.groups.flatMap(g => g.rows));
+  expect(rows.sort((a, b) => a - b)).toEqual(guide.clips.map(c => c.row));
+  expect(guide.usage.every(labels => labels.size > 0)).toBe(true);
+  expect(guide.usage[role.work]).toContain("工作接力");
+  expect(guide.usage[guide.clips.find(c => c.label === "吃饭")!.row]).toContain("12:00–13:00");
+  const white = spriteGuide(13, "white-v1");
+  expect(white.sourceCount).toBe(15);
+  expect(white.categories.map(c => c.count)).toEqual([13, 8]);
+  expect(white.usage[role.done].size).toBe(0);
+  expect(white.usage[role.cheer]).toContain("任务完成");
+  for (const count of [6, 7, 13]) {
+    const local = spriteGuide(count);
+    expect(local.sourceCount).toBe(0);
+    expect(local.clips).toHaveLength(count);
+  }
 });
 
 it("rejects oversized, malformed, wrong-grid and animated PNGs before allocating a canvas", async () => {

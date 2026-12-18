@@ -225,8 +225,8 @@ it("resets an obsolete scene filter after deleting its last clip", async () => {
 it("resolves GIF sources from the current library without discarding local files", async () => {
   vi.mocked(invoke).mockResolvedValueOnce(clips).mockResolvedValue([]);
   main();
-  await screen.findByText("精灵图 · AI 制作");
-  click("精灵图 · AI 制作");
+  await screen.findByText("精灵图");
+  click("精灵图");
   click("从 GIF 制作");
   fireEvent.change(document.querySelector('.pet-gif-maker input[type="file"]')!, {
     target: { files: [new File(["gif"], "local.gif")] },
@@ -239,12 +239,12 @@ it("resolves GIF sources from the current library without discarding local files
   click("重命名");
   fireEvent.change(screen.getByLabelText("表情名称"), {target: {value: "挥手"}});
   await act(async () => click("保存"));
-  click("精灵图 · AI 制作");
+  click("精灵图");
   expect(screen.getByLabelText("工作：从表情库选择").textContent).toBe("挥手");
   click("GIF 表情");
   click("删除表情");
   await act(async () => click("确认删除"));
-  click("精灵图 · AI 制作");
+  click("精灵图");
   expect(screen.getByLabelText("待机：从表情库选择").textContent).toBe("local.gif");
   expect(screen.getByLabelText("工作：从表情库选择").textContent).toContain("已删除");
   expect(screen.getByText("生成预览").hasAttribute("disabled")).toBe(true);

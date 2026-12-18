@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Copy, Download, Film, ImagePlus, Import, PawPrint, Sparkles, Trash2 } from "lucide-react";
+import { ChevronRight, Download, Film, ImagePlus, Import, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
-import { writeClipboardText } from "../threads/clipboard";
-import { actionPrompt, columns, packSize, prepareSprite, rows, sheetSize, spriteFile, spriteLabels, spritePrompt, type Sprite } from "./sprite";
+import { packSize, prepareSprite, sheetSize, spriteFile, spriteLabels, type Sprite } from "./sprite";
 import { replaceLoop } from "./replaceLoop";
-import { roleCount } from "./companion";
 import { GifMaker, type GifSources } from "./GifMaker";
 import type { Clip } from "./petRules";
 import { SpritePreview } from "./SpritePreview";
@@ -14,12 +12,14 @@ import type { SpritePack } from "./spriteTiming";
 
 type Draft = { sprite: Sprite; revision: number; row: number; rehearse: boolean };
 
+function artwork(sprite: Sprite) {
+  return sprite.pack === "friends-v1" ? "双狗联动" : sprite.pack ? "小白" : "本地精灵图";
+}
+
 export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean }) {
   const [draft, setDraft] = useState<Draft>();
   const [making, setMaking] = useState(false);
   const [sources, setSources] = useState<GifSources>([]);
-  const [description, setDescription] = useState("");
-  const [method, setMethod] = useState("portrait");
   const [removing, setRemoving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -31,6 +31,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   const preview = draft?.sprite ?? store.saved;
   const busy = loading || store.busy;
   if (!visible) return null;
+  const active = off ? "桌宠已关闭" : `当前使用：${store.active ? artwork(store.active) : "GIF 表情"}`;
 
   async function run(task: () => Promise<void>) {
     setLoading(true); setError(""); setStatus("");
@@ -70,32 +71,12 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   }
 
   return <div className="pet-studio">
-    <div className="pet-row">
-      <h2><PawPrint aria-hidden="true" />内置角色</h2>
-      <div className="pet-options">
+    <div className="pet-row pet-sources">
+      <div className="pet-options" role="group" aria-label="内置角色">
         <button disabled={busy || removing || making} onClick={() => tryPack("white-v1")}>试用小白</button>
         <button className="pet-import" disabled={busy || removing || making} onClick={() => tryPack("friends-v1")}>试用双狗联动</button>
       </div>
-    </div>
-    <div className="pet-row">
-      <h2><Sparkles aria-hidden="true" />AI 制作</h2>
-      <select aria-label="制作方式" value={method} onChange={e => { setMethod(e.target.value); setStatus(""); }}>
-        <option value="portrait">单张立绘 · 自动动效</option><option value="sheet">逐帧绘制 · {columns * rows.length} 格</option>
-        <option value="pack">完整角色包 · {roleCount} 动作</option>
-      </select>
-    </div>
-    <div className="pet-description">
-      <input aria-label="角色描述" maxLength={600} placeholder="描述角色的外形、配色和特征" value={description}
-        onChange={e => { setDescription(e.target.value); setStatus(""); }} />
-      <button className="pet-import" disabled={busy || !description.trim()} onClick={() => run(async () => {
-        await writeClipboardText(spritePrompt(description, method !== "portrait", method === "pack"));
-        setStatus("已复制，返回会话粘贴并发送即可");
-      })}><Copy />复制制作指令</button>
-    </div>
-    <p>将指令粘贴到已启用 image-gen 的会话。发送后生图渠道可能收费。</p>
-    <div className="pet-row">
-      <h2>本地制作</h2>
-      <div className="pet-options">
+      <div className="pet-options" role="group" aria-label="本地制作">
         <button disabled={busy || removing || making} onClick={() => pick("portrait")}><ImagePlus />从立绘生成</button>
         <button disabled={busy || removing} aria-expanded={making} onClick={() => {
           setMaking(!making); setError(""); setStatus("");
@@ -129,11 +110,8 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
     {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
     {!making && preview && <>
       <SpritePreview key={draft?.revision ?? 0} sprite={preview} rehearse={!!draft?.rehearse} initialRow={draft?.row ?? 0}
-        onReplace={pick} onPrompt={row => run(async () => {
-          await writeClipboardText(actionPrompt(row, description));
-          setStatus("已复制，请随指令附上角色参考图。生成后选择「替换循环帧」导入 2048×256 PNG");
-        })}
-        status={draft ? "尚未启用" : !store.active ? "已保存" : off ? "已选用，请在上方选择显示方式" : "使用中"} disabled={busy || removing}
+        onReplace={pick}
+        title={artwork(preview)} status={draft ? `仅预览 · ${active}` : !store.active ? `已保存 · ${active}` : off ? "已选用，桌宠已关闭" : "使用中"} disabled={busy || removing}
         onTrack={(row, next) => {
           setStatus("");
           const tracks = preview.tracks.slice();

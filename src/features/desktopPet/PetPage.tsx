@@ -75,7 +75,7 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
       <button className="pet-apply" onClick={()=>importFolder(true)}>仅精选 · {curated.size}</button></div>
   </div>;
   return <section ref={page} className="workspace-page pet-page" aria-label="桌宠管理">
-    <div className="workspace-page-content">
+    <div className="workspace-page-content" data-sprites={editingSprite}>
       <header><button onClick={onClose}><ArrowLeft />返回会话</button>
         {!!pet?.clips.length && !editingSprite && add}
       </header>
@@ -102,7 +102,7 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
         <div className="pet-row"><h2>桌宠形象</h2>
           <div className="pet-options" role="group" aria-label="形象设置">
             <button aria-pressed={!editingSprite} onClick={() => setStudio(false)}>GIF 表情</button>
-            <button aria-pressed={editingSprite} onClick={() => setStudio(true)}>精灵图 · AI 制作</button>
+            <button aria-pressed={editingSprite} onClick={() => setStudio(true)}>精灵图</button>
           </div>
         </div>
         <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite} />

@@ -1,11 +1,18 @@
-import { atDesk, role } from "./companion";
+import { atDesk, role, roleCount } from "./companion";
 import { actorOf, atlasClips, dog } from "./dogAtlas";
-import { defaultRules, type Clip } from "./petRules";
-import { companionPack } from "./sprite";
+import { defaultRules, type Clip, type PetRules } from "./petRules";
+import { companionPack, sleepPack, sleepRow, spritePack, whitePack, type Sprite } from "./sprite";
 import type { Gesture } from "./usePetGestures";
 
 const clips = [...companionPack.clips, ...atlasClips];
 const names = (...rows: number[]) => rows.map(row => clips[row].name);
+
+export function spriteLibrary(count: number, pack?: Sprite["pack"]): { clips: (Clip & {row: number; label: string})[]; rules: PetRules } {
+  if (count !== roleCount) return count > sleepRow ? sleepPack : spritePack;
+  if (pack === "friends-v1") return friendsPack;
+  if (pack === "white-v1") return whitePack;
+  return companionPack;
+}
 
 // The brief lead-in is played once; the last pose keeps working until the
 // next shift. A handoff never implies that the user's task has succeeded.

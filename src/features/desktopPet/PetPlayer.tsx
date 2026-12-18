@@ -3,9 +3,9 @@ import { poolsFor, type Clip, type PetRules } from "./petRules";
 import { picks } from "./petCatalog";
 import { PetImage } from "./PetImage";
 import { SpriteFrame } from "./SpriteFrame";
-import { companionPack, sleepPack, sleepRow, spritePack, whitePack, type Sprite } from "./sprite";
+import { companionPack, whitePack, type Sprite } from "./sprite";
 import { dog, pageFor } from "./dogAtlas";
-import { friendsGesture, friendsPack, sameCast, thinkingRow } from "./dogLife";
+import { friendsGesture, sameCast, spriteLibrary, thinkingRow } from "./dogLife";
 import { role, roleCount } from "./companion";
 import type { Pace, ScheduleEnd } from "./spritePlayback";
 import type { Mood, Reaction } from "./usePetReaction";
@@ -29,13 +29,6 @@ export type PetControls = {
 
 type Props = Partial<Mood> & { clips: Clip[]; rules: PetRules; onDrag?: () => void; docked?: boolean; lastMeal?: RefObject<string>; ref?: Ref<PetControls> };
 
-function spriteLibrary(sprite: Sprite): Pick<Props, "clips" | "rules"> {
-  if (sprite.tracks.length !== roleCount) return sprite.tracks[sleepRow] ? sleepPack : spritePack;
-  if (sprite.pack === "friends-v1") return friendsPack;
-  if (sprite.pack === "white-v1") return whitePack;
-  return companionPack;
-}
-
 // Keep playing the current scene while a transient typing/thinking signal settles.
 function useSteadyActivity(phase: Mood["phase"] | undefined, active: boolean) {
   const [shown, setShown] = useState<{ phase: Mood["phase"]; until: number }>();
@@ -55,7 +48,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   const companion = sprite?.tracks.length === roleCount ? sprite : undefined;
   const friends = companion?.pack === "friends-v1";
   const linked = !!companion?.pack;
-  const { clips, rules } = sprite ? spriteLibrary(sprite) : gif;
+  const { clips, rules } = sprite ? spriteLibrary(sprite.tracks.length, sprite.pack) : gif;
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
   const { pools, manual, byName, themed, customized } = library;

@@ -1,10 +1,11 @@
-import { memo, useCallback, useEffect, useState, type KeyboardEvent } from "react";
-import { ChevronRight, Copy, Import, ListVideo, Pause, Play, Square } from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { ChevronRight, Import, ListVideo, Pause, Play, Square } from "lucide-react";
 import { sleepRow, spriteLabels, type Sprite } from "./sprite";
 import { SpriteFrame } from "./SpriteFrame";
 import { switchPause, type ScheduleEnd } from "./spritePlayback";
 import { rehearsals, role, roleCount } from "./companion";
-import { actorOf, atlasClips, linkedPreview } from "./dogAtlas";
+import { actorOf, baseSources, linkedPreview } from "./dogAtlas";
+import { spriteGuide } from "./spriteGuide";
 import { stories } from "./dogLife";
 import { loopDelays, maxDuration, minimumDuration, originalDuration, setLoop, type Timing } from "./spriteTiming";
 
@@ -67,25 +68,24 @@ const full = rehearsals.flatMap(run => run.steps);
 // Consecutive scenes share one full idle cycle at the handoff.
 const solo = full.filter(([row], i) => row !== role.idle || full[i - 1]?.[0] !== row);
 const together = stories.flatMap(run => run.steps);
-const casts = ["小白", "小黄", "双狗"].map(actor => ({ actor, clips: atlasClips.filter(c => actorOf(c.row) === actor) }));
-const groups = [
-  { label: "日常", slots: [role.idle, role.wait, role.done, role.sad, role.wave] },
-  { label: "办公", slots: [role.work, role.think, role.cheer, role.look, role.reply] },
-  { label: "休息", slots: [role.stretch, role.tired, role.sleep] },
-];
 
-export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onReplace, onPrompt, initialRow }: {
-  sprite: Sprite; status: string; disabled: boolean; onTrack: (row: number, track: Timing) => void; rehearse: boolean;
-  onReplace: (row: number) => void; onPrompt: (row: number) => void; initialRow: number;
+export function SpritePreview({ sprite, title, status, disabled, onTrack, rehearse, onReplace, initialRow }: {
+  sprite: Sprite; title: string; status: string; disabled: boolean; onTrack: (row: number, track: Timing) => void; rehearse: boolean;
+  onReplace: (row: number) => void; initialRow: number;
 }) {
   const hasSleep = !!sprite.tracks[sleepRow];
   const companion = sprite.tracks.length === roleCount;
   const friends = sprite.pack === "friends-v1";
+  const guide = useMemo(() => spriteGuide(sprite.tracks.length, sprite.pack), [sprite.tracks.length, sprite.pack]);
+  const [category, setCategory] = useState(0);
+  const [selectedStep, setSelectedStep] = useState<number[]>();
   const all = friends ? together : sprite.pack ? solo : companion ? full : classic;
   const sequences = friends ? stories : sprite.pack ? [...rehearsals, linkedPreview] : rehearsals;
   const [run, setRun] = useState(hasSleep && rehearse ? { steps: all, index: 0 } : null);
   const [unavailable, setUnavailable] = useState(false);
-  const stopOnFailure = useCallback(() => { setRun(null); setUnavailable(true); }, []);
+  const stopOnFailure = useCallback(() => {
+    setRun(null); setSelectedStep(undefined); setUnavailable(true); setCursor({row: 0, start: 0, paused: false});
+  }, []);
   const rehearsing = !!run;
   const [ready, setReady] = useState<{ run: typeof run; duration: number }>();
   const begin = useCallback((duration: number, schedule?: ScheduleEnd) => {
@@ -105,85 +105,115 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
     const timer = window.setTimeout(() => setRun(last ? null : { steps, index: index + 1 }), dwell);
     return () => window.clearTimeout(timer);
   }, [ready, run]);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(!sprite.pack);
   const [cursor, setCursor] = useState({ row: initialRow, start: 0, paused: false });
   const [frame, setFrame] = useState(0);
   const { start, paused } = cursor;
   const row = run ? run.steps[run.index][0] : cursor.row;
   function play(steps: number[][]) {
     setUnavailable(false);
+    setSelectedStep(undefined);
     setCursor({ row: 0, start: 0, paused: false });
     setRun({ steps, index: 0 });
   }
   const track = sprite.tracks[cursor.row];
-  const count = track.delays.length;
+  const count = track?.delays.length ?? 0;
   const variable = hasSleep || sprite.tracks.some(t => t.useIdle || t.delays.length !== sprite.columns);
-  const first = track.enter ?? 0, last = count - 1 - (track.exit ?? 0);
+  const first = track?.enter ?? 0, last = count - 1 - (track?.exit ?? 0);
   const width = sprite.columns;
   const lines = variable ? Array.from({ length: Math.ceil(count / width) }, (_, i) => ({ r: row, offset: i * width }))
     : sprite.tracks.map((_, r) => ({ r, offset: 0 }));
-  function pose(r: number) {
-    return <button key={r} aria-pressed={r === row} onClick={() => {
-      setUnavailable(false); setRun(null); setCursor({ row: r, start: 0, paused: false });
-    }}>{spriteLabels[r]}</button>;
+  function select(r: number, step?: number[]) {
+    setSelectedStep(step);
+    setUnavailable(false); setRun(null); setCursor({ row: r, start: 0, paused: false });
+    setCategory(r < roleCount ? 0 : guide.categories.findIndex(c => c.name === actorOf(r)));
   }
+  function pose(r: number) {
+    return <button key={r} aria-pressed={r === row} onClick={() => select(r)}>{guide.clips[r].label}</button>;
+  }
+  const current = guide.clips[row];
+  const related = sequences.filter(s => s.steps.some(([r]) => r === row));
+  const step = run ? run.steps[run.index] : selectedStep;
+  const scene = (step && sequences.find(s => s.steps.includes(step))) || related[0] || sequences[0];
+  const sequence = companion ? scene.steps : classic;
+  const editable = !run && !!track && category === 0;
 
   return <section className="pet-frame-preview" aria-label="动作预览">
     <div className="pet-row">
-      <h2>{friends ? "小白 · 小黄 · 双狗" : "动作预览"}</h2>
+      <h2>{title}<span>{guide.clips.length} 个动作{sprite.pack && ` · ${guide.sourceCount} 份内置素材`}</span></h2>
       {unavailable ? <p role="alert">扩展动作加载失败，请重新试播联动</p> : <p role="status">{status}</p>}
     </div>
     <div className="pet-frame-layout">
       <div className="pet-sheet">
-        <SpriteFrame sprite={sprite} row={row} start={paused || start ? start : undefined} paused={paused} onFrame={setFrame}
+        <SpriteFrame sprite={sprite} row={row} start={paused || start ? start : undefined} paused={paused} onFrame={run ? undefined : setFrame}
           pace={sprite.pack && rehearsing ? "story" : undefined} onReady={rehearsing ? begin : undefined} onUnavailable={stopOnFailure} />
         <div className="pet-transport">
-          {run ? <button aria-label="停止连播" title="停止连播" onClick={() => setRun(null)}><Square /></button> :
+          {run ? <button aria-label="停止连播" title="停止连播" onClick={() => select(row, step)}><Square /></button> :
             <button aria-label={paused ? "播放" : "暂停"} title={paused ? "播放" : "暂停"}
-              onClick={() => setCursor({ row, start: Math.min(frame, count - 1), paused: !paused })}>
+              onClick={() => setCursor({ row, start: count ? Math.min(frame, count - 1) : frame, paused: !paused })}>
               {paused ? <Play /> : <Pause />}
             </button>}
-          <span>{friends && `${actorOf(row)} · `}{spriteLabels[row] ?? atlasClips.find(clip => clip.row === row)?.label}</span>
-          <span>{run ? `${run.index + 1}/${run.steps.length}` : `${Math.min(frame + 1, count)}/${count}`}</span>
+          <span>{friends && `${actorOf(row)} · `}{current.label}</span>
+          {run && <span>{run.index + 1}/{run.steps.length}</span>}
+        </div>
+        {run && <progress className="pet-run-progress" aria-label="连播进度" max={run.steps.length} value={run.index + 1} />}
+        <div className="pet-action-info">
+          <p><strong>触发</strong>{Array.from(guide.usage[row]).join("、") || "仅手动试播"}</p>
+          {companion && <p><strong>示例链</strong>{related.map(s => s.name).join("、") || "未编入示例"}</p>}
+          <p><strong>素材</strong>{current.tag ? `${current.tag}.gif` : sprite.tracks[row].useIdle ? "复用待机帧" : `PNG 第 ${row + 1} 轨 · ${sprite.tracks[row].delays.length} 帧`}</p>
         </div>
       </div>
-      <div>
+      <div className="pet-action-panel">
         {hasSleep && <div className="pet-sequences" role="group" aria-label="试播行为链">
+          <strong>示例链</strong>
           <button onClick={() => play(all)} aria-pressed={run?.steps === all}><ListVideo />动作连播</button>
-          {companion && sequences.map(({ name, steps }) => <button key={name} aria-pressed={run?.steps === steps}
+          {companion && sequences.map(({ name, steps }) => <button key={name} aria-pressed={run?.steps === steps} data-scene={steps === scene?.steps}
             onClick={() => play(steps)}>{name}</button>)}
-          {friends && <select aria-label="试播扩展动作" value="" onChange={e => play([[Number(e.target.value), 0]])}>
-            <option disabled value="">更多动作</option>
-            {casts.map(({ actor, clips }) => <optgroup key={actor} label={actor}>
-              {clips.map(clip => <option key={clip.row} value={clip.row}>{clip.label}</option>)}
-            </optgroup>)}
-          </select>}
         </div>}
-        {companion ? <div className="pet-pose-groups">{groups.map(({ label, slots }) =>
-          <div key={label} role="group" aria-label={`${label}动作`}><span>{label}</span>{slots.map(pose)}</div>
+        {hasSleep && <div className="pet-chain" role="group" aria-label="试播顺序">
+          {sequence.map(([r], i) => <div key={i}>
+            {i > 0 && <ChevronRight aria-hidden="true" />}
+            <button aria-label={`查看第 ${i + 1} 步：${guide.clips[r].label}`}
+              aria-current={(step ? step === sequence[i] : sequence.findIndex(([n]) => n === row) === i) ? "step" : undefined} onClick={() => select(r, sequence[i])}>
+              {friends && <small>{actorOf(r)}</small>}{guide.clips[r].label}
+            </button>
+          </div>)}
+        </div>}
+        {sprite.pack && <div className="pet-categories" role="group" aria-label="动作分类">
+          <strong>动作库</strong>
+          {guide.categories.map(({name, count}, i) => <button key={name} aria-pressed={category === i} onClick={() => setCategory(i)}>
+            {name}<span>{count}</span></button>)}
+        </div>}
+        {companion ? <div className="pet-pose-groups">{guide.categories[category].groups.map(({ label, rows }) =>
+          <div key={label} role="group" aria-label={`${label}动作`}><span>{label}</span>{rows.map(pose)}</div>
         )}</div> : (variable || !expanded) && <div className="pet-poses">{sprite.tracks.map((_, r) => pose(r))}</div>}
-        {run && <progress className="pet-run-progress" aria-label="连播进度" max={run.steps.length} value={run.index + 1} />}
-        {!run && <button className="pet-frame-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {editable && <button className="pet-frame-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           <ChevronRight aria-hidden="true" />逐帧预览 · {variable ? `${count} 帧` : `${width} 列 × ${sprite.tracks.length} 行`}
         </button>}
-        {!rehearsing && <Duration key={`${row}:${track.duration}`} label={spriteLabels[row]} track={track} disabled={disabled} change={duration => onTrack(row, { ...track, duration })} />}
-        {!rehearsing && !!(track.enter || track.exit) && <p>入场 {first} 帧 · 循环第 {first+1}–{last+1} 帧 · 退场 {track.exit ?? 0} 帧</p>}
-        {!rehearsing && <div className="pet-poses">
-          <button disabled={disabled} onClick={() => onPrompt(row)}><Copy />复制动作指令</button>
+        {editable && expanded && <>
+        <Duration key={`${row}:${track.duration}`} label={spriteLabels[row]} track={track} disabled={disabled} change={duration => onTrack(row, { ...track, duration })} />
+        {!!(track.enter || track.exit) && <p>入场 {first} 帧 · 循环第 {first+1}–{last+1} 帧 · 退场 {track.exit ?? 0} 帧</p>}
+        <div className="pet-poses">
           <button disabled={disabled} onClick={() => onReplace(row)}><Import />替换循环帧</button>
-        </div>}
+        </div>
         {paused && !track.useIdle && <div className="pet-poses">
           <button disabled={disabled || start > last || start === first} onClick={() => onTrack(row, setLoop(track, start, last))}>设为循环起点</button>
           <button disabled={disabled || start < first || start === last} onClick={() => onTrack(row, setLoop(track, first, start))}>设为循环终点</button>
           <button disabled={disabled || (!track.enter && !track.exit)} onClick={() => onTrack(row, setLoop(track, 0, count - 1))}>整段循环</button>
         </div>}
-        {!rehearsing && expanded && <table className="pet-frames" aria-label="动作帧表">
+        <table className="pet-frames" aria-label="动作帧表">
           {!variable && <thead><tr><th scope="col">动作</th>{Array.from({ length: width }, (_, c) => <th key={c} scope="col">{c+1}</th>)}</tr></thead>}
           <tbody>{lines.map(({ r, offset }) => <FrameLine key={`${r}:${offset}`} sprite={sprite} variable={variable}
             r={r} offset={offset} cursor={cursor} select={setCursor}
             current={r === row && frame >= offset && frame < offset + width ? frame : -1} />)}</tbody>
-        </table>}
+        </table></>}
       </div>
     </div>
+    {sprite.pack && <details className="pet-formats pet-source-files">
+      <summary><ChevronRight aria-hidden="true" />内置素材明细</summary>
+      <p>原版基础包由 {baseSources.length} 份素材合成 {sprite.tracks.length} 个动作，实际画面以当前 PNG 为准。</p>
+      <ul>{baseSources.map(name => <li key={name}>小白/{name}.gif</li>)}</ul>
+      <p>另外 {guide.clips.length - sprite.tracks.length} 份扩展素材按需读取，点击动作可查看对应文件。导出 PNG 仅含基础包。</p>
+    </details>}
   </section>;
 }

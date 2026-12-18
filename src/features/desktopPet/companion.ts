@@ -3,14 +3,7 @@ export const role = {
   idle: 0, work: 1, wait: 2, done: 3, sad: 4, wave: 5, sleep: 6,
   think: 7, cheer: 8, look: 9, reply: 10, stretch: 11, tired: 12,
 } as const;
-export const extras = [
-  ["思考", "电脑原位，停下打字，微微抬头思考"],
-  ["欢呼", "电脑原位，抬起双手欢呼，再放下"],
-  ["探头", "电脑原位，从屏幕后探头看向用户"],
-  ["回应", "电脑原位，面向用户挥手回应"],
-  ["伸懒腰", "坐姿伸展双臂，放松回落"],
-  ["犯困", "坐姿犯困，打个哈欠，准备躺下"],
-];
+export const extras = ["思考", "欢呼", "探头", "回应", "伸懒腰", "犯困"];
 export const roleCount = 7 + extras.length;
 
 export function atDesk(row: number) {

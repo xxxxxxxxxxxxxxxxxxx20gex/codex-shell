@@ -8,31 +8,31 @@ import { frameOffset, maxTimingBytes, pngTiming, withTiming, type SpritePack, ty
 type Pose = [number, number, number, number, number];
 const rest: Pose = [0, 0, 0, 1, 1];
 export const rows = [
-  { label: "待机", duration: 1920, cue: "放松呼吸、眨眼", poses: [
+  { label: "待机", duration: 1920, poses: [
     rest, [0,0,-.5,1.005,.99], [0,0,-1,1.01,.98], [0,0,-1,1.005,.99],
     [0,0,-.5,1,1], [0,0,0,.995,1.01], [0,0,.5,.99,1.02], [0,0,.5,.995,1.01],
   ] },
-  { label: "工作", duration: 640, cue: "专注交替敲键盘", poses: [
+  { label: "工作", duration: 640, poses: [
     [-3,0,-3,1,.97], [-2,0,-2,1,.99], rest, [2,0,2,1,.98],
     [3,0,3,1,.97], [2,0,2,1,.99], [0,0,0,1,1.01], [-2,0,-2,1,.98],
   ] },
-  { label: "等待", duration: 1520, cue: "抬头好奇地侧耳倾听", poses: [
+  { label: "等待", duration: 1520, poses: [
     rest, [0,0,2,1,1], [0,0,5,1,1], [0,0,7,1,1.01],
     [0,0,7,1,1.02], [0,0,6,1,1.02], [0,0,4,1,1.01], [0,0,1,1,1],
   ] },
-  { label: "完成", duration: 720, cue: "蓄力、跳起庆祝、落地", poses: [
+  { label: "完成", duration: 720, poses: [
     rest, [0,0,0,1.08,.9], [0,-12,-3,.97,1.04], [0,-22,-2,.99,1.01],
     [0,-24,1,1,1], [0,-15,3,.98,1.02], [0,0,0,1.05,.93], [0,0,0,.99,1.02],
   ] },
-  { label: "失落", duration: 1200, cue: "垂头、耷拉下来再轻轻摇头", poses: [
+  { label: "失落", duration: 1200, poses: [
     rest, [0,0,0,1.02,.96], [0,0,0,1.04,.92], [-2,0,-2,1.05,.9],
     [-3,0,-4,1.06,.89], [0,0,0,1.06,.9], [3,0,3,1.05,.92], [1,0,1,1.02,.96],
   ] },
-  { label: "招呼", duration: 960, cue: "微笑挥手、左右摇摆", poses: [
+  { label: "招呼", duration: 960, poses: [
     [0,0,-7,1,1], [0,-2,-5,1,1], [0,-4,0,1,1], [0,-2,5,1,1],
     [0,0,7,1,1], [0,0,5,1,.99], rest, [0,0,-5,1,.99],
   ] },
-] satisfies { label: string; duration: number; cue: string; poses: Pose[] }[];
+] satisfies { label: string; duration: number; poses: Pose[] }[];
 
 const mapping: Record<Action, number> = {
   working: 1, messageAccepted: 1, longRunning: 1, typing: 2, waitingOnApproval: 2, waitingOnUserInput: 2,
@@ -46,7 +46,7 @@ const rules: PetRules = {
 };
 export const spritePack = { clips, rules };
 export const sleepRow = rows.length;
-export const spriteLabels = [...rows.map(r => r.label), "睡觉", ...extras.map(([label]) => label)];
+export const spriteLabels = [...rows.map(r => r.label), "睡觉", ...extras];
 export const sleepPack = {
   clips: [...clips, { name: `sprite:${sleepRow}`, label: spriteLabels[sleepRow], row: sleepRow }],
   rules: { ...rules, bindings: { ...rules.bindings, doze: [`sprite:${sleepRow}`] } },
@@ -73,19 +73,6 @@ export const sheetSize = `${columns * cell}×${rows.length * cell}`;
 export const packSize = `${columns * cell}×${roleCount * cell}`;
 const maxBytes = 8 * 1024 * 1024;
 const maxSheetBytes = 32 * 1024 * 1024;
-
-const cues = [...rows.map(r => r.cue), "躺下后闭眼，轻轻呼吸", ...extras.map(([, cue]) => cue)];
-
-export function spritePrompt(description: string, sheet: boolean, pack = false) {
-  const count = pack ? roleCount : rows.length;
-  const layout = sheet ? `制作 ${pack ? packSize : sheetSize} 透明 PNG 精灵图，严格 ${columns} 列 ${count} 行，每格 ${cell}×${cell}，无外边框、间隔、网格线或文字。每格仅一位同一角色，比例、视角和脚底基线一致，四周留出 10% 透明安全区。每行从左到右画 ${columns} 个连续不同的姿势，首尾可循环。按行：${cues.slice(0, count).map((cue,i)=>`${i+1}. ${cue}`).join("；")}。${pack ? "第 2 行前两格打开电脑，后两格合上电脑，仅中间四格循环打字；第 7 行前两格躺下，后两格起身；第 8–11 行沿用第 2 行的电脑位置。" : ""}按格检查非空、透明和越界，必要时本地切分、对齐后拼回。`
-    : "制作一张 1024×1024 透明 PNG 单人立绘。只画一个完整角色，正面站立，居中，主体占画面约 75%，无道具背景、文字和投影。由栖舟本地生成六组动作，无需画分镜。";
-  return `请用 image-gen 为栖舟制作原创桌宠。角色描述：${JSON.stringify(description.trim())}。轮廓简洁，小尺寸清晰。${layout}只生成一张；若渠道不支持透明，请用与角色反差明显的纯色底，生成后本地去底。核验 PNG 尺寸与透明通道，交付可打开的本地文件路径。失败不要自动重试。`;
-}
-
-export function actionPrompt(row: number, description: string) {
-  return `请用 image-gen 按我随附的角色参考图制作栖舟桌宠「${spriteLabels[row]}」的循环段：${cues[row]}。${description.trim() ? `角色描述：${JSON.stringify(description.trim())}。` : ""}无参考图时先向我索取。仅制作这一个动作，保持原角色、道具、比例和脚底位置，首尾衔接，无入退场。输出 2048×256 透明 PNG，横排 8 格，每格 256×256，四周留白 10%，无边框、文字或分隔线。必要时本地切分对齐后拼回，检查透明和空格，交付本地文件路径。只生成一次，失败不自动重试。`;
-}
 
 async function checkPng(blob: Blob, sheet: boolean, strip = false) {
   if (blob.size > (sheet ? maxSheetBytes : maxBytes)) throw new Error(`请选择不超过 ${sheet ? 32 : 8} MiB 的 PNG`);

@@ -171,6 +171,7 @@ async function checkTransitions(page,panel,button,choose,player) {
     [90,1000,90,90,90,800,90,90,1000,90,90,90,90,90,500,90,800],Array(14).fill(100),Array(12).fill(90)]);
   await button('睡觉').click();
   await button('工作').click();
+  await panel.locator('.pet-frame-toggle').click();
   await button('工作 第 16 帧').click();
   await button('设为循环起点').click();
   await button('工作 第 24 帧').click();
@@ -201,6 +202,7 @@ async function checkTransitions(page,panel,button,choose,player) {
   await canvas.waitFor({timeout:20000}).catch(async error=>assert.fail(`${error.message} ${await panel.innerText()}`));
   await button('联动').waitFor();
   await button('工作').click();
+  await panel.locator('.pet-frame-toggle').click();
   await panel.getByText(/循环第 16–24 帧/).waitFor();
   await button('动作连播').click();
   await button('停止连播').click();
@@ -238,8 +240,7 @@ async function checkTransitions(page,panel,button,choose,player) {
   await send('working'); await seen('工作');
   await send('idle'); await seen('待机');
   await button('思考').click();
-  await button('复制动作指令').click();
-  await panel.getByText(/已复制，请随指令/).waitFor();
+  await panel.locator('.pet-frame-toggle').click();
   await choose('替换循环帧',png);
   await panel.getByText(/请选择 2048×256/).waitFor();
   await showing('思考');
@@ -251,6 +252,7 @@ async function checkTransitions(page,panel,button,choose,player) {
   await choose('替换循环帧',strip);
   await panel.getByText(/已替换思考循环帧/).waitFor();
   await showing('思考');
+  await panel.locator('.pet-frame-toggle').click();
   await panel.getByText(/循环第 3–10 帧/).waitFor();
   await button('思考 第 5 帧').click();
   const speed=panel.getByLabel('思考时长（秒）');
@@ -264,6 +266,7 @@ async function checkTransitions(page,panel,button,choose,player) {
   await choose('替换循环帧',strip);
   await button('暂停').waitFor();
   await showing('思考');
+  await panel.locator('.pet-frame-toggle[aria-expanded=false]').click();
   assert.equal(await speed.inputValue(),original);
   await button('取消预览').click();
   await button('移除精灵图').click();
@@ -297,7 +300,7 @@ export async function checkSprites(page,overlay) {
     await button(name).click();
     await (await pending).setFiles({name:animated?'test.gif':'pet.png',mimeType:animated?'image/gif':'image/png',buffer});
   }
-  await button('精灵图 · AI 制作').press('Enter');
+  await button('精灵图').press('Enter');
   const formats=panel.getByText('图片规格',{exact:true});
   await formats.press('Enter');
   await panel.getByText(/循环帧：2048×256/).waitFor();
@@ -306,10 +309,6 @@ export async function checkSprites(page,overlay) {
   await checkGifMaker(page,panel,button,choose,player);
   await checkTransitions(page,panel,button,choose,player);
   await checkFriends(page,panel,button,choose,player);
-  await panel.getByLabel('制作方式').selectOption('pack');
-  await panel.getByLabel('角色描述').fill('原创角色');
-  await button('复制制作指令').click();
-  await panel.getByText(/已复制，返回会话/).waitFor();
   await choose('导入精灵图',await png('pack'));
   await button('工作').click({timeout:15000});
   assert.equal(await button('联动').count(),0);
@@ -319,10 +318,6 @@ export async function checkSprites(page,overlay) {
   await button('工作链').click();
   await button('停止连播').click();
   await button('取消预览').click();
-  await panel.getByLabel('制作方式').selectOption({label:'逐帧绘制 · 48 格'});
-  await panel.getByLabel('角色描述').fill('戴橘色围巾的小猫');
-  await button('复制制作指令').click();
-  await panel.getByText(/已复制，返回会话/).waitFor();
   await choose('从立绘生成',await png('opaque'));
   await panel.getByText(/缺少透明背景/).waitFor();
   await choose('导入精灵图',await png('empty'));
@@ -331,9 +326,8 @@ export async function checkSprites(page,overlay) {
   const canvas=panel.locator('.pet-sheet canvas');
   await canvas.waitFor();
   await button('GIF 表情').click();
-  await button('精灵图 · AI 制作').click();
+  await button('精灵图').click();
   await canvas.waitFor();
-  assert.equal(await panel.getByLabel('角色描述').inputValue(),'戴橘色围巾的小猫');
   for(const name of ['工作','等待','完成','失落','招呼','待机']) {
     await button(name).click();
     assert.equal(await canvas.getAttribute('aria-label'),name);
