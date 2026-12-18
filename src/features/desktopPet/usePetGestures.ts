@@ -6,10 +6,12 @@ const tapWindow = 320;
 
 type Options = {
   automatic: boolean; hidden: boolean; canHover: boolean; relaxed: boolean; phase: WorkspacePhase;
+  bindings?: { has(kind: Gesture): boolean };
   respond: (kind: Gesture) => boolean; leave: () => void; drag?: () => void;
 };
 
-export function usePetGestures({ automatic, hidden, canHover, relaxed, phase, respond, leave, drag }: Options): ButtonHTMLAttributes<HTMLButtonElement> {
+export function usePetGestures({ automatic, bindings, hidden, canHover, relaxed, phase, respond, leave, drag }: Options): ButtonHTMLAttributes<HTMLButtonElement> {
+  const listens = (kind: Gesture) => automatic || bindings?.has(kind);
   const hover = useRef<number | undefined>(undefined);
   const hold = useRef<number | undefined>(undefined);
   const origin = useRef<{ x: number; y: number } | null>(null);
@@ -47,7 +49,7 @@ export function usePetGestures({ automatic, hidden, canHover, relaxed, phase, re
   return {
     onPointerEnter(event) {
       stroke.current.x = event.clientX;
-      if (!automatic || !canHover || event.pointerType === "touch" || event.buttons) return;
+      if (!listens("hover") || !canHover || event.pointerType === "touch" || event.buttons) return;
       hover.current = window.setTimeout(() => latest.current("hover"), relaxed ? 650 : 300);
     },
     onPointerLeave() { reset(); if (!relaxed) leave(); },
@@ -59,7 +61,7 @@ export function usePetGestures({ automatic, hidden, canHover, relaxed, phase, re
       suppressClick.current = false;
       if (event.button !== 0) return;
       origin.current = { x: event.screenX, y: event.screenY };
-      if (automatic) hold.current = window.setTimeout(() => {
+      if (listens("hold")) hold.current = window.setTimeout(() => {
         suppressClick.current = true;
         latest.current("hold");
       }, 600);
@@ -73,11 +75,11 @@ export function usePetGestures({ automatic, hidden, canHover, relaxed, phase, re
           cancelTap();
           suppressClick.current = true;
           drag();
-          if (automatic) respond("drag");
+          if (listens("drag")) respond("drag");
         }
         return;
       }
-      if (!automatic || event.buttons || event.pointerType === "touch") return;
+      if (!listens("stroke") || event.buttons || event.pointerType === "touch") return;
       // Count deliberate changes of direction, not the raw number of mouse events.
       const s = stroke.current;
       const now = Date.now();
@@ -99,13 +101,15 @@ export function usePetGestures({ automatic, hidden, canHover, relaxed, phase, re
       if (event.detail && suppressClick.current) return;
       reset();
       const now = Date.now();
-      const count = now - clicks.current.time < (relaxed ? tapWindow : 500) ? clicks.current.count + 1 : 1;
+      const group = relaxed || bindings?.has("repeatedClick") || bindings?.has("puzzled");
+      const count = now - clicks.current.time < (group ? tapWindow : 500) ? clicks.current.count + 1 : 1;
       clicks.current = { time: now, count };
       const reply = () => {
-        if (automatic && count >= 2 && latest.current(count >= 4 ? "puzzled" : "repeatedClick")) return;
+        const kind = count >= 4 ? "puzzled" : "repeatedClick";
+        if (count >= 2 && listens(kind) && latest.current(kind)) return;
         latest.current("click");
       };
-      if (!relaxed) return reply();
+      if (!group) return reply();
       // Interpret a burst once, before picking a character or starting an entrance.
       if (count > 4) return;
       window.clearTimeout(tap.current);

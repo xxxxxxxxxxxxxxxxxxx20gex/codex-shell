@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, ChevronRight, FolderOpen, Import, Pencil, Plus, Trash2 } from "lucide-react";
 import type { PluginPageProps } from "@xizhou/plugin-api";
@@ -12,6 +12,8 @@ import { PetImage } from "./PetImage";
 import { SpriteStudio } from "./SpriteStudio";
 import { PetContext } from "./petContext";
 import "./PetPage.css";
+
+const Workshop = lazy(() => import("./workshop/Workshop"));
 
 export default function PetPage({ onClose }: PluginPageProps): ReactElement {
   const { pet, sprites, setManaging } = useContext(PetContext)!;
@@ -28,6 +30,7 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
   const [status, setStatus] = useState("");
   const [folder, setFolder] = useState(false);
   const [studio, setStudio] = useState<boolean>();
+  const [workshop, setWorkshop] = useState(false);
   const editingSprite = studio ?? !!sprites.active;
   const available = pet && !pet.busy && (pet.count === 0 || pet.clips.length > 0);
   async function importGifs(paths: string[]) {
@@ -40,6 +43,7 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
     } catch (reason) { setError(errorMessage(reason)); }
   }
   useDropPaths(page, paths => {
+    if (workshop) return;
     if (editingSprite) setError("请通过「本地制作」选择 GIF 或 PNG 文件");
     else void importGifs(paths);
   }, setError);
@@ -60,7 +64,7 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
     try {
       const path = await open({ directory: true, multiple: false });
       if (!path) return;
-      const count = await pet.editLibrary({ type: "folder", path, selected: selected ? [...curated] : null });
+      const { length: count } = await pet.editLibrary({ type: "folder", path, selected: selected ? [...curated] : null });
       setStatus(count ? `已导入 ${count} 个新动作` : "所选动作已在素材库中");
     } catch (reason) { setError(errorMessage(reason)); }
     finally { setPicking(false); }
@@ -103,6 +107,7 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
           <div className="pet-options" role="group" aria-label="形象设置">
             <button aria-pressed={!editingSprite} onClick={() => setStudio(false)}>GIF 表情</button>
             <button aria-pressed={editingSprite} onClick={() => setStudio(true)}>精灵图</button>
+            <button className="pet-import" onClick={() => setWorkshop(true)}>桌宠工坊</button>
           </div>
         </div>
         <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite} />
@@ -113,6 +118,7 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
         {!editingSprite && sprites.error && <p role="alert">{sprites.error}</p>}
       </>}
       {pet?.rules && <div hidden={editingSprite}><RuleEditor pet={pet} rules={pet.rules} /></div>}
+      {pet?.rules && workshop && <Suspense fallback={<p role="status">正在打开工坊…</p>}><Workshop pet={pet} close={() => setWorkshop(false)} /></Suspense>}
     </div>
   </section>;
 }

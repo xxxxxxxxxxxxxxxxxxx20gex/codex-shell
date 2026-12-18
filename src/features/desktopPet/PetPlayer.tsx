@@ -12,6 +12,8 @@ import type { Mood, Reaction } from "./usePetReaction";
 import { usePetRotation } from "./usePetRotation";
 import { usePetCue } from "./usePetCue";
 import { usePetGestures, type Gesture } from "./usePetGestures";
+import { useWorkflow } from "./workshop/useWorkflow";
+import { Performance } from "./workshop/Performance";
 import "./DesktopPet.css";
 
 function subscribeVisibility(notify: () => void): () => void {
@@ -64,7 +66,8 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     const fresh = choices.filter(c => !history.includes(c.name));
     return fresh[Math.floor(Math.random() * fresh.length)].name;
   }, []);
-  const event = automatic && reaction && reaction !== dismissed ? reaction : null;
+  const workflow = useWorkflow(gif.clips, !hidden && !pinned, { phase, reaction: reaction ?? null, typing, thinking });
+  const event = automatic && reaction && reaction !== dismissed && reaction !== workflow.consumed ? reaction : null;
   const action = useMemo(() => {
     if (!event) return;
     const special = event.accent && (friends || !customized(event.kind)) ? themed(picks[event.accent]) : [];
@@ -78,7 +81,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     (phase === "idle" && typing) || (phase === "working" && !!thinking));
   const pondering = !!companion && phase === "working" && (linked ? steady : thinking);
   const listening = linked ? phase === "idle" && steady : typing;
-  const rotation = usePetRotation(library, rules, phase, hidden || !!pinned || !!action || !!cue || !!pondering, listening, pick, lastMeal ?? localMeal, companion);
+  const rotation = usePetRotation(library, rules, phase, hidden || !!workflow.run || !!pinned || !!action || !!cue || !!pondering, listening, pick, lastMeal ?? localMeal, companion);
   const [looking, setLooking] = useState<typeof cue>(null);
   const [noticed, setNoticed] = useState<typeof cue>(null);
   const chosen = cue && byName.get(cue.name);
@@ -114,6 +117,10 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   const canHover = !action && !rotation.active && !rotation.sleeping && !cue && (!linked || (!typing && rotation.pace === "auto"));
   function respond(kind: Gesture, fromMenu = false) {
     if (hidden || (kind === "hover" && !canHover)) return false;
+    if (fromMenu) workflow.stop();
+    else if (workflow.trigger(kind)) { clear(); return true; }
+    else if (workflow.run && kind === "click") workflow.stop();
+    if (!automatic && kind !== "click") return false;
     // Don't restart an ongoing response on slower taps just outside the burst window.
     if (relaxed && !fromMenu && cue && cue.kind !== "hover" &&
       (kind === "click" || kind === "repeatedClick" || kind === "puzzled")) return true;
@@ -151,7 +158,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   }
   useImperativeHandle(ref, () => ({
     current: visible.name,
-    pinned: rules.automatic && (!broken || pinned) ? !!pinned : null,
+    pinned: !workflow.run && rules.automatic && (!broken || pinned) ? !!pinned : null,
     canChange: broken || manual.some(clip => clip !== visible),
     change: () => respond("click", true),
     pin(name) {
@@ -161,7 +168,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
       setLocked(name);
     },
   }));
-  const gestures = usePetGestures({ automatic, hidden, canHover, phase, relaxed,
+  const gestures = usePetGestures({ automatic, bindings: workflow.events, hidden, canHover, phase, relaxed,
     respond, leave: () => clear("hover"), drag: onDrag });
   const acknowledge = useCallback((duration: number, schedule?: ScheduleEnd) => {
     if (!companion) return event?.ready?.(duration);
@@ -180,8 +187,9 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作"
     aria-haspopup={onDrag ? "menu" : undefined} aria-keyshortcuts={onDrag ? "Shift+F10" : undefined}
     title={onDrag ? undefined : rules.automatic ? "点击、长按或来回抚摸" : "点击切换动作"} {...gestures}>
-    {broken && "无法播放，点击切换"}
-    {!broken && !hidden && (sprite && visible.row !== undefined
+    {workflow.run && !hidden && <Performance run={workflow.run} phase={phase} end={workflow.end} ready={workflow.ready} />}
+    {broken && !workflow.run && "无法播放，点击切换"}
+    {!broken && !hidden && !workflow.visible && (sprite && visible.row !== undefined
       ? <SpriteFrame sprite={sprite} row={visible.row} pace={sprite.pack ? pace : undefined} onReady={ready} />
       : <PetImage clip={visible} onBroken={() => setBroken(true)} onReady={ready} />)}
   </button>;

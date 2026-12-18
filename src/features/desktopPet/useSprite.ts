@@ -5,7 +5,7 @@ const database = "xizhou.desktop-pet.sprite";
 type Saved = { png: Blob; enabled: boolean };
 
 // Commit the image and selection together; other windows only receive a refresh signal.
-function record(change?: Saved | null): Promise<Saved | undefined> {
+export function petRecord<T>(key: string, change?: T | null): Promise<T | undefined> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(database, 1);
     open.onupgradeneeded = () => open.result.createObjectStore("sheets");
@@ -15,9 +15,9 @@ function record(change?: Saved | null): Promise<Saved | undefined> {
       try {
         const tx = db.transaction("sheets", change === undefined ? "readonly" : "readwrite");
         const store = tx.objectStore("sheets");
-        const read = change === undefined ? store.get("current") : null;
-        if (change) store.put(change, "current");
-        else if (change === null) store.delete("current");
+        const read = change === undefined ? store.get(key) : null;
+        if (change) store.put(change, key);
+        else if (change === null) store.delete(key);
         tx.oncomplete = () => resolve(read?.result);
         tx.onabort = () => reject(tx.error ?? new Error("精灵图存储失败"));
       } catch (reason) { reject(reason); }
@@ -50,7 +50,7 @@ export function useSprite(view: "off" | "main" | "overlay") {
       const current = ++revision;
       setLoading(true);
       try {
-        const data = await record();
+        const data = await petRecord<Saved>("current");
         if (current !== revision) return;
         const selected = data && (data.enabled || scope === "main")
           ? { sprite: await prepareSprite(data.png, "stored"), enabled: data.enabled } : null;
@@ -72,7 +72,7 @@ export function useSprite(view: "off" | "main" | "overlay") {
     if (!channel.current) throw new Error("本机存储不可用");
     setSaving(true);
     try {
-      await record(sprite ? { png: spriteFile(sprite), enabled: active } : null);
+      await petRecord<Saved>("current", sprite ? { png: spriteFile(sprite), enabled: active } : null);
       setSelection(sprite ? { sprite, enabled: active } : null);
       setError("");
       channel.current?.postMessage("refresh");

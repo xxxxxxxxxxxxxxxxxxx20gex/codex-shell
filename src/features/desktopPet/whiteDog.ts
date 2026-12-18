@@ -10,6 +10,11 @@ type Paint = (ctx: CanvasRenderingContext2D) => void;
 type Frame = { paint: Paint; ms: number };
 
 export async function whiteDog(signal: AbortSignal, pack: "white-v1" | "friends-v1") {
+  const { canvas, tracks } = await stageDog(signal);
+  return { ...await encodeSprite(canvas, tracks), pack };
+}
+
+export async function stageDog(signal: AbortSignal) {
   const files: Blob[] = [];
   for (const tag of sources) {
     signal.throwIfAborted();
@@ -112,5 +117,5 @@ export async function whiteDog(signal: AbortSignal, pack: "white-v1" | "friends-
     ctx.restore();
   });
   validateFrames(ctx, timing);
-  return { ...await encodeSprite(sheet, timing), pack };
+  return { canvas: sheet, tracks: timing, columns };
 }

@@ -89,6 +89,14 @@ try {
   await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1441}/pet-test`);
   const pet = page.locator('.pet-player');
   await pet.waitFor();
+  if (process.env.XIZHOU_TEST_WORKSHOP) {
+    const { checkWorkshop } = await import('./pet-workshop.mjs');
+    const tags = [...new Set(Object.values(picks).flat())];
+    const bundled = await Promise.all(tags.map(async tag => ({name:tag, tag,
+      src:`data:image/gif;base64,${(await readFile(join('bundled/desktop-pets',tag+'.gif'))).toString('base64')}`})));
+    await checkWorkshop(page, bundled, dir ? names.length : 0);
+    assert.deepEqual(errors, []);
+  } else {
   async function assertPlaying(player = pet) {
     const image = player.locator('img');
     assert.equal(await image.count(), 1, 'visible pet must play the GIF even under reduced motion');
@@ -403,4 +411,5 @@ try {
   await shows(picks.calm);
   assert.deepEqual(errors,[]);
   console.log(`${clips.length} GIFs decoded, inline and floating frames changed under reduced motion, four sizes and two themes passed`);
+  }
 } finally { await browser.close(); }

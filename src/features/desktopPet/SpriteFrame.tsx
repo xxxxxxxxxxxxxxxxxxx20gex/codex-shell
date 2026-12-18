@@ -7,7 +7,10 @@ import { frameOffset } from "./spriteTiming";
 import { buffered, performanceTrack, playbackClock, switchPause, type Pace, type Position, type ScheduleEnd } from "./spritePlayback";
 
 type Props = {
-  sprite: Sprite;
+  sprite: Pick<Sprite, "canvas" | "columns" | "tracks">;
+  speed?: number;
+  label?: string;
+  cut?: boolean;
   row: number;
   start?: number;
   paused?: boolean;
@@ -18,22 +21,25 @@ type Props = {
   onUnavailable?: () => void;
 };
 
-export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, pace, onReady, onFrame, onUnavailable }: Props) {
+export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, pace, onReady, onFrame, onUnavailable, speed, label, cut }: Props) {
   const { sheet, index, pose, meeting, failed } = useActionSheet(requested);
   const row = failed ? role.idle : requested;
   const ref = useRef<HTMLCanvasElement>(null);
-  const last = useRef<{ sprite: Sprite; position: Position; looping: boolean } | null>(null);
+  const last = useRef<{ sprite: Props["sprite"]; position: Position; looping: boolean } | null>(null);
   const ready = useRef(onReady);
   const size = thumbnail ? 112 : cell;
   const sourceTrack = sprite.tracks[row] ?? sheet?.tracks[index];
   const begin = pace ? onReady : undefined;
-  const track = useMemo(() => pace && sourceTrack ? performanceTrack(sourceTrack, row, pace) : sourceTrack, [pace, sourceTrack, row]);
+  const track = useMemo(() => {
+    if (sourceTrack && speed) return { ...sourceTrack, duration: Math.round(sourceTrack.duration * 100 / speed) };
+    return pace && sourceTrack ? performanceTrack(sourceTrack, row, pace) : sourceTrack;
+  }, [pace, sourceTrack, row, speed]);
   useLayoutEffect(() => { if (failed) onUnavailable?.(); }, [failed, onUnavailable]);
   useLayoutEffect(() => { ready.current = onReady; }, [onReady]);
   useLayoutEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx || !track) return;
-    const previous = last.current?.sprite === sprite ? last.current.position : undefined;
+    const previous = !cut && last.current?.sprite === sprite ? last.current.position : undefined;
     last.current = null;
     const draw = (r: number, frame: number) => {
       const page = pageFor(r);
@@ -56,7 +62,7 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
       ctx.clearRect(0, 0, size, size);
       return draw(row, start ?? 0);
     }
-    const clock = playbackClock(sprite.tracks, previous, row, start, track, { settle: !failed && pose?.settle, pace });
+    const clock = playbackClock(sprite.tracks, previous, row, cut ? track.enter ?? 0 : start, track, { settle: !speed && !failed && pose?.settle, pace });
     const pause = buffered(pace) && previous && previous.row !== row ? switchPause : 0;
     let origin = performance.now() + pause;
     let boundary = 0;
@@ -101,10 +107,10 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
       timer = window.setTimeout(tick, pause);
     } else tick();
     return () => window.clearTimeout(timer);
-  }, [sprite, row, track, size, start, paused, thumbnail, onFrame, sheet, meeting, pose, failed, pace, begin]);
+  }, [sprite, row, track, size, start, paused, thumbnail, onFrame, sheet, meeting, pose, failed, pace, begin, speed, cut]);
   useLayoutEffect(() => {
     if (!pace && !failed && track && last.current?.looping) onReady?.(track.duration);
   }, [onReady, track, sprite, row, failed, pace]);
   return <canvas ref={ref} width={size} height={size} role="img" aria-hidden={thumbnail} aria-busy={!track}
-    aria-label={spriteLabels[row] ?? pose?.label} aria-description={failed ? "联动素材读取失败，已恢复待机" : undefined} />;
+    aria-label={label ?? spriteLabels[row] ?? pose?.label} aria-description={failed ? "联动素材读取失败，已恢复待机" : undefined} />;
 }

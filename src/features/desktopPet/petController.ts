@@ -43,7 +43,7 @@ export type PetState = {
   error: string;
   recovery: string;
   inspectPack: () => void;
-  editLibrary: (change: LibraryEdit) => Promise<number>;
+  editLibrary: (change: LibraryEdit) => Promise<Clip[]>;
   applyRules: (rules: PetRules) => PetRules;
   selectMode: (mode: Mode) => void;
 };
@@ -77,12 +77,12 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
     update({ busy: true });
     try {
       const added = await invoke<Clip[]>("plugin:desktop-pet|edit_library", { change });
-      if (!active) return 0;
+      if (!active) return [];
       if (change.type === "rename") {
         update({ clips: state.clips.map(c => c.name === change.id ? { ...c, label: change.label.trim() } : c) });
-        return 0;
+        return [];
       }
-      if (change.type !== "delete" && !added.length) return 0;
+      if (change.type !== "delete" && !added.length) return [];
       const clips = change.type === "delete" ? state.clips.filter(c => c.name !== change.id) : [...state.clips, ...added];
       let rules = state.rules;
       if (!clips.length) rules = null;
@@ -103,7 +103,7 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
           commit("off");
         } catch (reason) { update({ error: `无法关闭悬浮窗：${String(reason)}` }); }
       }
-      return added.length;
+      return added;
     } finally { update({ busy: false }); }
   }
 

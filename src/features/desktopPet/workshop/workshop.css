@@ -1,0 +1,56 @@
+.pw {
+  width: calc(100vw - 40px); height: calc(100vh - 48px); max-width: none; max-height: none;
+  margin: auto; padding: 0; border: 1px solid var(--border-default); border-radius: var(--radius-dialog);
+  background: var(--surface-panel); color: var(--text-primary); overflow: hidden;
+}
+.pw::backdrop { background: var(--scrim); }
+.pw-editor { height: 100%; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
+.pw-bar, .pw-row, .pw-row > div, .pw-zoom, .pw-bar label { display: flex; align-items: center; gap: 4px; }
+.pw-bar { padding: 6px 12px; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; }
+.pw-bar:last-child { border-top: 1px solid var(--border-subtle); border-bottom: 0; }
+.pw-row { justify-content: space-between; }
+.pw-bar label { margin-left: 12px; }
+.pw-bar input:not([type=checkbox]), .pw-bar select { max-width: 150px; }
+.pw-bar p { max-width: 48%; }
+.pw-space { flex: 1; }
+.pw-body { display: flex; min-height: 0; position: relative; }
+.pw-body aside { display: flex; flex-direction: column; gap: 12px; padding: 12px; width: 228px; border-right: 1px solid var(--border-subtle); }
+.pw-tiles, .pw-inspector { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.pw-tiles { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-content: start; gap: 10px 4px; flex: 1; }
+.pw-tiles > small { grid-column: 1/-1; text-align: center; padding: 24px 0; }
+.pw small, .pw label { color: var(--text-muted); font-size: var(--text-label); }
+.pet-page .pw-tiles button { display: block; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-label); padding: 0 2px; }
+.pw-tiles button:first-child, .pw-types button { cursor: grab; touch-action: none; user-select: none; }
+.pw-tiles :is(img, .pet-image-slot, canvas, svg) { width: 52px; height: 52px; object-fit: contain; pointer-events: none; }
+.pw-tiles button[data-used=true]::before { content: ""; display: inline-block; width: 5px; height: 5px; background: var(--accent-action); border-radius: 50%; margin: 0 3px 2px 0; }
+.pw-types { display: grid; grid-template-columns: repeat(2,1fr); gap: 6px; }
+.pw .pw-types button { justify-content: center; background: var(--surface-input); }
+.pw-ghost { position: fixed; z-index: 12; pointer-events: none; padding: 8px 14px; border-radius: var(--radius-control); background: var(--surface-action); color: var(--text-on-action); }
+.pw-body .pw-inspector { width: 196px; border-left: 1px solid var(--border-subtle); border-right: 0; overflow-wrap: anywhere; }
+.pw-inspector label { display: grid; gap: 4px; }
+.pw-inspector input { max-width: 100%; accent-color: var(--accent-action); }
+.pw-inspector .pw-row button { padding: 4px; }
+.pw-screen { display: grid; place-items: center; aspect-ratio: 1; background: var(--surface-canvas); border-radius: var(--radius-panel); }
+.pw-screen canvas { width: 100%; }
+.pw-canvas { flex: 1; min-width: 0; position: relative; background: var(--surface-canvas); }
+.pw-zoom { position: absolute; left: 12px; bottom: 12px; background: var(--surface-panel); border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); }
+.pw-canvas .react-flow svg { width: auto; height: auto; stroke-width: initial; }
+.pw-canvas .react-flow .react-flow__background { width: 100%; height: 100%; }
+.pw-canvas .react-flow { --xy-edge-stroke: var(--text-muted); --xy-connectionline-stroke: var(--accent-action); --xy-attribution-background-color: var(--surface-panel); }
+.pw-canvas .react-flow__attribution a { color: var(--text-muted); font-size: var(--text-meta); }
+.pw-canvas .react-flow__handle { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--surface-panel); background: var(--accent-action); }
+.pw-canvas .react-flow__handle span { position: absolute; right: 16px; top: -6px; white-space: nowrap; font-size: var(--text-meta); color: var(--text-muted); pointer-events: none; }
+.pw-card { display: flex; align-items: center; gap: 8px; height: 100%; padding: 10px 12px; border: 1px solid var(--border-default); border-radius: var(--radius-panel); background: var(--surface-panel); }
+.pw-card > div:not(.react-flow__handle) { min-width: 0; }
+.pw-card strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pw-card :is(img, .pet-image-slot, canvas) { width: 48px; height: 48px; object-fit: contain; }
+.pw-canvas .pw-card svg { width: 22px; height: 22px; color: var(--accent-action); }
+.selected .pw-card { outline: 2px solid var(--accent-action); }
+.pw-card[data-active=true] { background: var(--surface-selected); border-color: var(--accent-action); }
+.pw-confirm { position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 20; }
+.pw-confirm > div { display: grid; gap: 20px; max-width: 360px; padding: 20px; background: var(--surface-panel); border-radius: var(--radius-dialog); overflow-wrap: anywhere; }
+@media (max-width: 1024px) {
+  .pw { width: calc(100vw - 16px); height: calc(100vh - 20px); }
+  .pw-body aside { width: 196px; padding: 8px; gap: 8px; }
+  .pw-bar input:not([type=checkbox]), .pw-bar select { max-width: 118px; }
+}
