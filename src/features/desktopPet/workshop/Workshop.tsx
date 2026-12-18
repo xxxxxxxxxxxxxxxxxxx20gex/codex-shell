@@ -335,16 +335,16 @@ function Editor({ pet, close, askAgent }: Props) {
             <CompactIconButton label="关闭预览" icon={<X />} onClick={() => { end(); inspect(undefined); }} />
           </div>}
         </Canvas>
+        {askAgent && designing && <DesignChat ask={askAgent} plan={plan} index={index} selected={selected} items={items}
+          blocked={busy || !!confirm} close={() => { design(false); designButton.current?.focus(); }} apply={(next, playNow) => {
+            inspect(undefined); select(undefined);
+            if (next !== flow) {
+              update(next);
+              requestAnimationFrame(() => graph.fitView({ maxZoom: 1 }));
+            }
+            if (playNow) preview(next, "flow");
+          }} />}
       </div></Stage.Provider>
-      {askAgent && designing && <DesignChat ask={askAgent} plan={plan} index={index} selected={selected} items={items}
-        blocked={busy || !!confirm} close={() => { design(false); designButton.current?.focus(); }} apply={(next, playNow) => {
-          inspect(undefined); select(undefined);
-          if (next !== flow) {
-            update(next);
-            requestAnimationFrame(() => graph.fitView({ maxZoom: 1 }));
-          }
-          if (playNow) preview(next, "flow");
-        }} />}
     </div>
     {confirm && <div className="pw-confirm"><div>
       <strong>{{"离开":"放弃未保存的更改？", "载入方案":"载入后会替换未保存的编辑。", "删除工作流":`删除「${flow.name}」？`,

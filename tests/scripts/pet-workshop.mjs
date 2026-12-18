@@ -3,6 +3,13 @@ import {readFile} from 'node:fs/promises';
 import { screenshot } from './screenshot.mjs';
 
 const sizes = [[1440,900],[1280,780],[1024,720],[900,700]];
+function contrastRatio(el) {
+  const luminance = rgb=>rgb.match(/\d+/g).map(v=>Number(v)/255).reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+  const fg=getComputedStyle(el).color;
+  const bg=getComputedStyle(el.matches('textarea') ? el.parentElement : el).backgroundColor;
+  const a=luminance(fg), b=luminance(bg);
+  return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+}
 async function checkTabs(page) {
   const panel = page.locator('.pet-page');
   const tab = name => panel.getByRole('button',{name,exact:true});
@@ -40,7 +47,7 @@ export async function checkWorkshop(page, bundled, originals) {
     window.askAgent = async ({tools,prompt,signal}) => {
       const call = (name, args={}) => tools.find(t=>t.name===name).call(args);
       const {steps}=JSON.parse(call('pet_read_canvas'));
-      if (prompt==='中止') return new Promise(done=>signal.addEventListener('abort',()=>done('cancelled'),{once:true}));
+      if (prompt==='中止' || prompt.startsWith('在回应前')) return new Promise(done=>signal.addEventListener('abort',()=>done('cancelled'),{once:true}));
       if (prompt==='错误') throw Error('测试失败');
       if (prompt==='插入等待') {
         steps.push({id:'pause',kind:'wait',ms:2000,next:steps[1].next});
@@ -89,13 +96,25 @@ export async function checkWorkshop(page, bundled, originals) {
       JSON.stringify({area,box}));
   };
   const waitCount = n => page.waitForFunction(n=>document.querySelectorAll('.pw-card').length===n,n);
+  const palette = root.locator('.pw-palette');
+  const beforeChat = await palette.boundingBox();
   await button('AI 编排').click();
   const prompt = root.getByLabel('AI 编排要求');
+  const form = root.locator('.pw-design');
+  const submit = button('发送编排要求');
+  assert.deepEqual(await palette.boundingBox(),beforeChat);
+  assert(await prompt.evaluate(el=>el===document.activeElement));
+  await prompt.fill('单击后探头');
+  await prompt.press('Shift+Enter');
+  assert.equal(await prompt.inputValue(),'单击后探头\n');
+  const sendBox = await submit.boundingBox();
   const send = async text => { await prompt.fill(text); await prompt.press('Enter'); };
   await send('错误');
   await root.getByText('测试失败').waitFor();
+  assert.deepEqual(await submit.boundingBox(),sendBox);
   assert.equal(await prompt.inputValue(),'错误');
   await send('中止');
+  assert.deepEqual(await button('停止编排').boundingBox(),sendBox);
   await button('停止编排').click();
   assert.equal(await prompt.inputValue(),'中止');
   await send('中止');
@@ -119,6 +138,25 @@ export async function checkWorkshop(page, bundled, originals) {
       await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.querySelector('.app-shell').dataset.theme=t;},theme);
       await button('适应画布').click();
       await screenshot(page,`${theme}-design-${width}.png`);
+      const area = await canvas.boundingBox(), dock = await form.boundingBox();
+      assert(dock.width<=600 && Math.abs(dock.x+dock.width/2-area.x-area.width/2)<1);
+      assert(dock.y>=area.y+area.height && dock.height<=48);
+      assert(await prompt.evaluate(contrastRatio)>=4.5);
+      const target = await submit.boundingBox();
+      await prompt.fill('等待 2 秒，然后以 20% 的概率触发彩蛋。'.repeat(30));
+      assert(await prompt.evaluate(el=>el.scrollHeight>el.clientHeight && el.clientHeight===88));
+      assert.deepEqual(await submit.boundingBox(),target);
+      await submit.hover();
+      const ratio = await submit.evaluate(contrastRatio);
+      assert(ratio>=4.5,`${theme} send contrast: ${ratio}`);
+      await page.mouse.move(0,0);
+      await send('在回应前加个分支，20% 的概率触发彩蛋');
+      await button('停止编排').waitFor();
+      await screenshot(page,`${theme}-canvas-${width}.png`);
+      await screenshot(form,`${theme}-pending-${width}.png`);
+      assert.deepEqual(await button('停止编排').boundingBox(),target);
+      await prompt.press('Escape');
+      await prompt.fill('');
       assert(await root.evaluate(el=>el.scrollHeight<=el.clientHeight && el.scrollWidth<=el.clientWidth));
       await insideCanvas(cards.last());
     }
@@ -262,12 +300,7 @@ export async function checkWorkshop(page, bundled, originals) {
       assert(await tools.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await screenshot(page,`${theme}-fields-${width}.png`);
       await button('试播动作').hover();
-      const contrast = await button('试播动作').evaluate(el=>{
-        const luminance = rgb=>rgb.match(/\d+/g).map(v=>Number(v)/255).reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
-        const {color,backgroundColor}=getComputedStyle(el);
-        const a=luminance(color), b=luminance(backgroundColor);
-        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
-      });
+      const contrast = await button('试播动作').evaluate(contrastRatio);
       assert(contrast>=4.5,contrast);
       await button('试播动作').click();
       await root.locator('.pw-solo canvas[aria-busy=false]').waitFor();

@@ -17,7 +17,7 @@ export function DesignChat({ ask, plan, index, items, selected, blocked, close, 
   const [reply, setReply] = useState<{ flow: Flow; message: string }>();
   const [error, fail] = useState("");
   const [pending, setPending] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const active = useRef<AbortController | null>(null);
   const flow = plan.flows[index];
   function cancel() {
@@ -49,7 +49,7 @@ export function DesignChat({ ask, plan, index, items, selected, blocked, close, 
       }
       active.current = null;
       apply(next.flow, next.preview);
-      setReply({ flow: next.flow, message: next.flow === flow ? "已开始试播" : `已更新「${next.flow.name}」· ${next.flow.steps.length} 个节点，可撤销` });
+      setReply({ flow: next.flow, message: next.flow === flow ? "已开始试播" : "已更新 · 可撤销" });
       setText("");
     } catch (e) {
       if (!request.signal.aborted) fail(errorMessage(e).slice(0, 240));
@@ -61,13 +61,20 @@ export function DesignChat({ ask, plan, index, items, selected, blocked, close, 
     if (e.nativeEvent.isComposing) return;
     if (e.key === "Escape") { e.preventDefault(); if (pending) cancel(); else close(); }
   }}>
+    {error && <p role="alert">{error}</p>}
     <Sparkles aria-hidden="true" />
-    <input ref={input} autoFocus aria-label="AI 编排要求" maxLength={2000} value={text} readOnly={pending}
-      placeholder={selected ? "描述如何修改选中的节点…" : "例如：在两个动作之间随机等待 2 到 4 秒"}
+    <textarea ref={input} rows={1} autoFocus aria-label="AI 编排要求"
+      maxLength={2000} value={text} readOnly={pending} aria-keyshortcuts="Enter"
+      placeholder={selected ? "想怎么改这个节点？" : "描述动作链，例如：探头后等 2 秒再回应"}
+      onKeyDown={e => {
+        if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        if (!e.repeat) e.currentTarget.form?.requestSubmit();
+      }}
       onChange={e => { setText(e.target.value); fail(""); setReply(undefined); }} />
-    {pending ? <CompactIconButton key="stop" label="停止编排" icon={<Square />} onClick={e => { e.preventDefault(); cancel(); }} /> :
-      <CompactIconButton label="发送编排要求" type="submit" icon={<ArrowUp />} disabled={!text.trim()} className="pet-apply" />}
+    <span role="status">{pending ? "编排中…" : reply?.flow === flow && reply.message}</span>
+    {pending ? <CompactIconButton key="stop" className="pw-stop" label="停止编排" icon={<Square />} onClick={e => { e.preventDefault(); cancel(); }} /> :
+      <CompactIconButton label="发送编排要求" title="发送编排要求 (Enter) · 换行 (Shift+Enter)" type="submit" icon={<ArrowUp />} disabled={!text.trim()} className="pw-send" />}
     <CompactIconButton label="关闭 AI 编排" icon={<X />} onClick={close} />
-    <p role={error ? "alert" : "status"}>{pending ? "正在编排…" : error || (reply?.flow === flow && reply.message) || "只编辑当前工作流，保存和启用由你决定。"}</p>
   </form>;
 }
