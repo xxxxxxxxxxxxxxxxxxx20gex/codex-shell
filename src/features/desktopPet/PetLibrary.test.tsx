@@ -9,6 +9,8 @@ import { reportActivity } from "../../plugins/workspaceActivity";
 import { libraryKey, rulesKey } from "./petController";
 import { defaultRules, parseRules, type Clip } from "./petRules";
 import { curated } from "./petCatalog";
+// Compile the lazy panel during test collection, outside DOM assertion timeouts.
+import "./PetPage";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
 vi.mock("./PetImage", () => ({ PetImage: ({clip,alt}: {clip: {src: string}; alt?: string}) => <img src={clip.src} alt={alt} /> }));
@@ -121,10 +123,12 @@ it("imports a curated folder and persists a role and multiple actions without lo
   const saved=parseRules(localStorage.getItem(rulesKey)!,[original,...tagged]);
   expect(saved.role).toBe("小白");
   expect(saved.bindings.messageAccepted).toEqual([original.name,wave.name,nod.name]);
+  const revision = localStorage.getItem(libraryKey);
   click("导入文件夹");
   await act(async()=>click("全部 GIF"));
   expect(invoke).toHaveBeenLastCalledWith("plugin:desktop-pet|edit_library",{change:{type:"folder",path,selected:null}});
   expect(screen.getByRole("status").textContent).toContain("已在素材库");
+  expect(localStorage.getItem(libraryKey)).toBe(revision);
 });
 
 it("imports multiple GIFs without an original pack, recovers after cancellation and failure, and preserves off mode", async () => {
@@ -164,8 +168,9 @@ it("uses saved bindings, retains them across rename, and only removes deleted re
   vi.mocked(invoke).mockResolvedValueOnce(clips).mockResolvedValue([]);
   main();
   const player = await screen.findByLabelText("切换桌宠动作");
+  const bindings = await screen.findByText("动作关联");
   expect(screen.queryByLabelText("删除表情")).toBeNull();
-  fireEvent.click(screen.getByText("动作关联"));
+  fireEvent.click(bindings);
   click("发送消息");
   fireEvent.click(screen.getByRole("dialog").querySelector('button[title="招手"]')!);
   click("确定");

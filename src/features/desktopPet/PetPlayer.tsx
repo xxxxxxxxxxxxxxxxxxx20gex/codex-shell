@@ -29,11 +29,17 @@ export type PetControls = {
 
 type Props = Partial<Mood> & { clips: Clip[]; rules: PetRules; onDrag?: () => void; docked?: boolean; lastMeal?: RefObject<string>; ref?: Ref<PetControls> };
 
+function spriteLibrary(sprite: Sprite): Pick<Props, "clips" | "rules"> {
+  if (sprite.tracks.length !== roleCount) return sprite.tracks[sleepRow] ? sleepPack : spritePack;
+  if (sprite.pack === "friends-v1") return friendsPack;
+  if (sprite.pack === "white-v1") return whitePack;
+  return companionPack;
+}
+
 export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, reaction, onDrag, docked, lastMeal, ref, ...gif }: Props & { sprite?: Sprite }): ReactElement {
   const companion = sprite?.tracks.length === roleCount ? sprite : undefined;
   const friends = companion?.pack === "friends-v1";
-  const { clips, rules } = friends ? friendsPack : companion?.pack === "white-v1" ? whitePack : companion ? companionPack :
-    sprite ? (sprite.tracks[sleepRow] ? sleepPack : spritePack) : gif;
+  const { clips, rules } = sprite ? spriteLibrary(sprite) : gif;
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
   const { pools, manual, byName, themed, customized } = library;
@@ -77,7 +83,8 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     return () => window.clearTimeout(timer);
   }, [noticing, cue, looking, hidden]);
   const feedback = noticing ? companionPack.clips[attention] : chosen;
-  const thought = pondering ? friends ? friendsPack.clips[thinkingRow(rotation.clip.row ?? role.work)] : companionPack.clips[role.think] : undefined;
+  const thoughtRow = friends ? thinkingRow(rotation.clip.row ?? role.work) : role.think;
+  const thought = pondering ? clips[thoughtRow] : undefined;
   const response = event?.kind === "messageAccepted" && thought ? thought : action;
   const visible = pinned ?? response ?? feedback ?? thought ?? rotation.clip;
 
@@ -140,8 +147,9 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     if (!companion) return event?.ready?.(duration);
     // A quick cheer for one task, a longer one for a streak. Repeated failures
     // get a quieter, single reaction instead of continuous head shaking.
-    const minimum = event?.accent === "comfort" ? 1 : event?.accent === "celebrate" ? 2200 :
-      event?.kind === "turnCompleted" ? 1200 : 1800;
+    let minimum = event?.kind === "turnCompleted" ? 1200 : 1800;
+    if (event?.accent === "comfort") minimum = 1;
+    if (event?.accent === "celebrate") minimum = 2200;
     event?.ready?.(duration, minimum, schedule);
   }, [event, companion]);
   const ready = action ? acknowledge : noticing ? look : cue ? cue.ready : rotation.ready;

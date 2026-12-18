@@ -27,9 +27,10 @@ pub struct Clip {
     duplicate: bool,
 }
 
+// Stop after the first match when reading a single clip; listing and hashing visit the full pack.
 fn scan_pack(
     root: &Path,
-    mut accept: impl FnMut(&fs::DirEntry, [u8; 10], fs::File) -> io::Result<bool>,
+    mut visit: impl FnMut(&fs::DirEntry, [u8; 10], fs::File) -> io::Result<bool>,
 ) -> Result<usize, String> {
     let mut dir = root.to_path_buf();
     for part in ["plugins", "desktop-pets", "源码", "assets"] {
@@ -61,11 +62,8 @@ fn scan_pack(
         if !valid_header(&header) {
             continue;
         }
-        if !accept(&entry, header, file).map_err(|e| e.to_string())? {
-            continue;
-        }
         count += 1;
-        if count == 32 {
+        if !visit(&entry, header, file).map_err(|e| e.to_string())? || count == 32 {
             break;
         }
     }

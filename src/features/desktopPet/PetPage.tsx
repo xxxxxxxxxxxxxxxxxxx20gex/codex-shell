@@ -1,7 +1,7 @@
-import { useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, ChevronRight, FolderOpen, Import, Pencil, Plus, Trash2 } from "lucide-react";
-import type { PluginPageProps } from "../../plugins/api";
+import type { PluginPageProps } from "@xizhou/plugin-api";
 import { errorMessage } from "../../shared/errors";
 import { useDropPaths } from "../../shared/useDropPaths";
 import { petModes, type PetState } from "./petController";
@@ -10,17 +10,25 @@ import { curated, groupOf } from "./petCatalog";
 import { PetGallery, PetPicker } from "./PetGallery";
 import { PetImage } from "./PetImage";
 import { SpriteStudio } from "./SpriteStudio";
-import type { SpriteStore } from "./useSprite";
+import { PetContext } from "./petContext";
 import "./PetPage.css";
 
-export function PetPage({ pet, sprites, onClose }: PluginPageProps & { pet: PetState | null; sprites?: SpriteStore | null }) {
+export default function PetPage({ onClose }: PluginPageProps): ReactElement {
+  const { pet, sprites, setManaging } = useContext(PetContext)!;
+  useEffect(() => {
+    setManaging(true);
+    return () => setManaging(false);
+  }, [setManaging]);
+  const inspect = pet?.inspectPack;
+  const ready = pet && !pet.busy && !pet.error && pet.count !== 0 && !pet.clips.length;
+  useEffect(() => { if (ready) inspect?.(); }, [inspect, ready]);
   const page = useRef<HTMLElement>(null);
   const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState("");
   const [folder, setFolder] = useState(false);
   const [studio, setStudio] = useState<boolean>();
-  const editingSprite = studio ?? !!sprites?.active;
+  const editingSprite = studio ?? !!sprites.active;
   const available = pet && !pet.busy && (pet.count === 0 || pet.clips.length > 0);
   async function importGifs(paths: string[]) {
     if (!available || !paths.length) return;
@@ -61,7 +69,7 @@ export function PetPage({ pet, sprites, onClose }: PluginPageProps & { pet: PetS
     <button disabled={!available || picking} aria-expanded={folder} onClick={()=>setFolder(!folder)}><FolderOpen />导入文件夹</button>
     <button className="pet-import" disabled={!available || picking} onClick={choose}><Import />导入 GIF</button>
   </div>;
-  const folderActions = folder && <div className="pet-row pet-folders">
+  const folderActions = folder && <div className="pet-row">
     <p>精选按「角色 / 场景 / 文件名」匹配，重复内容跳过。</p>
     <div className="pet-options"><button onClick={()=>importFolder(false)}>全部 GIF</button>
       <button className="pet-apply" onClick={()=>importFolder(true)}>仅精选 · {curated.size}</button></div>
@@ -90,7 +98,7 @@ export function PetPage({ pet, sprites, onClose }: PluginPageProps & { pet: PetS
           <button onClick={pet.inspectPack}>重新读取</button>
         </>}
       </div>}
-      {pet?.rules && sprites && <>
+      {pet?.rules && <>
         <div className="pet-row"><h2>桌宠形象</h2>
           <div className="pet-options" role="group" aria-label="形象设置">
             <button aria-pressed={!editingSprite} onClick={() => setStudio(false)}>GIF 表情</button>

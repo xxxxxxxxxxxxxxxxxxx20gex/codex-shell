@@ -20,12 +20,13 @@ fn read(root: &Path, name: &str, poster: bool) -> Result<Media, String> {
     } else {
         // Match an enumerated entry. The renderer never supplies a filesystem path.
         scan_pack(root, |entry, header, file| {
-            if bytes.is_empty() && entry.path().file_stem().and_then(|s| s.to_str()) == Some(name) {
-                bytes.extend_from_slice(&header);
-                file.take(LIMIT + 1 - header.len() as u64)
-                    .read_to_end(&mut bytes)?;
+            if entry.path().file_stem().and_then(|s| s.to_str()) != Some(name) {
+                return Ok(true);
             }
-            Ok(true)
+            bytes.extend_from_slice(&header);
+            file.take(LIMIT + 1 - header.len() as u64)
+                .read_to_end(&mut bytes)?;
+            Ok(false)
         })?;
         if bytes.is_empty() || bytes.len() > LIMIT as usize {
             return Err("原版表情已失效".into());

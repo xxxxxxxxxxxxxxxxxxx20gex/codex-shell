@@ -9,7 +9,7 @@ use std::{
 };
 use tauri::{Manager, WebviewWindow};
 
-const MAX_CLIPS: usize = 1024;
+pub(super) const MAX_CLIPS: usize = 1024;
 const MAX_FILE: usize = 2 * 1024 * 1024;
 const MAX_TOTAL: usize = 96 * 1024 * 1024;
 

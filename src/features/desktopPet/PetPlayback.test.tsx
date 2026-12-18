@@ -3,21 +3,40 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@t
 import { afterEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { reportActivity, useExecutionActivity, watchActivity } from "../../plugins/workspaceActivity";
-import type { WorkspacePhase } from "../../plugins/api";
+import type { WorkspacePhase } from "@xizhou/plugin-api";
 import { curated, groupOf } from "./petCatalog";
 import { PetGallery } from "./PetGallery";
 import { PetImage } from "./PetImage";
 import { PetPlayer } from "./PetPlayer";
 import { usePetReaction } from "./usePetReaction";
-import { companionPack, type Sprite } from "./sprite";
+import { companionPack, encodeSprite, type Sprite } from "./sprite";
 import { role } from "./companion";
 import { clipLabel, clipTime, defaultRules, parseRules, poolsFor } from "./petRules";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.mocked(invoke).mockReset(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.mocked(invoke).mockReset(); });
 
 const clips = Array.from(curated,(tag,i)=>({tag, name:`custom:${i+1}`, label:tag.split("/")[2]}));
 const rules = defaultRules(clips);
+
+it("terminates a stuck sprite encoder and releases its bitmap", async () => {
+  vi.useFakeTimers();
+  const bitmap = { close: vi.fn() };
+  const terminate = vi.fn();
+  const postMessage = vi.fn();
+  vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
+  vi.stubGlobal("Worker", class {
+    postMessage = postMessage;
+    terminate = terminate;
+  });
+  const failed = expect(encodeSprite(document.createElement("canvas"), [])).rejects.toThrow("精灵图编码超时");
+  await vi.advanceTimersByTimeAsync(15_000);
+  await failed;
+  expect(postMessage).toHaveBeenCalledWith(bitmap, [bitmap]);
+  expect(terminate).toHaveBeenCalledOnce();
+  expect(bitmap.close).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 it("dispatches white-pack sleep gestures, ignores late sheet requests and keeps work feedback at the desk", async () => {
   vi.useFakeTimers();

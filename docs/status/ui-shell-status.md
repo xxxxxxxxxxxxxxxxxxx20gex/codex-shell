@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：[桌宠素材管理](../../src/features/desktopPet/README.md#使用与配置)统一默认表情、时段与当前角色，删除失效场景后恢复全部场景。GIF 制作按当前素材库解析来源，删除后需重选或清除；更换精灵图不继承旧图的预览状态。全透明 GIF 不再入库。
+- 最近变更：[桌宠素材管理](../../src/features/desktopPet/README.md#使用与配置)统一默认表情、时段与当前角色，删除失效场景后恢复全部场景。GIF 制作跟随素材改名与删除，拒绝全透明素材入库。精灵图使用本地 Worker 编码，成功换图后重置预览，失败则保留编辑状态供重试。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-18
 
@@ -10,7 +10,7 @@
 
 - [插件宿主](../../src/plugins/host.tsx)按[注册表](../../src/plugins/registry.tsx)顺序接入可信编译期模块。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
-- 桌宠默认加载[内置精选动作](../../src/features/desktopPet/README.md#精选清单)，与本地原版包和自定义库合并展示，保留已保存的有效关联。工作台仅发布[阶段与事件名](../plugin-development.md#工作台事件)。插件不请求模型或联网下载表情。[验证范围](testing-release-status.md#专项覆盖与边界)。
+- [桌宠管理页](../../src/features/desktopPet/PetPage.tsx)由宿主按需加载，播放器不直接引入编辑器。主窗仅在窗口内播放或管理时持有精灵图，保存中离开会先完成写入与通知。[内置精选](../../src/features/desktopPet/README.md#精选清单)与本地原版包和自定义库合并展示，重复导入无新增时不刷新悬浮窗。工作台仅发布[阶段与事件名](../plugin-development.md#工作台事件)，插件不请求模型或下载表情。[验证范围](testing-release-status.md#工作台与插件)。
 
 ## 窗口与设置
 

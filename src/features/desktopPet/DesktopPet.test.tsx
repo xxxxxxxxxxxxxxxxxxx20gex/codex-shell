@@ -11,6 +11,8 @@ import { rulesKey } from "./petController";
 import { PetPlayer } from "./PetPlayer";
 import { reportActivity, useExecutionActivity, watchActivity } from "../../plugins/workspaceActivity";
 import { usePetReaction } from "./usePetReaction";
+// Compile the lazy panel during test collection, outside DOM assertion timeouts.
+import "./PetPage";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
 vi.mock("./PetImage", () => ({ PetImage: ({clip, alt, onBroken}: {clip: Clip; alt?: string; onBroken?: () => void}) =>
@@ -43,7 +45,7 @@ function mountMain() {
 
 async function openFloatingFromInline() {
   await screen.findByLabelText("切换桌宠动作");
-  fireEvent.click(screen.getByText("桌面悬浮"));
+  fireEvent.click(await screen.findByText("桌面悬浮"));
 }
 
 it("preserves reactions across docking, replaces them immediately and resumes idle without replaying the opener", async () => {
@@ -125,9 +127,9 @@ it("ignores missing clips, manual mode, hidden events and canceled hover", () =>
 it("does not reserve an empty slot without assets or load twice under strict mode", async () => {
   vi.mocked(invoke).mockResolvedValueOnce([]);
   mountMain();
-  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
+  await screen.findByText("未找到桌宠素材");
+  expect(invoke).toHaveBeenCalledTimes(1);
   expect(screen.queryByLabelText("切换桌宠动作")).toBeNull();
-  expect(screen.getByText("未找到桌宠素材")).toBeTruthy();
   vi.mocked(invoke).mockRejectedValueOnce("读取失败").mockResolvedValueOnce(clips);
   fireEvent.click(screen.getByText("重新读取"));
   expect((await screen.findByRole("alert")).textContent).toBe("读取失败");

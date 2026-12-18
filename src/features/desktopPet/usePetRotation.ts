@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import type { WorkspacePhase } from "../../plugins/api";
+import type { WorkspacePhase } from "@xizhou/plugin-api";
 import { isMealPreset, scheduledSlot, type Clip, type PetRules, type poolsFor } from "./petRules";
 import { curated, picks } from "./petCatalog";
 import { usePetCue } from "./usePetCue";

@@ -26,48 +26,58 @@ function record(change?: Saved | null): Promise<Saved | undefined> {
   });
 }
 
-export function useSprite() {
-  const [saved, setSaved] = useState<Sprite>();
-  const [enabled, setEnabled] = useState(false);
+export function useSprite(view: "off" | "main" | "overlay") {
+  const [selection, setSelection] = useState<{ sprite: Sprite; enabled: boolean }>();
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const channel = useRef<BroadcastChannel | null>(null);
+  // Keep the writer alive through commit and notification if the page closes mid-save.
+  const scope = saving ? "main" : view;
   useEffect(() => {
+    if (scope === "off") {
+      setSelection(undefined);
+      setError("");
+      setLoading(false);
+      return;
+    }
     if (!window.indexedDB) return;
     const updates = new BroadcastChannel(database);
     channel.current = updates;
     let revision = 0;
     async function load() {
       const current = ++revision;
-      setBusy(true);
+      setLoading(true);
       try {
         const data = await record();
         if (current !== revision) return;
-        const sprite = data && await prepareSprite(data.png, "stored");
+        const selected = data && (data.enabled || scope === "main")
+          ? { sprite: await prepareSprite(data.png, "stored"), enabled: data.enabled } : undefined;
         if (current !== revision) return;
-        setSaved(sprite);
-        setEnabled(!!data?.enabled);
+        setSelection(selected);
         setError("");
       } catch (reason) {
-        if (current === revision) setError(`无法读取精灵图：${String(reason)}`);
-      } finally { if (current === revision) setBusy(false); }
+        if (current === revision) {
+          setSelection(undefined);
+          setError(`无法读取精灵图：${String(reason)}`);
+        }
+      } finally { if (current === revision) setLoading(false); }
     }
     updates.onmessage = load;
     void load();
     return () => { revision++; updates.close(); channel.current = null; };
-  }, []);
+  }, [scope]);
   async function save(sprite: Sprite | undefined, active: boolean) {
     if (!channel.current) throw new Error("本机存储不可用");
-    setBusy(true);
+    setSaving(true);
     try {
       await record(sprite ? { png: spriteFile(sprite), enabled: active } : null);
-      setSaved(sprite);
-      setEnabled(active);
+      setSelection(sprite && { sprite, enabled: active });
       setError("");
       channel.current?.postMessage("refresh");
-    } finally { setBusy(false); }
+    } finally { setSaving(false); }
   }
-  return { saved, active: enabled ? saved : undefined, error, busy, save };
+  return { saved: selection?.sprite, active: selection?.enabled ? selection.sprite : undefined, error, busy: loading || saving, save };
 }
 
 export type SpriteStore = ReturnType<typeof useSprite>;

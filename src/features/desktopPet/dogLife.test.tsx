@@ -12,7 +12,7 @@ import { PetPlayer } from "./PetPlayer";
 import * as sheets from "./useActionSheet";
 import { usePetCue } from "./usePetCue";
 import { SpriteFrame } from "./SpriteFrame";
-import type { WorkspacePhase } from "../../plugins/api";
+import type { WorkspacePhase } from "@xizhou/plugin-api";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: () => new Promise(() => {}) }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });

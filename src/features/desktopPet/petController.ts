@@ -82,9 +82,12 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
         update({ clips: state.clips.map(c => c.name === change.id ? { ...c, label: change.label.trim() } : c) });
         return 0;
       }
+      if (change.type !== "delete" && !added.length) return 0;
       const clips = change.type === "delete" ? state.clips.filter(c => c.name !== change.id) : [...state.clips, ...added];
-      const rules = !clips.length ? null : !state.rules ? defaultRules(clips) : change.type === "delete"
-        ? withoutClip(state.rules, change.id, clips) : state.rules;
+      let rules = state.rules;
+      if (!clips.length) rules = null;
+      else if (!rules) rules = defaultRules(clips);
+      else if (change.type === "delete") rules = withoutClip(rules, change.id, clips);
       update({ clips, rules, count: clips.length });
       try {
         if (change.type === "delete" && !state.recovery) {
@@ -106,9 +109,8 @@ export function mountPetController(publish: (state: PetState) => void): () => vo
 
   function applyRules(rules: PetRules) {
     if (!active || state.busy) throw new Error("桌宠正在加载");
-    const text = JSON.stringify(rules);
-    const validated = parseRules(text, state.clips);
-    localStorage.setItem(rulesKey, text);
+    const validated = parseRules(JSON.stringify(rules), state.clips);
+    localStorage.setItem(rulesKey, JSON.stringify(validated));
     update({ rules: validated, error: "", recovery: "" });
     return validated;
   }

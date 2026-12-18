@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Subscribe, WorkspacePhase } from "../../plugins/api";
+import type { Subscribe, WorkspacePhase } from "@xizhou/plugin-api";
 import type { PetState } from "./petController";
 import { clipTime, maxClipTime, petActivities, phases } from "./petRules";
 import type { ScheduleEnd } from "./spritePlayback";

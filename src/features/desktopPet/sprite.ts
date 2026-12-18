@@ -166,11 +166,31 @@ export function spriteFile({ png, tracks, pack }: Sprite) {
 }
 
 export async function encodeSprite(canvas: HTMLCanvasElement, tracks: Timing[]): Promise<Sprite> {
-  const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(result => {
-    if (result) resolve(result); else reject(new Error("无法生成 PNG"));
-  }));
-  if (png.size + maxTimingBytes > maxSheetBytes) throw new Error("精灵图超过 32 MiB，请减少帧数或简化画面");
-  return { canvas, png, columns: canvas.width / cell, tracks };
+  // Main-thread toBlob can wait seconds for idle time while both players animate.
+  const bitmap = await createImageBitmap(canvas);
+  let worker: Worker | undefined;
+  let timer: number | undefined;
+  try {
+    const png = await new Promise<Blob>((resolve, reject) => {
+      worker = new Worker(new URL("./spritePng.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }: MessageEvent<Blob | string>) => {
+        if (data instanceof Blob) resolve(data);
+        else reject(new Error(`无法生成 PNG：${data}`));
+      };
+      worker.onerror = event => {
+        event.preventDefault();
+        reject(new Error("无法启动精灵图编码，请重试"));
+      };
+      timer = window.setTimeout(() => reject(new Error("精灵图编码超时，请重试")), 15_000);
+      worker.postMessage(bitmap, [bitmap]);
+    });
+    if (png.size + maxTimingBytes > maxSheetBytes) throw new Error("精灵图超过 32 MiB，请减少帧数或简化画面");
+    return { canvas, png, columns: canvas.width / cell, tracks };
+  } finally {
+    window.clearTimeout(timer);
+    worker?.terminate();
+    bitmap.close();
+  }
 }
 
 export async function prepareSprite(blob: Blob, kind: "portrait" | "sheet" | "stored"): Promise<Sprite> {

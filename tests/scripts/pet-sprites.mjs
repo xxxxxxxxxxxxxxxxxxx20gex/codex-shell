@@ -251,6 +251,11 @@ async function checkTransitions(page,panel,button,choose,player) {
   const speed=panel.getByLabel('思考时长（秒）');
   const original=await speed.inputValue();
   await speed.fill('8');
+  await page.route('**/spritePng.worker.ts*',route=>route.abort(),{times:1});
+  await choose('替换循环帧',strip);
+  await panel.getByText(/无法启动精灵图编码/).waitFor();
+  assert.equal(await button('思考 第 5 帧').getAttribute('aria-pressed'),'true');
+  assert.equal(await speed.inputValue(),'8');
   await choose('替换循环帧',strip);
   await button('暂停').waitFor();
   await showing('思考');
@@ -427,11 +432,26 @@ export async function checkSprites(page,overlay) {
   await player.locator('canvas').waitFor();
   await choose('导入精灵图',Buffer.from('broken'));
   await panel.getByText('请选择 PNG 图片').waitFor();
+  await overlay.evaluate(()=>{
+    const decode=window.createImageBitmap;
+    window.sheetReads=0;
+    window.createImageBitmap=(...args)=>{window.sheetReads++;return decode(...args);};
+  });
   await button('切回 GIF').click();
   await player.locator('img').waitFor();
+  assert.equal(await overlay.evaluate(()=>window.sheetReads),0);
   assert.equal(await rules(),original);
-  await button('启用精灵图').click();
+  // Leave before IndexedDB can finish. The floating player must still get the committed image.
+  await panel.evaluate(el=>{
+    const click=label=>[...el.querySelectorAll('button')].find(b=>b.textContent===label).click();
+    click('启用精灵图');
+    click('返回会话');
+  });
+  await panel.waitFor({state:'detached'});
   await player.locator('canvas').waitFor();
+  assert.equal(await overlay.evaluate(()=>window.sheetReads),1);
+  await page.evaluate(()=>window.mount('main',-1));
+  await panel.locator('.pet-sheet canvas').waitFor();
   await button('窗口内').click();
   await button('返回会话').click();
   await page.locator('.pet-player canvas').waitFor();

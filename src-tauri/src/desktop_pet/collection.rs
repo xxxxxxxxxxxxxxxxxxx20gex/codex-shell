@@ -1,17 +1,25 @@
-use super::{LIMIT, library::linked, scan_pack};
+use super::{
+    LIMIT,
+    library::{MAX_CLIPS, linked},
+    scan_pack,
+};
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
     fs,
     io::Read,
     path::{Path, PathBuf},
+    sync::LazyLock,
 };
 
 pub(super) fn originals(root: &Path) -> Result<HashSet<[u8; 32]>, String> {
-    let mut hashes = HashSet::new();
-    for (_, data) in super::BUNDLED {
-        hashes.insert(Sha256::digest(data).into());
-    }
+    static BUNDLED_HASHES: LazyLock<HashSet<[u8; 32]>> = LazyLock::new(|| {
+        super::BUNDLED
+            .iter()
+            .map(|(_, data)| Sha256::digest(data).into())
+            .collect()
+    });
+    let mut hashes = BUNDLED_HASHES.clone();
     scan_pack(root, |_, header, file| {
         let mut bytes = header.to_vec();
         file.take(LIMIT - header.len() as u64)
@@ -90,8 +98,8 @@ pub(super) fn files(path: &Path, selected: Option<Vec<String>>) -> Result<Vec<Pa
                     .is_none_or(|keys| tag(&file).is_some_and(|key| keys.contains(&key)))
             {
                 paths.push(file);
-                if paths.len() > 1024 {
-                    return Err("一次最多导入 1024 个 GIF，请分目录选择".into());
+                if paths.len() > MAX_CLIPS {
+                    return Err(format!("一次最多导入 {MAX_CLIPS} 个 GIF，请分目录选择"));
                 }
             }
         }

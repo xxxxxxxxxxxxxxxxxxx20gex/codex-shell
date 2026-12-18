@@ -2,45 +2,36 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PawPrint } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
+import type { PluginProviderProps, ShellPlugin } from "@xizhou/plugin-api";
+import { PetContext } from "./petContext";
 import { libraryKey, loadClips, mountPetController, petWindowLabel, playback, rulesKey, type PetState } from "./petController";
 import { PetPlayer, type PetControls } from "./PetPlayer";
-import { PetPage } from "./PetPage";
-import { useSprite, type SpriteStore } from "./useSprite";
+import { useSprite } from "./useSprite";
 import { usePetReaction, type Mood } from "./usePetReaction";
-import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "../../plugins/api";
 
-const PetContext = createContext<PetState | null>(null);
-const SpriteContext = createContext<SpriteStore | null>(null);
 const ReactionContext = createContext<Mood & { lastMeal?: RefObject<string> }>({ phase: "idle", reaction: null });
 
 function PetProvider({ children, subscribe }: PluginProviderProps): ReactElement {
-  const [state, setState] = useState<PetState | null>(null);
-  const reaction = usePetReaction(state?.mode ?? "off", subscribe);
-  const sprites = useSprite();
+  const [pet, setPet] = useState<PetState | null>(null);
+  const [managing, setManaging] = useState(false);
+  const reaction = usePetReaction(pet?.mode ?? "off", subscribe);
+  const sprites = useSprite(managing || pet?.mode === "inline" ? "main" : "off");
   const lastMeal = useRef("");
-  useEffect(() => mountPetController(setState), []);
-  return <SpriteContext.Provider value={sprites}><PetContext.Provider value={state}>
+  useEffect(() => mountPetController(setPet), []);
+  return <PetContext.Provider value={{ pet, sprites, setManaging }}>
     <ReactionContext.Provider value={{...reaction, lastMeal}}>{children}</ReactionContext.Provider>
-  </PetContext.Provider></SpriteContext.Provider>;
-}
-
-function PetSettings(props: PluginPageProps): ReactElement {
-  const pet = useContext(PetContext);
-  const inspect = pet?.inspectPack;
-  const ready = pet && !pet.busy && !pet.error && pet.count !== 0;
-  useEffect(() => { if (ready) inspect?.(); }, [inspect, ready]);
-  return <PetPage {...props} pet={pet} sprites={useContext(SpriteContext)} />;
+  </PetContext.Provider>;
 }
 
 function InlinePet({ docked }: { docked?: boolean }): ReactElement | null {
-  const pet = useContext(PetContext);
+  const { pet, sprites } = useContext(PetContext)!;
   const reaction = useContext(ReactionContext);
-  const sprite = useContext(SpriteContext)?.active;
+  const sprite = sprites.active;
   return pet?.mode === "inline" && pet.rules ? <PetPlayer sprite={sprite} docked={docked} key={sprite ? sprite.pack ?? "sprite" : JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} {...reaction} /> : null;
 }
 
 function FloatingPet(): ReactElement {
-  const { active: sprite, error: spriteError } = useSprite();
+  const { active: sprite, error: spriteError } = useSprite("overlay");
   const reaction = usePetReaction("overlay");
   const [pack, setPack] = useState<ReturnType<typeof playback> | null>(null);
   const [error, setError] = useState("");
@@ -102,6 +93,6 @@ export const desktopPet = {
   id: "pet",
   Provider: PetProvider,
   widgets: { welcome: InlinePet, conversationDock: () => <InlinePet docked /> },
-  page: { label: "桌宠", Icon: PawPrint, Panel: PetSettings },
+  page: { label: "桌宠", Icon: PawPrint, Panel: { load: () => import("./PetPage") } },
   window: { label: petWindowLabel, View: FloatingPet },
 } as const satisfies ShellPlugin;

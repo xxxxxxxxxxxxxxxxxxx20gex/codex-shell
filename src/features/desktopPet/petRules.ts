@@ -1,4 +1,4 @@
-import type { WorkspaceActivity, WorkspacePhase } from "../../plugins/api";
+import type { WorkspaceActivity, WorkspacePhase } from "@xizhou/plugin-api";
 import { curated, groupOf, picks } from "./petCatalog";
 
 export type Clip = { name: string; label?: string; tag?: string; duplicate?: boolean; row?: number };
