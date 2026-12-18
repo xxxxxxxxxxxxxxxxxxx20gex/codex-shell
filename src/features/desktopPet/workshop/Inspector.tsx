@@ -4,13 +4,14 @@ import { ports, title, typeNames, type Link } from "./edit";
 import { fork, triggers, type Flow, type Step, type Trigger } from "./graph";
 import type { Motion } from "./library";
 
-type Props = { flow: Flow; step: Step; items: Map<string, Motion>; close: () => void;
+type Props = { flow: Flow; step: Step; items: Map<string, Motion>; close: () => void; nameRef: React.Ref<HTMLInputElement>; rename: (name: string) => void;
   connect: (link: Link, target?: string) => void; change: (s: Step) => void; copy: () => void; remove: () => void };
 
-export function Inspector({ step: s, flow, items, change, connect, close, copy, remove }: Props) {
+export function Inspector({ step: s, flow, items, change, connect, close, copy, remove, rename, nameRef }: Props) {
   return <aside className="pw-inspector" aria-label="节点属性">
     <div className="pw-row"><strong>{typeNames[s.kind]}</strong><button aria-label="关闭属性" onClick={close}><X /></button></div>
     {s.kind === "start" && <>
+      <label>工作流名称<input ref={nameRef} maxLength={32} value={flow.name} onChange={e => rename(e.target.value)} /></label>
       <label>触发方式<select value={s.event} onChange={e => change({ ...s, event: e.target.value as Trigger })}>
         {Object.entries(triggers).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>

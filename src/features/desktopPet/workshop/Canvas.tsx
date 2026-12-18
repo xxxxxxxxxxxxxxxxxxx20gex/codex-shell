@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { Background, Handle, Position, ReactFlow, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
+import { Background, Handle, Position, ReactFlow, useReactFlow, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { Maximize, Minus, Plus, Workflow } from "lucide-react";
 import { ports, title, typeNames, type Link } from "./edit";
 import { fork, type Flow, type Step } from "./graph";
@@ -17,7 +17,7 @@ export function Poster({ item }: { item: Motion }) {
   return <Workflow />;
 }
 
-type Block = Node<{ step: Step; items: Map<string, Motion>; active: boolean }, "motion">;
+type Block = Node<{ step: Step; items: Map<string, Motion>; active: boolean }, Step["kind"]>;
 function Card({ data: { step, items, active } }: NodeProps<Block>) {
   const item = step.kind === "play" && items.get(step.action);
   return <div className="pw-card" data-active={active}>
@@ -30,31 +30,38 @@ function Card({ data: { step, items, active } }: NodeProps<Block>) {
     </Handle>)}
   </div>;
 }
-const nodeTypes = { motion: Card };
-type Props = { flow: Flow; items: Map<string, Motion>; selected?: string; active?: string;
+const nodeTypes = { start: Card, play: Card, wait: Card, condition: Card, loop: Card, random: Card };
+// Fixed-size controlled nodes must retain their measurements on every edit;
+// otherwise React Flow discards the port bounds until the next resize.
+const cardSize = { width: 160, height: 76 };
+type Props = { flow: Flow; items: Map<string, Motion>; selected?: string; active?: string; drop?: string;
   select: (id?: string) => void; connect: (edge: Link, target?: string) => void; change: (step: Step) => void };
 
-export function Canvas({ flow, items, selected, active, select, connect, change }: Props) {
+export function Canvas({ flow, items, selected, active, drop, select, connect, change }: Props) {
   const graph = useReactFlow();
+  const width = useStore(state => state.width);
+  const height = useStore(state => state.height);
   useEffect(() => {
     if (!selected) return;
     const frame = requestAnimationFrame(() => {
       const n = graph.getNode(selected);
       if (!n) return;
-      const {x, y} = graph.flowToScreenPosition(n.position);
-      const canvas = document.querySelector(".pw-canvas")?.getBoundingClientRect();
-      if (canvas && (x < canvas.left || x + 160 * graph.getZoom() > canvas.right || y < canvas.top || y + 76 * graph.getZoom() > canvas.bottom))
-        void graph.setCenter(n.position.x + 80, n.position.y + 38, { zoom: Math.max(.85, graph.getZoom()) });
+      const viewport = graph.getViewport();
+      const x = viewport.x + n.position.x * viewport.zoom, y = viewport.y + n.position.y * viewport.zoom;
+      if (x < 12 || x + cardSize.width * viewport.zoom > width - 12 || y < 12 || y + cardSize.height * viewport.zoom > height - 12)
+        void graph.setCenter(n.position.x + cardSize.width / 2, n.position.y + cardSize.height / 2, { zoom: Math.max(.85, viewport.zoom) });
     });
     return () => cancelAnimationFrame(frame);
-  }, [graph, selected]);
+  }, [graph, selected, width, height]);
   const [drag, move] = useState<{id: string; position: { x: number; y: number }}>();
-  const nodes: Block[] = flow.steps.map(step => ({ id: step.id, type: "motion", selected: step.id === selected,
-    position: drag?.id === step.id ? drag.position : { x: step.x, y: step.y }, width: 160, height: 76,
+  const nodes: Block[] = flow.steps.map(step => ({ id: step.id, type: step.kind, selected: step.id === selected,
+    position: drag?.id === step.id ? drag.position : { x: step.x, y: step.y }, ...cardSize, measured: cardSize,
+    className: drop === step.id ? "pw-target" : undefined,
     ariaLabel: title(step, items), data: { step, items, active: active === step.id } }));
   const edges = flow.steps.flatMap(s => ports(s).flatMap(([port]) => {
     const target = port === "next" ? s.next : fork(s) ? s.alt : undefined;
-    return target ? [{ source: s.id, target, sourceHandle: port, id: `${s.id}:${port}`, interactionWidth: 28 }] : [];
+    const id = `${s.id}:${port}`;
+    return target ? [{ source: s.id, target, sourceHandle: port, id, interactionWidth: 28, className: drop === id ? "pw-target" : undefined }] : [];
   }));
   return <div className="pw-canvas">
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{maxZoom: 1, padding: .23}}

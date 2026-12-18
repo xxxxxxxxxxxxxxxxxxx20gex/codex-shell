@@ -2,6 +2,37 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import { screenshot } from './screenshot.mjs';
 
+const sizes = [[1440,900],[1280,780],[1024,720],[900,700]];
+async function checkTabs(page) {
+  const panel = page.locator('.pet-page');
+  const tab = name => panel.getByRole('button',{name,exact:true});
+  const gif = tab('GIF 表情'), sprite = tab('精灵图');
+  await gif.waitFor();
+  for (const [width,height] of sizes) {
+    await page.setViewportSize({width,height});
+    await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
+    for (const theme of ['light','dark']) {
+      await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; },theme);
+      await panel.evaluate(el=>el.scrollTop=0);
+      const before = await gif.boundingBox();
+      await screenshot(panel,`${theme}-gif-tab-${width}.png`);
+      await sprite.click();
+      await screenshot(panel,`${theme}-sprite-tab-${width}.png`);
+      assert.deepEqual(await gif.boundingBox(),before);
+      assert.equal((await sprite.boundingBox()).width,before.width);
+      assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await gif.click();
+      await panel.evaluate(el=>el.scrollTop=32);
+      const scrolled = await sprite.boundingBox();
+      await sprite.press('Enter');
+      assert.deepEqual(await sprite.boundingBox(),scrolled);
+      await gif.click();
+    }
+  }
+  await panel.evaluate(el=>el.scrollTop=0);
+  await page.setViewportSize({width:1280,height:780});
+}
+
 export async function checkWorkshop(page, bundled, originals) {
   page.on('pageerror', e => console.error(e.message));
   page.on('console', e => {if(e.type()==='error') console.error(e.text().slice(0,400))});
@@ -20,6 +51,7 @@ export async function checkWorkshop(page, bundled, originals) {
   },{bundled,originals});
   assert.equal(count.count,72 + originals);
   console.log('Converted standalone actions',count);
+  await checkTabs(page);
   const open = async () => page.getByRole('button',{name:'桌宠工坊'}).click();
   await open();
   const root = page.locator('.pw');
@@ -43,6 +75,7 @@ export async function checkWorkshop(page, bundled, originals) {
   await drag(cards.nth(1), {x:old.x, y:old.y-100});
   assert(Math.abs((await center(cards.nth(1))).y-old.y)>60);
   await button('撤销').click();
+  await screenshot(page,'after-undo.png');
   const edge = root.locator('.react-flow__edge-path').first();
   await drag(button('等待'), await center(edge));
   await waitCount(4);
@@ -51,6 +84,36 @@ export async function checkWorkshop(page, bundled, originals) {
   await button('撤销').click();
   await waitCount(3);
   const first = root.locator('.pw-tiles button').first();
+  const middle = cards.nth(1);
+  const checkAction = async name => {
+    await middle.getByText(name,{exact:true}).waitFor();
+    assert.equal(await cards.count(),3);
+    assert.equal(await root.locator('.react-flow__edge-path').count(),2);
+  };
+  const from = await center(first), to = await center(middle);
+  await page.mouse.move(from.x,from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x,to.y,{steps:10});
+  await root.locator('.pw-target .pw-card').waitFor();
+  await screenshot(page,'replace-target.png');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await checkAction('探头');
+  await drag(first,await center(middle));
+  await checkAction('挥手');
+  await button('撤销').click();
+  await checkAction('探头');
+  await button('重做').click();
+  await checkAction('挥手');
+  await button('撤销').click();
+  await root.getByLabel('选择节点').selectOption('n1');
+  await button('查看挥手').first().click();
+  await button('替换选中动作').click();
+  await checkAction('挥手');
+  await button('撤销').click();
+  await root.getByText('默认行为',{exact:true}).waitFor();
+  await checkAction('探头');
+  await button('适应画布').click();
   await drag(first, {x:old.x, y:old.y+140});
   await waitCount(4);
   await button('关闭属性').click();
@@ -59,7 +122,7 @@ export async function checkWorkshop(page, bundled, originals) {
   await button('撤销').click();
   await button('撤销').click();
   await waitCount(3);
-  for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
+  for (const [width,height] of sizes) {
     await page.setViewportSize({width,height});
     for (const theme of ['light','dark']) {
       await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; },theme);
@@ -68,11 +131,21 @@ export async function checkWorkshop(page, bundled, originals) {
       assert(await root.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight));
     }
   }
-  await root.getByLabel('选择节点').selectOption('s');
+  await button('重命名工作流').click();
+  await page.waitForFunction(()=>document.activeElement?.value==='打个招呼');
+  await page.keyboard.press('Control+f');
+  assert(await root.getByLabel('搜索动作').evaluate(el=>el===document.activeElement));
+  await first.focus();
+  assert((await first.locator('.pw-add-mark').boundingBox()).width<=16);
   await root.getByLabel('触发方式').selectOption('hold');
   await button('关闭属性').click();
   await first.press('Enter');
   await waitCount(4);
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector('.pw-canvas').getBoundingClientRect();
+    const card=document.querySelector('.selected .pw-card').getBoundingClientRect();
+    return card.right<=canvas.right && card.left>=canvas.left;
+  });
   await screenshot(page,'after-add.png');
   assert.equal(await root.locator('.pw-card').count(),4);
   await button('复制').click();

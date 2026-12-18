@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
-import { ArrowLeft, Check, Copy, Download, Import, LayoutList, Play, Plus, Redo2, RotateCcw, Square, Trash2, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, Import, LayoutList, Pencil, Play, Plus, Redo2, RotateCcw, Square, Trash2, Undo2, X } from "lucide-react";
+import { CompactIconButton } from "../../../shared/CompactIconButton";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { WorkspacePhase } from "@xizhou/plugin-api";
 import { errorMessage } from "../../../shared/errors";
@@ -12,10 +13,10 @@ import { library, sheet, type Motion } from "./library";
 import { initialPlan, templates } from "./templates";
 import { portable, readPlan, references, savePlan, unpack } from "./plans";
 import { arrange, create, insert, link, remove, title, type Link } from "./edit";
-import { Canvas, Stage } from "./Canvas";
+import { Canvas, Poster, Stage } from "./Canvas";
 import { stageDog } from "../whiteDog";
 import { Inspector } from "./Inspector";
-import { Palette } from "./Palette";
+import { Palette, type Drop } from "./Palette";
 import { Performance, type Run } from "./Performance";
 import "./workshop.css";
 
@@ -28,17 +29,21 @@ function Editor({ pet, close }: Props) {
   const graph = useReactFlow();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const flowName = useRef<HTMLInputElement>(null);
   const [plan, setPlan] = useState(templates);
   const [active, setActive] = useState<Plan>();
   const [index, choose] = useState(0);
   const [selected, select] = useState<string>();
+  const [drop, highlight] = useState<string>();
   const [run, play] = useState<Run>();
   const [base, setBase] = useState<Awaited<ReturnType<typeof stageDog>>>();
   const [phase, simulate] = useState<WorkspacePhase>("idle");
   const [playing, focus] = useState<string>();
   const [detail, inspect] = useState<string>();
   const [busy, setBusy] = useState(true);
-  const [dirty, mark] = useState(false);
+  const [saved, setSaved] = useState(plan);
+  const dirty = plan !== saved;
   const [message, status] = useState("");
   const [error, fail] = useState("");
   const [confirm, ask] = useState<"离开" | "恢复默认" | "删除工作流" | "导出分享" | "载入方案">();
@@ -63,7 +68,8 @@ function Editor({ pet, close }: Props) {
     void Promise.all([readPlan("draft"), readPlan("active")]).then(([draft, applied]) => {
       if (!live) return;
       setActive(applied);
-      setPlan(draft ?? applied ?? initialPlan());
+      const current = draft ?? applied ?? initialPlan();
+      setPlan(current); setSaved(current);
     }).catch(reason => { if (live) fail(errorMessage(reason)); }).finally(() => { if (live) setBusy(false); });
     return () => { live = false; controller.abort(); request.current?.abort(); };
   }, []);
@@ -86,13 +92,13 @@ function Editor({ pet, close }: Props) {
     if (history.current.undo.length > 30) history.current.undo.shift();
     history.current.redo = [];
     if (i !== index) switchFlow(i);
-    setPlan(next); mark(true); end(); fail(""); status("");
+    setPlan(next); end(); fail(""); status("");
   }
   function restore(key: "undo" | "redo") {
     const previous = history.current[key].pop();
     if (!previous) return;
     history.current[key === "undo" ? "redo" : "undo"].push({plan, index});
-    switchFlow(previous.index); setPlan(previous.plan); mark(true); status("");
+    switchFlow(previous.index); setPlan(previous.plan); status("");
   }
   function update(next: Flow) {
     edit({ ...plan, flows: plan.flows.map((f, i) => i === index ? next : f) });
@@ -101,15 +107,21 @@ function Editor({ pet, close }: Props) {
   function connect(edge: Link, target?: string) {
     try { update(link(flow, edge, target)); } catch (e) { fail(errorMessage(e)); }
   }
-  function add(value: string | Step, point?: {x:number; y:number}) {
+  function replace(id: string, action: string) {
+    const target = flow.steps.find(s => s.id === id);
+    if (target?.kind !== "play") return;
+    if (target.action !== action) change({ ...target, action, hold: undefined });
+    else end();
+    select(id); inspect(undefined);
+  }
+  function add(value: string | Step, point?: Drop) {
+    if (point?.replace && typeof value === "string") return replace(point.replace, value);
     if (flow.steps.length >= maxSteps) return fail(`每条工作流最多 ${maxSteps} 个节点`);
     const origin = node ?? flow.steps[flow.steps.length - 1];
     let edge: Link | undefined;
     let pos = { x: origin.x + 208, y: origin.y };
     if (point) {
-      const el = document.elementFromPoint(point.x, point.y);
-      if (!el?.closest(".pw-canvas")) return;
-      const id = el.closest(".react-flow__edge")?.getAttribute("data-id");
+      const id = point.edge;
       if (id) edge = { id: id.split(":")[0], port: id.endsWith(":alt") ? "alt" : "next" };
       pos = graph.screenToFlowPosition(point);
       pos.x -= 80; pos.y -= 38;
@@ -118,7 +130,6 @@ function Editor({ pet, close }: Props) {
     if ("alt" in next) delete next.alt;
     try {
       update(insert(flow, next, edge)); select(next.id); inspect(undefined);
-      if (!point) requestAnimationFrame(() => graph.fitView({maxZoom: 1}));
     } catch (e) { fail(errorMessage(e)); }
   }
   function erase() { if (node && node.kind !== "start") { update(remove(flow, node)); select(undefined); } }
@@ -133,7 +144,7 @@ function Editor({ pet, close }: Props) {
     } catch (e) { fail(errorMessage(e)); }
   }
   function inspectAction(m: Motion) {
-    select(undefined); inspect(m.id);
+    inspect(m.id);
     preview(sequence("试播", "click", [m.id]), true);
   }
   function importGifs(folder: boolean, paths?: string[]) {
@@ -168,7 +179,7 @@ function Editor({ pet, close }: Props) {
         }
       }
       await savePlan("draft", plan);
-      mark(false);
+      setSaved(plan);
       if (enable) { await savePlan("active", plan); setActive(plan); }
       status(enable ? pet.mode === "off" ? "已启用，请选择桌宠显示位置" : "已启用方案" : "草稿已保存");
     });
@@ -177,7 +188,11 @@ function Editor({ pet, close }: Props) {
     ask(undefined);
     if (confirm === "离开") close();
     if (confirm === "载入方案") input.current?.click();
-    if (confirm === "删除工作流") edit({ ...plan, flows: plan.flows.filter((_,i) => i !== index) }, 0);
+    if (confirm === "删除工作流") {
+      const flows = plan.flows.filter((_,i) => i !== index);
+      edit({ ...plan, flows });
+      switchFlow(Math.min(index, flows.length - 1));
+    }
     if (confirm === "恢复默认") void task(async () => {
       await savePlan("active", null); setActive(undefined); status("已恢复默认行为，保留草稿");
     });
@@ -193,8 +208,9 @@ function Editor({ pet, close }: Props) {
   function keys(e: KeyboardEvent) {
     if (busy || confirm) return;
     if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(false); return; }
+    if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); search.current?.select(); return; }
     if ((e.target as Element).closest("input,select,textarea")) return;
-    if (e.key === "Delete") erase();
+    if (e.key === "Delete" && !detail && !run) erase();
     if (!e.ctrlKey) return;
     switch (e.key.toLowerCase()) {
       case "c": if (node && node.kind !== "start") copied.current = node; break;
@@ -208,75 +224,77 @@ function Editor({ pet, close }: Props) {
   return <dialog className="pw" ref={dialog} aria-label="桌宠工坊" onKeyDown={keys} onCancel={e => {
     e.preventDefault();
     if (confirm) ask(undefined);
-    else if (run) end();
-    else if (selected || detail) { select(undefined); inspect(undefined); }
+    else if (run || detail) { end(); inspect(undefined); }
+    else if (selected) select(undefined);
     else if (!busy) exit();
   }}>
     <div className="pw-editor" inert={busy || !!confirm}>
       <div className="pw-bar">
         <button onClick={exit}><ArrowLeft />桌宠</button>
-        <input aria-label="方案名称" maxLength={32} value={plan.name} onChange={e => edit({...plan, name:e.target.value})} />
-        <button aria-label="导入方案" title="导入方案" onClick={() => dirty ? ask("载入方案") : input.current?.click()}><Import /></button>
+        <input className="pw-name" aria-label="方案名称" maxLength={32} value={plan.name} onChange={e => edit({...plan, name:e.target.value})} />
+        <CompactIconButton label="导入方案" icon={<Import />} onClick={() => dirty ? ask("载入方案") : input.current?.click()} />
         <input ref={input} type="file" hidden accept=".json" onChange={e => {
           const file = e.target.files?.[0]; e.target.value = "";
           if (file) void task(async signal => {
             const imported = await unpack(file, pet.clips, signal);
-            history.current = {undo:[], redo:[]}; setPlan(imported); switchFlow(0); mark(true); status("已载入，尚未启用");
+            history.current = {undo:[], redo:[]}; setPlan(imported); switchFlow(0); status("已载入，尚未启用");
           });
         }} />
-        <button title="导出分享" aria-label="导出分享" onClick={() => ask("导出分享")}><Download /></button>
+        <CompactIconButton label="导出分享" icon={<Download />} onClick={() => ask("导出分享")} />
         <button disabled={!active} onClick={() => ask("恢复默认")}><RotateCcw />恢复默认</button>
-        <span className="pw-space" />
+        <p className="pw-space" role="status">{busy ? "处理中…" : message || (dirty ? "未保存" : active ? `使用中：${active.name}` : "默认行为")}</p>
         <button onClick={() => run ? end() : preview(flow)}>{run ? <><Square />停止</> : <><Play />试播</>}</button>
-        <button onClick={() => save(false)}>保存草稿</button>
+        <button title="保存草稿 (Ctrl+S)" onClick={() => save(false)}>保存草稿</button>
         <button className="pet-apply" onClick={() => save(true)}><Check />启用方案</button>
       </div>
       <div className="pw-bar">
         <select aria-label="选择工作流" value={index} onChange={e => switchFlow(Number(e.target.value))}>
           {plan.flows.map((f,i) => <option key={i} value={i}>{f.name}{f.enabled ? "" : " · 停用"}</option>)}
         </select>
-        <button aria-label="新建工作流" title="新建工作流" disabled={plan.flows.length >= maxFlows} onClick={() => {
+        <CompactIconButton label="重命名工作流" icon={<Pencil />} onClick={() => {
+          end(); inspect(undefined); select(start(flow).id);
+          requestAnimationFrame(() => flowName.current?.select());
+        }} />
+        <CompactIconButton label="新建工作流" icon={<Plus />} disabled={plan.flows.length >= maxFlows} onClick={() => {
           const unbound = (Object.keys(triggers) as (keyof typeof triggers)[]).find(event => !plan.flows.some(f => f.enabled && start(f).event === event));
           edit({...plan, flows:[...plan.flows, sequence("新工作流", unbound ?? "clock", [])]}, plan.flows.length); select("s");
-        }}><Plus /></button>
-        <button aria-label="复制工作流" title="复制工作流" disabled={plan.flows.length >= maxFlows} onClick={() => edit({ ...plan,
-          flows:[...plan.flows, {...flow, name: flow.name.slice(0,28) + " 副本", enabled:false}] }, plan.flows.length)}><Copy /></button>
-        <button aria-label="删除工作流" title="删除工作流" disabled={plan.flows.length < 2} onClick={() => ask("删除工作流")}><Trash2 /></button>
-        <label><input type="checkbox" checked={flow.enabled} onChange={e => update({...flow, enabled:e.target.checked})} />参与</label>
+        }} />
+        <CompactIconButton label="复制工作流" icon={<Copy />} disabled={plan.flows.length >= maxFlows} onClick={() => edit({ ...plan,
+          flows:[...plan.flows, {...flow, name: flow.name.slice(0,28) + " 副本", enabled:false}] }, plan.flows.length)} />
+        <CompactIconButton label="删除工作流" icon={<Trash2 />} disabled={plan.flows.length < 2} onClick={() => ask("删除工作流")} />
+        <label><input type="checkbox" role="switch" checked={flow.enabled} onChange={e => update({...flow, enabled:e.target.checked})} />参与调度</label>
         <label>优先级<select value={flow.priority} onChange={e => update({...flow, priority:Number(e.target.value)})}>
           {Array.from({length:11}, (_,i) => <option key={i}>{i}</option>)}
         </select></label>
         <span className="pw-space" />
-        <button title="撤销" aria-label="撤销" disabled={!history.current.undo.length} onClick={() => restore("undo")}><Undo2 /></button>
-        <button title="重做" aria-label="重做" disabled={!history.current.redo.length} onClick={() => restore("redo")}><Redo2 /></button>
-        <button title="自动排列" aria-label="自动排列" onClick={() => { update(arrange(flow)); requestAnimationFrame(() => graph.fitView({maxZoom:1})); }}><LayoutList /></button>
+        <select aria-label="选择节点" value={selected ?? ""} onChange={e => { end(); select(e.target.value || undefined); inspect(undefined); }}>
+          <option value="">选择节点</option>{flow.steps.map((s,i) => <option key={s.id} value={s.id}>{i} · {title(s, items)}</option>)}
+        </select>
+        <CompactIconButton label="撤销" title="撤销 (Ctrl+Z)" icon={<Undo2 />} disabled={!history.current.undo.length} onClick={() => restore("undo")} />
+        <CompactIconButton label="重做" title="重做 (Ctrl+Y)" icon={<Redo2 />} disabled={!history.current.redo.length} onClick={() => restore("redo")} />
+        <CompactIconButton label="自动排列" icon={<LayoutList />} onClick={() => { update(arrange(flow)); requestAnimationFrame(() => graph.fitView({maxZoom:1})); }} />
       </div>
       <Stage.Provider value={base}><div className="pw-body">
-        <Palette items={items} used={used} add={add} choose={folder => importGifs(folder)} inspect={inspectAction} />
-        <Canvas key={index} flow={flow} items={items} selected={selected} active={playing} change={change} connect={connect}
-          select={id => { select(id); inspect(undefined); }} />
-        {!run && node && <Inspector step={node} flow={flow} items={items} close={() => select(undefined)}
-          change={change} connect={connect} remove={erase} copy={() => add(node)} />}
+        {error && <p role="alert" className="pw-error">{error}<CompactIconButton label="关闭提示" icon={<X />} onClick={() => fail("")} /></p>}
+        <Palette searchRef={search} items={items} used={used} add={add} choose={folder => importGifs(folder)} inspect={inspectAction} highlight={highlight} />
+        <Canvas key={index} flow={flow} items={items} selected={selected} active={item ? undefined : playing} drop={drop} change={change} connect={connect}
+          select={id => { end(); select(id); inspect(undefined); }} />
+        {!run && !item && node && <Inspector step={node} flow={flow} nameRef={flowName} items={items} close={() => select(undefined)}
+          rename={name => update({...flow,name})} change={change} connect={connect} remove={erase} copy={() => add(node)} />}
         {(run || item) && <aside className="pw-inspector">
           <div className="pw-row"><strong>{item ? item.label : "试播"}</strong><button aria-label="关闭预览" onClick={() => { end(); inspect(undefined); }}><X /></button></div>
-          {run && <div className="pw-screen"><Performance run={run} phase={phase} end={end} focus={focus} /></div>}
+          <div className="pw-screen">{run ? <Performance run={run} phase={phase} end={end} focus={focus} /> : item && <Poster item={item} />}</div>
           {!item && <label>模拟状态<select value={phase} onChange={e => simulate(e.target.value as WorkspacePhase)}>
             {phases.map(p => <option key={p} value={p}>{triggers[p]}</option>)}
           </select></label>}
           {item && <><button onClick={() => inspectAction(item)}><Play />重新播放</button>
+            <button onClick={() => add(item.id)}><Plus />{node ? "插到选中节点后" : "添加到画布"}</button>
+            {node?.kind === "play" && <button onClick={() => replace(node.id,item.id)}>替换选中动作</button>}
             <small>{used.has(item.id) ? "已编排" : "未编排"}</small>
             {[...used.get(item.id) ?? []].map(i => <button key={i} onClick={() => switchFlow(i)}>{plan.flows[i].name}</button>)}
           </>}
         </aside>}
       </div></Stage.Provider>
-      <div className="pw-bar">
-        <input aria-label="工作流名称" maxLength={32} value={flow.name} onChange={e => update({...flow,name:e.target.value})} />
-        <select aria-label="选择节点" value={selected ?? ""} onChange={e => { select(e.target.value || undefined); inspect(undefined); }}>
-          <option value="">选择节点</option>{flow.steps.map((s,i) => <option key={s.id} value={s.id}>{i} · {title(s, items)}</option>)}
-        </select>
-        <span className="pw-space" />
-        {error ? <p role="alert">{error}</p> : <p role="status">{busy ? "处理中…" : message || (dirty ? "未保存" : active ? `使用中：${active.name}` : "默认行为")}</p>}
-      </div>
     </div>
     {confirm && <div className="pw-confirm"><div>
       <strong>{{"离开":"放弃未保存的更改？", "载入方案":"载入后会替换未保存的编辑。", "删除工作流":`删除「${flow.name}」？`,

@@ -4,34 +4,47 @@
   background: var(--surface-panel); color: var(--text-primary); overflow: hidden;
 }
 .pw::backdrop { background: var(--scrim); }
-.pw-editor { height: 100%; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
+.pw-editor { height: 100%; display: grid; grid-template-rows: auto auto minmax(0,1fr); }
 .pw-bar, .pw-row, .pw-row > div, .pw-zoom, .pw-bar label { display: flex; align-items: center; gap: 4px; }
-.pw-bar { padding: 6px 12px; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; }
-.pw-bar:last-child { border-top: 1px solid var(--border-subtle); border-bottom: 0; }
+.pw-bar { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; }
+.pw-bar:first-child { gap: var(--space-2); }
+.pet-page .pw-bar .pw-name { font-weight: 600; font-size: var(--text-title); background: transparent; }
+.pet-page .pw-bar .pw-name:is(:hover,:focus) { background: var(--surface-input); }
+.pet-page .pw .compact-icon-button { padding: 0; justify-content: center; }
+.pw-bar button[aria-label="删除工作流"]:enabled:hover { color: var(--accent-danger); }
 .pw-row { justify-content: space-between; }
 .pw-bar label { margin-left: 12px; }
 .pw-bar input:not([type=checkbox]), .pw-bar select { max-width: 150px; }
-.pw-bar p { max-width: 48%; }
+.pw-bar p { text-align: center; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.pw-bar select[aria-label="选择工作流"] { width: 150px; font-weight: 500; }
+.pw-bar select[aria-label="选择节点"] { width: 128px; margin-right: var(--space-2); }
+.pw-error { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); z-index: 10; background: var(--surface-panel); border-radius: var(--radius-panel); box-shadow: var(--shadow-popover); }
 .pw-space { flex: 1; }
 .pw-body { display: flex; min-height: 0; position: relative; }
-.pw-body aside { display: flex; flex-direction: column; gap: 12px; padding: 12px; width: 228px; border-right: 1px solid var(--border-subtle); }
+.pw-body aside { display: flex; flex-direction: column; gap: 12px; padding: 12px; width: 240px; border-right: 1px solid var(--border-subtle); min-width: 0; }
+.pw-body .pw-row > strong { font-size: var(--text-title); font-weight: 600; }
 .pw-tiles, .pw-inspector { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .pw-tiles { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-content: start; gap: 10px 4px; flex: 1; }
 .pw-tiles > small { grid-column: 1/-1; text-align: center; padding: 24px 0; }
 .pw small, .pw label { color: var(--text-muted); font-size: var(--text-label); }
 .pet-page .pw-tiles button { display: block; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-label); padding: 0 2px; }
-.pw-tiles button:first-child, .pw-types button { cursor: grab; touch-action: none; user-select: none; }
-.pw-tiles :is(img, .pet-image-slot, canvas, svg) { width: 52px; height: 52px; object-fit: contain; pointer-events: none; }
+.pw-tiles button:first-child, .pw-types button { position: relative; cursor: grab; touch-action: none; user-select: none; }
+.pw-tiles button:focus-visible { outline-offset: -2px; }
+.pw-tiles .pw-add-mark { width: 14px; height: 14px; position: absolute; top: 2px; right: 2px; opacity: 0; color: var(--accent-action); background: var(--surface-panel); border-radius: var(--radius-sm); }
+.pw-tiles button:is(:hover,:focus-visible) .pw-add-mark { opacity: 1; }
+.pw-tiles :is(img, .pet-image-slot, canvas, svg:where(:not(.pw-add-mark))) { width: 52px; height: 52px; object-fit: contain; pointer-events: none; }
 .pw-tiles button[data-used=true]::before { content: ""; display: inline-block; width: 5px; height: 5px; background: var(--accent-action); border-radius: 50%; margin: 0 3px 2px 0; }
 .pw-types { display: grid; grid-template-columns: repeat(2,1fr); gap: 6px; }
 .pw .pw-types button { justify-content: center; background: var(--surface-input); }
-.pw-ghost { position: fixed; z-index: 12; pointer-events: none; padding: 8px 14px; border-radius: var(--radius-control); background: var(--surface-action); color: var(--text-on-action); }
-.pw-body .pw-inspector { width: 196px; border-left: 1px solid var(--border-subtle); border-right: 0; overflow-wrap: anywhere; }
-.pw-inspector label { display: grid; gap: 4px; }
+.pw-ghost { position: fixed; transform: translate(12px,12px); max-width: 16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 12; pointer-events: none; padding: 8px 14px; border-radius: var(--radius-control); background: var(--surface-action); color: var(--text-on-action); }
+.pw-body .pw-inspector { width: 220px; border-left: 1px solid var(--border-subtle); border-right: 0; overflow-wrap: anywhere; }
+.pw-inspector label { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
+.pw-inspector > * { flex-shrink: 0; }
+.pw-inspector button { overflow-wrap: anywhere; }
 .pw-inspector input { max-width: 100%; accent-color: var(--accent-action); }
 .pw-inspector .pw-row button { padding: 4px; }
-.pw-screen { display: grid; place-items: center; aspect-ratio: 1; background: var(--surface-canvas); border-radius: var(--radius-panel); }
-.pw-screen canvas { width: 100%; }
+.pw-screen { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items: center; aspect-ratio: 1; background: var(--surface-canvas); border-radius: var(--radius-panel); }
+.pw-screen :is(canvas,img,.pet-image-slot) { width: 100%; height: 100%; object-fit: contain; }
 .pw-canvas { flex: 1; min-width: 0; position: relative; background: var(--surface-canvas); }
 .pw-zoom { position: absolute; left: 12px; bottom: 12px; background: var(--surface-panel); border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); }
 .pw-canvas .react-flow svg { width: auto; height: auto; stroke-width: initial; }
@@ -39,6 +52,10 @@
 .pw-canvas .react-flow { --xy-edge-stroke: var(--text-muted); --xy-connectionline-stroke: var(--accent-action); --xy-attribution-background-color: var(--surface-panel); }
 .pw-canvas .react-flow__attribution a { color: var(--text-muted); font-size: var(--text-meta); }
 .pw-canvas .react-flow__handle { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--surface-panel); background: var(--accent-action); }
+.pw-canvas .react-flow__handle::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
+.pw-canvas .react-flow__handle:hover { box-shadow: 0 0 0 4px var(--surface-selected); }
+.pw-canvas .pw-target .react-flow__edge-path { stroke: var(--accent-info); stroke-width: 3; }
+.pw-canvas .pw-target .pw-card { outline: 2px dashed var(--accent-info); outline-offset: 3px; background: var(--surface-selected); }
 .pw-canvas .react-flow__handle span { position: absolute; right: 16px; top: -6px; white-space: nowrap; font-size: var(--text-meta); color: var(--text-muted); pointer-events: none; }
 .pw-card { display: flex; align-items: center; gap: 8px; height: 100%; padding: 10px 12px; border: 1px solid var(--border-default); border-radius: var(--radius-panel); background: var(--surface-panel); }
 .pw-card > div:not(.react-flow__handle) { min-width: 0; }
@@ -52,5 +69,6 @@
 @media (max-width: 1024px) {
   .pw { width: calc(100vw - 16px); height: calc(100vh - 20px); }
   .pw-body aside { width: 196px; padding: 8px; gap: 8px; }
+  .pw-bar:first-child { gap: var(--space-1); }
   .pw-bar input:not([type=checkbox]), .pw-bar select { max-width: 118px; }
 }

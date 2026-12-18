@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, ChevronRight, FolderOpen, Import, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, FolderOpen, Import, Pencil, Plus, Trash2, Workflow } from "lucide-react";
 import type { PluginPageProps } from "@xizhou/plugin-api";
 import { errorMessage } from "../../shared/errors";
 import { useDropPaths } from "../../shared/useDropPaths";
@@ -30,8 +30,15 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
   const [status, setStatus] = useState("");
   const [folder, setFolder] = useState(false);
   const [studio, setStudio] = useState<boolean>();
+  const [offset, setOffset] = useState(0);
   const [workshop, setWorkshop] = useState(false);
   const editingSprite = studio ?? !!sprites.active;
+  function switchView(sprite: boolean) {
+    // Keep the visible switch anchored even when the new panel is shorter than the viewport.
+    setOffset(page.current?.scrollTop ?? 0);
+    setStudio(sprite);
+    setFolder(false);
+  }
   const available = pet && !pet.busy && (pet.count === 0 || pet.clips.length > 0);
   async function importGifs(paths: string[]) {
     if (!available || !paths.length) return;
@@ -79,20 +86,28 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
       <button className="pet-apply" onClick={()=>importFolder(true)}>仅精选 · {curated.size}</button></div>
   </div>;
   return <section ref={page} className="workspace-page pet-page" aria-label="桌宠管理">
-    <div className="workspace-page-content" data-sprites={editingSprite}>
+    <div className="workspace-page-content" style={{ minHeight: `calc(100% + ${offset}px)` }}>
       <header><button onClick={onClose}><ArrowLeft />返回会话</button>
-        {!!pet?.clips.length && !editingSprite && add}
+        {pet && (pet.clips.length > 0 || pet.mode !== "off") && <div className="pet-display">
+          <h2>显示方式</h2>
+          <div className="pet-options" role="group" aria-label="桌宠位置">
+            {petModes.map(({ value, label }) => <button key={value} aria-pressed={pet.mode === value}
+              disabled={pet.busy || (value !== "off" && !pet.clips.length)} onClick={() => pet.selectMode(value)}>{label}</button>)}
+          </div>
+        </div>}
       </header>
-      {!!pet?.clips.length && !editingSprite && folderActions}
-      {status && <p role="status">{status}</p>}
-      {picking && pet?.busy && <p role="status">正在校验并导入素材…</p>}
-      {pet && (pet.clips.length > 0 || pet.mode !== "off") && <div className="pet-row">
-        <h2>显示方式</h2>
-        <div className="pet-options" role="group" aria-label="桌宠位置">
-          {petModes.map(({ value, label }) => <button key={value} aria-pressed={pet.mode === value}
-            disabled={pet.busy || (value !== "off" && !pet.clips.length)} onClick={() => pet.selectMode(value)}>{label}</button>)}
+      {pet?.rules && <div className="pet-row pet-appearance"><h2>桌宠形象</h2>
+        <div className="pet-options">
+          <div className="pet-views" role="group" aria-label="形象设置">
+            <button aria-pressed={!editingSprite} onClick={() => switchView(false)}>GIF 表情</button>
+            <button aria-pressed={editingSprite} onClick={() => switchView(true)}>精灵图</button>
+          </div>
+          <button className="pet-import" aria-haspopup="dialog" onClick={() => setWorkshop(true)}><Workflow aria-hidden="true" />桌宠工坊</button>
         </div>
       </div>}
+      {!!pet?.clips.length && !editingSprite && <div className="pet-gif-tools">{add}{folderActions}</div>}
+      {!editingSprite && status && <p role="status">{status}</p>}
+      {picking && pet?.busy && <p role="status">正在校验并导入素材…</p>}
       {pet?.error && <p role="alert">{pet.error}</p>}
       {error && <p role="alert">{error}</p>}
       {!pet?.clips.length && <div className="pet-empty">
@@ -103,13 +118,6 @@ export default function PetPage({ onClose }: PluginPageProps): ReactElement {
         </>}
       </div>}
       {pet?.rules && <>
-        <div className="pet-row"><h2>桌宠形象</h2>
-          <div className="pet-options" role="group" aria-label="形象设置">
-            <button aria-pressed={!editingSprite} onClick={() => setStudio(false)}>GIF 表情</button>
-            <button aria-pressed={editingSprite} onClick={() => setStudio(true)}>精灵图</button>
-            <button className="pet-import" onClick={() => setWorkshop(true)}>桌宠工坊</button>
-          </div>
-        </div>
         <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite} />
         {!editingSprite && sprites.active && <div className="pet-row">
           <p>正在使用精灵图，GIF 规则已保留。</p>
