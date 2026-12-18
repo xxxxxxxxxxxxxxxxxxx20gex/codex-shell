@@ -23,7 +23,7 @@ type PlaybackTrack = Timing & { passes?: number };
 // Derive a performance, not a new source sheet. Preserve slow expressions,
 // breathing loops and explicit edits to the user's playback duration.
 export function performanceTrack(track: Timing, row: number, pace?: Pace): PlaybackTrack {
-  if (row === role.idle || row === role.sleep || track.duration !== originalDuration(loopDelays(track))) return track;
+  if (row === role.idle || row === role.sleep || track.customTiming || track.duration !== originalDuration(loopDelays(track))) return track;
   const { enter = 0, exit = 0 } = track;
   const delays = [...track.delays];
   const last = delays.length - exit - 1;
@@ -36,11 +36,12 @@ export function performanceTrack(track: Timing, row: number, pace?: Pace): Playb
     delays[enter] = Math.min(delays[enter], 170);
     delays[last] = Math.min(delays[last], 310);
     if (last === enter + 1) delays[last] = Math.max(delays[last], 720 - delays[enter]);
-  } else if (replay || shortLoops.has(row)) {
+  } else if (replay || (pace === "story" && shortLoops.has(row))) {
     const cycle = originalDuration(delays.slice(enter, last + 1));
     const passes = replay ? Math.min(6, Math.ceil(4000 / cycle)) : Math.min(3, Math.ceil(1400 / cycle));
     return { ...track, delays, passes, duration: cycle * passes };
-  } else {
+  } else if (!shortLoops.has(row)) {
+    // Live cues own their repeat count. Seamless loops need no end hold.
     delays[last] = Math.max(delays[last], row === role.work ? 210 : 450);
   }
   return { ...track, delays, duration: originalDuration(delays.slice(enter, last + 1)) };

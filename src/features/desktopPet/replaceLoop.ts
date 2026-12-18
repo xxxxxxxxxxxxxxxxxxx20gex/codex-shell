@@ -11,8 +11,8 @@ export async function replaceLoop(sprite: Sprite, row: number, file: Blob) {
   const delays = [...current.delays.slice(0, enter), ...Array.from({ length: columns }, (_, i) => beat(i + 1) - beat(i)),
     ...current.delays.slice(current.delays.length - exit)];
   if (originalDuration(delays) > maxDuration) throw new Error("动作总时长超过 60 秒，请先缩短循环");
-  const tracks = sprite.tracks.map((track, index) => {
-    if (index === row) return { ...track, useIdle: undefined, delays, duration };
+  const tracks: Sprite["tracks"] = sprite.tracks.map((track, index) => {
+    if (index === row) return { ...track, useIdle: undefined, delays, duration, customTiming: true };
     if (row === 0 && track.useIdle) return { ...track, delays, duration: Math.max(track.duration, minimumDuration(delays)) };
     return track;
   });

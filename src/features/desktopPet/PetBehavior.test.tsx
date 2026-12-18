@@ -80,6 +80,30 @@ it("recognizes unpressed strokes, long presses and escalating clicks without a c
   expect(picks.puzzled).toContain(current());
 });
 
+it("discards a press across phases and never turns a rejected hold into a click", () => {
+  const view = render(<PetPlayer clips={clips} rules={rules} phase="working" />);
+  fireEvent.pointerDown(button(), {button:0});
+  tick(450);
+  view.rerender(<PetPlayer clips={clips} rules={rules} phase="waitingOnApproval" />);
+  const approval = current();
+  tick(200);
+  fireEvent.pointerUp(button());
+  click();
+  expect(current()).toBe(approval);
+  view.rerender(<PetPlayer clips={clips} rules={rules} reaction={{kind:"turnFailed"}} />);
+  const failure = current();
+  expect(picks.turnFailed).toContain(failure);
+  fireEvent.pointerDown(button(), {button:0});
+  tick(650);
+  fireEvent.pointerUp(button());
+  click();
+  expect(current()).toBe(failure);
+  fireEvent.pointerDown(button(), {button:0});
+  fireEvent.pointerUp(button());
+  click();
+  expect(picks.tap).toContain(current());
+});
+
 it("settles before sleep, ignores incidental hover, then wakes in character", () => {
   render(<PetPlayer clips={clips} rules={rules} />);
   tick(187_500);
@@ -112,6 +136,12 @@ it("prioritizes work and critical results over typing and ambient workspace even
   act(()=>reportActivity("waitingOnApproval"));
   act(()=>reportActivity("undo"));
   expect(picks.waitingOnApproval).toContain(current());
+  act(()=>reportActivity("waitingOnUserInput"));
+  const waiting = current();
+  for (const kind of ["threadArchived", "threadDeleted", "undo", "longRunning"] as const) {
+    act(() => reportActivity(kind));
+    expect(current()).toBe(waiting);
+  }
   act(()=>reportActivity("idle"));
   act(()=>reportActivity("turnFailed"));
   act(()=>reportActivity("threadArchived"));

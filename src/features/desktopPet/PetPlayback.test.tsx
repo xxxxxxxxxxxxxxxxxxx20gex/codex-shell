@@ -10,7 +10,12 @@ import { PetImage } from "./PetImage";
 import { PetPlayer } from "./PetPlayer";
 import { usePetReaction } from "./usePetReaction";
 import { usePetGestures } from "./usePetGestures";
-import { stagedStartLimit } from "./spritePlayback";
+import { performanceTrack, stagedStartLimit } from "./spritePlayback";
+import { dog } from "./dogAtlas";
+import { usePetCue } from "./usePetCue";
+import { replaceLoop } from "./replaceLoop";
+import * as spriteApi from "./sprite";
+import { pngTiming } from "./spriteTiming";
 import { companionPack, encodeSprite, type Sprite } from "./sprite";
 import { role } from "./companion";
 import { clipLabel, clipTime, defaultRules, parseRules, poolsFor } from "./petRules";
@@ -51,6 +56,36 @@ it("interprets a burst once, cancels queued taps on approval and never delays dr
   expect(respond.mock.calls).toEqual([["puzzled"],["repeatedClick"],["drag"]]);
   view.unmount();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it("schedules a short gesture once from a single paced loop", () => {
+  const hook = renderHook(() => usePetCue(false, true));
+  const track = performanceTrack({ delays: Array(8).fill(80), duration: 640 }, dog.poke, "gesture");
+  act(() => hook.result.current.play("hold", "poke"));
+  const schedule = vi.fn();
+  act(() => hook.result.current.cue!.ready!(track.duration, schedule));
+  expect(schedule).toHaveBeenCalledExactlyOnceWith(832 * 3, expect.any(Function));
+});
+
+it("preserves a replaced loop's chosen speed through export and reload", async () => {
+  const header = new Uint8Array(33);
+  new DataView(header.buffer).setUint32(8, 13);
+  const canvas = document.createElement("canvas");
+  const png = new Blob([header]);
+  const tracks = companionPack.clips.map(() => ({ delays: [500, 500], duration: 1000 }));
+  tracks[role.work] = { delays: Array(12).fill(80), duration: 800 };
+  vi.spyOn(canvas.constructor.prototype, "getContext").mockReturnValue({drawImage: vi.fn()});
+  vi.spyOn(spriteApi, "readStrip").mockResolvedValue({close:vi.fn()} as unknown as ImageBitmap);
+  vi.spyOn(spriteApi, "validateFrames").mockImplementation(() => {});
+  vi.spyOn(spriteApi, "encodeSprite").mockImplementation(async (canvas, tracks) => ({canvas, tracks, columns:8, png}));
+  const edited = await replaceLoop({ canvas, png, tracks, columns:8, pack:"white-v1" }, role.work, png);
+  const file = spriteApi.spriteFile(edited);
+  const stored = pngTiming(new DataView(await file.arrayBuffer()), 6, file);
+  expect(stored.pack).toBe("white-v1");
+  for (const work of [edited.tracks[role.work], stored.tracks![role.work]]) {
+    expect(work.delays).toEqual(Array(8).fill(100));
+    expect(performanceTrack(work, role.work, "auto").duration).toBe(800);
+  }
 });
 
 it("terminates a stuck sprite encoder and releases its bitmap", async () => {
@@ -108,6 +143,17 @@ it("filters pass-by hover and short thought bursts, but responds to a sustained 
   view.rerender(show("waitingOnApproval"));
   expect(pose()).toBe("探头");
   view.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("does not greet over a request for input received while artwork was loading", () => {
+  vi.useFakeTimers();
+  const mood = renderHook((ready: boolean) => usePetReaction("inline", watchActivity, ready), { initialProps: false });
+  act(() => reportActivity("waitingOnUserInput"));
+  mood.rerender(true);
+  expect(mood.result.current.phase).toBe("waitingOnUserInput");
+  expect(mood.result.current.reaction).toBeNull();
+  mood.unmount();
   expect(vi.getTimerCount()).toBe(0);
 });
 

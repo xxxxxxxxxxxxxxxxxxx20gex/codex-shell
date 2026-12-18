@@ -1,7 +1,7 @@
 import { role, roleCount } from "./companion";
 
 // duration controls only the repeating section; entrances/exits retain their own beat.
-export type Timing = { delays: number[]; duration: number; useIdle?: true; enter?: number; exit?: number; shared?: number };
+export type Timing = { delays: number[]; duration: number; customTiming?: true; useIdle?: true; enter?: number; exit?: number; shared?: number };
 export const maxFrames = 240;
 export const maxDuration = 60_000;
 
@@ -89,6 +89,7 @@ function readTracks(data: Uint8Array, count: number): { tracks: Timing[]; pack?:
     if (total > maxFrames || !delays.every(ms => Number.isInteger(ms) && ms >= 10) || originalDuration(delays) > maxDuration ||
       !Number.isInteger(enter) || !Number.isInteger(exit) || enter < 0 || exit < 0 || enter + exit >= delays.length) throw invalid;
     const track: Timing = { delays, duration };
+    if (item.customTiming === true) track.customTiming = true;
     if (useIdle) track.useIdle = true;
     if (enter) track.enter = enter;
     if (exit) track.exit = exit;

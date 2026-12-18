@@ -139,7 +139,11 @@ async function checkTransitions(page,panel,button,choose,player) {
   assert.equal(await page.evaluate(()=>window.readTags.length),7);
   await page.evaluate(()=>{ window.failNext=true; });
   await button('联动').click();
-  await panel.getByRole('alert').filter({hasText:'扩展动作加载失败'}).waitFor({timeout:8000});
+  // The injected failure is the third action, after two full loops and their entrances.
+  await showing('工作');
+  await showing('睡觉');
+  await panel.getByRole('alert').filter({hasText:'扩展动作加载失败'}).waitFor({timeout:5500});
+  assert.equal(await page.evaluate(()=>window.failNext),false);
   assert.equal(await panel.getByRole('progressbar').count(),0);
   await button('联动').click();
   for(const label of ['工作','睡觉','睡眼惺忪','趴着听','待机','甩耳朵','晃脚脚','期待','疑问','惊讶','吓一跳','工作']) {
@@ -189,6 +193,7 @@ async function checkTransitions(page,panel,button,choose,player) {
   assert(timing>4);
   const tracks=JSON.parse(png.subarray(timing+4,timing+4+png.readUInt32BE(timing-4)).toString());
   const tired=tracks[12];
+  assert.equal(tracks[1].customTiming,true);
   assert.deepEqual(tired.delays.slice(tired.enter,-tired.exit),[700,...Array(10).fill(100),500,...Array(8).fill(100)]);
   assert.equal(tired.duration,3000);
   await button('取消预览').click();

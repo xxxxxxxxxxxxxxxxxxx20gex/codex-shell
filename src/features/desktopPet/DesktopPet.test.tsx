@@ -9,6 +9,7 @@ import { PluginHost, pluginPages } from "../../plugins/registry";
 import { defaultRules, parseRules, scheduledSlot, type Clip } from "./petRules";
 import { rulesKey } from "./petController";
 import { PetPlayer } from "./PetPlayer";
+import * as spriteApi from "./sprite";
 import { reportActivity, useExecutionActivity, watchActivity } from "../../plugins/workspaceActivity";
 import { usePetReaction } from "./usePetReaction";
 // Compile the lazy panel during test collection, outside DOM assertion timeouts.
@@ -47,6 +48,31 @@ async function openFloatingFromInline() {
   await screen.findByLabelText("切换桌宠动作");
   fireEvent.click(await screen.findByText("桌面悬浮"));
 }
+
+it.each(["main", "desktop-pet"])("waits for the saved artwork before starting the opener in %s", async label => {
+  vi.useFakeTimers();
+  let finish!: () => void;
+  const tx = { objectStore: () => ({get: () => ({result: {enabled:true, png:new Blob()}})}), oncomplete: () => {} };
+  vi.stubGlobal("indexedDB", { open() {
+    const request = { result: { transaction: () => tx, close: vi.fn() }, onsuccess: () => {} };
+    finish = () => { request.onsuccess(); tx.oncomplete(); };
+    return request;
+  } });
+  const canvas = document.createElement("canvas");
+  vi.spyOn(canvas.constructor.prototype, "getContext").mockReturnValue({clearRect:vi.fn(), setTransform:vi.fn(), resetTransform:vi.fn(), drawImage:vi.fn()});
+  vi.spyOn(spriteApi, "prepareSprite").mockResolvedValue({ canvas, columns:8, png:new Blob(), pack:"white-v1",
+    tracks:spriteApi.companionPack.clips.map(() => ({ delays: [2000, 2000], duration: 4000 })) });
+  vi.mocked(invoke).mockResolvedValueOnce(pack);
+  const view = render(<PluginHost label={label}><PluginSlot slot="welcome" /></PluginHost>);
+  await act(async () => {});
+  expect(view.container.querySelector("img")).toBeNull();
+  act(() => vi.advanceTimersByTime(4000));
+  await act(async () => finish());
+  expect(screen.getByRole("img").getAttribute("aria-label")).toBe("招呼");
+  act(() => vi.advanceTimersByTime(3900));
+  expect(screen.getByRole("img").getAttribute("aria-label")).toBe("招呼");
+  view.unmount();
+});
 
 it("preserves reactions across docking, replaces them immediately and resumes idle without replaying the opener", async () => {
   vi.useFakeTimers();

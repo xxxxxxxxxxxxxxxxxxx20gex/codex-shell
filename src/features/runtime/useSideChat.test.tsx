@@ -26,6 +26,7 @@ function setup() {
     clientRef,
     ensureConnected,
     mainThread: null,
+    projectCwd: "C:/work",
     mainTurns: [],
     settings,
     markThreadRunning,
@@ -33,6 +34,25 @@ function setup() {
   }));
   return { client, ensureConnected, interruptTurn, unsubscribeThread, result, markThreadRunning };
 }
+
+it("blocks new side chats until a directory is ready but still restores a retained one", async () => {
+  const startThread = vi.fn(async () => ({ thread: fakeThread(), ...sidePermissions }));
+  const client = { startThread } as unknown as AppServerClient;
+  const connect = vi.fn(async () => client);
+  const { result, rerender, unmount } = renderHook((projectCwd: string | null) => useSideChat({
+    clientRef: { current: client }, ensureConnected: connect, mainThread: null, mainTurns: [], projectCwd,
+    settings, markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
+  }), { initialProps: null as string | null });
+  await act(async () => { expect(await result.current.openChat()).toBe(false); });
+  expect(connect).not.toHaveBeenCalled();
+  rerender("C:/selected");
+  await act(async () => { expect(await result.current.openChat()).toBe(true); });
+  expect(startThread).toHaveBeenCalledWith(expect.objectContaining({ cwd: "C:/selected" }));
+  rerender(null);
+  await act(async () => { expect(await result.current.openChat()).toBe(true); });
+  expect(startThread).toHaveBeenCalledOnce();
+  unmount();
+});
 
 it("forks paginated side chat without requesting copied history", async () => {
   const forkThread = vi.fn(async (params: { excludeTurns?: boolean }) => {
@@ -105,7 +125,7 @@ describe("useSideChat", () => {
     const client = { connectionStatus: "ready", startThread: vi.fn(() => new Promise<{ thread: Thread }>(r => { finish = r; })), unsubscribeThread: vi.fn(async () => ({})) };
     const hook = renderHook(({ mainThread }: { mainThread: Thread | null }) => useSideChat({
       clientRef: { current: client as unknown as AppServerClient }, ensureConnected: async () => client as unknown as AppServerClient,
-      mainThread, mainTurns: [], settings, markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
+      mainThread, mainTurns: [], projectCwd: "C:/work", settings, markThreadRunning: vi.fn(), markThreadStopped: vi.fn(),
     }), { initialProps: { mainThread: null as Thread | null } });
     let opening!: Promise<boolean>;
     await act(async () => { opening = hook.result.current.openChat(); });

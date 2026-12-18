@@ -34,14 +34,14 @@ export function usePetGestures({ automatic, hidden, canHover, relaxed, phase, re
     clicks.current.count = 0;
   }, []);
   useLayoutEffect(() => {
-    if (relaxed) return cancelTap;
-  }, [relaxed, phase, hidden, cancelTap]);
-  useEffect(() => {
-    const cancel = () => { reset(); cancelTap(); };
-    if (hidden) cancel();
+    const cancel = () => {
+      if (origin.current) suppressClick.current = true;
+      reset();
+      cancelTap();
+    };
     window.addEventListener("blur", cancel);
     return () => { cancel(); window.removeEventListener("blur", cancel); };
-  }, [hidden, reset, cancelTap]);
+  }, [phase, relaxed, hidden, reset, cancelTap]);
   useEffect(() => { if (!canHover) window.clearTimeout(hover.current); }, [canHover]);
 
   return {
@@ -60,7 +60,8 @@ export function usePetGestures({ automatic, hidden, canHover, relaxed, phase, re
       if (event.button !== 0) return;
       origin.current = { x: event.screenX, y: event.screenY };
       if (automatic) hold.current = window.setTimeout(() => {
-        suppressClick.current = latest.current("hold");
+        suppressClick.current = true;
+        latest.current("hold");
       }, 600);
     },
     onPointerMove(event) {

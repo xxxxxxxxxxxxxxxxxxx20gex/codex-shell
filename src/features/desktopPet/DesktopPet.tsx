@@ -14,8 +14,8 @@ const ReactionContext = createContext<Mood & { lastMeal?: RefObject<string> }>({
 function PetProvider({ children, subscribe }: PluginProviderProps): ReactElement {
   const [pet, setPet] = useState<PetState | null>(null);
   const [managing, setManaging] = useState(false);
-  const reaction = usePetReaction(pet?.mode ?? "off", subscribe);
   const sprites = useSprite(managing || pet?.mode === "inline" ? "main" : "off");
+  const reaction = usePetReaction(pet?.mode ?? "off", subscribe, sprites.ready);
   const lastMeal = useRef("");
   useEffect(() => mountPetController(setPet), []);
   return <PetContext.Provider value={{ pet, sprites, setManaging }}>
@@ -26,14 +26,15 @@ function PetProvider({ children, subscribe }: PluginProviderProps): ReactElement
 function InlinePet({ docked }: { docked?: boolean }): ReactElement | null {
   const { pet, sprites } = useContext(PetContext)!;
   const reaction = useContext(ReactionContext);
+  if (!sprites.ready) return null;
   const sprite = sprites.active;
   return pet?.mode === "inline" && pet.rules ? <PetPlayer sprite={sprite} docked={docked} key={sprite ? sprite.pack ?? "sprite" : JSON.stringify(pet.rules)} clips={pet.clips} rules={pet.rules} {...reaction} /> : null;
 }
 
 function FloatingPet(): ReactElement {
-  const { active: sprite, error: spriteError } = useSprite("overlay");
-  const reaction = usePetReaction("overlay");
+  const { active: sprite, error: spriteError, ready } = useSprite("overlay");
   const [pack, setPack] = useState<ReturnType<typeof playback> | null>(null);
+  const reaction = usePetReaction("overlay", undefined, ready && !!pack?.rules);
   const [error, setError] = useState("");
   const [operationError, setOperationError] = useState("");
   const controls = useRef<PetControls>(null);
@@ -80,10 +81,10 @@ function FloatingPet(): ReactElement {
     } catch (reason) { report(reason); }
     finally { menuOpen.current = false; }
   }
-  return <div className="pet-overlay" tabIndex={pack?.rules ? undefined : 0}
+  return <div className="pet-overlay" tabIndex={ready && pack?.rules ? undefined : 0}
     onContextMenu={event => { event.preventDefault(); void showMenu(event.button !== 2); }}
     onKeyDown={event => { if (event.key === "Escape" && !menuOpen.current && !event.repeat) close(); }}>
-    {pack?.rules && <PetPlayer sprite={sprite} ref={controls} key={sprite ? sprite.pack ?? "sprite" : JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={drag} />}
+    {ready && pack?.rules && <PetPlayer sprite={sprite} ref={controls} key={sprite ? sprite.pack ?? "sprite" : JSON.stringify(pack.rules)} clips={pack.clips} rules={pack.rules} {...reaction} onDrag={drag} />}
     {(operationError || error || spriteError) && <span role="alert">{operationError || error || spriteError}</span>}
   </div>;
 }

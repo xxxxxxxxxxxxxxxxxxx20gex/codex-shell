@@ -27,7 +27,8 @@ function record(change?: Saved | null): Promise<Saved | undefined> {
 }
 
 export function useSprite(view: "off" | "main" | "overlay") {
-  const [selection, setSelection] = useState<{ sprite: Sprite; enabled: boolean }>();
+  // undefined = initial read pending; null = GIF playback was selected or recovered.
+  const [selection, setSelection] = useState<{ sprite: Sprite; enabled: boolean } | null>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -41,7 +42,7 @@ export function useSprite(view: "off" | "main" | "overlay") {
       setLoading(false);
       return;
     }
-    if (!window.indexedDB) return;
+    if (!window.indexedDB) { setSelection(null); return; }
     const updates = new BroadcastChannel(database);
     channel.current = updates;
     let revision = 0;
@@ -52,13 +53,13 @@ export function useSprite(view: "off" | "main" | "overlay") {
         const data = await record();
         if (current !== revision) return;
         const selected = data && (data.enabled || scope === "main")
-          ? { sprite: await prepareSprite(data.png, "stored"), enabled: data.enabled } : undefined;
+          ? { sprite: await prepareSprite(data.png, "stored"), enabled: data.enabled } : null;
         if (current !== revision) return;
         setSelection(selected);
         setError("");
       } catch (reason) {
         if (current === revision) {
-          setSelection(undefined);
+          setSelection(null);
           setError(`无法读取精灵图：${String(reason)}`);
         }
       } finally { if (current === revision) setLoading(false); }
@@ -72,12 +73,13 @@ export function useSprite(view: "off" | "main" | "overlay") {
     setSaving(true);
     try {
       await record(sprite ? { png: spriteFile(sprite), enabled: active } : null);
-      setSelection(sprite && { sprite, enabled: active });
+      setSelection(sprite ? { sprite, enabled: active } : null);
       setError("");
       channel.current?.postMessage("refresh");
     } finally { setSaving(false); }
   }
-  return { saved: selection?.sprite, active: selection?.enabled ? selection.sprite : undefined, error, busy: loading || saving, save };
+  const ready = selection !== undefined;
+  return { saved: selection?.sprite, active: selection?.enabled ? selection.sprite : undefined, ready, error, busy: loading || saving, save };
 }
 
 export type SpriteStore = ReturnType<typeof useSprite>;

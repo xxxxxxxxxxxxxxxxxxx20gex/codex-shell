@@ -136,18 +136,21 @@ it("spaces quick drawings, holds the last one and preserves edited speeds and so
   expect(play("auto")(1650).looping).toBe(true);
 });
 
-it("repeats only complete short gestures and keeps their original cell indices", () => {
+it("repeats complete short cycles for stories and keeps their original cell indices", () => {
   for (const [row, count, ms, passes] of [[dog.handshake,5,100,3], [dog.applause,6,70,3],
     [dog.cheek,6,80,3], [dog.poke,8,80,2], [dog.ready,8,80,2]]) {
     const source = { delays: Array<number>(count).fill(ms), duration: count * ms };
-    const track = performanceTrack(source, row);
+    const track = performanceTrack(source, row, "story");
     expect(track.passes).toBe(passes);
     expect(track.duration).toBeGreaterThanOrEqual(1400);
     expect(track.duration).toBeLessThanOrEqual(2000);
     const clock = playbackClock(tracks, undefined, row, undefined, track, { pace: "story" });
     for (let i = 0; i < count * passes; i++) expect(clock(i * track.delays[0]).frame).toBe(i % count);
     expect(clock(track.duration)).toMatchObject({ frame: count - 1, resting: 0 });
-    expect(performanceTrack(source, dog.hug).passes).toBeUndefined();
+    expect(performanceTrack(source, dog.hug, "story").passes).toBeUndefined();
+    for (const pace of ["direct", "auto", "gesture"] as const) {
+      expect(performanceTrack(source, row, pace).duration).toBe(track.duration / passes);
+    }
   }
 });
 
@@ -161,7 +164,7 @@ it("replays seamless idle cycles only during visits, without multiplying short f
     const clock = playbackClock(tracks, undefined, row, undefined, track, { pace: "visit" });
     for (let i = 0; i < count * passes; i++) expect(clock(i * track.delays[0]).frame).toBe(i % count);
     expect(clock(track.duration)).toMatchObject({ frame: count - 1, resting: 0 });
-    for (const pace of ["direct", "auto", "story"] as const) {
+    for (const pace of ["direct", "auto", "gesture"] as const) {
       expect(performanceTrack(source, row, pace)).toEqual(performanceTrack(source, row));
     }
   }

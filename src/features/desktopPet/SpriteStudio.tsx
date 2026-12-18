@@ -136,7 +136,8 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
         status={draft ? "尚未启用" : !store.active ? "已保存" : off ? "已选用，请在上方选择显示方式" : "使用中"} disabled={busy || removing}
         onTrack={(row, next) => {
           setStatus("");
-          const tracks = preview.tracks.map((track, i) => i === row ? next : track);
+          const tracks = preview.tracks.slice();
+          tracks[row] = preview.pack ? { ...next, customTiming: true } : next;
           setDraft({ sprite: { ...preview, tracks }, row, revision: draft?.revision ?? 0, rehearse: false });
         }} />
       <footer>

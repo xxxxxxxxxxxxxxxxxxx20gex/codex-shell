@@ -122,6 +122,8 @@ export function useSideChat({
   const openChat = useCallback(async () => {
     const existing = entries.current.get(parentId);
     if (existing) return Boolean(existing.state.thread);
+    const cwd = mainThread?.cwd ?? projectCwd;
+    if (!cwd) return false;
     if (entries.current.size >= MAX_SIDE_CHATS) {
       setOpenError({ parentId, message: `最多保留 ${MAX_SIDE_CHATS} 个侧聊，请先返回已有会话关闭一个侧聊。` });
       return false;
@@ -141,7 +143,7 @@ export function useSideChat({
       entry.client = client;
       const options = {
         approvalPolicy: "never", approvalsReviewer: "user", permissions: ":read-only",
-        model: settings.modelId, serviceTier: settings.serviceTier, cwd: mainThread ? String(mainThread.cwd) : projectCwd ?? null,
+        model: settings.modelId, serviceTier: settings.serviceTier, cwd,
         developerInstructions: buildHostInstructions(personalization?.customInstructions),
         ephemeral: true, threadSource: SIDE_CHAT_SOURCE,
       } as const;

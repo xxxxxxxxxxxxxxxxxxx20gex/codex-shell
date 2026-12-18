@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Subscribe, WorkspacePhase } from "@xizhou/plugin-api";
 import type { PetState } from "./petController";
 import { clipTime, maxClipTime, petActivities, phases } from "./petRules";
@@ -18,7 +18,8 @@ export type Mood = { phase: WorkspacePhase; reaction: Reaction | null; typing?: 
 
 // The provider outlives both the welcome and docked players. A new player
 // must not restart the opening animation or lose a just-confirmed action.
-export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: Subscribe): Mood {
+export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: Subscribe, ready = true): Mood {
+  const opening = useRef<(() => void) | null>(null);
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [phase, setPhase] = useState<WorkspacePhase>("idle");
   const [typing, setTyping] = useState(false);
@@ -57,6 +58,7 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       setThinking(false);
     }
     function changePhase(next: WorkspacePhase) {
+      if (next !== "idle") opening.current = null;
       stopThinking();
       stage = next;
       setPhase(next);
@@ -79,11 +81,12 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       if (kind === "turnCompleted") streak = Math.max(0, streak) + 1;
       else if (kind === "turnFailed") streak = Math.min(0, streak) - 1;
       else if (kind === "turnInterrupted" || kind === "newConversation") streak = 0;
-      if ((stage === "waitingOnApproval" || current?.kind === "turnFailed") &&
+      if ((stage === "waitingOnApproval" || stage === "waitingOnUserInput" || current?.kind === "turnFailed") &&
         (kind === "undo" || kind === "threadArchived" || kind === "threadDeleted" || kind === "longRunning")) return;
       play(kind);
     }
     function play(kind: Reaction["kind"]) {
+      opening.current = null;
       if (document.hidden) return;
       window.clearTimeout(timer);
       let started = false;
@@ -112,7 +115,8 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       setReaction(event);
       timer = window.setTimeout(clear, 3000);
     }
-    play("opening");
+    // Subscribe immediately; work arriving before the artwork wins over a late greeting.
+    opening.current = () => play("opening");
     function reset() { clear(); stopThinking(); }
     document.addEventListener("visibilitychange", reset);
     const channel = mode === "overlay" ? new BroadcastChannel(channelName) : null;
@@ -126,6 +130,7 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
     const stopPhase = subscribe?.(phases, changePhase);
     const stop = subscribe?.(signals, signal);
     return () => {
+      opening.current = null;
       if (stop) stop();
       stopPhase?.();
       current = null;
@@ -135,5 +140,6 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       document.removeEventListener("visibilitychange", reset);
     };
   }, [mode, subscribe]);
+  useEffect(() => { if (ready) opening.current?.(); }, [ready, mode, subscribe]);
   return {phase, reaction, typing, thinking};
 }
