@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
-import { ChevronRight, Import, Pause, Play, Square } from "lucide-react";
+import { ChevronRight, Import, LayoutGrid, Pause, Play, Square } from "lucide-react";
 import { sleepRow, spriteLabels, type Sprite } from "./sprite";
 import { SpriteFrame } from "./SpriteFrame";
 import { switchPause, type ScheduleEnd } from "./spritePlayback";
@@ -155,12 +155,12 @@ export function SpritePreview({ sprite, title, status, disabled, onTrack, rehear
     event.stopPropagation();
     event.currentTarget.querySelector<HTMLButtonElement>("[data-cancel-chain]")?.click();
   }}>
-    <div className="pet-row">
-      <h2>{title}</h2>
-      {unavailable ? <p role="alert">扩展动作加载失败，请重新试播联动</p> : <p role="status">{status}</p>}
-    </div>
     <div className="pet-frame-layout">
       <div className="pet-sheet">
+        <div className="pet-sheet-title">
+          <h2>{title}</h2>
+          {unavailable ? <p role="alert">扩展动作加载失败，请重新试播联动</p> : <p role="status">{status}</p>}
+        </div>
         <SpriteFrame sprite={sprite} row={row} start={paused || start ? start : undefined} paused={paused} onFrame={run ? undefined : setFrame}
           pace={sprite.pack && rehearsing ? "story" : undefined} onReady={rehearsing ? begin : undefined} onUnavailable={stopOnFailure} />
         <div className="pet-transport">
@@ -170,22 +170,26 @@ export function SpritePreview({ sprite, title, status, disabled, onTrack, rehear
               {paused ? <Play /> : <Pause />}
             </button>}
           <span>{friends && `${actorOf(row)} · `}{current.label}</span>
-          {run && <span>{run.index + 1}/{run.steps.length}</span>}
         </div>
-        {run && <progress className="pet-run-progress" aria-label="连播进度" max={run.steps.length} value={run.index + 1} />}
+        {run && <div className="pet-run-position">
+          <progress className="pet-run-progress" aria-label="连播进度" max={run.steps.length} value={run.index + 1} />
+          <span>{run.index + 1}/{run.steps.length}</span>
+        </div>}
         {!draft && <p className="pet-action-info">{Array.from(guide.usage[row]).join("、") || "仅手动试播"}</p>}
       </div>
       <div className="pet-action-panel">
         {hasSleep && <SpriteChains storageKey={chainKey(sprite.tracks.length, sprite.pack)} clips={guide.clips} friends={friends}
           presets={sequences} all={all} row={row} step={step} playing={run?.steps} play={play} select={select}
           draft={draft} setDraft={setDraft} disabled={disabled} />}
-        {sprite.pack && <div className="pet-categories" role="group" aria-label="动作分类">
-          <strong>动作库</strong>
-          {guide.categories.map(({name, count}, i) => <button key={name} aria-pressed={category === i} onClick={() => setCategory(i)}>
-            {name}<span>{count}</span></button>)}
+        {companion && <div className="pet-action-heading">
+          <h3><LayoutGrid aria-hidden="true" />动作库</h3>
+          {sprite.pack && <div className="pet-categories" role="group" aria-label="动作分类">
+            {guide.categories.map(({name, count}, i) => <button key={name} aria-pressed={category === i} onClick={() => setCategory(i)}>
+              {name}<span>{count}</span></button>)}
+          </div>}
         </div>}
         {companion ? <div className="pet-pose-groups">{guide.categories[category].groups.map(({ label, rows }) =>
-          <div key={label} role="group" aria-label={`${label}动作`}><span>{label}</span>{rows.map(pose)}</div>
+          <div key={label} role="group" aria-label={`${label}动作`}><span>{label}</span><div>{rows.map(pose)}</div></div>
         )}</div> : (variable || !expanded) && <div className="pet-poses">{sprite.tracks.map((_, r) => pose(r))}</div>}
         {editable && <button className="pet-frame-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           <ChevronRight aria-hidden="true" />逐帧预览 · {variable ? `${count} 帧` : `${width} 列 × ${sprite.tracks.length} 行`}

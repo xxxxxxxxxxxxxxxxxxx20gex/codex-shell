@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronRight, Copy, ListVideo, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Copy, ListVideo, Pencil, Play, Plus, Trash2, Workflow, X } from "lucide-react";
 import { actorOf } from "./dogAtlas";
 import { loadChains, maxChains, maxName, maxSteps, saveChains, type Chain, type ChainClip } from "./previewChains";
 
@@ -74,17 +74,19 @@ export function SpriteChains({ storageKey, clips, friends, presets, all, row, st
   }
 
   return <div className="pet-chains" ref={toolbar}>
-    {!draft ? <div className="pet-sequences" role="group" aria-label="试播动作链">
-      <strong>动作链</strong>
-      <button onClick={() => play(all)} aria-pressed={playing === all}><ListVideo />动作连播</button>
-      {options.map(({ name, steps: list }, i) => <button key={i} data-chain={i} aria-pressed={playing === list}
-        data-scene={steps === list} onClick={() => play(list)}>{name}</button>)}
-      <div className="pet-chain-tools">
+    <div className="pet-action-heading">
+      <h3><Workflow aria-hidden="true" />{draft ? "编辑动作链" : "动作链"}</h3>
+      {!draft && <div className="pet-chain-tools">
+        <button onClick={() => play(all)} aria-pressed={playing === all}><ListVideo />动作连播</button>
         {scene && <button disabled={disabled || (!custom && full)} onClick={() => edit(scene)}>
           {custom ? <><Pencil />编辑</> : <><Copy />复制</>}
         </button>}
         <button data-chain="-1" disabled={disabled || full} onClick={() => edit()}><Plus />新建</button>
-      </div>
+      </div>}
+    </div>
+    {!draft ? <div className="pet-sequences" role="group" aria-label="试播动作链">
+      {options.map(({ name, steps: list }, i) => <button key={i} data-chain={i} aria-pressed={playing === list}
+        data-scene={steps === list} onClick={() => play(list)}><Play aria-hidden="true" />{name}</button>)}
       {full && <p>已保存 {maxChains} 条，编辑已有动作链可删除。</p>}
     </div> : deleting ? <div key="delete" className="pet-chain-editor">
       <p>删除「{draft.original?.name}」？</p>

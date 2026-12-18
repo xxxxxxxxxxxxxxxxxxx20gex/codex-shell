@@ -75,7 +75,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   return <div className="pet-studio">
     <div className="pet-row pet-sources">
       <div className="pet-options" role="group" aria-label="内置角色">
-        <button disabled={locked || making} onClick={() => tryPack("white-v1")}>试用小白</button>
+        <button className="pet-import" disabled={locked || making} onClick={() => tryPack("white-v1")}>试用小白</button>
         <button className="pet-import" disabled={locked || making} onClick={() => tryPack("friends-v1")}>试用双狗联动</button>
       </div>
       <div className="pet-options" role="group" aria-label="本地制作">
@@ -107,7 +107,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
     {!making && preview && <>
       <SpritePreview key={`${preview.pack ?? preview.tracks.length}:${draft?.revision ?? 0}`} sprite={preview} rehearse={!!draft?.rehearse} initialRow={draft?.row ?? 0}
         onReplace={pick} onEditing={setEditing}
-        title={artwork(preview)} status={draft ? `仅预览 · ${active}` : !store.active ? `已保存 · ${active}` : off ? "已选用，桌宠已关闭" : "使用中"} disabled={busy || removing}
+        title={artwork(preview)} status={draft ? `仅预览\n${active}` : !store.active ? `已保存\n${active}` : off ? "已选用，桌宠已关闭" : "使用中"} disabled={busy || removing}
         onTrack={(row, next) => {
           setStatus("");
           const tracks = preview.tracks.slice();

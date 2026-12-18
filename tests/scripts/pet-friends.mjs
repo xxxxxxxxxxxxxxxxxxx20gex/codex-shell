@@ -115,6 +115,14 @@ export async function checkFriends(page, panel, button, choose, player) {
       await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.querySelector('.app-shell').dataset.theme=t;},theme);
       await panel.evaluate(el=>el.scrollTop=el.scrollHeight);
       assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      assert(await panel.locator('.pet-frame-layout').evaluate(layout=>{
+        const box = selector=>layout.querySelector(selector).getBoundingClientRect();
+        const preview = box('.pet-sheet'), tools = box('.pet-chain-tools');
+        const scenes = box('.pet-sequences'), steps = box('.pet-chain'), library = box('.pet-categories');
+        return preview.right<=scenes.left && box('.pet-sheet-title').bottom<=box('canvas').top &&
+          tools.height<=28 && tools.bottom<=scenes.top && scenes.bottom<=steps.top && steps.bottom<library.top &&
+          library.bottom<=box('.pet-pose-groups').top && box('.pet-transport').right<=preview.right;
+      }),`Overlapping sprite controls at ${width} / ${theme}`);
       assert(await cast('小白').evaluate(el=>{
         const r=el.getBoundingClientRect();
         return r.height>=28 && document.elementFromPoint(r.left+5,r.top+8)===el;
