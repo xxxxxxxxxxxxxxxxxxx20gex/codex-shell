@@ -9,6 +9,8 @@ import { PetGallery } from "./PetGallery";
 import { PetImage } from "./PetImage";
 import { PetPlayer } from "./PetPlayer";
 import { usePetReaction } from "./usePetReaction";
+import { usePetGestures } from "./usePetGestures";
+import { stagedStartLimit } from "./spritePlayback";
 import { companionPack, encodeSprite, type Sprite } from "./sprite";
 import { role } from "./companion";
 import { clipLabel, clipTime, defaultRules, parseRules, poolsFor } from "./petRules";
@@ -18,6 +20,38 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstub
 
 const clips = Array.from(curated,(tag,i)=>({tag, name:`custom:${i+1}`, label:tag.split("/")[2]}));
 const rules = defaultRules(clips);
+
+it("interprets a burst once, cancels queued taps on approval and never delays dragging", () => {
+  vi.useFakeTimers();
+  const respond = vi.fn(() => true);
+  const drag = vi.fn();
+  function Player({ phase }: { phase: WorkspacePhase }) {
+    const events = usePetGestures({ phase, automatic:true, hidden:false, relaxed:phase === "idle", canHover:true,
+      respond, leave:vi.fn(), drag });
+    return <button {...events}>宠物</button>;
+  }
+  const view = render(<Player phase="idle" />);
+  const button = screen.getByRole("button");
+  const tap = () => fireEvent.click(button, {detail:1});
+  const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  for (let i = 0; i < 3; i++) { tap(); tick(110); }
+  expect(respond).not.toHaveBeenCalled();
+  tap(); tick(100); tap(); tick(400);
+  expect(respond.mock.calls).toEqual([["puzzled"]]);
+  tap(); tick(100); tap(); tick(320);
+  expect(respond.mock.calls).toEqual([["puzzled"],["repeatedClick"]]);
+  tap(); tick(120);
+  fireEvent.pointerDown(button,{button:0,buttons:1,screenX:10,screenY:20});
+  fireEvent.pointerMove(button,{buttons:1,screenX:40,screenY:20});
+  expect(drag).toHaveBeenCalledOnce();
+  fireEvent.pointerUp(button); tap(); tick(400);
+  fireEvent.pointerDown(button,{button:0}); fireEvent.pointerUp(button); tap();
+  view.rerender(<Player phase="waitingOnApproval" />);
+  tick(500);
+  expect(respond.mock.calls).toEqual([["puzzled"],["repeatedClick"],["drag"]]);
+  view.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 it("terminates a stuck sprite encoder and releases its bitmap", async () => {
   vi.useFakeTimers();
@@ -38,6 +72,70 @@ it("terminates a stuck sprite encoder and releases its bitmap", async () => {
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it("filters pass-by hover and short thought bursts, but responds to a sustained signal and urgent work", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 3, 2, 14, 0));
+  const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8, pack: "white-v1",
+    tracks: companionPack.clips.map(() => ({ delays: [500, 500], duration: 1000 })) };
+  const show = (phase: WorkspacePhase, thinking = false) => <PetPlayer clips={clips} rules={rules} sprite={sprite} phase={phase} thinking={thinking} />;
+  const view = render(show("idle"));
+  const player = screen.getByRole("button");
+  const pose = () => screen.getByRole("img").getAttribute("aria-label");
+  const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  fireEvent.pointerOver(player); tick(649);
+  expect(pose()).toBe("待机");
+  fireEvent.pointerOut(player); tick(600);
+  expect(pose()).toBe("待机");
+  fireEvent.pointerOver(player); tick(650); fireEvent.pointerOut(player);
+  expect(pose()).toBe("等待");
+  view.rerender(<PetPlayer clips={clips} rules={rules} sprite={sprite} typing />);
+  tick(250);
+  view.rerender(show("idle"));
+  expect(pose()).toBe("等待");
+  view.rerender(show("working"));
+  for (let i = 0; i < 3; i++) {
+    view.rerender(show("working", true)); tick(430);
+    expect(pose()).toBe("工作");
+    view.rerender(show("working")); tick(430);
+  }
+  view.rerender(show("working", true)); tick(520);
+  expect(pose()).toBe("思考");
+  view.rerender(show("working")); tick(1799);
+  expect(pose()).toBe("思考");
+  tick(1);
+  expect(pose()).toBe("工作");
+  view.rerender(show("working", true)); tick(520);
+  view.rerender(show("waitingOnApproval"));
+  expect(pose()).toBe("探头");
+  view.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("allows a slow staged arrival before timing the actual response without reviving a superseded event", () => {
+  vi.useFakeTimers();
+  const mood = renderHook(() => usePetReaction("inline", watchActivity));
+  act(() => reportActivity("turnCompleted"));
+  const event = mood.result.current.reaction!;
+  event.selected!("clap", true);
+  act(() => vi.advanceTimersByTime(3600));
+  expect(mood.result.current.reaction).toBe(event);
+  event.ready!(2400);
+  act(() => vi.advanceTimersByTime(2399));
+  expect(mood.result.current.reaction).toBe(event);
+  act(() => vi.advanceTimersByTime(1));
+  expect(mood.result.current.reaction).toBeNull();
+  act(() => reportActivity("undo"));
+  const next = mood.result.current.reaction!;
+  next.selected!("wipe", true);
+  event.selected!("clap", true);
+  act(() => vi.advanceTimersByTime(stagedStartLimit - 1));
+  expect(mood.result.current.reaction).toBe(next);
+  act(() => vi.advanceTimersByTime(1));
+  expect(mood.result.current.reaction).toBeNull();
+  mood.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it("dispatches white-pack sleep gestures, ignores late sheet requests and keeps work feedback at the desk", async () => {
   vi.useFakeTimers();
   const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8, pack: "white-v1",
@@ -51,6 +149,7 @@ it("dispatches white-pack sleep gestures, ignores late sheet requests and keeps 
   act(() => vi.advanceTimersByTime(600_000));
   expect(pose()).toBe("睡觉");
   fireEvent.click(player);
+  act(() => vi.advanceTimersByTime(320));
   expect(pose()).toBe("睡眼惺忪");
   expect(invoke).toHaveBeenCalledTimes(1);
   view.rerender(show("working"));
@@ -58,6 +157,7 @@ it("dispatches white-pack sleep gestures, ignores late sheet requests and keeps 
   expect(invoke).toHaveBeenCalledTimes(1);
   expect(pose()).toBe("工作");
   fireEvent.click(player);
+  act(() => vi.advanceTimersByTime(320));
   expect(pose()).toBe("探头");
   view.rerender(show("idle"));
   act(() => vi.advanceTimersByTime(600_000));

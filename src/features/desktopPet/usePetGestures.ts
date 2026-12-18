@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes } from "react";
+import type { WorkspacePhase } from "@xizhou/plugin-api";
 
 export type Gesture = "click" | "repeatedClick" | "puzzled" | "stroke" | "hold" | "hover" | "drag";
+const tapWindow = 320;
 
-export function usePetGestures(automatic: boolean, hidden: boolean, canHover: boolean,
-  respond: (kind: Gesture) => boolean, leave: () => void, drag?: () => void): ButtonHTMLAttributes<HTMLButtonElement> {
+type Options = {
+  automatic: boolean; hidden: boolean; canHover: boolean; relaxed: boolean; phase: WorkspacePhase;
+  respond: (kind: Gesture) => boolean; leave: () => void; drag?: () => void;
+};
+
+export function usePetGestures({ automatic, hidden, canHover, relaxed, phase, respond, leave, drag }: Options): ButtonHTMLAttributes<HTMLButtonElement> {
   const hover = useRef<number | undefined>(undefined);
   const hold = useRef<number | undefined>(undefined);
   const origin = useRef<{ x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
   const clicks = useRef({ time: 0, count: 0 });
+  const tap = useRef<number | undefined>(undefined);
   const stroke = useRef({ x: 0, direction: 0, turns: 0, time: 0, cooldown: 0 });
   const latest = useRef(respond);
   useLayoutEffect(() => { latest.current = respond; }, [respond]);
@@ -22,24 +29,33 @@ export function usePetGestures(automatic: boolean, hidden: boolean, canHover: bo
     endPress();
     stroke.current.turns = stroke.current.direction = 0;
   }, [endPress]);
+  const cancelTap = useCallback(() => {
+    window.clearTimeout(tap.current);
+    clicks.current.count = 0;
+  }, []);
+  useLayoutEffect(() => {
+    if (relaxed) return cancelTap;
+  }, [relaxed, phase, hidden, cancelTap]);
   useEffect(() => {
-    if (hidden) reset();
-    window.addEventListener("blur", reset);
-    return () => { reset(); window.removeEventListener("blur", reset); };
-  }, [hidden, reset]);
+    const cancel = () => { reset(); cancelTap(); };
+    if (hidden) cancel();
+    window.addEventListener("blur", cancel);
+    return () => { cancel(); window.removeEventListener("blur", cancel); };
+  }, [hidden, reset, cancelTap]);
   useEffect(() => { if (!canHover) window.clearTimeout(hover.current); }, [canHover]);
 
   return {
     onPointerEnter(event) {
       stroke.current.x = event.clientX;
       if (!automatic || !canHover || event.pointerType === "touch" || event.buttons) return;
-      hover.current = window.setTimeout(() => latest.current("hover"), 300);
+      hover.current = window.setTimeout(() => latest.current("hover"), relaxed ? 650 : 300);
     },
-    onPointerLeave() { reset(); leave(); },
+    onPointerLeave() { reset(); if (!relaxed) leave(); },
     onPointerCancel: reset,
     onPointerUp: endPress,
     onPointerDown(event) {
       reset();
+      window.clearTimeout(tap.current);
       suppressClick.current = false;
       if (event.button !== 0) return;
       origin.current = { x: event.screenX, y: event.screenY };
@@ -53,6 +69,7 @@ export function usePetGestures(automatic: boolean, hidden: boolean, canHover: bo
         if (Math.hypot(event.screenX - from.x, event.screenY - from.y) < 5) return;
         endPress();
         if (drag) {
+          cancelTap();
           suppressClick.current = true;
           drag();
           if (automatic) respond("drag");
@@ -71,6 +88,7 @@ export function usePetGestures(automatic: boolean, hidden: boolean, canHover: bo
       s.x = event.clientX;
       s.time = now;
       if (s.turns >= 2 && respond("stroke")) {
+        cancelTap();
         window.clearTimeout(hover.current);
         s.turns = 0;
         s.cooldown = now + 2500;
@@ -80,10 +98,18 @@ export function usePetGestures(automatic: boolean, hidden: boolean, canHover: bo
       if (event.detail && suppressClick.current) return;
       reset();
       const now = Date.now();
-      const count = now - clicks.current.time < 500 ? clicks.current.count + 1 : 1;
+      const count = now - clicks.current.time < (relaxed ? tapWindow : 500) ? clicks.current.count + 1 : 1;
       clicks.current = { time: now, count };
-      if (automatic && count >= 2 && respond(count >= 4 ? "puzzled" : "repeatedClick")) return;
-      respond("click");
+      const reply = () => {
+        if (automatic && count >= 2 && latest.current(count >= 4 ? "puzzled" : "repeatedClick")) return;
+        latest.current("click");
+      };
+      if (!relaxed) return reply();
+      // Interpret a burst once, before picking a character or starting an entrance.
+      if (count > 4) return;
+      window.clearTimeout(tap.current);
+      if (count === 4) reply();
+      else tap.current = window.setTimeout(reply, tapWindow);
     },
   };
 }

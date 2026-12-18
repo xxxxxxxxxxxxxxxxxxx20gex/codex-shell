@@ -22,7 +22,7 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
   const persistent = !rules.automatic ? undefined : listening ? pools.typing :
     phase !== "idle" && pools[phase].length ? pools[phase] : undefined;
   const approval = phase === "waitingOnApproval" && !!persistent && !!calm.length && (!companion || friends);
-  const { cue, play, clear } = usePetCue(paused);
+  const { cue, play, clear } = usePetCue(paused, !!companion?.pack);
   const [phaseName, setPhaseName] = useState("");
   const recent = useRef(new Map<WorkspacePhase, string[]>());
   const [fixed, setFixed] = useState<string>();

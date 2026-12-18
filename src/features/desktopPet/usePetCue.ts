@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { clipTime, maxClipTime } from "./petRules";
-import type { ScheduleEnd } from "./spritePlayback";
+import { stagedStartLimit, type ScheduleEnd } from "./spritePlayback";
 import type { Gesture } from "./usePetGestures";
 
 type CueKind = Gesture | "approval" | "break" | "meal" | "idle" | "visit" | "initial" | "transition";
 type Cue = { kind: CueKind; name: string; until: number; ready?: (duration: number, schedule?: ScheduleEnd) => void; next?: () => Cue };
 
 // A cue expires rather than queuing behind another gesture. Late image loads cannot extend its successor.
-export function usePetCue(hidden: boolean) {
+export function usePetCue(hidden: boolean, staged = false) {
   const [cue, setCue] = useState<Cue | null>(null);
   const clear = useCallback((kind?: CueKind) => {
     setCue(current => !kind || current?.kind === kind ? null : current);
   }, []);
   const play = useCallback((kind: CueKind, name: string, minimum = 1800, ...follow: string[]) => {
     function step(clip: string, index: number): Cue {
-      const item: Cue = { kind, name: clip, until: Date.now() + (kind === "click" ? 5000 : 3000) };
+      const startup = staged ? stagedStartLimit : kind === "click" ? 5000 : 3000;
+      const item: Cue = { kind, name: clip, until: Date.now() + startup };
       item.ready = (duration, schedule) => {
         if (!duration) return;
         const dwell = clipTime(duration, minimum);
@@ -37,7 +38,7 @@ export function usePetCue(hidden: boolean) {
     }
     const first = step(name, 0);
     setCue(current => kind === "visit" && current ? current : first);
-  }, []);
+  }, [staged]);
   useEffect(() => {
     if (!cue || hidden) return;
     const timer = window.setTimeout(() => {

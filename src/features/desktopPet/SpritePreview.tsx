@@ -92,7 +92,8 @@ export function SpritePreview({ sprite, status, disabled, onTrack, rehearse, onR
     if (!run || !schedule) return setReady({ run, duration });
     const { steps, index } = run;
     const last = index + 1 === steps.length;
-    schedule(Math.max(steps[index][1], duration) + (last ? switchPause : 0), () => {
+    // A short preview beat should land before the next scene, not speed up or loop the source.
+    schedule(Math.max(1800, steps[index][1], duration) + (last ? switchPause : 0), () => {
       setRun(last ? null : { steps, index: index + 1 });
     });
   }, [run]);

@@ -7,7 +7,7 @@ import { companionPack, sleepPack, sleepRow, spritePack, whitePack, type Sprite 
 import { dog, pageFor } from "./dogAtlas";
 import { friendsGesture, friendsPack, sameCast, thinkingRow } from "./dogLife";
 import { role, roleCount } from "./companion";
-import type { ScheduleEnd } from "./spritePlayback";
+import type { Pace, ScheduleEnd } from "./spritePlayback";
 import type { Mood, Reaction } from "./usePetReaction";
 import { usePetRotation } from "./usePetRotation";
 import { usePetCue } from "./usePetCue";
@@ -36,14 +36,30 @@ function spriteLibrary(sprite: Sprite): Pick<Props, "clips" | "rules"> {
   return companionPack;
 }
 
+// Keep playing the current scene while a transient typing/thinking signal settles.
+function useSteadyActivity(phase: Mood["phase"] | undefined, active: boolean) {
+  const [shown, setShown] = useState<{ phase: Mood["phase"]; until: number }>();
+  useEffect(() => {
+    if (!phase || (shown && shown.phase !== phase)) { setShown(undefined); return; }
+    if (active === !!shown) return;
+    if (shown && Date.now() >= shown.until) { setShown(undefined); return; }
+    const timer = window.setTimeout(() => {
+      setShown(active ? { phase, until: Date.now() + 1800 } : undefined);
+    }, shown ? Math.max(0, shown.until - Date.now()) : 520);
+    return () => window.clearTimeout(timer);
+  }, [active, phase, shown]);
+  return !!shown && shown.phase === phase;
+}
+
 export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, reaction, onDrag, docked, lastMeal, ref, ...gif }: Props & { sprite?: Sprite }): ReactElement {
   const companion = sprite?.tracks.length === roleCount ? sprite : undefined;
   const friends = companion?.pack === "friends-v1";
+  const linked = !!companion?.pack;
   const { clips, rules } = sprite ? spriteLibrary(sprite) : gif;
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
   const library = useMemo(() => poolsFor(clips, rules), [clips, rules]);
   const { pools, manual, byName, themed, customized } = library;
-  const { cue, play, clear } = usePetCue(hidden);
+  const { cue, play, clear } = usePetCue(hidden, linked);
   const [dismissed, setDismissed] = useState<Reaction | null>();
   const [broken, setBroken] = useState(false);
   const [locked, setLocked] = useState<string | null>(null);
@@ -64,8 +80,12 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     return options[Math.floor((event.sample ?? 0) * options.length)];
   }, [event, pools, themed, customized, friends]);
   const localMeal = useRef("");
-  const pondering = !!companion && thinking && phase === "working";
-  const rotation = usePetRotation(library, rules, phase, hidden || !!pinned || !!action || !!cue || !!pondering, typing, pick, lastMeal ?? localMeal, companion);
+  const receptive = linked && automatic && !hidden && !action && (!cue || cue.kind === "hover");
+  const steady = useSteadyActivity(receptive ? phase : undefined,
+    (phase === "idle" && typing) || (phase === "working" && !!thinking));
+  const pondering = !!companion && phase === "working" && (linked ? steady : thinking);
+  const listening = linked ? phase === "idle" && steady : typing;
+  const rotation = usePetRotation(library, rules, phase, hidden || !!pinned || !!action || !!cue || !!pondering, listening, pick, lastMeal ?? localMeal, companion);
   const [looking, setLooking] = useState<typeof cue>(null);
   const [noticed, setNoticed] = useState<typeof cue>(null);
   const chosen = cue && byName.get(cue.name);
@@ -91,14 +111,19 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
   useLayoutEffect(() => {
     recent.current = [visible.name, ...recent.current.filter(id => id !== visible.name)].slice(0, 3);
   }, [visible]);
-  useEffect(() => { if (action) event?.selected?.(action.name); }, [action, event]);
+  useEffect(() => { if (action) event?.selected?.(action.name, linked); }, [action, event, linked]);
   useEffect(() => { setBroken(false); }, [visible]);
   useLayoutEffect(() => { clear(); }, [phase, clear]);
-  useLayoutEffect(() => { if (action || (hidden && companion)) clear(); else if (hidden || typing) clear("hover"); }, [action, companion, hidden, typing, clear]);
+  useLayoutEffect(() => { if (action || (hidden && companion)) clear(); else if (hidden || listening) clear("hover"); }, [action, companion, hidden, listening, clear]);
 
-  const canHover = !action && !rotation.active && !rotation.sleeping && !cue;
-  function respond(kind: Gesture) {
+  const urgent = event?.kind === "turnFailed" || phase === "waitingOnApproval" || phase === "waitingOnUserInput";
+  const relaxed = linked && automatic && !urgent;
+  const canHover = !action && !rotation.active && !rotation.sleeping && !cue && (!linked || (!typing && rotation.pace === "auto"));
+  function respond(kind: Gesture, fromMenu = false) {
     if (hidden || (kind === "hover" && !canHover)) return false;
+    // Don't restart an ongoing response on slower taps just outside the burst window.
+    if (relaxed && !fromMenu && cue && cue.kind !== "hover" &&
+      (kind === "click" || kind === "repeatedClick" || kind === "puzzled")) return true;
     if (kind !== "click" && action && (event?.kind === "turnFailed" || kind === "drag")) return false;
     if (kind === "click") setBroken(false);
     if (!automatic) {
@@ -125,16 +150,17 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     } else if (kind === "puzzled") {
       choices = customized("repeatedClick") ? pools.repeatedClick : themed(picks.puzzled);
     } else choices = pools[kind];
-    if (!choices.length || (kind === "repeatedClick" && choices.every(c => c === visible))) return false;
+    if (!choices.length) return false;
+    if ((kind === "repeatedClick" || (linked && kind === "hover")) && choices.every(c => c === visible)) return false;
     setDismissed(reaction);
-    play(kind, pick(choices), companion ? 1000 : 2000);
+    play(kind, pick(choices), linked ? 1800 : companion ? 1000 : 2000);
     return true;
   }
   useImperativeHandle(ref, () => ({
     current: visible.name,
     pinned: rules.automatic && (!broken || pinned) ? !!pinned : null,
     canChange: broken || manual.some(clip => clip !== visible),
-    change: () => respond("click"),
+    change: () => respond("click", true),
     pin(name) {
       if (!rules.automatic || (name !== null && !byName.has(name))) return;
       clear();
@@ -142,7 +168,8 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
       setLocked(name);
     },
   }));
-  const gestures = usePetGestures(automatic, hidden, canHover, respond, () => clear("hover"), onDrag);
+  const gestures = usePetGestures({ automatic, hidden, canHover, phase, relaxed,
+    respond, leave: () => clear("hover"), drag: onDrag });
   const acknowledge = useCallback((duration: number, schedule?: ScheduleEnd) => {
     if (!companion) return event?.ready?.(duration);
     // A quick cheer for one task, a longer one for a streak. Repeated failures
@@ -153,8 +180,10 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     event?.ready?.(duration, minimum, schedule);
   }, [event, companion]);
   const ready = action ? acknowledge : noticing ? look : cue ? cue.ready : rotation.ready;
-  const direct = pinned || cue || event?.kind === "turnFailed" || phase === "waitingOnApproval" || phase === "waitingOnUserInput";
-  const pace = noticing && visible === feedback ? "notice" : direct ? "direct" : visible === rotation.clip ? rotation.pace : "auto";
+  let pace: Pace = visible === rotation.clip ? rotation.pace : "auto";
+  if (pinned || urgent) pace = "direct";
+  else if (noticing && visible === feedback) pace = "notice";
+  else if (cue) pace = "gesture";
   return <button className={docked ? "pet-player pet-docked" : "pet-player"} type="button" aria-label="切换桌宠动作"
     aria-haspopup={onDrag ? "menu" : undefined} aria-keyshortcuts={onDrag ? "Shift+F10" : undefined}
     title={onDrag ? undefined : rules.automatic ? "点击、长按或来回抚摸" : "点击切换动作"} {...gestures}>

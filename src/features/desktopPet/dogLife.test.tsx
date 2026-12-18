@@ -7,8 +7,8 @@ import { role } from "./companion";
 import { curated, picks } from "./petCatalog";
 import { actionKeys, isMealPreset, poolsFor, type Clip } from "./petRules";
 import { companionPack, whitePack, type Sprite } from "./sprite";
-import { performanceTrack, transition, playbackClock } from "./spritePlayback";
-import { PetPlayer } from "./PetPlayer";
+import { performanceTrack, transition, playbackClock, stagedStartLimit } from "./spritePlayback";
+import { PetPlayer, type PetControls } from "./PetPlayer";
 import * as sheets from "./useActionSheet";
 import { usePetCue } from "./usePetCue";
 import { SpriteFrame } from "./SpriteFrame";
@@ -87,8 +87,10 @@ it("closes props before a partner joins and can reverse a half-finished arrival"
   expect(transition(tracks, {row: role.idle, frame: 0}, dog.highFive).every(s => s.mirror)).toBe(true);
   expect(transition(tracks, {row: role.idle, frame: 0}, dog.handshake).some(s => s.mirror)).toBe(false);
   for (const { row } of clips) for (const { row: to } of clips) {
-    const clock = playbackClock(tracks, { row, frame: 2 }, to, undefined, tracks[to] ?? tracks[0]);
-    expect(clock(850)).toMatchObject({ row: to, looping: true });
+    for (const [pace, limit] of [["direct", 850], ["auto", 2450], ["gesture", 2450]] as const) {
+      const clock = playbackClock(tracks, { row, frame: 2 }, to, undefined, tracks[to] ?? tracks[0], { pace });
+      expect(clock(limit)).toMatchObject({ row: to, looping: true });
+    }
   }
 });
 
@@ -101,9 +103,14 @@ it("holds the final sleeping pose instead of unpacking the blanket every loop", 
   expect(frame(180_000)).toMatchObject({ frame: 2, resting: 179_700 });
 });
 
-it("ends a compressed two-part entrance on the exact loop boundary", () => {
-  for (const [pace, budget] of [["direct", 850], ["auto", 1650]] as const) {
+it("allows a shared glance on a two-part entrance except for urgent feedback", () => {
+  for (const [pace, budget] of [["direct", 850], ["auto", 2450], ["gesture", 2450]] as const) {
     const clock = playbackClock(tracks, { row: dog.drink, frame: 0 }, dog.alert, undefined, tracks[0], { pace });
+    if (pace !== "direct") {
+      const glance = clock(1000);
+      expect(glance).toMatchObject({row:dog.peek, frame:7});
+      expect(glance.remaining).toBeGreaterThan(350);
+    }
     expect(clock(budget - 1)).toMatchObject({ looping: false, remaining: 1 });
     expect(clock(budget)).toMatchObject({ looping: true, frame: 0 });
   }
@@ -201,6 +208,9 @@ it("draws all three solo ear cycles, then rests, and cancels the next replay on 
   advance(2200);
   expect(pose()).toBe("甩耳朵");
   fireEvent.click(view.getByRole("button"));
+  advance(319);
+  expect(pose()).toBe("甩耳朵");
+  advance(1);
   expect(pose()).toBe("等待");
   const drawn = cells.length;
   advance(6000);
@@ -227,7 +237,12 @@ it("finishes the five-frame glance, then waves once without skipping or wrapping
   const view = render(<PetPlayer sprite={sprite} clips={clips} rules={rules} />);
   const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
   fireEvent.click(view.getByRole("button"));
-  advance(791);
+  advance(320);
+  // A second tap just outside the burst window must not restart the glance.
+  advance(140);
+  fireEvent.click(view.getByRole("button"));
+  advance(320);
+  advance(331);
   expect(cells).toEqual([0,4,5,6,7,8]);
   advance(1);
   delay = 380;
@@ -239,6 +254,26 @@ it("finishes the five-frame glance, then waves once without skipping or wrapping
   expect(cells[cells.length - 1]).toBe(0);
   view.unmount();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it("lets the floating menu replace a gesture even while incidental taps are ignored", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 3, 2, 14, 0));
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const sprite: Sprite = { canvas: document.createElement("canvas"), png: new Blob(), columns: 8, pack: "friends-v1", tracks };
+  const controls: { current: PetControls | null } = { current: null };
+  const view = render(<PetPlayer ref={controls} sprite={sprite} clips={clips} rules={rules} />);
+  const player = view.getByRole("button");
+  const pose = () => view.getByRole("img").getAttribute("aria-label");
+  fireEvent.pointerDown(player, {button:0});
+  act(() => vi.advanceTimersByTime(600));
+  fireEvent.pointerUp(player);
+  expect(pose()).toBe("疑问");
+  fireEvent.click(player);
+  act(() => vi.advanceTimersByTime(320));
+  expect(pose()).toBe("疑问");
+  act(() => controls.current!.change());
+  expect(pose()).toBe("等待");
 });
 
 it("continues the quiet handoff during long naps and wakes the dog still on screen", () => {
@@ -254,8 +289,9 @@ it("continues the quiet handoff during long naps and wakes the dog still on scre
   act(() => vi.advanceTimersByTime(180_000));
   expect(pose()).toBe("钻被窝");
   fireEvent.click(view.getByRole("button"));
+  act(() => vi.advanceTimersByTime(320));
   expect(pose()).toBe("醒来");
-  act(() => vi.advanceTimersByTime(5000));
+  act(() => vi.advanceTimersByTime(stagedStartLimit));
   expect(pose()).toBe("晃脚脚");
 });
 
@@ -277,12 +313,17 @@ it("spaces two visits per minute, drops the follow-up on typing and keeps the ne
   advance(13_000);
   expect(pose()).toBe("伸懒腰");
   view.rerender(show(true));
-  advance(10_000);
+  advance(519);
+  expect(pose()).toBe("伸懒腰");
+  advance(1);
+  expect(pose()).toBe("等待");
+  advance(9480);
   expect(pose()).toBe("等待");
   view.rerender(show(false));
   expect(pose()).toBe("待机");
   advance(180_000);
   view.rerender(show(true));
+  advance(2400);
   view.rerender(show(false));
   advance(597_000);
   expect(pose()).toBe("犯困");
@@ -402,44 +443,50 @@ it("rests with the current partner, wakes on input, switches work, and drops sta
   advance(56_000); advance(4000);
   expect(pose()).toBe("晃脚脚");
   fireEvent.click(view.getByRole("button"));
+  advance(320);
   expect(pose()).toBe("在");
   view.rerender(show("working"));
   expect(pose()).toBe("工作");
   advance(25_000);
   view.rerender(show("working", true));
+  advance(520);
   advance(3000);
   view.rerender(show("working"));
-  advance(19_999);
+  advance(19_479);
   expect(pose()).toBe("思考");
   advance(1);
   expect(pose()).toBe("一起读书");
-  advance(3000);
+  // No sheet resolves in this fixture: handoffs resume on the staged load guard.
+  advance(stagedStartLimit);
   expect(pose()).toBe("写字");
   view.rerender(show("working", true));
+  advance(520);
   expect(pose()).toBe("有了");
   view.rerender(show("working"));
-  advance(42_000);
+  advance(1800);
+  advance(45_000 - stagedStartLimit - 520);
   expect(pose()).toBe("记下");
-  advance(3000);
+  advance(stagedStartLimit);
   expect(pose()).toBe("一起读书");
-  advance(42_000);
+  advance(45_000 - stagedStartLimit);
   expect(pose()).toBe("看书");
-  advance(3000);
+  advance(stagedStartLimit);
   expect(pose()).toBe("记下");
-  advance(42_000);
+  advance(45_000 - stagedStartLimit);
   expect(pose()).toBe("工作");
   view.rerender(show("waitingOnApproval"));
   expect(pose()).toBe("期待");
   random.mockReturnValue(.99);
   advance(90_000);
   expect(pose()).toBe("戳戳");
-  advance(3000);
+  advance(stagedStartLimit);
   expect(pose()).toBe("一起趴趴");
   random.mockReturnValue(0);
   view.rerender(show("idle"));
   advance(597_000); advance(3000);
   expect(pose()).toBe("躺躺");
   fireEvent.click(view.getByRole("button"));
+  advance(320);
   expect(pose()).toBe("握手");
   view.rerender(show("working"));
   expect(pose()).toBe("工作");

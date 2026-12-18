@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Subscribe, WorkspacePhase } from "@xizhou/plugin-api";
 import type { PetState } from "./petController";
 import { clipTime, maxClipTime, petActivities, phases } from "./petRules";
-import type { ScheduleEnd } from "./spritePlayback";
+import { stagedStartLimit, type ScheduleEnd } from "./spritePlayback";
 
 const channelName = "xizhou.desktop-pet.activity";
 const signals = [...petActivities, "typingStarted", "typingStopped", "considering", "producing"] as const;
@@ -12,7 +12,7 @@ export type Reaction = {
   ready?: (duration: number, minimum?: number, schedule?: ScheduleEnd) => void;
   sample?: number;
   avoid?: string;
-  selected?: (name: string) => void;
+  selected?: (name: string, staged: boolean) => void;
 };
 export type Mood = { phase: WorkspacePhase; reaction: Reaction | null; typing?: boolean; thinking?: boolean };
 
@@ -87,10 +87,16 @@ export function usePetReaction(mode: PetState["mode"] | "overlay", subscribe?: S
       if (document.hidden) return;
       window.clearTimeout(timer);
       let started = false;
+      const expires = Date.now() + stagedStartLimit;
       // Even if a new event repeats, skip the previous choice in its own pool.
-      const event: Reaction = {kind, sample: Math.random(), avoid: previous.get(kind) ?? lastChosen, selected: name => {
+      const event: Reaction = {kind, sample: Math.random(), avoid: previous.get(kind) ?? lastChosen, selected(name, staged) {
+        if (current !== event) return;
         previous.set(kind, name);
         lastChosen = name;
+        if (staged && !started) {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(clear, Math.max(0, expires - Date.now()));
+        }
       }, ready(duration, minimum, schedule) {
         if (event !== current || !duration || started) return;
         started = true;

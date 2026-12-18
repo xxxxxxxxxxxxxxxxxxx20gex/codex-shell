@@ -4,9 +4,12 @@ import { actorOf, dog, pageFor, pages, whiteOnLeft } from "./dogAtlas";
 
 export type Position = { row: number; frame: number; mirror?: boolean };
 type Step = Position & { ms: number };
-export type Pace = "auto" | "direct" | "notice" | "story" | "visit";
+export type Pace = "auto" | "direct" | "gesture" | "notice" | "story" | "visit";
 export type ScheduleEnd = (after: number, finish: () => void) => void;
 export const switchPause = 300;
+const handoffLimit = 2450;
+// The media load watchdog must also leave time for the longest entrance.
+export const stagedStartLimit = 3000 + switchPause + handoffLimit;
 
 export function buffered(pace?: Pace) {
   return pace === "auto" || pace === "story" || pace === "visit";
@@ -32,6 +35,7 @@ export function performanceTrack(track: Timing, row: number, pace?: Pace): Playb
     // Keep the ear lift and the glint, shortening only the stationary holds.
     delays[enter] = Math.min(delays[enter], 170);
     delays[last] = Math.min(delays[last], 310);
+    if (last === enter + 1) delays[last] = Math.max(delays[last], 720 - delays[enter]);
   } else if (replay || shortLoops.has(row)) {
     const cycle = originalDuration(delays.slice(enter, last + 1));
     const passes = replay ? Math.min(6, Math.ceil(4000 / cycle)) : Math.min(3, Math.ceil(1400 / cycle));
@@ -132,11 +136,20 @@ export function playbackClock(tracks: Timing[], from: Position | undefined, targ
       for (let i = resume; i < enter; i++) steps.push({ row: target, frame: i, ms: delays[i] });
     }
   }
-  const relaxed = buffered(pace);
-  if (relaxed) for (const step of steps) step.ms = Math.max(60, Math.round(step.ms * 1.3));
+  // Gestures have already waited for intent, so ease the motion without a second pause.
+  const relaxed = buffered(pace) || pace === "gesture" || pace === "notice";
+  let crossing = false;
+  if (relaxed) for (const step of steps) {
+    step.ms = Math.max(60, Math.round(step.ms * 1.3));
+    if (pageFor(step.row) !== pages.meeting) continue;
+    crossing = true;
+    // Preserve the shared glance before either dog leaves. The original peek
+    // holds frame 8 for 800 ms; it used to get just one ordinary bridge tick.
+    if (step.row === dog.peek && step.frame === 7) step.ms = 540;
+    if ((step.row === dog.hug && step.frame === 7) || (step.row === dog.reassure && step.frame === 11)) step.ms = 260;
+  }
   const total = steps.reduce((sum, step) => sum + step.ms, 0);
-  // A deliberate gesture or an approval can still take the shorter route.
-  const budget = Math.min(total, relaxed ? 1650 : 850);
+  const budget = Math.min(total, crossing ? handoffLimit : relaxed ? 1650 : 850);
   const loop = frameClock({ delays: loopDelays(track), duration: duration / passes }, start);
   return (elapsed: number) => {
     if (elapsed < budget) {
