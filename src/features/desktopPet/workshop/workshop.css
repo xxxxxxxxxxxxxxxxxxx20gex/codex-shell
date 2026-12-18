@@ -8,6 +8,7 @@
 .pw-bar, .pw-row, .pw-row > div, .pw-zoom, .pw-bar label { display: flex; align-items: center; gap: 4px; }
 .pw-bar { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; }
 .pw-bar:first-child { gap: var(--space-2); }
+.pw-bar .pw-play { min-width: calc(5em + var(--icon-size) + 3 * var(--space-2)); justify-content: center; }
 .pet-page .pw-bar .pw-name { font-weight: 600; font-size: var(--text-title); background: transparent; }
 .pet-page .pw-bar .pw-name:is(:hover,:focus) { background: var(--surface-input); }
 .pet-page .pw .compact-icon-button { padding: 0; justify-content: center; }
@@ -17,7 +18,6 @@
 .pw-bar input:not([type=checkbox]), .pw-bar select { max-width: 150px; }
 .pw-bar p { text-align: center; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .pw-bar select[aria-label="选择工作流"] { width: 150px; font-weight: 500; }
-.pw-bar select[aria-label="选择节点"] { width: 128px; margin-right: var(--space-2); }
 .pw-error { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); z-index: 10; background: var(--surface-panel); border-radius: var(--radius-panel); box-shadow: var(--shadow-popover); }
 .pw-space { flex: 1; }
 .pw-body { display: flex; min-height: 0; position: relative; }
@@ -43,6 +43,9 @@
 .pw-inspector button { overflow-wrap: anywhere; }
 .pw-inspector input { max-width: 100%; accent-color: var(--accent-action); }
 .pw-inspector .pw-row button { padding: 4px; }
+.pet-page .pw-solo { justify-content: center; background: var(--surface-canvas); }
+.pw-solo > span { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); width: 76px; height: 76px; }
+.pw-solo :is(img,canvas,.pet-image-slot) { width: 100%; height: 100%; object-fit: contain; }
 .pw-screen { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items: center; aspect-ratio: 1; background: var(--surface-canvas); border-radius: var(--radius-panel); }
 .pw-screen :is(canvas,img,.pet-image-slot) { width: 100%; height: 100%; object-fit: contain; }
 .pw-canvas { flex: 1; min-width: 0; position: relative; background: var(--surface-canvas); }
@@ -63,6 +66,7 @@
 .pw-card :is(img, .pet-image-slot, canvas) { width: 48px; height: 48px; object-fit: contain; }
 .pw-canvas .pw-card svg { width: 22px; height: 22px; color: var(--accent-action); }
 .selected .pw-card { outline: 2px solid var(--accent-action); }
+.react-flow__node:focus-visible .pw-card { outline: 2px solid var(--accent-info); outline-offset: 3px; }
 .pw-card[data-active=true] { background: var(--surface-selected); border-color: var(--accent-action); }
 .pw-confirm { position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 20; }
 .pw-confirm > div { display: grid; gap: 20px; max-width: 360px; padding: 20px; background: var(--surface-panel); border-radius: var(--radius-dialog); overflow-wrap: anywhere; }

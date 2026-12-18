@@ -34,10 +34,10 @@ const nodeTypes = { start: Card, play: Card, wait: Card, condition: Card, loop: 
 // Fixed-size controlled nodes must retain their measurements on every edit;
 // otherwise React Flow discards the port bounds until the next resize.
 const cardSize = { width: 160, height: 76 };
-type Props = { flow: Flow; items: Map<string, Motion>; selected?: string; active?: string; drop?: string;
+type Props = { flow: Flow; items: Map<string, Motion>; selected?: string; active?: string; drop?: string; preview: (step: Step) => void;
   select: (id?: string) => void; connect: (edge: Link, target?: string) => void; change: (step: Step) => void };
 
-export function Canvas({ flow, items, selected, active, drop, select, connect, change }: Props) {
+export function Canvas({ flow, items, selected, active, drop, select, connect, change, preview }: Props) {
   const graph = useReactFlow();
   const width = useStore(state => state.width);
   const height = useStore(state => state.height);
@@ -63,12 +63,26 @@ export function Canvas({ flow, items, selected, active, drop, select, connect, c
     const id = `${s.id}:${port}`;
     return target ? [{ source: s.id, target, sourceHandle: port, id, interactionWidth: 28, className: drop === id ? "pw-target" : undefined }] : [];
   }));
-  return <div className="pw-canvas">
+  return <div className="pw-canvas" onKeyDown={e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const id = (e.target as HTMLElement).closest<HTMLElement>(".react-flow__node")?.dataset.id;
+    const step = flow.steps.find(s => s.id === id);
+    if (!step) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (e.key === " " && step.kind === "play") preview(step);
+    else select(step.id);
+  }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{maxZoom: 1, padding: .23}}
       minZoom={.2} maxZoom={2} deleteKeyCode={null} disableKeyboardA11y nodesFocusable edgesFocusable={false}
-      onNodeClick={(_, n) => select(n.id)} onPaneClick={() => select()}
+      onNodeClick={(event, n) => {
+        if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
+        select(n.id);
+      }}
+      onNodeDoubleClick={(_, n) => preview(n.data.step)} onPaneClick={() => select()}
       onNodeDrag={(_, n) => move(n)} onNodeDragStop={(_, n) => {
         move(undefined);
+        select(n.id);
         change({ ...n.data.step, x: Math.round(n.position.x), y: Math.round(n.position.y) });
       }}
       onConnect={({source, sourceHandle, target}) => connect({ id: source, port: sourceHandle === "alt" ? "alt" : "next" }, target)}>

@@ -12,7 +12,7 @@ import { maxFlows, maxSteps, sequence, start, triggers, validateFlow, validatePl
 import { library, sheet, type Motion } from "./library";
 import { initialPlan, templates } from "./templates";
 import { portable, readPlan, references, savePlan, unpack } from "./plans";
-import { arrange, create, insert, link, remove, title, type Link } from "./edit";
+import { arrange, create, insert, link, remove, type Link } from "./edit";
 import { Canvas, Poster, Stage } from "./Canvas";
 import { stageDog } from "../whiteDog";
 import { Inspector } from "./Inspector";
@@ -36,7 +36,7 @@ function Editor({ pet, close }: Props) {
   const [index, choose] = useState(0);
   const [selected, select] = useState<string>();
   const [drop, highlight] = useState<string>();
-  const [run, play] = useState<Run>();
+  const [run, play] = useState<Run & { singleNode: boolean }>();
   const [base, setBase] = useState<Awaited<ReturnType<typeof stageDog>>>();
   const [phase, simulate] = useState<WorkspacePhase>("idle");
   const [playing, focus] = useState<string>();
@@ -54,6 +54,9 @@ function Editor({ pet, close }: Props) {
   const items = useMemo(() => library(pet.clips, plan.media), [pet.clips, plan.media]);
   const used = useMemo(() => references(plan), [plan]);
   const item = detail && items.get(detail);
+  const motion = node?.kind === "play" ? items.get(node.action) : undefined;
+  const nodeRun = run?.singleNode ? run : undefined;
+  const panelRun = run?.singleNode ? undefined : run;
   useLayoutEffect(() => {
     const modal = dialog.current!;
     modal.showModal();
@@ -132,20 +135,31 @@ function Editor({ pet, close }: Props) {
       update(insert(flow, next, edge)); select(next.id); inspect(undefined);
     } catch (e) { fail(errorMessage(e)); }
   }
-  function erase() { if (node && node.kind !== "start") { update(remove(flow, node)); select(undefined); } }
-  function preview(target: Flow, single = false) {
+  function erase() {
+    if (!node || node.kind === "start") return;
+    dialog.current?.focus({ preventScroll: true });
+    update(remove(flow, node)); select(undefined);
+  }
+  function preview(target: Flow, mode: "flow" | "library" | "node") {
     try {
       validateFlow(target, true);
       fail(""); status("");
-      if (!single) inspect(undefined);
+      if (mode !== "library") inspect(undefined);
       const event = start(target).event;
       if (phases.some(p => p === event)) simulate(event as WorkspacePhase);
-      play({ flow: target, library: items, base });
+      play({ flow: target, library: items, base, singleNode: mode === "node" });
     } catch (e) { fail(errorMessage(e)); }
   }
   function inspectAction(m: Motion) {
     inspect(m.id);
-    preview(sequence("试播", "click", [m.id]), true);
+    preview(sequence("试播", "click", [m.id]), "library");
+  }
+  function previewNode(step: Step) {
+    if (step.kind !== "play") return;
+    select(step.id);
+    const solo = sequence("试播动作", "click", [step.action]);
+    solo.steps[1] = { ...step, id: solo.steps[1].id, next: undefined };
+    preview(solo, "node");
   }
   function importGifs(folder: boolean, paths?: string[]) {
     void task(async signal => {
@@ -206,11 +220,15 @@ function Editor({ pet, close }: Props) {
   function exit() { if (dirty) ask("离开"); else close(); }
   const copied = useRef<Step | null>(null);
   function keys(e: KeyboardEvent) {
-    if (busy || confirm) return;
+    if (busy || confirm || e.defaultPrevented || e.nativeEvent.isComposing) return;
     if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(false); return; }
     if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); search.current?.select(); return; }
-    if ((e.target as Element).closest("input,select,textarea")) return;
-    if (e.key === "Delete" && !detail && !run) erase();
+    if ((e.target as Element).closest("input,select,textarea,[contenteditable=true]")) return;
+    if (e.key === "Delete" && !detail && !panelRun) {
+      const focused = (e.target as Element).closest<HTMLElement>(".react-flow__node");
+      if (focused && focused.dataset.id !== selected) return;
+      e.preventDefault(); erase(); return;
+    }
     if (!e.ctrlKey) return;
     switch (e.key.toLowerCase()) {
       case "c": if (node && node.kind !== "start") copied.current = node; break;
@@ -243,7 +261,9 @@ function Editor({ pet, close }: Props) {
         <CompactIconButton label="导出分享" icon={<Download />} onClick={() => ask("导出分享")} />
         <button disabled={!active} onClick={() => ask("恢复默认")}><RotateCcw />恢复默认</button>
         <p className="pw-space" role="status">{busy ? "处理中…" : message || (dirty ? "未保存" : active ? `使用中：${active.name}` : "默认行为")}</p>
-        <button onClick={() => run ? end() : preview(flow)}>{run ? <><Square />停止</> : <><Play />试播</>}</button>
+        <button className="pw-play" onClick={() => panelRun ? end() : preview(flow, "flow")}>
+          {panelRun ? <><Square />停止</> : <><Play />试播工作流</>}
+        </button>
         <button title="保存草稿 (Ctrl+S)" onClick={() => save(false)}>保存草稿</button>
         <button className="pet-apply" onClick={() => save(true)}><Check />启用方案</button>
       </div>
@@ -267,9 +287,6 @@ function Editor({ pet, close }: Props) {
           {Array.from({length:11}, (_,i) => <option key={i}>{i}</option>)}
         </select></label>
         <span className="pw-space" />
-        <select aria-label="选择节点" value={selected ?? ""} onChange={e => { end(); select(e.target.value || undefined); inspect(undefined); }}>
-          <option value="">选择节点</option>{flow.steps.map((s,i) => <option key={s.id} value={s.id}>{i} · {title(s, items)}</option>)}
-        </select>
         <CompactIconButton label="撤销" title="撤销 (Ctrl+Z)" icon={<Undo2 />} disabled={!history.current.undo.length} onClick={() => restore("undo")} />
         <CompactIconButton label="重做" title="重做 (Ctrl+Y)" icon={<Redo2 />} disabled={!history.current.redo.length} onClick={() => restore("redo")} />
         <CompactIconButton label="自动排列" icon={<LayoutList />} onClick={() => { update(arrange(flow)); requestAnimationFrame(() => graph.fitView({maxZoom:1})); }} />
@@ -277,13 +294,18 @@ function Editor({ pet, close }: Props) {
       <Stage.Provider value={base}><div className="pw-body">
         {error && <p role="alert" className="pw-error">{error}<CompactIconButton label="关闭提示" icon={<X />} onClick={() => fail("")} /></p>}
         <Palette searchRef={search} items={items} used={used} add={add} choose={folder => importGifs(folder)} inspect={inspectAction} highlight={highlight} />
-        <Canvas key={index} flow={flow} items={items} selected={selected} active={item ? undefined : playing} drop={drop} change={change} connect={connect}
+        <Canvas key={index} flow={flow} items={items} selected={selected} active={nodeRun ? selected : item ? undefined : playing} drop={drop} change={change} connect={connect} preview={previewNode}
           select={id => { end(); select(id); inspect(undefined); }} />
-        {!run && !item && node && <Inspector step={node} flow={flow} nameRef={flowName} items={items} close={() => select(undefined)}
-          rename={name => update({...flow,name})} change={change} connect={connect} remove={erase} copy={() => add(node)} />}
-        {(run || item) && <aside className="pw-inspector">
+        {!panelRun && !item && node && <Inspector step={node} flow={flow} nameRef={flowName} items={items} close={() => { end(); select(undefined); }}
+          rename={name => update({...flow,name})} change={change} connect={connect} remove={erase} copy={() => add(node)}>
+          {node.kind === "play" && <button className="pw-solo" disabled={!motion} onClick={() => nodeRun ? end() : previewNode(node)}>
+            <span aria-hidden="true">{nodeRun ? <Performance run={nodeRun} phase={phase} end={end} /> : motion && <Poster item={motion} />}</span>
+            {nodeRun ? <><Square />停止动作</> : <><Play />试播动作</>}
+          </button>}
+        </Inspector>}
+        {(panelRun || item) && <aside className="pw-inspector">
           <div className="pw-row"><strong>{item ? item.label : "试播"}</strong><button aria-label="关闭预览" onClick={() => { end(); inspect(undefined); }}><X /></button></div>
-          <div className="pw-screen">{run ? <Performance run={run} phase={phase} end={end} focus={focus} /> : item && <Poster item={item} />}</div>
+          <div className="pw-screen">{panelRun ? <Performance run={panelRun} phase={phase} end={end} focus={focus} /> : item && <Poster item={item} />}</div>
           {!item && <label>模拟状态<select value={phase} onChange={e => simulate(e.target.value as WorkspacePhase)}>
             {phases.map(p => <option key={p} value={p}>{triggers[p]}</option>)}
           </select></label>}

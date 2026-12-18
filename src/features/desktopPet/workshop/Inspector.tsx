@@ -4,10 +4,10 @@ import { ports, title, typeNames, type Link } from "./edit";
 import { fork, triggers, type Flow, type Step, type Trigger } from "./graph";
 import type { Motion } from "./library";
 
-type Props = { flow: Flow; step: Step; items: Map<string, Motion>; close: () => void; nameRef: React.Ref<HTMLInputElement>; rename: (name: string) => void;
+type Props = { flow: Flow; step: Step; items: Map<string, Motion>; children: React.ReactNode; close: () => void; nameRef: React.Ref<HTMLInputElement>; rename: (name: string) => void;
   connect: (link: Link, target?: string) => void; change: (s: Step) => void; copy: () => void; remove: () => void };
 
-export function Inspector({ step: s, flow, items, change, connect, close, copy, remove, rename, nameRef }: Props) {
+export function Inspector({ step: s, flow, items, change, connect, close, copy, remove, rename, nameRef, children }: Props) {
   return <aside className="pw-inspector" aria-label="节点属性">
     <div className="pw-row"><strong>{typeNames[s.kind]}</strong><button aria-label="关闭属性" onClick={close}><X /></button></div>
     {s.kind === "start" && <>
@@ -18,6 +18,7 @@ export function Inspector({ step: s, flow, items, change, connect, close, copy, 
       {s.event === "clock" && <label>本地时间<input type="time" value={s.time} onChange={e => change({ ...s, time: e.target.value })} /></label>}
     </>}
     {s.kind === "play" && <>
+      {children}
       <label>播放动作<select value={s.action} onChange={e => change({ ...s, action: e.target.value, hold: undefined })}>
         {!items.has(s.action) && <option value={s.action}>动作已移除</option>}
         {[...items.values()].map(m => <option key={m.id} value={m.id}>{m.actor} · {m.label}</option>)}
