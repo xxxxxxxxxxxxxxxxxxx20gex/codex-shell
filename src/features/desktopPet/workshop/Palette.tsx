@@ -8,7 +8,7 @@ export type Drop = { x: number; y: number; edge?: string; replace?: string };
 function destination(e: PointerEvent, action: boolean): Drop | undefined {
   const x = e.clientX, y = e.clientY;
   const el = document.elementFromPoint(x, y);
-  if (!el?.closest('.pw-canvas') || el.closest('.pw-zoom,.react-flow__attribution')) return;
+  if (!el?.closest('.pw-canvas') || el.closest('.pw-zoom,.pw-inspector,.pw-dock,.react-flow__attribution')) return;
   const target = el.closest<HTMLElement>('.react-flow__node');
   if (target) return action && target.classList.contains('react-flow__node-play') ? { x, y, replace: target.dataset.id } : undefined;
   return { x, y, edge: el.closest('.react-flow__edge')?.getAttribute('data-id') ?? undefined };

@@ -21,9 +21,9 @@
 .pw-error { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); z-index: 10; background: var(--surface-panel); border-radius: var(--radius-panel); box-shadow: var(--shadow-popover); }
 .pw-space { flex: 1; }
 .pw-body { display: flex; min-height: 0; position: relative; }
-.pw-body aside { display: flex; flex-direction: column; gap: 12px; padding: 12px; width: 240px; border-right: 1px solid var(--border-subtle); min-width: 0; }
+.pw-palette { display: flex; flex-direction: column; gap: 12px; padding: 12px; width: 240px; border-right: 1px solid var(--border-subtle); min-width: 0; }
 .pw-body .pw-row > strong { font-size: var(--text-title); font-weight: 600; }
-.pw-tiles, .pw-inspector { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.pw-tiles, .pw-fields { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .pw-tiles { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-content: start; gap: 10px 4px; flex: 1; }
 .pw-tiles > small { grid-column: 1/-1; text-align: center; padding: 24px 0; }
 .pw small, .pw label { color: var(--text-muted); font-size: var(--text-label); }
@@ -37,20 +37,30 @@
 .pw-types { display: grid; grid-template-columns: repeat(2,1fr); gap: 6px; }
 .pw .pw-types button { justify-content: center; background: var(--surface-input); }
 .pw-ghost { position: fixed; transform: translate(12px,12px); max-width: 16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 12; pointer-events: none; padding: 8px 14px; border-radius: var(--radius-control); background: var(--surface-action); color: var(--text-on-action); }
-.pw-body .pw-inspector { width: 220px; border-left: 1px solid var(--border-subtle); border-right: 0; overflow-wrap: anywhere; }
-.pw-inspector label { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
-.pw-inspector > * { flex-shrink: 0; }
-.pw-inspector button { overflow-wrap: anywhere; }
-.pw-inspector input { max-width: 100%; accent-color: var(--accent-action); }
-.pw-inspector .pw-row button { padding: 4px; }
-.pet-page .pw-solo { justify-content: center; background: var(--surface-canvas); }
-.pw-solo > span { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); width: 76px; height: 76px; }
-.pw-solo :is(img,canvas,.pet-image-slot) { width: 100%; height: 100%; object-fit: contain; }
-.pw-screen { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items: center; aspect-ratio: 1; background: var(--surface-canvas); border-radius: var(--radius-panel); }
-.pw-screen :is(canvas,img,.pet-image-slot) { width: 100%; height: 100%; object-fit: contain; }
+.pw-tools, .pw-dock { display: flex; background: var(--surface-panel); border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); box-shadow: var(--shadow-popover); }
+.pw-tools { flex-direction: column; }
+.pw-inspector[data-top=true] .pw-tools { flex-direction: column-reverse; }
+.pw-actions { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: var(--space-1); }
+.pw-actions strong { padding-inline: var(--space-2); }
+.pet-page .pw-actions button { gap: var(--space-1); }
+.pet-page .pw-actions .pw-try:enabled { color: var(--text-on-action); background: var(--surface-action); }
+.pw-actions .pw-try:enabled:hover { box-shadow: inset 0 0 0 1px var(--accent-action); }
+.pet-page .pw-actions button[aria-expanded=true] { background: var(--surface-selected); color: var(--text-primary); }
+.pet-page .pw-actions button[aria-label="移除"]:hover { color: var(--accent-danger); }
+.pw-fields { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); }
+.pw-fields label { display: grid; grid-template-columns: 82px minmax(0,1fr); align-items: center; gap: var(--space-1); }
+.pw-fields label > * { min-width: 0; width: 100%; accent-color: var(--accent-action); }
+.pw-solo { position: absolute; aspect-ratio: 1; left: 50%; transform: translateX(-50%); pointer-events: none; }
+.pw-dock { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); max-width: calc(100% - 24px); }
+.pw-dock > button { align-self: flex-start; }
+.pw-dock-actions, .pw-dock label { display: grid; gap: var(--space-2); white-space: nowrap; }
+.pw-dock-actions strong { max-width: 10em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.pw-dock-actions select { max-width: 112px; }
+.pw-screen { width: 120px; height: 120px; flex: none; }
+.pw-screen :is(canvas,img,.pet-image-slot), .pw-solo canvas { width: 100%; height: 100%; object-fit: contain; }
 .pw-canvas { flex: 1; min-width: 0; position: relative; background: var(--surface-canvas); }
 .pw-zoom { position: absolute; left: 12px; bottom: 12px; background: var(--surface-panel); border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); }
-.pw-canvas .react-flow svg { width: auto; height: auto; stroke-width: initial; }
+.pw-canvas .react-flow svg:not(.lucide) { width: auto; height: auto; stroke-width: initial; }
 .pw-canvas .react-flow .react-flow__background { width: 100%; height: 100%; }
 .pw-canvas .react-flow { --xy-edge-stroke: var(--text-muted); --xy-connectionline-stroke: var(--accent-action); --xy-attribution-background-color: var(--surface-panel); }
 .pw-canvas .react-flow__attribution a { color: var(--text-muted); font-size: var(--text-meta); }
@@ -72,7 +82,8 @@
 .pw-confirm > div { display: grid; gap: 20px; max-width: 360px; padding: 20px; background: var(--surface-panel); border-radius: var(--radius-dialog); overflow-wrap: anywhere; }
 @media (max-width: 1024px) {
   .pw { width: calc(100vw - 16px); height: calc(100vh - 20px); }
-  .pw-body aside { width: 196px; padding: 8px; gap: 8px; }
+  .pw-palette { width: 196px; padding: 8px; gap: 8px; }
+  .pw-dock { bottom: 56px; }
   .pw-bar:first-child { gap: var(--space-1); }
   .pw-bar input:not([type=checkbox]), .pw-bar select { max-width: 118px; }
 }

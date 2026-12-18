@@ -2,7 +2,7 @@
 
 - 模块职责：提供 Windows 三栏工作台、设置面板、主题与系统窗口交互；视觉契约以 [DESIGN.md](../../DESIGN.md) 为准。
 - 当前状态：左栏为新建对话、技能、桌宠和历史列表，中间展示主对话或所选功能页。右栏默认收起，打开后可查看项目文件或只读侧聊；[布局断点](../../DESIGN.md#responsive-behavior)决定并排显示还是覆盖显示。切换会话、返回与关闭的区别见[侧聊生命周期](workspace-thread-status.md#排队引导与临时侧聊)。
-- 最近变更：[桌宠工坊](../../src/features/desktopPet/README.md#桌宠工坊)移除节点下拉框，直接在画布选中节点，Del 删除后焦点留在工坊，支持立即撤销。单动作试播使用节点自身的播放参数，不依赖连线；整条工作流试播和启用仍检查完整性。
+- 最近变更：[桌宠工坊](../../src/features/desktopPet/README.md#桌宠工坊)取消固定右栏，工具条与单动作试播跟随选中节点，动作参数按需展开。素材和整链预览在画布底部显示，不挤压画布；单动作无需接线，整链试播和启用仍检查完整性。
 - 当前接口：`App`、`WindowTitleBar`、`ContextMenuPolicy`、`ContextMenu`、`moveMenuFocus`、`PreferencesPanel`、`useResizablePanels`、`WorkspaceExplorer`、`SideChatPanel`、`TransientNotice`；Rust 原生窗口入口为 `window_layout` 与 Windows 专用 `window_icon`。
 - 最后更新：2026-12-18
 

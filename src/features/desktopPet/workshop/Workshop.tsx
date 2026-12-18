@@ -54,7 +54,7 @@ function Editor({ pet, close }: Props) {
   const items = useMemo(() => library(pet.clips, plan.media), [pet.clips, plan.media]);
   const used = useMemo(() => references(plan), [plan]);
   const item = detail && items.get(detail);
-  const motion = node?.kind === "play" ? items.get(node.action) : undefined;
+  const usage = item ? [...used.get(item.id) ?? []] : [];
   const nodeRun = run?.singleNode ? run : undefined;
   const panelRun = run?.singleNode ? undefined : run;
   useLayoutEffect(() => {
@@ -218,14 +218,24 @@ function Editor({ pet, close }: Props) {
     });
   }
   function exit() { if (dirty) ask("离开"); else close(); }
+  function closeTools() {
+    end(); select(undefined);
+    dialog.current?.querySelector<HTMLElement>(".react-flow__node.selected")?.focus({ preventScroll: true });
+  }
   const copied = useRef<Step | null>(null);
   function keys(e: KeyboardEvent) {
     if (busy || confirm || e.defaultPrevented || e.nativeEvent.isComposing) return;
     if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(false); return; }
     if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); search.current?.select(); return; }
-    if ((e.target as Element).closest("input,select,textarea,[contenteditable=true]")) return;
+    const target = e.target as Element;
+    if (e.key === "Tab" && !e.shiftKey && target.matches(".react-flow__node.selected")) {
+      const tools = dialog.current?.querySelector<HTMLElement>(".pw-actions button:enabled");
+      if (tools) { e.preventDefault(); tools.focus({ preventScroll: true }); }
+      return;
+    }
+    if (target.closest("input,select,textarea,[contenteditable=true]")) return;
     if (e.key === "Delete" && !detail && !panelRun) {
-      const focused = (e.target as Element).closest<HTMLElement>(".react-flow__node");
+      const focused = target.closest<HTMLElement>(".react-flow__node");
       if (focused && focused.dataset.id !== selected) return;
       e.preventDefault(); erase(); return;
     }
@@ -243,7 +253,7 @@ function Editor({ pet, close }: Props) {
     e.preventDefault();
     if (confirm) ask(undefined);
     else if (run || detail) { end(); inspect(undefined); }
-    else if (selected) select(undefined);
+    else if (selected) closeTools();
     else if (!busy) exit();
   }}>
     <div className="pw-editor" inert={busy || !!confirm}>
@@ -295,27 +305,31 @@ function Editor({ pet, close }: Props) {
         {error && <p role="alert" className="pw-error">{error}<CompactIconButton label="关闭提示" icon={<X />} onClick={() => fail("")} /></p>}
         <Palette searchRef={search} items={items} used={used} add={add} choose={folder => importGifs(folder)} inspect={inspectAction} highlight={highlight} />
         <Canvas key={index} flow={flow} items={items} selected={selected} active={nodeRun ? selected : item ? undefined : playing} drop={drop} change={change} connect={connect} preview={previewNode}
-          select={id => { end(); select(id); inspect(undefined); }} />
-        {!panelRun && !item && node && <Inspector step={node} flow={flow} nameRef={flowName} items={items} close={() => { end(); select(undefined); }}
-          rename={name => update({...flow,name})} change={change} connect={connect} remove={erase} copy={() => add(node)}>
-          {node.kind === "play" && <button className="pw-solo" disabled={!motion} onClick={() => nodeRun ? end() : previewNode(node)}>
-            <span aria-hidden="true">{nodeRun ? <Performance run={nodeRun} phase={phase} end={end} /> : motion && <Poster item={motion} />}</span>
-            {nodeRun ? <><Square />停止动作</> : <><Play />试播动作</>}
-          </button>}
-        </Inspector>}
-        {(panelRun || item) && <aside className="pw-inspector">
-          <div className="pw-row"><strong>{item ? item.label : "试播"}</strong><button aria-label="关闭预览" onClick={() => { end(); inspect(undefined); }}><X /></button></div>
-          <div className="pw-screen">{panelRun ? <Performance run={panelRun} phase={phase} end={end} focus={focus} /> : item && <Poster item={item} />}</div>
-          {!item && <label>模拟状态<select value={phase} onChange={e => simulate(e.target.value as WorkspacePhase)}>
-            {phases.map(p => <option key={p} value={p}>{triggers[p]}</option>)}
-          </select></label>}
-          {item && <><button onClick={() => inspectAction(item)}><Play />重新播放</button>
-            <button onClick={() => add(item.id)}><Plus />{node ? "插到选中节点后" : "添加到画布"}</button>
-            {node?.kind === "play" && <button onClick={() => replace(node.id,item.id)}>替换选中动作</button>}
-            <small>{used.has(item.id) ? "已编排" : "未编排"}</small>
-            {[...used.get(item.id) ?? []].map(i => <button key={i} onClick={() => switchFlow(i)}>{plan.flows[i].name}</button>)}
-          </>}
-        </aside>}
+          select={id => { end(); select(id); inspect(undefined); }}>
+          {!panelRun && !item && node && <Inspector key={node.id} step={node} flow={flow} nameRef={flowName} items={items}
+            close={closeTools} preview={() => nodeRun ? end() : previewNode(node)}
+            rename={name => update({...flow,name})} change={change} connect={connect} remove={erase} copy={() => add(node)}>
+            {nodeRun && <Performance run={nodeRun} phase={phase} end={end} />}
+          </Inspector>}
+          {(panelRun || item) && <div className="pw-dock" role="group" aria-label="试播预览">
+            <div className="pw-screen">{panelRun ? <Performance run={panelRun} phase={phase} end={end} focus={focus} /> : item && <Poster item={item} />}</div>
+            {item ? <div className="pw-dock-actions">
+              <div className="pw-row"><strong title={item.label}>{item.label}</strong>
+                {usage.length ? <select aria-label="查看引用工作流" value="" onChange={e => switchFlow(Number(e.target.value))}>
+                  <option value="" disabled>已编排 · {usage.length}</option>
+                  {usage.map(i => <option key={i} value={i}>{plan.flows[i].name}</option>)}
+                </select> : <small>未编排</small>}
+              </div>
+              <div className="pw-row"><CompactIconButton label="重新播放" icon={<Play />} onClick={() => inspectAction(item)} />
+                <button onClick={() => add(item.id)}><Plus />{node ? "插到选中节点后" : "添加到画布"}</button>
+                {node?.kind === "play" && <button onClick={() => replace(node.id,item.id)}>替换选中动作</button>}
+              </div>
+            </div> : <label>模拟状态<select value={phase} onChange={e => simulate(e.target.value as WorkspacePhase)}>
+              {phases.map(p => <option key={p} value={p}>{triggers[p]}</option>)}
+            </select></label>}
+            <CompactIconButton label="关闭预览" icon={<X />} onClick={() => { end(); inspect(undefined); }} />
+          </div>}
+        </Canvas>
       </div></Stage.Provider>
     </div>
     {confirm && <div className="pw-confirm"><div>

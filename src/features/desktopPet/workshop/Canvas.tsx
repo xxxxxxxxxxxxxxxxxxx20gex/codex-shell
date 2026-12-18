@@ -34,10 +34,10 @@ const nodeTypes = { start: Card, play: Card, wait: Card, condition: Card, loop: 
 // Fixed-size controlled nodes must retain their measurements on every edit;
 // otherwise React Flow discards the port bounds until the next resize.
 const cardSize = { width: 160, height: 76 };
-type Props = { flow: Flow; items: Map<string, Motion>; selected?: string; active?: string; drop?: string; preview: (step: Step) => void;
+type Props = { children: React.ReactNode; flow: Flow; items: Map<string, Motion>; selected?: string; active?: string; drop?: string; preview: (step: Step) => void;
   select: (id?: string) => void; connect: (edge: Link, target?: string) => void; change: (step: Step) => void };
 
-export function Canvas({ flow, items, selected, active, drop, select, connect, change, preview }: Props) {
+export function Canvas({ children, flow, items, selected, active, drop, select, connect, change, preview }: Props) {
   const graph = useReactFlow();
   const width = useStore(state => state.width);
   const height = useStore(state => state.height);
@@ -88,6 +88,7 @@ export function Canvas({ flow, items, selected, active, drop, select, connect, c
       onConnect={({source, sourceHandle, target}) => connect({ id: source, port: sourceHandle === "alt" ? "alt" : "next" }, target)}>
       <Background gap={22} size={1} color="var(--border-default)" />
     </ReactFlow>
+    {children}
     <div className="pw-zoom">
       <button aria-label="缩小" onClick={() => graph.zoomOut()}><Minus /></button>
       <button aria-label="适应画布" onClick={() => graph.fitView({ maxZoom: 1 })}><Maximize /></button>

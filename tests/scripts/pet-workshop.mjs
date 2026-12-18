@@ -66,6 +66,13 @@ export async function checkWorkshop(page, bundled, originals) {
     await page.mouse.up();
   };
   const cards = root.locator('.pw-card');
+  const canvas = root.locator('.pw-canvas');
+  const tools = root.locator('.pw-inspector');
+  const insideCanvas = async element => {
+    const area = await canvas.boundingBox(), box = await element.boundingBox();
+    assert(box && box.x>=area.x && box.y>=area.y && box.x+box.width<=area.x+area.width && box.y+box.height<=area.y+area.height,
+      JSON.stringify({area,box}));
+  };
   const waitCount = n => page.waitForFunction(n=>document.querySelectorAll('.pw-card').length===n,n);
   const center = async target => {
     const rect = await target.boundingBox();
@@ -119,6 +126,8 @@ export async function checkWorkshop(page, bundled, originals) {
   await checkAction('探头');
   await middle.click();
   await button('查看挥手').first().click();
+  await insideCanvas(root.locator('.pw-dock'));
+  assert.equal(await tools.count(),0);
   await button('替换选中动作').click();
   await checkAction('挥手');
   await button('撤销').click();
@@ -140,6 +149,10 @@ export async function checkWorkshop(page, bundled, originals) {
   await button('试播动作').click();
   const solo = root.locator('.pw-solo canvas[aria-label="拍手"][aria-busy=false]');
   await solo.waitFor();
+  await insideCanvas(solo);
+  await insideCanvas(tools);
+  const petBox = await solo.boundingBox();
+  assert(petBox.y >= (await middle.boundingBox()).y + (await middle.boundingBox()).height);
   await screenshot(page,'disconnected.png');
   await button('停止动作').click();
   await cards.last().dblclick();
@@ -165,6 +178,7 @@ export async function checkWorkshop(page, bundled, originals) {
   assert.equal(await cards.count(),4);
   await button('关闭属性').click();
   await button('适应画布').click();
+  await middle.click();
   await drag(cards.nth(2).locator('.source'),await center(cards.last().locator('.target')));
   await page.waitForFunction(()=>document.querySelectorAll('.react-flow__edge-path').length===3);
   await button('撤销').click();
@@ -177,13 +191,54 @@ export async function checkWorkshop(page, bundled, originals) {
       await button('适应画布').click();
       await screenshot(page,`${theme}-workshop-${width}.png`);
       assert(await root.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight));
+      const area = await canvas.boundingBox();
       await middle.click();
       await button('试播动作').waitFor();
-      assert(await root.locator('.pw-inspector').evaluate(el=>el.scrollWidth<=el.clientWidth));
+      assert.deepEqual(await canvas.boundingBox(),area);
+      await insideCanvas(tools);
+      assert(await tools.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await screenshot(page,`${theme}-node-${width}.png`);
+      await page.keyboard.press('Tab');
+      assert(await button('试播动作').evaluate(el=>el===document.activeElement));
+      await button('节点参数').click();
+      await root.getByLabel('播放次数').waitFor();
+      await insideCanvas(tools);
+      assert(await tools.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await screenshot(page,`${theme}-fields-${width}.png`);
+      await button('试播动作').hover();
+      const contrast = await button('试播动作').evaluate(el=>{
+        const luminance = rgb=>rgb.match(/\d+/g).map(v=>Number(v)/255).reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+        const {color,backgroundColor}=getComputedStyle(el);
+        const a=luminance(color), b=luminance(backgroundColor);
+        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+      });
+      assert(contrast>=4.5,contrast);
+      await button('试播动作').click();
+      await root.locator('.pw-solo canvas[aria-busy=false]').waitFor();
+      await insideCanvas(root.locator('.pw-solo'));
+      await screenshot(page,`${theme}-playing-${width}.png`);
+      await button('停止动作').click();
       await button('关闭属性').click();
+      assert(await middle.evaluate(el=>el.parentElement===document.activeElement));
     }
   }
+  const bounds = await canvas.boundingBox();
+  await drag(middle,{x:bounds.x+104,y:bounds.y+110});
+  await button('节点参数').click();
+  await insideCanvas(tools);
+  assert((await tools.boundingBox()).height>180);
+  await button('试播动作').click();
+  await root.locator('.pw-solo canvas[aria-busy=false]').waitFor();
+  await insideCanvas(root.locator('.pw-solo'));
+  await screenshot(page,'near-edge.png');
+  await button('停止动作').click();
+  const toolWidth = (await tools.boundingBox()).width;
+  await button('缩小').click();
+  await page.waitForFunction(()=>document.querySelector('.pw-card').getBoundingClientRect().width<150);
+  await insideCanvas(tools);
+  assert(Math.abs((await tools.boundingBox()).width-toolWidth)<0.5);
+  await button('撤销').click();
+  await button('适应画布').click();
   await button('重命名工作流').click();
   await page.waitForFunction(()=>document.activeElement?.value==='打个招呼');
   await page.keyboard.press('Control+f');
@@ -209,6 +264,8 @@ export async function checkWorkshop(page, bundled, originals) {
   assert.equal(await root.locator('.pw-card').count(),4);
   await button('试播工作流').click();
   await root.locator('.pw-screen canvas[aria-busy=false]').waitFor();
+  await insideCanvas(root.locator('.pw-dock'));
+  await screenshot(page,'flow-dock.png');
   await button('停止').click();
   await button('导入 GIF').click();
   await root.getByText('已加入 1 个动作').waitFor();
@@ -232,6 +289,8 @@ export async function checkWorkshop(page, bundled, originals) {
   await root.getByText('已载入，尚未启用').waitFor();
   await button('查看我的表情').last().click();
   await root.locator('.pw-screen canvas[aria-label="我的表情"]').waitFor();
+  await insideCanvas(root.locator('.pw-dock'));
+  await screenshot(page,'item-dock.png');
   await button('关闭预览').click();
   const overlay = await page.context().newPage();
   overlay.setDefaultTimeout(8000);
