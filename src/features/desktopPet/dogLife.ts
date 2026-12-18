@@ -27,8 +27,8 @@ export const friendsPack = { clips, rules: {
   bindings: {
     opening: names(role.wave, dog.wave, dog.friends),
     working: names(...new Set(workShifts.flat())),
-    waitingOnUserInput: names(role.look, dog.watch, dog.peek),
-    typing: names(role.wait, dog.watch, dog.peek),
+    waitingOnUserInput: names(role.look, dog.watch, dog.pairRest),
+    typing: names(role.wait, dog.watch, dog.pairWork),
     turnCompleted: names(role.cheer, dog.clap, dog.highFive, dog.hooray, dog.applause),
     turnFailed: names(role.sad, dog.why, dog.wonder, dog.hug, dog.question),
     longRunning: names(dog.drink, dog.sip, dog.wipe, dog.support, dog.sleepy),
@@ -44,7 +44,7 @@ export const day = [
   { rest: role.idle, tired: role.tired, visit: [[dog.ears], [role.stretch, dog.cushion], [role.wait, dog.ears]] },
   { rest: dog.pairRest, tired: dog.sleepyHug, visit: [[dog.pat, dog.rub], [dog.close, dog.cheek], [dog.cheek, dog.pat]] },
   { rest: dog.legs, tired: dog.sleepy, visit: [[dog.ready], [dog.watch], [dog.watch, dog.ready]] },
-  { rest: dog.peek, tired: dog.sleepyHug, visit: [[dog.reassure, dog.friends], [dog.sleepyHug], [dog.friends, dog.close]] },
+  { rest: dog.pairRest, tired: dog.sleepyHug, visit: [[dog.reassure, dog.friends], [dog.sleepyHug], [dog.friends, dog.close]] },
 ];
 
 export function sameCast(options: Clip[], row: number) {
@@ -55,7 +55,7 @@ export function sameCast(options: Clip[], row: number) {
 export function thinkingRow(row: number) {
   if (atDesk(row)) return role.think;
   const actor = actorOf(row);
-  return actor === "小黄" ? dog.idea : actor === "双狗" ? dog.peek : role.wait;
+  return actor === "小黄" ? dog.idea : actor === "双狗" ? dog.pairRest : role.wait;
 }
 
 export function friendsGesture(kind: Gesture, row: number, working: boolean, candidates: Clip[]) {
@@ -69,7 +69,7 @@ export function friendsGesture(kind: Gesture, row: number, working: boolean, can
   }
   if (kind === "puzzled") return [clips[actor === "小白" ? role.sad : actor === "小黄" ? dog.tumble : dog.wipe]];
   if ((kind === "hover" || kind === "hold") && actor !== "小黄") {
-    return [clips[actor === "小白" ? (kind === "hold" ? dog.question : role.wait) : (kind === "hold" ? dog.poke : dog.peek)]];
+    return [clips[actor === "小白" ? (kind === "hold" ? dog.question : role.wait) : (kind === "hold" ? dog.poke : dog.cheek)]];
   }
   return sameCast(candidates, row);
 }

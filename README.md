@@ -152,7 +152,7 @@ MCP 的 reload、OAuth 和已配置服务器可能主动连接各自服务端；
 源码版在[精灵图](src/features/desktopPet/README.md#精灵图)点「试用小白」或「试用双狗联动」。按角色和场景选动作，查看触发条件、示例链和素材来源；预览满意再点「启用精灵图」或「替换并启用」。支持本地立绘、GIF 和精灵图导入、循环编辑、替换循环帧与导出 PNG 基础包。扩展动作从内置库按需读取，不联网。
 
 - **v0.4.0 安装版**：将有权使用的原版 GIF 放入 `%LOCALAPPDATA%\com.codexshell.desktop\plugins\desktop-pets\源码\assets`，在素材为空时点击「重新读取」。最多 32 个，每个不超过 256 KiB、1024×1024 像素。没有「导入 GIF」按钮。
-- **当前源码构建**：内置 73 个精选动作，无需联网或导入。可按角色、场景或关键词筛选，也可拖入自己的 GIF 或导入文件夹。右键悬浮桌宠可换动作、临时固定动作、显示栖舟或只关闭桌宠。详见[桌宠使用与配置](src/features/desktopPet/README.md#使用与配置)。
+- **当前源码构建**：内置 72 个精选动作，无需联网或导入。可按角色、场景或关键词筛选，也可拖入自己的 GIF 或导入文件夹。右键悬浮桌宠可换动作、临时固定动作、显示栖舟或只关闭桌宠。详见[桌宠使用与配置](src/features/desktopPet/README.md#使用与配置)。
 
 **桌宠致谢**：感谢 [remake1026/desktop-pets](https://github.com/remake1026/desktop-pets) 分享桌宠交互与时段设计，感谢 [n0tssss/maltese-gif](https://github.com/n0tssss/maltese-gif/tree/49319d2467d0f5211ac18883b7d701370141bb88) 整理表情包。[内置 GIF](bundled/desktop-pets) 仅供非商业使用，「线条小狗 / Maltese」角色、美术及 GIF 版权归 Moonlab Studio 和 Myeongmi Lee 所有。详见[原始版权与使用说明](licenses/MALTESE-NOTICE.txt)。
 

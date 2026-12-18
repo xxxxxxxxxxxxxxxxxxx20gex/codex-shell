@@ -45,7 +45,7 @@ export function SpriteFrame({ sprite, row: requested, start, paused, thumbnail, 
         const at = frameOffset(source.tracks, slot) + Math.min(frame, source.tracks[slot].delays.length - 1);
         const scale = anchor.scale;
         ctx.drawImage(source.canvas, at % columns * cell + 8, Math.floor(at / columns) * cell + 8, 240, 240,
-          frameLeft(anchor, frame), 209 - anchor.y * scale, 240 * scale, 240 * scale);
+          frameLeft(anchor), 209 - anchor.y * scale, 240 * scale, 240 * scale);
       } else {
         const at = frameOffset(sprite.tracks, r) + frame;
         ctx.drawImage(sprite.canvas, (at % sprite.columns)*cell, Math.floor(at / sprite.columns)*cell, cell, cell, 0, 0, size, size);

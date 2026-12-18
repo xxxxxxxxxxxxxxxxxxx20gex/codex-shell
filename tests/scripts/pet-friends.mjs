@@ -20,9 +20,9 @@ async function verifyPages(page) {
       let index = 0;
       for (const [i, pose] of poses.entries()) {
         used.add(pose.tag);
-        for (const [frame, delay] of sheet.tracks[i].delays.entries()) {
+        const left = frameLeft(pose);
+        for (const delay of sheet.tracks[i].delays) {
           if (!(delay > 0)) throw Error(pose.tag);
-          const left = frameLeft(pose, frame);
           const pixels = ctx.getImageData(index % 8 * 256 + 8, Math.floor(index / 8) * 256 + 8, 240, 240).data;
           for (let n = 3; n < pixels.length; n += 4) {
             if (pixels[n] < 16) continue;
@@ -40,8 +40,8 @@ async function verifyPages(page) {
     return { frames, missing: [...curated].filter(tag => !used.has(tag)), count: used.size };
   });
   assert.deepEqual(result.missing, []);
-  assert.equal(result.count, 73);
-  assert.equal(result.frames, 825);
+  assert.equal(result.count, 72);
+  assert.equal(result.frames, 816);
   console.log(`Verified ${result.count} sources and ${result.frames} extension frames, including registration and page bounds`);
 }
 
@@ -52,8 +52,8 @@ export async function checkFriends(page, panel, button, choose, player) {
   const categories = panel.getByRole('group',{name:'动作分类'});
   const cast = name => categories.getByRole('button',{name:new RegExp('^'+name)});
   const actions = panel.locator('.pet-pose-groups button');
-  assert.deepEqual(await categories.locator('button span').allTextContents(),['13','18','23','25']);
-  await panel.getByText('79 个动作 · 73 份内置素材').waitFor();
+  assert.deepEqual(await categories.locator('button span').allTextContents(),['13','18','23','24']);
+  await panel.getByText('78 个动作 · 72 份内置素材').waitFor();
   for (const name of ['思考','一起读书','写字','击掌']) await showing(name);
   await button('打个盹').click();
   for (const name of ['工作','犯困','睡觉']) await showing(name);
@@ -63,7 +63,8 @@ export async function checkFriends(page, panel, button, choose, player) {
   await button('查看第 3 步：蹭蹭').press('Enter');
   await showing('蹭蹭');
   assert.equal(await cast('双狗').getAttribute('aria-pressed'),'true');
-  assert.equal(await actions.count(),25);
+  assert.equal(await actions.count(),24);
+  assert(!(await actions.allTextContents()).includes('探出头'));
   await panel.getByText(/双狗\/爱心\/蹭蹭_19弹/).waitFor();
   await cast('小黄').press('Enter');
   const labels = await actions.allTextContents();

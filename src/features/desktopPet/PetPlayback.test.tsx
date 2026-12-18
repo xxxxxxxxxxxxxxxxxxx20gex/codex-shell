@@ -251,7 +251,7 @@ it("covers all bundled and optional originals, with a response for every built-i
   const originals = ["sleep", "520", "521", "after-work", "delete", "good", "heart", "jump", "mealtime",
     "morning-drink", "morning-reading", "music-dance", "music", "scroll", "send", "sleepy", "sleepy2",
     "special", "turn on", "undo", "usageOver3Hours"].map(name => ({name}));
-  expect(bundled).toHaveLength(73);
+  expect(bundled).toHaveLength(72);
   for (const list of [bundled, [...bundled, ...originals]]) {
     const defaults = defaultRules(list);
     for (const role of ["", "小白", "小金毛", "双狗"]) {
@@ -365,7 +365,7 @@ it("prefers read-only preview clips without changing existing labels or explicit
 it("filters every selection path by role and excludes event and unreviewed clips from idle", () => {
   const removed = { name: "custom:999", tag: "小白/待机/摇尾巴_22弹" };
   const list = [...clips, removed];
-  for (const [role, count] of Object.entries({小白: 25, 小金毛: 23, 双狗: 25})) {
+  for (const [role, count] of Object.entries({小白: 25, 小金毛: 23, 双狗: 24})) {
     expect(clips.filter(c=>groupOf(c)[0]===role)).toHaveLength(count);
     const {initial,pools,idle,manual} = poolsFor(list,{ ...rules, role });
     expect([initial,...Object.values(pools).flat(),...idle,...manual].every(c=>groupOf(c)[0]===role)).toBe(true);

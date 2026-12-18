@@ -97,23 +97,21 @@ function baseTransition(tracks: Timing[], from: Position | undefined, destinatio
   return steps;
 }
 
-// The peek clip begins with white alone; the hug begins with yellow alone.
-// Reversing the joining motion lets one dog stay behind when the other leaves.
+// Match the pair's orientation even if a mirrored landing is interrupted.
 export function transition(tracks: Timing[], from: Position | undefined, destination: number) {
   if (!from || actorOf(from.row) === actorOf(destination)) return baseTransition(tracks, from, destination);
   const source = actorOf(from.row);
   const target = actorOf(destination);
-  const left = source === "双狗" ? from.mirror || whiteOnLeft.has(from.row) : whiteOnLeft.has(destination);
+  const left = source === "双狗" ? whiteOnLeft.has(from.row) !== !!from.mirror : whiteOnLeft.has(destination);
   const steps = baseTransition(tracks, from, role.idle);
   function meet(actor: "小白" | "小黄", entering: boolean) {
-    const row = actor === "小白" ? dog.peek : left ? dog.reassure : dog.hug;
+    const row = actor === "小白" ? dog.friends : left ? dog.reassure : dog.hug;
     if (entering && (destination === row || (actor === "小黄" && [dog.hug, dog.cuddle, dog.sleepyHug].includes(destination)))) return;
     const first = row === dog.reassure ? 5 : 0;
-    // Include the ear settling after the jump and the landing after the run.
-    const end = row === dog.peek ? 8 : row === dog.hug ? 7 : 11;
+    const end = row === dog.reassure ? 11 : 7;
     const last = !entering && from?.row === row ? Math.min(from.frame, end) : end;
     for (let i = first; i <= last; i++) {
-      steps.push({ row, frame: entering ? i : last - i + first, ms: row === dog.hug ? 80 : 100, mirror: row === dog.peek && left });
+      steps.push({ row, frame: entering ? i : last - i + first, ms: row === dog.hug ? 80 : 100, mirror: row === dog.friends && !left });
     }
   }
   if (source !== "双狗") meet(source, true);
@@ -144,9 +142,7 @@ export function playbackClock(tracks: Timing[], from: Position | undefined, targ
     step.ms = Math.max(60, Math.round(step.ms * 1.3));
     if (pageFor(step.row) !== pages.meeting) continue;
     crossing = true;
-    // Preserve the shared glance before either dog leaves. The original peek
-    // holds frame 8 for 800 ms; it used to get just one ordinary bridge tick.
-    if (step.row === dog.peek && step.frame === 7) step.ms = 540;
+    if (step.row === dog.friends && step.frame === 7) step.ms = 540;
     if ((step.row === dog.hug && step.frame === 7) || (step.row === dog.reassure && step.frame === 11)) step.ms = 260;
   }
   const total = steps.reduce((sum, step) => sum + step.ms, 0);

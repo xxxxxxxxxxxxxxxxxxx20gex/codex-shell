@@ -78,7 +78,7 @@ const layout = {
     sip: ["小金毛/干饭/喝饮料_20弹", 119, 206, 1.14],
   },
   meeting: {
-    peek: ["双狗/待机/盯_33弹", 113, 178, 1.52, "探出头", true],
+    friends: ["双狗/爱心/好朋友_4弹", 120, 178, 1.05],
     hug: ["双狗/爱心/抱抱_15弹", 118, 196, 1.02, "跑来抱抱"],
     reassure: ["双狗/开心/会好的_15弹", 114, 202, 1.06],
   },
@@ -96,7 +96,6 @@ const layout = {
   },
   comfort: {
     hooray: ["双狗/开心/欢呼_8弹", 120, 190, 1.02],
-    friends: ["双狗/爱心/好朋友_4弹", 120, 178, 1.05],
     cuddle: ["双狗/爱心/抱抱_17弹", 116, 199, 1.04, "抱紧"],
     sleepyHug: ["双狗/爱心/抱抱_30弹", 112, 181, 1.08, "抱一抱"],
   },
@@ -147,11 +146,8 @@ export function actorOf(row: number): Actor { return index[row]?.[0].actor ?? "�
 export const whiteOnLeft = new Set([dog.pairWork, dog.pairRest, dog.poke, dog.highFive, dog.hooray,
   dog.applause, dog.wrap, dog.reassure, dog.cuddle, dog.close, dog.cheek, dog.rub, dog.friends]);
 
-// White moves over as yellow peeks out. The hug already enters at the
-// right edge of the original artwork, so keep its full width unobstructed.
-export function frameLeft(pose: Pose, frame: number) {
-  const shift = pose.row === dog.peek ? -30 * Math.max(0, 1 - frame / 4) : 0;
-  return 128 + shift - pose.x * pose.scale;
+export function frameLeft(pose: Pose) {
+  return 128 - pose.x * pose.scale;
 }
 
 export const whiteClips = atlasClips.filter(c => pageFor(c.row) === pages.seated || pageFor(c.row) === pages.lying || pageFor(c.row) === pages.whiteRest);

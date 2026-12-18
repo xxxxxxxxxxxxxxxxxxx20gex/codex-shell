@@ -332,7 +332,7 @@ try {
       assert(await grid.isHidden());
       await page.keyboard.press('Enter');
       assert.equal(await settings.getByLabel('场景分类').inputValue(),'精选');
-      assert.equal(await settings.locator('.pet-pager span').textContent(),'2 / 4');
+      assert.equal(await settings.locator('.pet-pager span').textContent(),'2 / 3');
       assert.equal(await grid.locator('button').first().getAttribute('aria-pressed'),'true');
       await settings.getByLabel('上一页').click();
     }

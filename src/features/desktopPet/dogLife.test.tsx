@@ -24,7 +24,7 @@ const tracks = companionPack.clips.map(({row}) => row === role.idle ? { delays: 
 
 it("registers every source exactly once with the right cast and a stable key", () => {
   const tags = [...baseSources.map(name => `小白/${name}`), ...atlasClips.map(clip => clip.tag)];
-  expect(tags).toHaveLength(73);
+  expect(tags).toHaveLength(72);
   expect(new Set(tags)).toEqual(curated);
   expect(new Set(Object.values(dog)).size).toBe(atlasClips.length);
   for (const page of Object.values(pages)) {
@@ -78,14 +78,18 @@ it("routes every action through live events, gestures, meals or scenes, without 
 
 it("closes props before a partner joins and can reverse a half-finished arrival", () => {
   const path = (row: number, frame: number, to: number) => transition(tracks, {row,frame}, to).map(s=>[s.row,s.frame]);
-  expect(path(role.work,2,dog.pairWork)).toEqual([[1,4],[1,5],...[0,1,2,3,4,5,6,7,8].map(i=>[dog.peek,i])]);
-  expect(path(dog.peek,2,role.work)).toEqual([[dog.peek,2],[dog.peek,1],[dog.peek,0],[1,0],[1,1]]);
-  expect(path(dog.peek,7,role.idle)).toEqual([7,6,5,4,3,2,1,0].map(i=>[dog.peek,i]));
+  expect(path(role.work,2,dog.pairWork)).toEqual([[1,4],[1,5],...[0,1,2,3,4,5,6,7].map(i=>[dog.friends,i])]);
+  expect(path(dog.friends,2,role.work)).toEqual([[dog.friends,2],[dog.friends,1],[dog.friends,0],[1,0],[1,1]]);
+  expect(path(dog.friends,7,role.idle)).toEqual([7,6,5,4,3,2,1,0].map(i=>[dog.friends,i]));
+  expect(path(role.idle,0,dog.friends)).toEqual([]);
   expect(path(dog.write,2,dog.hug)).toEqual([]);
   expect(path(dog.highFive,2,dog.write)).toEqual([11,10,9,8,7,6,5].map(i=>[dog.reassure,i]));
   expect(path(dog.handshake,2,dog.write)).toEqual([7,6,5,4,3,2,1,0].map(i=>[dog.hug,i]));
-  expect(transition(tracks, {row: role.idle, frame: 0}, dog.highFive).every(s => s.mirror)).toBe(true);
-  expect(transition(tracks, {row: role.idle, frame: 0}, dog.handshake).some(s => s.mirror)).toBe(false);
+  expect(transition(tracks, {row: role.idle, frame: 0}, dog.highFive).some(s => s.mirror)).toBe(false);
+  const mirrored = transition(tracks, {row: role.idle, frame: 0}, dog.handshake);
+  expect(mirrored.every(s => s.mirror)).toBe(true);
+  expect(transition(tracks, mirrored[2], role.idle)).toEqual(mirrored.slice(0, 3).reverse());
+  expect(transition(tracks, mirrored[2], dog.write)[0].row).toBe(dog.hug);
   for (const { row } of clips) for (const { row: to } of clips) {
     for (const [pace, limit] of [["direct", 850], ["auto", 2450], ["gesture", 2450]] as const) {
       const clock = playbackClock(tracks, { row, frame: 2 }, to, undefined, tracks[to] ?? tracks[0], { pace });
@@ -103,13 +107,14 @@ it("holds the final sleeping pose instead of unpacking the blanket every loop", 
   expect(frame(180_000)).toMatchObject({ frame: 2, resting: 179_700 });
 });
 
-it("allows a shared glance on a two-part entrance except for urgent feedback", () => {
-  for (const [pace, budget] of [["direct", 850], ["auto", 2450], ["gesture", 2450]] as const) {
+it("holds the landing on a two-part entrance except for urgent feedback", () => {
+  const handoff = 7 * 130 + 540 + 7 * 104 + 260;
+  for (const [pace, budget] of [["direct", 850], ["auto", handoff], ["gesture", handoff]] as const) {
     const clock = playbackClock(tracks, { row: dog.drink, frame: 0 }, dog.alert, undefined, tracks[0], { pace });
     if (pace !== "direct") {
-      const glance = clock(1000);
-      expect(glance).toMatchObject({row:dog.peek, frame:7});
-      expect(glance.remaining).toBeGreaterThan(350);
+      const landing = clock(1000);
+      expect(landing).toMatchObject({row:dog.friends, frame:7});
+      expect(landing.remaining).toBeGreaterThan(350);
     }
     expect(clock(budget - 1)).toMatchObject({ looping: false, remaining: 1 });
     expect(clock(budget)).toMatchObject({ looping: true, frame: 0 });

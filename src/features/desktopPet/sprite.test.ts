@@ -173,8 +173,8 @@ it("binds every event to one valid row, with no unrelated GIF or random idle sub
 
 it("indexes each live action once, with separate source counts and actual trigger candidates", () => {
   const guide = spriteGuide(13, "friends-v1");
-  expect(guide.sourceCount).toBe(73);
-  expect(guide.categories.map(c => c.count)).toEqual([13, 18, 23, 25]);
+  expect(guide.sourceCount).toBe(72);
+  expect(guide.categories.map(c => c.count)).toEqual([13, 18, 23, 24]);
   const rows = guide.categories.flatMap(c => c.groups.flatMap(g => g.rows));
   expect(rows.sort((a, b) => a - b)).toEqual(guide.clips.map(c => c.row));
   expect(guide.usage.every(labels => labels.size > 0)).toBe(true);
