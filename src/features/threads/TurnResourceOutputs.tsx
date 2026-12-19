@@ -68,39 +68,35 @@ function replyPaths(items: ThreadItem[]) {
 export function TurnResourceOutputs(props: Props) {
   const { items, pathExists } = props;
   const [expanded, setExpanded] = useState(false);
-  const [missing, setMissing] = useState<Set<string>>(new Set());
-  const replies = useMemo(() => [...new Map(replyPaths(items).map((path) => [resourceKey(path), path])).values()], [items]);
+  const [checked, setChecked] = useState<{ candidates: string[]; exists: Props["pathExists"]; paths: Set<string> }>();
+  const replies = useMemo(() => [...new Map(replyPaths(items).filter(resourceKind).map((path) => [resourceKey(path), path])).values()], [items]);
   const process = useMemo(() => {
     const seen = new Set(replies.map(resourceKey));
     const result: string[] = [];
     for (const item of items) {
       const candidates = item.type === "imageView" ? [item.path]
         : item.type === "imageGeneration" && item.savedPath ? [item.savedPath]
-        : item.type === "fileChange" ? item.changes.filter((change) => change.kind.type !== "delete" && resourceKind(change.path)).map((change) => change.path) : [];
+        : item.type === "fileChange" ? item.changes.filter((change) => change.kind.type !== "delete").map((change) => change.path) : [];
       for (const rawPath of candidates) {
         const path = localResourcePath(rawPath);
-        if (!path) continue;
+        if (!path || !resourceKind(path)) continue;
         if (!seen.has(resourceKey(path))) { seen.add(resourceKey(path)); result.push(path); }
       }
     }
     return result;
   }, [items, replies]);
+  const candidates = useMemo(() => [...replies, ...process], [replies, process]);
   useEffect(() => {
-    if (!pathExists) {
-      setMissing(new Set());
-      return;
-    }
+    if (!pathExists || !candidates.length) return;
     let cancelled = false;
-    const candidates = [...new Set([...replies, ...process])];
-    void Promise.all(candidates.map(async (path) => [path, await pathExists(path)] as const)).then((results) => {
-      if (!cancelled) setMissing(new Set(results.filter(([, exists]) => !exists).map(([path]) => resourceKey(path))));
+    void Promise.all(candidates.map(path => pathExists(path))).then((results) => {
+      if (!cancelled) setChecked({ candidates, exists: pathExists, paths: new Set(candidates.filter((_, i) => results[i])) });
     });
     return () => { cancelled = true; };
-  }, [pathExists, replies, process]);
-  const visibleReplies = replies.filter((path) => !missing.has(resourceKey(path)));
-  const visibleProcess = process.filter((path) => !missing.has(resourceKey(path)));
-  const replyFiles = visibleReplies.filter((path) => resourceKind(path) !== null);
-  const processFiles = visibleProcess.filter((path) => resourceKind(path) !== null);
+  }, [pathExists, candidates]);
+  const visible = (path: string) => !pathExists || (checked?.candidates === candidates && checked.exists === pathExists && checked.paths.has(path));
+  const replyFiles = replies.filter(visible);
+  const processFiles = process.filter(visible);
   if (!replyFiles.length && !processFiles.length) return null;
   return <>
     {replyFiles.length > 0 && <ResourceList {...props} title="回复附件" resources={replyFiles} />}

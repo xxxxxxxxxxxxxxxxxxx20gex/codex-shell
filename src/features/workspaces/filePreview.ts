@@ -1,6 +1,6 @@
 const MAX_TEXT_BYTES = 200_000;
 const MAX_TEXT_LINES = 4_000;
-export const MAX_BINARY_PREVIEW_BYTES = 20 * 1024 * 1024;
+export const MAX_PREVIEW_BYTES = 20 * 1024 * 1024;
 
 const IMAGE_TYPES: Record<string, string> = {
   ".avif": "image/avif",
@@ -24,11 +24,6 @@ function extension(path: string) {
   return match?.[0].toLowerCase() ?? "";
 }
 
-export function hasBinaryPreview(path: string) {
-  const ext = extension(path);
-  return ext === ".pdf" || Boolean(IMAGE_TYPES[ext]);
-}
-
 function decodedSize(dataBase64: string) {
   const padding = dataBase64.endsWith("==") ? 2 : dataBase64.endsWith("=") ? 1 : 0;
   return Math.max(0, Math.floor(dataBase64.length * 3 / 4) - padding);
@@ -42,10 +37,11 @@ function decodePrefix(dataBase64: string) {
 
 export function decodeFilePreview(path: string, dataBase64: string): FilePreview {
   const byteSize = decodedSize(dataBase64);
-  const imageType = IMAGE_TYPES[extension(path)];
-  if (hasBinaryPreview(path)) {
-    if (byteSize > MAX_BINARY_PREVIEW_BYTES) return { kind: "tooLarge", byteSize };
-    if (imageType) return { kind: "image", dataUrl: `data:${imageType};base64,${dataBase64}`, byteSize };
+  if (byteSize > MAX_PREVIEW_BYTES) return { kind: "tooLarge", byteSize };
+  const ext = extension(path);
+  const imageType = IMAGE_TYPES[ext];
+  if (imageType) return { kind: "image", dataUrl: `data:${imageType};base64,${dataBase64}`, byteSize };
+  if (ext === ".pdf") {
     return { kind: "pdf", dataUrl: `data:application/pdf;base64,${dataBase64}`, byteSize };
   }
 

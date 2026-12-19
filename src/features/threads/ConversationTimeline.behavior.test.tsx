@@ -35,9 +35,71 @@ describe("ConversationTimeline native scroll controller", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
     cleanup();
+  });
+
+  it("batches only streaming appends, flushing replacements and final text immediately", () => {
+    const stream = (text: string, running = true) => <ConversationTimeline running={running}
+      turns={[{ ...turn("1", text, true), status: running ? "inProgress" : "completed" }]} />;
+    const view = render(stream("甲"));
+    const answer = () => view.container.querySelector(".agent-response")?.textContent;
+    view.rerender(stream("甲乙"));
+    act(() => vi.advanceTimersByTime(30));
+    view.rerender(stream("甲乙丙"));
+    expect(answer()).toBe("回答 甲");
+    act(() => vi.advanceTimersByTime(10));
+    expect(answer()).toBe("回答 甲乙丙");
+    view.rerender(stream("甲乙丙丁"));
+    view.rerender(stream("替换"));
+    expect(answer()).toBe("回答 替换");
+    view.rerender(stream("替换后"));
+    view.rerender(stream("替换后结束", false));
+    expect(answer()).toBe("回答 替换后结束");
+    act(() => vi.advanceTimersByTime(100));
+    expect(answer()).toBe("回答 替换后结束");
+  });
+
+  it("uses the current fork handler for an unchanged historical turn", () => {
+    const first = vi.fn(), next = vi.fn();
+    const turns = [turn("1", "问题", true)];
+    const view = render(<ConversationTimeline turns={turns} running={false} threadId="a" onFork={first} />);
+    view.rerender(<ConversationTimeline turns={turns} running={false} threadId="a" onFork={next} />);
+    fireEvent.click(screen.getByRole("button", { name: "分叉 Session" }));
+    expect(next).toHaveBeenCalledWith("a", "1");
+    expect(first).not.toHaveBeenCalled();
+  });
+
+  it("shares only pending attachment requests and releases offscreen previews", async () => {
+    const observe: Array<(visible: boolean) => void> = [];
+    const disconnect = vi.fn();
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
+        observe.push(visible => cb([{ isIntersecting: visible }]));
+      }
+      observe() {}
+      disconnect = disconnect;
+    });
+    const turns = ["1", "2"].map(id => turn(id, "[图片](C:/out/p.png) [代码](C:/out/f.ts)", true));
+    const pathExists = vi.fn(async () => true);
+    const readFile = vi.fn(async () => "AA==");
+    const view = render(<ConversationTimeline turns={turns} running={false} pathExists={pathExists} readFile={readFile} />);
+    await act(async () => {});
+    expect(pathExists).toHaveBeenCalledTimes(1);
+    expect(pathExists).toHaveBeenCalledWith("C:/out/p.png");
+    expect(readFile).not.toHaveBeenCalled();
+    expect(observe).toHaveLength(2);
+    await act(async () => observe.forEach(notify => notify(true)));
+    expect(readFile).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelectorAll(".attachment-thumbnail img")).toHaveLength(2);
+    act(() => observe.forEach(notify => notify(false)));
+    expect(view.container.querySelectorAll(".attachment-thumbnail img")).toHaveLength(0);
+    await act(async () => observe[0](true));
+    expect(readFile).toHaveBeenCalledTimes(2);
+    view.unmount();
+    expect(disconnect).toHaveBeenCalledTimes(2);
   });
 
   it("acknowledges a visible finished reply once, never a manual mark or a background window", () => {
@@ -136,6 +198,26 @@ describe("ConversationTimeline native scroll controller", () => {
 
     expect(scroller.scrollTop).toBe(600);
     expect(screen.queryByRole("button", { name: "返回最新" })).toBeNull();
+  });
+
+  it("follows delayed content growth only while pinned to the bottom", () => {
+    let resize!: () => void;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(cb: () => void) { resize = cb; }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    render(<ConversationTimeline turns={[turn("1", "第一问", true)]} running={false} />);
+    const scroller = sizeScroller();
+    Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 1200 });
+    act(() => resize());
+    expect(scroller.scrollTop).toBe(800);
+    fireEvent.pointerDown(scroller);
+    scroller.scrollTop = 200;
+    fireEvent.scroll(scroller);
+    act(() => resize());
+    expect(scroller.scrollTop).toBe(200);
   });
 
   it("keeps following a running Turn only when the reader has not scrolled away", () => {

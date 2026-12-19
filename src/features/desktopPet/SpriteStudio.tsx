@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Download, Film, ImagePlus, Import, Package, Plus, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
 import { moveMenuFocus } from "../../shared/menuNavigation";
@@ -58,7 +58,9 @@ function SpriteMenu({ label, menuLabel = label, icon, disabled, busy, children }
   </div>;
 }
 
-export function SpriteStudio({ clips, store, off, visible, onArrange }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean; onArrange: (flow: Flow) => void }) {
+export function SpriteStudio({ clips, store, off, visible, suspended, onArrange }: {
+  clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean; suspended: boolean; onArrange: (flow: Flow) => void;
+}) {
   const [draft, setDraft] = useState<Draft>();
   const [making, setMaking] = useState(false);
   const [sources, setSources] = useState<GifSources>([]);
@@ -154,7 +156,7 @@ export function SpriteStudio({ clips, store, off, visible, onArrange }: { clips:
         onPreview={sprite => { show(sprite); setMaking(false); }} />}
       {(error || store.error) && <p role="alert">{error || store.error}</p>}
       {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
-      {!making && preview && <>
+      {!making && preview && <Activity mode={suspended ? "hidden" : "visible"}>
         <SpritePreview key={`${preview.pack ?? preview.tracks.length}:${draft?.revision ?? 0}`} sprite={preview} rehearse={!!draft?.rehearse} initialRow={draft?.row ?? 0}
           onReplace={pick} onArrange={preview.pack || preview === store.active ? onArrange : undefined}
           title={artwork(preview)} status={draft ? `仅预览\n${active}` : !store.active ? `已保存\n${active}` : off ? "已选用，桌宠已关闭" : "使用中"} disabled={busy || removing}
@@ -174,7 +176,7 @@ export function SpriteStudio({ clips, store, off, visible, onArrange }: { clips:
           {!removing && (draft || !store.active ? <button className="pet-apply" disabled={busy} onClick={() => commit(preview, true)}>
             {draft && store.saved ? "替换并启用" : "启用精灵图"}</button> : <button disabled={busy} onClick={() => commit(preview, false)}>切回 GIF</button>)}
         </footer>
-      </>}
+      </Activity>}
     </div>
   </>;
 }

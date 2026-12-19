@@ -9,12 +9,19 @@ import { baseSources as sources } from "./dogAtlas";
 type Paint = (ctx: CanvasRenderingContext2D) => void;
 type Frame = { paint: Paint; ms: number };
 
+// Only the immutable, bundled sheet is shared. Edits use a new canvas or
+// track array, and closing both previews must not pin the large bitmap.
+let staged: { canvas: WeakRef<HTMLCanvasElement>; tracks: Timing[] } | undefined;
+
 export async function whiteDog(signal: AbortSignal, pack: "white-v1" | "friends-v1") {
   const { canvas, tracks } = await stageDog(signal);
   return { ...await encodeSprite(canvas, tracks), pack };
 }
 
 export async function stageDog(signal: AbortSignal) {
+  signal.throwIfAborted();
+  const existing = staged?.canvas.deref();
+  if (existing && staged) return { canvas: existing, tracks: staged.tracks, columns };
   const files: Blob[] = [];
   for (const tag of sources) {
     signal.throwIfAborted();
@@ -117,5 +124,6 @@ export async function stageDog(signal: AbortSignal) {
     ctx.restore();
   });
   validateFrames(ctx, timing);
+  staged = { canvas: new WeakRef(sheet), tracks: timing };
   return { canvas: sheet, tracks: timing, columns };
 }

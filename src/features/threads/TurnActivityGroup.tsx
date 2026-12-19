@@ -28,11 +28,11 @@ interface Props {
 export function TurnActivityGroup({ items, active, turnActive, startedAt, durationMs, retryingMessage = null, showHeader, turnId, activeItemTurnIds, mcpProgressByItemId, processEvents = [], readFile, onOpenPath, onOpenError }: Props) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!turnActive || startedAt === null) return;
+    if (!showHeader || !turnActive || startedAt === null) return;
     setNow(Date.now());
     const interval = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(interval);
-  }, [startedAt, turnActive]);
+  }, [showHeader, startedAt, turnActive]);
 
   if (items.length === 0 && processEvents.length === 0 && !showHeader) return null;
   const elapsedMs = turnActive && startedAt !== null

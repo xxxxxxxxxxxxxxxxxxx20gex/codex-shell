@@ -4,7 +4,7 @@ import type { FsReadDirectoryEntry } from "../../generated/app-server/v2/FsReadD
 import type { FsChangedNotification } from "../../generated/app-server/v2/FsChangedNotification";
 import type { AppServerClient } from "./appServerClient";
 import { resolveLinkedProjectPath } from "../workspaces/workspaceState";
-import { formatFileSize, hasBinaryPreview, MAX_BINARY_PREVIEW_BYTES } from "../workspaces/filePreview";
+import { formatFileSize, MAX_PREVIEW_BYTES } from "../workspaces/filePreview";
 
 type EnsureConnected = () => Promise<AppServerClient>;
 export type DisposeWorkspaceWatch = () => void | Promise<void>;
@@ -53,11 +53,10 @@ export function useWorkspaceFiles(
 
   const readWorkspaceFile = useCallback(async (path: string) => {
     const client = await ensureConnected();
-    if (hasBinaryPreview(path)) {
-      const { sizeBytes } = await client.getMetadata({ path });
-      if (sizeBytes != null && sizeBytes > MAX_BINARY_PREVIEW_BYTES) {
-        throw new Error(`文件大小 ${formatFileSize(sizeBytes)}，超过 20 MiB 预览上限。请在资源管理器中打开。`);
-      }
+    // fs/readFile transfers the entire file, even for a truncated text preview.
+    const { sizeBytes } = await client.getMetadata({ path });
+    if (sizeBytes != null && sizeBytes > MAX_PREVIEW_BYTES) {
+      throw new Error(`文件大小 ${formatFileSize(sizeBytes)}，超过 20 MiB 预览上限。请在资源管理器中打开。`);
     }
     return (await client.readFile({ path })).dataBase64;
   }, [ensureConnected]);

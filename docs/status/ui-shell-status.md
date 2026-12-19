@@ -10,7 +10,7 @@
 
 - [插件宿主](../../src/plugins/host.tsx)按[注册表](../../src/plugins/registry.tsx)顺序接入可信编译期模块。主工作台和各插件平级，页面及挂件通过 Portal 挂载。注册冲突跳过后项，页面与独立窗口出错可重试，失败挂件隐藏。共享 WebView 不是安全沙箱。
 - [开发规范](../plugin-development.md)约定版本、挂载点、事件和原生权限。当前正式插件为[桌宠](../../src/features/desktopPet/README.md)；双插件夹具仅在测试中使用。
-- [桌宠管理页](../../src/features/desktopPet/PetPage.tsx)由宿主按需加载，播放器不直接引入编辑器。主窗仅在窗口内播放或管理时持有精灵图，保存中离开会先完成写入与通知。[内置精选](../../src/features/desktopPet/README.md#精选清单)与本地原版包和自定义库合并展示，重复导入无新增时不刷新悬浮窗。日常播放只接收[阶段与事件名](../plugin-development.md#工作台事件)，不请求模型或下载表情；工坊按用户要求发起[插件对话](../plugin-development.md#插件对话)。[验证范围](testing-release-status.md#工作台与插件)。
+- [桌宠管理页](../../src/features/desktopPet/PetPage.tsx)由宿主按需加载，播放器不直接引入编辑器。进入工坊后管理页的精灵图预览暂停绘制，保留编辑状态。主窗仅在窗口内播放或管理时持有精灵图，保存中离开会先完成写入与通知。[内置精选](../../src/features/desktopPet/README.md#精选清单)与本地原版包和自定义库合并展示，重复导入无新增时不刷新悬浮窗。日常播放只接收[阶段与事件名](../plugin-development.md#工作台事件)，不请求模型或下载表情；工坊按用户要求发起[插件对话](../plugin-development.md#插件对话)。[验证范围](testing-release-status.md#工作台与插件)。
 
 ## 窗口与设置
 

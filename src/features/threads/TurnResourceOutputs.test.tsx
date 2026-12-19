@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
 import { TurnResourceOutputs } from "./TurnResourceOutputs";
@@ -65,9 +65,14 @@ it("keeps file actions together when both actions are available", () => {
 });
 
 it("does not present a reply link as a resource when the file is missing", async () => {
-  const message: ThreadItem = { type: "agentMessage", id: "a", text: "[路线图](travel-map.png)", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
-  const view = render(<TurnResourceOutputs items={[message]} pathExists={vi.fn().mockResolvedValue(false)} onOpenPath={vi.fn()} />);
-  await waitFor(() => expect(view.queryByText("travel-map.png")).toBeNull());
+  const message: ThreadItem = { type: "agentMessage", id: "a", text: "[路线图](C:/work/travel-map.png)", phase: "final_answer", moderation: null, memoryCitation: null, questions: null, delivery: null };
+  const readFile = vi.fn(async () => "AA==");
+  const pathExists = vi.fn(async () => false);
+  const view = render(<TurnResourceOutputs items={[message]} pathExists={pathExists} readFile={readFile} />);
+  await act(async () => {});
+  expect(pathExists).toHaveBeenCalledWith("C:/work/travel-map.png");
+  expect(readFile).not.toHaveBeenCalled();
+  expect(view.queryByText("travel-map.png")).toBeNull();
   expect(view.container.querySelector(".turn-resource-outputs")).toBeNull();
 });
 
@@ -76,8 +81,8 @@ it("resolves Core file URLs before checking and previewing process images", asyn
   const pathExists = vi.fn(async () => true);
   const view = render(<TurnResourceOutputs items={[{ type: "imageView", id: "view", path: "file:///C:/work/My%20Image.png" }]} readFile={readFile} pathExists={pathExists} />);
 
-  await waitFor(() => expect(pathExists).toHaveBeenCalledWith("C:/work/My Image.png"));
-  const details = view.getByText("过程资源 · 1 个").parentElement as HTMLDetailsElement;
+  const details = (await view.findByText("过程资源 · 1 个")).parentElement as HTMLDetailsElement;
+  expect(pathExists).toHaveBeenCalledWith("C:/work/My Image.png");
   details.open = true;
   fireEvent(details, new Event("toggle"));
   expect(view.getByText("My Image.png")).toBeTruthy();

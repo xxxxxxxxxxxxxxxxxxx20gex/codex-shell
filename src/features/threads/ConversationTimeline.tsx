@@ -44,6 +44,29 @@ const EMPTY_ACTIVE_ITEMS: Record<string, string> = {};
 const EMPTY_MCP_PROGRESS: Record<string, McpToolCallProgressNotification> = {};
 const EMPTY_PROCESS_EVENTS: Record<string, ThreadProcessEvent[]> = {};
 
+// Timeline actions often close over the current draft or project. Keep the
+// latest committed handler without invalidating every historical turn.
+function useTimelineAction<A extends unknown[], R>(action: ((...args: A) => R) | undefined, unavailable: R) {
+  const current = useRef(action);
+  useLayoutEffect(() => { current.current = action; }, [action]);
+  const invoke = useCallback((...args: A) => current.current ? current.current(...args) : unavailable, [unavailable]);
+  return action ? invoke : undefined;
+}
+
+// Share only overlapping reads within this timeline. A later request must
+// see file changes, and a completed preview must not stay in a path cache.
+function sharePending<T>(read?: (path: string) => Promise<T>) {
+  if (!read) return undefined;
+  const pending = new Map<string, Promise<T>>();
+  return (path: string) => {
+    const existing = pending.get(path);
+    if (existing) return existing;
+    const request = read(path).finally(() => pending.delete(path));
+    pending.set(path, request);
+    return request;
+  };
+}
+
 function userTurnLinks(turns: Turn[]): UserTurnLink[] {
   return turns.flatMap((turn, index) => {
     const message = turn.items.find((item) => item.type === "userMessage");
@@ -90,6 +113,14 @@ export function ConversationTimeline({
   const [atBottom, setAtBottom] = useState(true);
   const attemptedReceipt = useRef<string | null>(null);
   const latest = turns[turns.length - 1];
+  const fork = useTimelineAction(threadId && onFork ? (turnId: string) => onFork(threadId, turnId) : undefined, undefined);
+  const answer = useTimelineAction(onAnswerQuestions, false);
+  const edit = useTimelineAction(onEditMessage, undefined);
+  const open = useTimelineAction(onOpenPath, undefined);
+  const reveal = useTimelineAction(onOpenInExplorer, undefined);
+  const openError = useTimelineAction(onOpenError, undefined);
+  const readAttachment = useMemo(() => sharePending(readFile), [readFile]);
+  const checkAttachment = useMemo(() => sharePending(pathExists), [pathExists]);
   useEffect(() => {
     // A manual mark points to threadStart. Only acknowledge a visible, finished reply.
     if (!atBottom || running || !threadId || !onMarkRead || readState?.firstUnread?.type !== "turn"
@@ -122,7 +153,7 @@ export function ConversationTimeline({
         for (const reply of parseQuestionReply(input.text) ?? []) replies.set(reply.questionItemId, reply.answer);
       }
     }
-    return replies;
+    return replies.size ? replies : undefined;
   }, [turns]);
 
   const setProgrammaticScroll = useCallback((callback: () => void) => {
@@ -138,14 +169,22 @@ export function ConversationTimeline({
   const updateVisibleStart = useCallback(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    const children = Array.from(scroller.querySelectorAll<HTMLElement>("[data-turn-index]"));
+    const children = scroller.children;
     const threshold = scroller.scrollTop + 24;
-    let nextIndex = 0;
-    children.forEach((child) => {
-      if (child.offsetTop <= threshold) nextIndex = Number(child.dataset.turnIndex ?? nextIndex);
-    });
+    let low = 0, high = children.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if ((children[mid] as HTMLElement).offsetTop <= threshold) low = mid + 1;
+      else high = mid;
+    }
+    const nextIndex = Math.max(0, low - 1);
     setVisibleStartIndex(nextIndex);
-    const anchor = children.find((child) => child.offsetTop + child.offsetHeight > scroller.scrollTop + 1);
+    let index = nextIndex;
+    const top = scroller.scrollTop + 1;
+    while (index > 0 && (children[index] as HTMLElement).offsetTop > top) index--;
+    const candidate = children[index] as HTMLElement | undefined;
+    const anchor = candidate && candidate.offsetTop + candidate.offsetHeight > top
+      ? candidate : children[index + 1] as HTMLElement | undefined;
     if (anchor) anchorRef.current = {
       index: Number(anchor.dataset.turnIndex ?? 0),
       offset: anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
@@ -275,6 +314,13 @@ export function ConversationTimeline({
     const scroller = scrollerRef.current;
     if (!scroller || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
+      // Batched Markdown and validated attachments can grow after the
+      // parent's layout effect, including just after the final notification.
+      if (followLatestRef.current && atBottomRef.current && !manualScrollLockRef.current) {
+        const bottom = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+        if (scroller.scrollTop !== bottom) scrollToTop(bottom);
+        return;
+      }
       const anchor = anchorRef.current;
       if (!anchor || followLatestRef.current || atBottomRef.current) return;
       const target = scroller.querySelector<HTMLElement>(`[data-turn-index="${anchor.index}"]`);
@@ -288,13 +334,17 @@ export function ConversationTimeline({
         anchor.offset = nextOffset - delta;
       }
     });
-    const observeTurns = () => scroller.querySelectorAll<HTMLElement>("[data-turn-index]").forEach((turn) => observer.observe(turn));
     observer.observe(scroller);
-    observeTurns();
-    const mutations = typeof MutationObserver === "undefined" ? null : new MutationObserver(observeTurns);
-    mutations?.observe(scroller, { childList: true, subtree: true });
+    for (const child of scroller.children) observer.observe(child);
+    const mutations = typeof MutationObserver === "undefined" ? null : new MutationObserver(records => {
+      for (const record of records) {
+        for (const child of record.removedNodes) if (child instanceof Element) observer.unobserve(child);
+        for (const child of record.addedNodes) if (child instanceof Element) observer.observe(child);
+      }
+    });
+    mutations?.observe(scroller, { childList: true });
     return () => { mutations?.disconnect(); observer.disconnect(); };
-  }, []);
+  }, [scrollToTop]);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -317,12 +367,13 @@ export function ConversationTimeline({
       updateBottomState(true);
       return;
     }
-    if (running && followLatestRef.current && atBottomRef.current && !manualScrollLockRef.current) {
-      scrollToTop(Math.max(0, scroller.scrollHeight - scroller.clientHeight));
+    if ((running || latest?.status === "completed") && followLatestRef.current && atBottomRef.current && !manualScrollLockRef.current) {
+      const bottom = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      if (scroller.scrollTop !== bottom) scrollToTop(bottom);
       updateBottomState(true);
     }
     updateVisibleStart();
-  }, [activeItemTurnIds, mcpProgressByItemId, plansByTurnId, processEventsByTurnId, running, scrollToTop, threadId, turns, updateBottomState, updateVisibleStart]);
+  }, [activeItemTurnIds, latest?.status, mcpProgressByItemId, plansByTurnId, processEventsByTurnId, running, scrollToTop, threadId, turns, updateBottomState, updateVisibleStart]);
 
   return (
     <div className="timeline-shell">
@@ -345,19 +396,19 @@ export function ConversationTimeline({
               active={running && turn.status === "inProgress"}
               retryingMessage={running && turn.status === "inProgress" ? retryingMessage : null}
               canFork={Boolean(onFork && threadId && !forkDisabled && turn.status !== "inProgress" && !(running && turnIndex === turns.length - 1))}
-              onFork={threadId && onFork ? () => onFork(threadId, turn.id) : undefined}
-              onEditMessage={!running && !forkDisabled && turn.status !== "inProgress" && turnIndex === turns.length - 1 ? onEditMessage : undefined}
-              onAnswerQuestions={onAnswerQuestions}
-              questionReplies={questionReplies}
+              onFork={fork}
+              onEditMessage={!running && !forkDisabled && turn.status !== "inProgress" && turnIndex === turns.length - 1 ? edit : undefined}
+              onAnswerQuestions={answer}
+              questionReplies={questionReplies && turn.items.some(item => item.type === "agentMessage" && item.questions?.length) ? questionReplies : undefined}
               plan={plansByTurnId[turn.id]}
-              activeItemTurnIds={activeItemTurnIds}
-              mcpProgressByItemId={mcpProgressByItemId}
-              processEvents={processEventsByTurnId[turn.id] ?? []}
-              readFile={readFile}
-              pathExists={pathExists}
-              onOpenPath={onOpenPath}
-              onOpenInExplorer={onOpenInExplorer}
-              onOpenError={onOpenError}
+              activeItemTurnIds={turn.status === "inProgress" ? activeItemTurnIds : EMPTY_ACTIVE_ITEMS}
+              mcpProgressByItemId={turn.status === "inProgress" ? mcpProgressByItemId : EMPTY_MCP_PROGRESS}
+              processEvents={processEventsByTurnId[turn.id]}
+              readFile={readAttachment}
+              pathExists={checkAttachment}
+              onOpenPath={open}
+              onOpenInExplorer={reveal}
+              onOpenError={openError}
             />
           </div>
         ))}

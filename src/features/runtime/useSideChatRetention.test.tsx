@@ -81,11 +81,13 @@ it("restores each parent's messages and draft, including background deltas and c
   expect(result.current.draft).toBe("");
   await act(async () => { await result.current.openChat(); });
   act(() => result.current.setDraft("draft B"));
+  const foreground = result.current;
   act(() => {
     result.current.subscriptionHandlers.dispatch("side-1", {
       type: "agentDelta", notification: { threadId: "side-1", turnId: "turn-1", itemId: "reply", delta: "background reply" },
     });
   });
+  expect(result.current).toBe(foreground);
   expect(result.current.turns).toEqual([]);
   rerender({ parentId: "main-a" });
   expect(result.current.thread?.id).toBe("side-1");

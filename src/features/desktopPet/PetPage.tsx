@@ -135,7 +135,7 @@ export default function PetPage({ onClose, askAgent, renderModelPicker, active =
           </div>
           {!!pet.clips.length && !editingSprite && add}
           <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite}
-            onArrange={enterWorkshop} />
+            suspended={!!workshop || !active} onArrange={enterWorkshop} />
         </section>
         {!!pet.clips.length && !editingSprite && folderActions}
         {!editingSprite && sprites.active && <div className="pet-row">

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, memo, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Check, ChevronRight, CircleAlert, Copy, GitFork, Pencil } from "lucide-react";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import type { ThreadItem } from "../../generated/app-server/v2/ThreadItem";
@@ -26,7 +26,7 @@ interface Props {
   onEditMessage?: (item: Extract<ThreadItem, { type: "userMessage" }>) => void;
   onAnswerQuestions?: (text: string) => Promise<boolean> | boolean;
   questionReplies?: ReadonlyMap<string, string>;
-  onFork?: () => void;
+  onFork?: (turnId: string) => void;
   plan?: TurnPlanUpdatedNotification;
   activeItemTurnIds: Record<string, string>;
   mcpProgressByItemId: Record<string, McpToolCallProgressNotification>;
@@ -142,7 +142,26 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
   />;
 }
 
-export function ConversationTurn({
+const AnswerMarkdown = memo(MarkdownContent);
+
+function Answer({ text, active, onOpenPath, onOpenError }: Pick<Props, "active" | "onOpenPath" | "onOpenError"> & { text: string }) {
+  const [shown, setShown] = useState(text);
+  // Only coalesce appends. Completion, moderation and replacements must be
+  // visible in the same commit; a continuous stream must not defer forever.
+  const pending = active && !!shown && text !== shown && text.startsWith(shown);
+  const flush = useEffectEvent(() => setShown(text));
+  useEffect(() => {
+    if (!pending) return;
+    const timer = window.setTimeout(flush, 40);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
+  if (!pending && text !== shown) setShown(text);
+  return <AnswerMarkdown className="agent-response" onOpenPath={onOpenPath} onOpenError={onOpenError}>
+    {pending ? shown : text}
+  </AnswerMarkdown>;
+}
+
+export const ConversationTurn = memo(function ConversationTurn({
   turn,
   active,
   retryingMessage = null,
@@ -267,9 +286,8 @@ export function ConversationTurn({
           )}
           {block.type === "answer" && (
             <div className="agent-content">
-              <MarkdownContent className="agent-response" onOpenPath={onOpenPath} onOpenError={onOpenError}>
-                {block.item.text}
-              </MarkdownContent>
+              <Answer text={block.item.text} active={active && block.item.id === lastAgentMessageId && !block.item.moderation && !block.item.questions?.length}
+                onOpenPath={onOpenPath} onOpenError={onOpenError} />
               {block.item.questions && block.item.questions.length > 0 && (
                 <AsyncQuestionCard key={block.item.id} itemId={block.item.id} questions={block.item.questions} replies={questionReplies} onSubmit={onAnswerQuestions} />
               )}
@@ -280,7 +298,7 @@ export function ConversationTurn({
                   {!active && (
                     <div className="message-actions">
                       <MessageCopyButton text={agentText} label="复制回答" />
-                      {canFork && <CompactIconButton label="分叉 Session" icon={<GitFork aria-hidden="true" />} onClick={onFork} />}
+                      {canFork && <CompactIconButton label="分叉 Session" icon={<GitFork aria-hidden="true" />} onClick={() => onFork?.(turn.id)} />}
                     </div>
                   )}
                 </div>
@@ -312,4 +330,4 @@ export function ConversationTurn({
       {turn.error && <div className="turn-error">{turn.error.message}</div>}
     </section>
   );
-}
+});

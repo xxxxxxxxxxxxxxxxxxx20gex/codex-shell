@@ -74,7 +74,7 @@ export function useSideChat({
     [...entries.current.values()].find((entry) => entry.state.thread?.id === threadId), []);
   const apply = useCallback((entry: SideChatEntry, action: AgentSessionAction) => {
     entry.state = agentSessionReducer(entry.state, action);
-    refresh();
+    if (entry.parentId === visibleParentId.current) refresh();
   }, []);
 
   const release = useCallback(async (entry: SideChatEntry) => {

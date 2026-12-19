@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, File, FolderOpen, Pencil, Trash2, X } from "lucide-react";
@@ -68,11 +68,28 @@ function usePathPreview(path: string | undefined, readFile: ReadFile, enabled: b
 }
 
 export function ImageThumbnail({ image, readFile }: { image: ImageAttachment; readFile: ReadFile }) {
-  const local = usePathPreview(image.path, readFile, Boolean(image.path));
+  const slot = useRef<HTMLSpanElement>(null);
+  const [nearby, setNearby] = useState(false);
+  useEffect(() => {
+    const target = slot.current;
+    const root = target?.closest(".timeline");
+    if (!target || !root || typeof IntersectionObserver === "undefined") {
+      setNearby(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), {
+      root, rootMargin: "320px 0px",
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+  const local = usePathPreview(image.path, readFile, nearby && !image.url);
   const source = image.url ?? (local.preview?.kind === "image" ? local.preview.dataUrl : null);
-  if (source) return <img src={source} alt={image.name} />;
-  if (local.loading) return <span className="attachment-loading" aria-label={`正在读取 ${image.name}`} />;
-  return <span className="attachment-image-fallback" aria-hidden="true">IMG</span>;
+  return <span ref={slot} className="attachment-thumbnail">
+    {source ? <img src={source} alt={image.name} />
+      : local.loading ? <span className="attachment-loading" aria-label={`正在读取 ${image.name}`} />
+      : <span className="attachment-image-fallback" aria-hidden="true">IMG</span>}
+  </span>;
 }
 
 export function ImageAttachmentPreview({ path, name, readFile, onOpenPath, onOpenInExplorer }: { path: string; name?: string; readFile: ReadFile; onOpenPath?: (path: string) => void | Promise<void>; onOpenInExplorer?: (path: string) => void | Promise<void> }) {

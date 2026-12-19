@@ -558,6 +558,15 @@ export async function checkWorkshop(page, bundled, originals) {
   await page.locator('.pet-sequences button[data-scene=true]').filter({hasText:'打个盹'}).waitFor({timeout:30000});
   await tab('在工坊编排').press('Enter');
   await waitCount(9);
+  await page.evaluate(() => {
+    const context = document.querySelector('.pet-frame-preview canvas').getContext('2d');
+    const draw = context.drawImage;
+    window.hiddenPreviewDraws = 0;
+    context.drawImage = function (...args) {
+      if (!this.canvas.getClientRects().length) window.hiddenPreviewDraws++;
+      return draw.apply(this, args);
+    };
+  });
   const enabled = root.getByRole('switch',{name:'参与调度'});
   assert.equal(await root.getByLabel('触发方式').inputValue(),'doze');
   assert(!await enabled.isChecked());
@@ -570,7 +579,9 @@ export async function checkWorkshop(page, bundled, originals) {
   await root.getByText('草稿已保存').waitFor();
   const countFlows = () => root.getByLabel('选择工作流').locator('option').count();
   const savedCount = await countFlows();
+  assert.equal(await page.evaluate(() => window.hiddenPreviewDraws), 0);
   await button('桌宠').click();
+  await page.locator('.pet-frame-preview canvas').waitFor();
   await tab('在工坊编排').click();
   await waitCount(9);
   assert.equal(await countFlows(), savedCount);
