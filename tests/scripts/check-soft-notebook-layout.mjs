@@ -39,6 +39,7 @@ await import('/@vite/client');
 const {default:React}=await import('/node_modules/.vite/deps/react.js');
 const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
 await import('/src/styles/tokens.css'); await import('/src/App.css');
+const {useUpdateNotice}=await import("/src/features/preferences/useUpdateNotice.ts");
 const {PreferencesPanel}=await import('/src/features/preferences/PreferencesPanel.tsx');
 await import('/src/features/commands/ExtensionManagement.css');
 const {SkillManagementPage}=await import('/src/features/commands/SkillManagementPage.tsx');
@@ -83,7 +84,7 @@ window.addDiagnostics=()=>{
 };
 function Settings(props) {
  const [workspace,onWorkspaceChange]=React.useState({rootPath:'C:/Documents/Codex-Shell',custom:false});
- return h(PreferencesPanel,{...props,workspace,onWorkspaceChange});
+ return h(PreferencesPanel,{...props,updates:useUpdateNotice(),workspace,onWorkspaceChange});
 }
 function Host({view}) {
  const [selected,setSelected]=React.useState('');
@@ -245,10 +246,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           assert.equal(initial[0].x,initial[1].x);
           const setup = page.getByRole('button',{name:'使用管理员权限配置'});
           const setupBox = await setup.boundingBox();
-          const update = page.getByRole('button',{name:'检查并更新'});
-          const updateBox = await update.boundingBox();
-          assert.equal(setupBox.x+setupBox.width,updateBox.x+updateBox.width);
-          assert.equal(updateBox.x+updateBox.width,initial[0].x+initial[0].width);
+          assert.equal(setupBox.x+setupBox.width,initial[0].x+initial[0].width);
           await screenshot(page,`directories-${theme}-${width}.png`);
           await page.evaluate(()=>{window.workspaceWrites=0; window.cancelPicker=true;});
           await change.click();

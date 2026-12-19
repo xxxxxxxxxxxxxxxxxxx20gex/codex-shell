@@ -11,13 +11,14 @@ import type { RuntimeLogStore } from "../runtime/runtimeLogStore";
 import type { RuntimeNoticeStore } from "../runtime/runtimeNoticeStore";
 import type { SandboxSetup } from "../runtime/windowsSandbox";
 import { DiagnosticsPreferences } from "./DiagnosticsPreferences";
-import { RuntimePreferences, type UpdateGuard } from "./RuntimePreferences";
+import { RuntimePreferences } from "./RuntimePreferences";
 import type { WorkspaceSettingsProps } from "./WorkspacePreferences";
 import "./PreferencesPanel.css";
 
-interface Props extends WorkspaceSettingsProps, UpdateGuard {
-  availableVersion?: string | null;
-  onUpdateChecked?: (version: string | null) => void;
+interface Props extends WorkspaceSettingsProps {
+  updates: ReturnType<typeof import("./useUpdateNotice").useUpdateNotice>;
+  hasQueuedTurns: boolean;
+  acquireRuntimeChange: () => () => void;
   settings: PersonalizationSettings;
   providerSettings: ProviderSettings;
   onSaveProviderSettings: (settings: ProviderSettings, requiresRestart?: boolean, secretChange?: ChannelSecretChange) => Promise<void>;
@@ -45,8 +46,7 @@ const themeOptions: Array<{ value: ThemePreference; label: string }> = [
 ];
 
 export function PreferencesPanel({
-  availableVersion,
-  onUpdateChecked,
+  updates,
   settings,
   providerSettings,
   onSaveProviderSettings,
@@ -118,9 +118,9 @@ export function PreferencesPanel({
             <button aria-current={section === "appearance" ? "page" : undefined} className={section === "appearance" ? "active" : ""} onClick={() => setSection("appearance")}><Palette aria-hidden="true" /><span>外观</span></button>
             <span className="settings-group-label">连接与系统</span>
             <button aria-current={section === "providers" ? "page" : undefined} className={section === "providers" ? "active" : ""} onClick={() => setSection("providers")}><Waypoints aria-hidden="true" /><span>模型渠道</span></button>
-            <button aria-current={section === "runtime" ? "page" : undefined} className={section === "runtime" ? "active" : ""} onClick={() => setSection("runtime")}><ServerCog aria-hidden="true" /><span>运行环境</span>{availableVersion && <small className="update-notice">新版</small>}</button>
+            <button aria-current={section === "runtime" ? "page" : undefined} className={section === "runtime" ? "active" : ""} onClick={() => setSection("runtime")}><ServerCog aria-hidden="true" /><span>运行环境</span></button>
             <button aria-current={section === "diagnostics" ? "page" : undefined} className={section === "diagnostics" ? "active" : ""} onClick={() => setSection("diagnostics")}><Activity aria-hidden="true" /><span>诊断</span></button>
-            <button aria-current={section === "about" ? "page" : undefined} className={section === "about" ? "active" : ""} onClick={() => setSection("about")}><Info aria-hidden="true" /><span>关于</span></button>
+            <button aria-current={section === "about" ? "page" : undefined} className={section === "about" ? "active" : ""} onClick={() => setSection("about")}><Info aria-hidden="true" /><span>关于</span>{updates.badge && <small className="update-notice">{updates.badge}</small>}</button>
           </nav>
           <div className="preferences-content" key={section}>
             {section === "personalization" && (
@@ -158,12 +158,12 @@ export function PreferencesPanel({
               </div>
             )}
             {section === "providers" && <ProviderChannelsPanel settings={providerSettings} onSave={saveProvider} switchDisabled={providerSwitchBlocked} syncError={providerSyncError} />}
-            {section === "runtime" && <RuntimePreferences availableVersion={availableVersion} onUpdateChecked={onUpdateChecked}
-              hasQueuedTurns={hasQueuedTurns} acquireRuntimeChange={acquireRuntimeChange}
+            {section === "runtime" && <RuntimePreferences
               codexHome={codexHome} codexHomeDisabled={codexHomeDisabled} onChangeHome={onChangeHome}
               windowsSandboxReadiness={windowsSandboxReadiness} sandboxSetup={sandboxSetup} onSetupWindowsSandbox={onSetupWindowsSandbox}
               workspace={workspace} onWorkspaceChange={onWorkspaceChange} />}
-            {section === "about" && <AboutPreferences />}
+            {section === "about" && <AboutPreferences updates={updates} onLater={close} acquireRuntimeChange={acquireRuntimeChange}
+              blockedReason={sandboxSetup?.pending ? "请等沙箱配置完成后再更新。" : codexHomeDisabled ? "请等任务完成后再更新。" : hasQueuedTurns ? "请先处理待发消息。" : ""} />}
             {section === "diagnostics" && <DiagnosticsPreferences noticeStore={noticeStore} logStore={logStore} />}
           </div>
         </div>

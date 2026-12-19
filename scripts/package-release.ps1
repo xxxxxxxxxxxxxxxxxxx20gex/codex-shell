@@ -29,6 +29,7 @@ try {
     if ($Tag.Substring(1) -ne [string]$config.version) {
         throw "Release tag $Tag does not match tauri.conf.json version $($config.version). Update the version before packaging."
     }
+    $notes = & (Join-Path $PSScriptRoot "read-release-notes.ps1") -Tag $Tag
     if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot "release-artifacts\$Tag" }
     $outputPath = [IO.Path]::GetFullPath($OutputDirectory)
     $checkOutput = Join-Path $PSScriptRoot 'check-release-output.ps1'
@@ -66,7 +67,7 @@ try {
     Copy-Item -LiteralPath $installer[0].FullName -Destination $outputPath -Force
     Copy-Item -LiteralPath $signature -Destination $outputPath -Force
     $manifestPath = Join-Path $outputPath "latest.json"
-    & (Join-Path $projectRoot "scripts\generate-updater-manifest.ps1") -BundleDirectory $nsisDirectory -Repository $Repository -Tag $Tag -OutputPath $manifestPath
+    & (Join-Path $projectRoot "scripts\generate-updater-manifest.ps1") -BundleDirectory $nsisDirectory -Repository $Repository -Tag $Tag -OutputPath $manifestPath -Notes $notes
     if ($LASTEXITCODE -ne 0) { throw "Updater manifest generation failed, exit code: $LASTEXITCODE" }
 
     Write-Output "Release assets ready: $outputPath"

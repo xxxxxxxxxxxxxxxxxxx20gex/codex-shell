@@ -5,7 +5,7 @@ import type { WindowsSandboxSetupMode } from "../../generated/app-server/v2/Wind
 import type { ThreadProjectUpdatedNotification } from "../../generated/app-server/v2/ThreadProjectUpdatedNotification";
 import { errorMessage } from "../../shared/errors";
 import type { PluginAgent } from "@xizhou/plugin-api";
-import { ownsPluginThread, runPluginAgent } from "./pluginAgent";
+import { hasPluginTask, ownsPluginThread, runPluginAgent } from "./pluginAgent";
 import type { ServerInteractionStore } from "../interactions/serverInteractionStore";
 import { declineResult, ServerInteractionStore as InteractionStore } from "../interactions/serverInteractionStore";
 import type { ModelSettings, PersonalizationSettings } from "../models/types";
@@ -559,7 +559,7 @@ export function useAgentSession(
       return runPluginAgent(await ensureConnected(), model, request);
     },
     acquireRuntimeChange: () => {
-      if (hasRunningTurns() || submitting || sideChat.anySubmitting) throw new Error("有任务正在执行或提交，请完成后再试");
+      if (hasRunningTurns() || submitting || sideChat.anySubmitting || hasPluginTask(clientRef.current!)) throw new Error("有任务正在执行或提交，请完成后再试");
       return clientRef.current!.pauseExecution();
     },
     codexHome,

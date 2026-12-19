@@ -11,6 +11,10 @@ export const PLUGIN_SOURCE = "xizhou-plugin";
 // scopes the tool closures to one snapshot; never register them in an ordinary chat.
 const running = new WeakMap<AppServerClient, string | null>();
 
+export function hasPluginTask(client: AppServerClient) {
+  return running.has(client);
+}
+
 export function ownsPluginThread(client: AppServerClient, id: string | null | undefined) {
   return !!id && running.get(client) === id;
 }

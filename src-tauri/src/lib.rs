@@ -35,6 +35,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(desktop_pet::init())
         .manage(AppServerState::default())
+        .manage(application_update::DownloadState::default())
         .setup(move |app| {
             let window = app.get_webview_window("main").ok_or("主窗口不存在")?;
             #[cfg(windows)]
@@ -54,6 +55,7 @@ pub fn run() {
             #[cfg(windows)]
             window_tray::quit_application,
             application_update::download_update,
+            application_update::cancel_update,
             application_update::install_update,
             window_layout::toggle_window_maximized,
             app_server::app_server_send,

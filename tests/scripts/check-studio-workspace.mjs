@@ -12,7 +12,7 @@ try {
     await page.goto(`http://127.0.0.1:${process.argv[4] ?? 1435}`);
     await page.evaluate(async () => {
       const { APP_VERSION } = await import(new URL('/src/appVersion.ts', location.origin).href);
-      localStorage.setItem('xizhou.update-check', JSON.stringify({appVersion:APP_VERSION,checkedAt:Date.now(),version:'0.4.0'}));
+      localStorage.setItem('xizhou.update-check', JSON.stringify({appVersion:APP_VERSION,checkedAt:Date.now(),version:'1.2.3'}));
     });
     await page.reload();
     await page.locator('.app-shell').waitFor();
@@ -98,6 +98,7 @@ try {
       assert(await settingsButton.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await settingsButton.click();
       const dialog = page.getByRole('dialog',{name:'设置'});
+      await dialog.getByText('新版本 v1.2.3').waitFor();
       await dialog.getByRole('button',{name:'外观'}).click();
       await dialog.getByRole('radio',{name:/浅色/}).check();
       await dialog.getByRole('radio',{name:/浅色/}).focus();

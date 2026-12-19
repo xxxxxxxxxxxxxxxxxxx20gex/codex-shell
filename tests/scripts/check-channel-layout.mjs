@@ -30,7 +30,7 @@ function SettingsHost() {
   };
   const {save,syncFailure} = useProviderSettingsSave(settings,setSettings,session,true,noop);
   return React.createElement(PreferencesPanel,{
-    availableVersion:"0.4.0",settings:{customInstructions:"",theme:"dark",smartTitles:false,uiAnimations:true},
+    updates:useUpdateNotice(),acquireRuntimeChange:session.acquireRuntimeChange,settings:{customInstructions:"",theme:"dark",smartTitles:false,uiAnimations:true},
     providerSettings:syncFailure?.settings ?? settings,onSaveProviderSettings:save,providerSyncError:syncFailure?.message,initialSection:"providers",
     codexHome:"C:/cs",codexHomeDisabled:false,windowsSandboxReadiness:"notConfigured",
     noticeStore:new RuntimeNoticeStore(),logStore:new RuntimeLogStore(),onSetupWindowsSandbox:async()=>true,
@@ -63,6 +63,7 @@ function AdvancedHost() {
   });
 }
 window.show = (kind) => {
+  localStorage.removeItem('xizhou.update-check');
   const content = kind === "providers"
     ? React.createElement(SettingsHost)
     : React.createElement(AdvancedHost);
@@ -81,7 +82,23 @@ const {default: React} = await import("/node_modules/.vite/deps/react.js");
 const {default: ReactDOM} = await import("/node_modules/.vite/deps/react-dom_client.js");
 await import("/src/styles/tokens.css");
 await import("/src/App.css");
+await import("/src/features/commands/ExtensionManagement.css");
 await import("/src/features/preferences/PreferencesPanel.css");
+const {useUpdateNotice} = await import("/src/features/preferences/useUpdateNotice.ts");
+window.updateIPC = {
+  transformCallback:()=>1,
+  invoke:async (command, args) => {
+    if (command === "plugin:updater|check") return {rid:42,version:"1.2.3",date:"2026-12-19",body:"升级前请备份完整的数据目录。\\n• 优化会话切换和文件预览。\\n• 支持关闭设置后继续下载。"};
+    if (command === "download_update") {
+      args.onProgress.onmessage([25,100]);
+      return new Promise(resolve=>{window.finishDownload=()=>resolve(43);});
+    }
+    if (command === "cancel_update") {window.finishDownload();return;}
+    if (command === "install_update") throw Error("安装器启动失败");
+    if (command === "plugin:resources|close") return;
+    throw Error("Unexpected IPC: " + command);
+  }
+};
 const {PreferencesPanel} = await import("/src/features/preferences/PreferencesPanel.tsx");
 const {ModelSettingsPanel} = await import("/src/features/models/ModelSettingsPanel.tsx");
 const {useProviderSettingsSave} = await import("/src/features/models/useProviderSettingsSave.ts");
@@ -245,16 +262,35 @@ try {
           assert(await page.getByRole('button',{name:'关闭设置'}).evaluate(el=>el===document.activeElement));
           await page.keyboard.press('Shift+Tab');
           assert(await page.getByRole('link',{name:'项目仓库'}).evaluate(el=>el===document.activeElement));
-          const runtime = page.getByRole('button',{name:'运行环境 新版'});
-          assert(await runtime.evaluate(el=>el.scrollWidth<=el.clientWidth));
-          await runtime.click();
-          await page.getByText('新版本 v0.4.0').waitFor();
-          const update = page.getByRole('button',{name:'检查并更新'});
-          const updateBox = await update.boundingBox();
-          const setupBox = await page.getByRole('button',{name:'使用管理员权限配置'}).boundingBox();
-          assert.equal(updateBox.x+updateBox.width,setupBox.x+setupBox.width);
+          const daily = page.getByRole("switch",{name:"每天自动检查更新"});
+          const auto = page.getByRole("switch",{name:"自动下载新版本"});
+          assert((await daily.boundingBox()).height >= 20);
+          assert(await daily.isChecked());
+          assert(!(await auto.isChecked()));
+          await daily.press("Space");
+          assert(await auto.isDisabled());
+          await daily.press("Space");
+          assert(await auto.isEnabled());
+          await page.evaluate(()=>{window.__TAURI_INTERNALS__ = window.updateIPC;});
+          await page.getByRole('button',{name:'检查更新'}).click();
+          await page.getByText('新版本 v1.2.3').waitFor();
+          const about = page.getByRole('button',{name:'关于 新版'});
+          assert(await about.evaluate(el=>el.scrollWidth<=el.clientWidth));
           await assertSurface(kind, viewport);
           await screenshot(page, `update-${theme}-${width}.png`);
+          const download = page.getByRole('button',{name:'下载更新'});
+          await download.click();
+          await page.getByText('正在下载 25%').waitFor();
+          await page.getByRole('button',{name:'取消下载'}).click();
+          await download.click();
+          await page.getByRole('button',{name:'运行环境'}).click();
+          await page.evaluate(()=>window.finishDownload());
+          await page.getByRole('button',{name:'关于 待更新'}).click();
+          await screenshot(page, `ready-${theme}-${width}.png`);
+          await page.getByRole('button',{name:'重启更新'}).click();
+          await page.getByText('安装器启动失败').waitFor();
+          await download.waitFor();
+          await page.evaluate(()=>{delete window.__TAURI_INTERNALS__;});
           await page.mouse.click(2, 2);
           assert.equal(await page.evaluate(() => window.__closed ?? 0), before + 1);
         }

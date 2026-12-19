@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { AppServerClient } from "./appServerClient";
 import { FakeTransport } from "./appServerClientTestSupport";
-import { ownsPluginThread, runPluginAgent } from "./pluginAgent";
+import { hasPluginTask, ownsPluginThread, runPluginAgent } from "./pluginAgent";
 
 const settings = { modelId: "test-model", reasoningEffort: "high", reasoningSummary: null, verbosity: null, serviceTier: "default" } as const;
 const threadId = "private", turnId = "run";
@@ -14,6 +14,7 @@ async function setup() {
   const tools = [{ name: "notes_edit", description: "edit", inputSchema: { type: "object" }, call }];
   const run = () => runPluginAgent(client, settings, { prompt: "test", instructions: "notes", tools, signal: controller.signal });
   const result = run();
+  expect(hasPluginTask(client)).toBe(true);
   const last = () => transport.sent[transport.sent.length - 1];
   const request = last();
   expect(request.params).toMatchObject({ model: settings.modelId, ephemeral: true, permissions: ":read-only", approvalPolicy: "never", environments: [],
@@ -47,6 +48,7 @@ it("routes only matching tool calls and releases the one-turn registration", asy
   invoke(45);
   expect(call).toHaveBeenCalledTimes(1);
   expect(last().error).toBeDefined();
+  expect(hasPluginTask(client)).toBe(false);
   expect(ownsPluginThread(client,threadId)).toBe(false);
 });
 

@@ -11,7 +11,7 @@
 
 | 范围 | 应用 / Core | 核对依据 |
 | --- | --- | --- |
-| 源码基线 | 0.4.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。未发布功能包括[普通对话目录设置、智能命名](workspace-thread-status.md#目录与历史)、[侧聊独立换模](workspace-thread-status.md#排队引导与临时侧聊)、[桌宠双狗联动精灵图、批量导入与动作关联](../../src/features/desktopPet/README.md#使用与配置)和[文档质量治理技能](agent-capabilities-status.md#技能来源与能力边界)。 |
+| 源码基线 | 0.4.0 / 0.177.4 | [应用版本](../../package.json)、[暂存清单](../../bundled/runtime-manifest.json)与 [Debug 验证](testing-release-status.md#当前验证基线)。未发布功能包括[分步更新与可选自动下载](ui-shell-status.md#窗口与设置)、[普通对话目录设置、智能命名](workspace-thread-status.md#目录与历史)、[侧聊独立换模](workspace-thread-status.md#排队引导与临时侧聊)、[桌宠双狗联动精灵图、批量导入与动作关联](../../src/features/desktopPet/README.md#使用与配置)和[文档质量治理技能](agent-capabilities-status.md#技能来源与能力边界)。 |
 | 最近发布 | v0.4.0 / 0.177.4 | [更新说明与升级前备份](../releases/v0.4.0.md)和[发布资产验证](testing-release-status.md#最近发布)。 |
 
 - **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。主窗[收起到后台与重复启动](ui-shell-status.md#窗口与设置)保留原进程，主动退出和更新安装共用[核心清理](runtime-status.md)。所有会话共用一个[激活渠道](model-config-status.md)，切换时重启内核；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
@@ -33,5 +33,5 @@
 
 ## 完整验证基线
 
-- 2026-12-19，`pnpm test:quality` 通过，100 个前端测试文件共 819 项、34 项高德离线、83 项 Rust（另 2 项按需运行），以及类型、静态分析和生产前端构建检查。
+- 2026-12-19，`pnpm test:quality` 通过，100 个前端测试文件共 822 项、34 项高德离线、85 项 Rust（另 2 项按需运行），以及类型、静态分析和生产前端构建检查。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

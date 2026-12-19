@@ -8,18 +8,22 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ProviderSettings } from "../models/types";
 import { RuntimeLogStore } from "../runtime/runtimeLogStore";
 import { RuntimeNoticeStore } from "../runtime/runtimeNoticeStore";
-import { PreferencesPanel } from "./PreferencesPanel";
+import { useUpdateNotice } from "./useUpdateNotice";
+import { PreferencesPanel as Panel } from "./PreferencesPanel";
 import bundleConfig from "../../../src-tauri/tauri.conf.json";
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
   ...await importOriginal<typeof import("@tauri-apps/api/core")>(),
   invoke: vi.fn(async () => undefined),
+  Channel: class {},
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => undefined) }));
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  vi.mocked(check).mockReset();
   vi.restoreAllMocks();
   vi.mocked(invoke).mockReset();
   vi.clearAllMocks();
@@ -37,6 +41,17 @@ const providerSettings: ProviderSettings = {
     conversation: { modelId: "gpt-test", reasoningEffort: null, reasoningSummary: null, verbosity: null, serviceTier: "default" },
   }],
 };
+
+function PreferencesPanel({ hidden, ...props }: Omit<React.ComponentProps<typeof Panel>, "updates"> & { hidden?: boolean }) {
+  const updates = useUpdateNotice();
+  return hidden ? null : <Panel {...props} updates={updates} />;
+}
+
+function offer() {
+  const close = vi.fn();
+  vi.mocked(check).mockResolvedValue({ rid: 4, close, version: "1.2.3", body: "请先备份。", date: "2026-12-19" } as unknown as Awaited<ReturnType<typeof check>>);
+  return close;
+}
 
 function panelProps() {
   return {
@@ -134,13 +149,18 @@ describe("PreferencesPanel", () => {
   });
 
   it("shows a quiet update notice and clears it when a manual check finds no update", async () => {
-    const onUpdateChecked = vi.fn();
+    offer();
+    render(<PreferencesPanel {...panelProps()} initialSection="about" onSave={vi.fn()} />);
+    fireEvent.click(screen.getByText("检查更新"));
+    await screen.findByText("新版本 v1.2.3");
+    expect(screen.getByText("请先备份。")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "完整说明" }).getAttribute("href")).toMatch(/\/releases\/tag\/v1\.2\.3$/);
+    expect(screen.getByRole("button", { name: "关于 新版" })).toBeTruthy();
+    expect(invoke).not.toHaveBeenCalled();
     vi.mocked(check).mockResolvedValueOnce(null);
-    render(<PreferencesPanel {...panelProps()} initialSection="runtime" availableVersion="0.4.0" onUpdateChecked={onUpdateChecked} onSave={async () => undefined} />);
-    expect(screen.getByText("新版本 v0.4.0")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "运行环境 新版" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
-    await waitFor(() => expect(onUpdateChecked).toHaveBeenCalledWith(null));
+    fireEvent.click(screen.getByText("检查更新"));
+    await screen.findByText("已是最新版本");
+    expect(screen.queryByText("下载更新")).toBeNull();
   });
   it.each([
     ['error sending request for url (https://github.com/example/latest.json)', true],
@@ -151,14 +171,14 @@ describe("PreferencesPanel", () => {
     ['Could not fetch a valid release JSON from the remote', false],
   ])("explains update connection failures without mislabeling other errors: %s", async (error, network) => {
     vi.mocked(check).mockRejectedValueOnce(error);
-    render(<PreferencesPanel {...panelProps()} initialSection="runtime" onSave={async () => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
+    render(<PreferencesPanel {...panelProps()} initialSection="about" onSave={async () => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent?.includes("代理/VPN")).toBe(network);
     if (!network) expect(alert.textContent).toBe(String(error));
     vi.mocked(check).mockResolvedValueOnce(null);
-    fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
-    await screen.findByRole("button", { name: "已是最新版本" });
+    fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
+    await screen.findByText("已是最新版本");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -166,48 +186,55 @@ describe("PreferencesPanel", () => {
     vi.mocked(invoke).mockImplementation(async (method) => {
       if (method === "download_update") throw new Error("error sending request for url (https://github.com/example/setup.exe)");
     });
-    const close = vi.fn(async () => undefined);
-    vi.mocked(check).mockResolvedValueOnce({ rid: 3, close } as unknown as Awaited<ReturnType<typeof check>>);
-    render(<PreferencesPanel {...panelProps()} initialSection="runtime" onSave={async () => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
+    const close = offer();
+    render(<PreferencesPanel {...panelProps()} initialSection="about" onSave={vi.fn()} />);
+    fireEvent.click(screen.getByText("检查更新"));
+    fireEvent.click(await screen.findByText("下载更新"));
     expect((await screen.findByRole("alert")).textContent).toContain("代理/VPN");
-    expect(invoke).toHaveBeenCalledWith("download_update", { rid: 3 });
-    expect(close).toHaveBeenCalledOnce();
-    expect((screen.getByRole("button", { name: "检查并更新" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(invoke).toHaveBeenCalledWith("download_update", { rid: 4, onProgress: expect.anything() });
+    expect(close).toHaveBeenCalledTimes(2);
+    expect((screen.getByRole("button", { name: "检查更新" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it.each(["busy", "queued", "sandbox", "closed", "failed", "success"])("guards installation after download: %s", async (scenario) => {
-    const props = { ...panelProps(), onSave: vi.fn(), initialSection: "runtime" as const };
+    const props = { ...panelProps(), onSave: vi.fn(), initialSection: "about" as const };
     const release = vi.fn();
     props.acquireRuntimeChange.mockReturnValue(release);
-    const close = vi.fn();
+    const close = offer();
     const dispose = vi.spyOn(Resource.prototype, "close").mockResolvedValue(undefined);
     if (scenario === "failed") {
       dispose.mockRejectedValueOnce(new Error("resource already closed"));
       vi.spyOn(console, "warn").mockImplementation(() => {});
     }
-    vi.mocked(check).mockResolvedValueOnce({ rid: 4, close } as unknown as Awaited<ReturnType<typeof check>>);
     let finish!: (rid: number) => void;
     vi.mocked(invoke).mockImplementation(async (method) => {
       if (method === "download_update") return new Promise<number>((resolve) => { finish = resolve; });
       if (method === "install_update" && scenario === "failed") throw new Error("安装器启动失败");
     });
     const view = render(<PreferencesPanel {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
+    fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
+    fireEvent.click(await screen.findByText("下载更新"));
     await waitFor(() => expect(finish).toBeDefined());
     expect(props.acquireRuntimeChange).not.toHaveBeenCalled();
-    if (scenario === "closed") view.unmount();
+    if (scenario === "closed") view.rerender(<PreferencesPanel {...props} hidden />);
     else view.rerender(<PreferencesPanel {...props} codexHomeDisabled={scenario === "busy"} hasQueuedTurns={scenario === "queued"} sandboxSetup={{ pending: scenario === "sandbox", error: "" }} />);
-    finish(7);
-    await waitFor(() => expect(close).toHaveBeenCalledOnce());
-    expect(dispose).toHaveBeenCalledOnce();
+    await act(async () => finish(7));
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(dispose).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalledWith("install_update", expect.anything());
+    if (scenario === "closed") view.rerender(<PreferencesPanel {...props} />);
+    const restart = screen.getByRole("button", { name: "重启更新" }) as HTMLButtonElement;
     if (scenario === "success" || scenario === "failed") {
+      fireEvent.click(restart);
+      await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
       expect(invoke).toHaveBeenCalledWith("install_update", { rid: 7 });
       expect(release).toHaveBeenCalledOnce();
       if (scenario === "failed") expect(screen.getByRole("alert").textContent).toContain("安装器启动失败");
     } else {
       expect(props.acquireRuntimeChange).not.toHaveBeenCalled();
       expect(invoke).not.toHaveBeenCalledWith("install_update", expect.anything());
-      if (scenario !== "closed") expect((screen.getByRole("button", { name: "检查并更新" }) as HTMLButtonElement).disabled).toBe(true);
+      expect(restart.disabled).toBe(scenario !== "closed");
+      view.unmount();
+      expect(dispose).toHaveBeenCalledOnce();
     }
   });
   it("keeps the default dialog with only a close control and supports channel editing", () => {
@@ -297,14 +324,14 @@ describe("PreferencesPanel", () => {
     expect(screen.getByRole("region", { name: "app-server 实时日志" })).toBeTruthy();
   });
 
-  it("checks for updates from runtime settings", async () => {
+  it("checks for updates from About", async () => {
     render(<PreferencesPanel {...panelProps()} onSave={async () => undefined} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "运行环境" }));
-    fireEvent.click(screen.getByRole("button", { name: "检查并更新" }));
+    fireEvent.click(screen.getByRole("button", { name: "关于" }));
+    fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
 
     await waitFor(() => expect(check).toHaveBeenCalled());
-    expect(screen.getByRole("button", { name: "已是最新版本" })).toBeTruthy();
+    expect(await screen.findByText("已是最新版本")).toBeTruthy();
   });
 
   it("limits model channels to their own section without a shared save button", () => {

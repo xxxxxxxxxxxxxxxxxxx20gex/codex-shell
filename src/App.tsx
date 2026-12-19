@@ -321,10 +321,10 @@ function App() {
             onShowArchived={session.showArchivedHistory}
             onLoadMore={() => void session.loadMoreHistory()}
           />
-          <button className="sidebar-footer" onClick={() => openPreferences()} aria-label={updateNotice.availableVersion ? "打开设置，有新版本" : "打开设置"} title="设置">
+          <button className="sidebar-footer" onClick={() => openPreferences(updateNotice.badge ? "about" : "personalization")} aria-label={updateNotice.phase === "ready" ? "打开设置，更新已就绪" : updateNotice.version ? "打开设置，有新版本" : "打开设置"} title="设置">
             <Settings aria-hidden="true" />
             <span><strong>{activeChannel(settings)?.name ?? "未配置渠道"}</strong></span>
-            {updateNotice.availableVersion && <small className="update-notice">新版</small>}
+            {updateNotice.badge && <small className="update-notice">{updateNotice.badge}</small>}
           </button>
         </aside>
 
@@ -544,7 +544,7 @@ function App() {
 
       {settingsOpen && <ModelSettingsPanel settings={conversation} providerSettings={settings} loadModels={loadModels} onManageChannels={() => { setSettingsOpen(false); openPreferences("providers"); }} switchDisabled={session.running || session.runningThreadCount > 0 || session.sideChat.anySubmitting} onClose={() => setSettingsOpen(false)} onSave={saveAdvancedModelSettings} />}
       {preferencesOpen && preferenceState !== "loading" && <PreferencesPanel
-        {...updateNotice}
+        updates={updateNotice}
         settings={personalization}
         providerSettings={providerSyncFailure?.settings ?? settings}
         onSaveProviderSettings={saveProviderSettings}
