@@ -1,14 +1,14 @@
-import { memo, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
-import { ChevronRight, Import, LayoutGrid, Pause, Play, Square } from "lucide-react";
+import { memo, useMemo, useState, type KeyboardEvent } from "react";
+import { ChevronRight, Import, LayoutGrid, ListVideo, Pause, Play, Square, Workflow } from "lucide-react";
 import { sleepRow, spriteLabels, type Sprite } from "./sprite";
 import { SpriteFrame } from "./SpriteFrame";
-import { switchPause, type ScheduleEnd } from "./spritePlayback";
-import { rehearsals, role, roleCount } from "./companion";
-import { actorOf, linkedPreview } from "./dogAtlas";
-import { SpriteChains, type ChainDraft } from "./SpriteChains";
-import { chainKey, maxSteps } from "./previewChains";
+import { roleCount } from "./companion";
+import { actorOf, atlasClips } from "./dogAtlas";
 import { spriteGuide } from "./spriteGuide";
-import { stories } from "./dogLife";
+import { library } from "./workshop/library";
+import { spriteFlows } from "./workshop/spriteFlows";
+import { Performance, type Run } from "./workshop/Performance";
+import type { Flow } from "./workshop/graph";
 import { loopDelays, maxDuration, minimumDuration, originalDuration, setLoop, type Timing } from "./spriteTiming";
 
 function Duration({ label, track, disabled, change }: {
@@ -65,66 +65,39 @@ const FrameLine = memo(function FrameLine({ sprite, variable, r, offset, current
   </tr>;
 });
 
-const classic = [[1, 1920], [0, 620], [sleepRow, 2240], [1, 960]];
-const full = rehearsals.flatMap(run => run.steps);
-// Consecutive scenes share one full idle cycle at the handoff.
-const solo = full.filter(([row], i) => row !== role.idle || full[i - 1]?.[0] !== row);
-const together = stories.flatMap(run => run.steps);
+const extensions = atlasClips.map(({ tag }) => ({ name: tag, tag }));
 
-export function SpritePreview({ sprite, title, status, disabled, onTrack, rehearse, onReplace, initialRow, onEditing }: {
+export function SpritePreview({ sprite, title, status, disabled, onTrack, rehearse, onReplace, initialRow, onArrange }: {
   sprite: Sprite; title: string; status: string; disabled: boolean; onTrack: (row: number, track: Timing) => void; rehearse: boolean;
-  onReplace: (row: number) => void; initialRow: number; onEditing: (editing: boolean) => void;
+  onReplace: (row: number) => void; initialRow: number; onArrange?: (flow: Flow) => void;
 }) {
   const hasSleep = !!sprite.tracks[sleepRow];
   const companion = sprite.tracks.length === roleCount;
   const friends = sprite.pack === "friends-v1";
   const guide = useMemo(() => spriteGuide(sprite.tracks.length, sprite.pack), [sprite.tracks.length, sprite.pack]);
   const [category, setCategory] = useState(0);
-  const [selectedStep, setSelectedStep] = useState<number[]>();
-  const all = friends ? together : sprite.pack ? solo : companion ? full : classic;
-  const sequences = friends ? stories : sprite.pack ? [...rehearsals, linkedPreview] : companion ? rehearsals : [];
-  const [draft, setDraft] = useState<ChainDraft>();
-  const editing = !!draft;
-  useEffect(() => {
-    if (!editing) return;
-    onEditing(true);
-    return () => onEditing(false);
-  }, [editing, onEditing]);
-  const [run, setRun] = useState(hasSleep && rehearse ? { steps: all, index: 0 } : null);
-  const [unavailable, setUnavailable] = useState(false);
-  const stopOnFailure = useCallback(() => {
-    setRun(null); setSelectedStep(undefined); setUnavailable(true); setCursor({row: 0, start: 0, paused: false});
-  }, []);
-  const rehearsing = !!run;
-  const [ready, setReady] = useState<{ run: typeof run; duration: number }>();
-  const begin = useCallback((duration: number, schedule?: ScheduleEnd) => {
-    if (!run || !schedule) return setReady({ run, duration });
-    const { steps, index } = run;
-    const last = index + 1 === steps.length;
-    // A short preview beat should land before the next scene, not speed up or loop the source.
-    schedule(Math.max(1800, steps[index][1], duration) + (last ? switchPause : 0), () => {
-      setRun(last ? null : { steps, index: index + 1 });
-    });
-  }, [run]);
-  useEffect(() => {
-    if (!run || ready?.run !== run) return;
-    const { steps, index } = run;
-    const dwell = steps[index][1] || ready.duration;
-    const last = index + 1 === steps.length;
-    const timer = window.setTimeout(() => setRun(last ? null : { steps, index: index + 1 }), dwell);
-    return () => window.clearTimeout(timer);
-  }, [ready, run]);
+  const templates = useMemo(() => spriteFlows(sprite.tracks.length, sprite.pack), [sprite.tracks.length, sprite.pack]);
+  const items = useMemo(() => library(extensions, {}, sprite), [sprite]);
+  const [selected, setScene] = useState(templates?.presets[0]);
+  const [run, setRun] = useState<Run | undefined>(() => templates && rehearse
+    ? { flow: templates.all, library: items, base: sprite } : undefined);
+  const [position, focus] = useState("n1");
+  const [error, fail] = useState("");
   const [expanded, setExpanded] = useState(!sprite.pack);
   const [cursor, setCursor] = useState({ row: initialRow, start: 0, paused: false });
   const [frame, setFrame] = useState(0);
   const { start, paused } = cursor;
-  const row = run ? run.steps[run.index][0] : cursor.row;
-  function play(steps: number[][]) {
-    setUnavailable(false);
-    const last = steps === all ? undefined : steps[steps.length - 1];
-    setSelectedStep(last);
-    setCursor({ row: last?.[0] ?? 0, start: 0, paused: false });
-    setRun({ steps, index: 0 });
+  const index = run?.flow.steps.findIndex(s => s.id === position) ?? 0;
+  const entry = run && run.flow === templates?.all ? templates.timeline[index - 1] : undefined;
+  const scene = entry?.flow ?? selected;
+  const sceneStep = entry?.id ?? position;
+  const active = run?.flow.steps[index];
+  const row = active?.kind === "play" ? items.get(active.action)!.row! : cursor.row;
+  function play(flow: Flow) {
+    fail("");
+    focus(flow.steps[1].id);
+    if (flow !== templates?.all) setScene(flow);
+    setRun({ flow, library: items, base: sprite });
   }
   const track = sprite.tracks[cursor.row];
   const count = track?.delays.length ?? 0;
@@ -133,38 +106,34 @@ export function SpritePreview({ sprite, title, status, disabled, onTrack, rehear
   const width = sprite.columns;
   const lines = variable ? Array.from({ length: Math.ceil(count / width) }, (_, i) => ({ r: row, offset: i * width }))
     : sprite.tracks.map((_, r) => ({ r, offset: 0 }));
-  function select(r?: number, step?: number[]) {
-    setSelectedStep(step);
-    setUnavailable(false); setRun(null); setCursor({ row: r ?? row, start: 0, paused: false });
-    if (r !== undefined) setCategory(r < roleCount ? 0 : guide.categories.findIndex(c => c.name === actorOf(r)));
+  function select(r: number, id = "") {
+    if (entry) setScene(entry.flow);
+    focus(id);
+    fail("");
+    setRun(undefined);
+    setCursor({ row: r, start: 0, paused: false });
+    setCategory(r < roleCount ? 0 : guide.categories.findIndex(c => c.name === actorOf(r)));
   }
   function pose(r: number) {
-    return <button key={r} aria-pressed={r === row} disabled={draft?.deleting || draft?.steps.length === maxSteps} onClick={() => {
-      if (!draft) return select(r);
-      const next = [r, 0];
-      setDraft({ ...draft, steps: [...draft.steps, next] });
-      select(r, next);
-    }}>{guide.clips[r].label}</button>;
+    return <button key={r} aria-pressed={r === row} onClick={() => select(r)}>{guide.clips[r].label}</button>;
   }
   const current = guide.clips[row];
-  const step = run ? run.steps[run.index] : selectedStep;
-  const editable = !draft && !run && !!track && category === 0;
+  const editable = !run && !!track && category === 0;
 
-  return <section className="pet-frame-preview" aria-label="动作预览" onKeyDown={event => {
-    if (!draft || event.key !== "Escape" || event.nativeEvent.isComposing) return;
-    event.stopPropagation();
-    event.currentTarget.querySelector<HTMLButtonElement>("[data-cancel-chain]")?.click();
-  }}>
+  return <section className="pet-frame-preview" aria-label="动作预览">
     <div className="pet-frame-layout">
       <div className="pet-sheet">
         <div className="pet-sheet-title">
           <h2>{title}</h2>
-          {unavailable ? <p role="alert">扩展动作加载失败，请重新试播联动</p> : <p role="status">{status}</p>}
+          {error ? <p role="alert">{error}</p> : <p role="status">{status}</p>}
         </div>
-        <SpriteFrame sprite={sprite} row={row} start={paused || start ? start : undefined} paused={paused} onFrame={run ? undefined : setFrame}
-          pace={sprite.pack && rehearsing ? "story" : undefined} onReady={rehearsing ? begin : undefined} onUnavailable={stopOnFailure} />
+        {run ? <Performance run={run} phase="idle" focus={focus} end={reason => {
+          select(reason || run.flow === templates?.all ? 0 : row, sceneStep);
+          if (reason) fail(reason);
+        }} /> : <SpriteFrame sprite={sprite} row={row} start={paused || start ? start : undefined} paused={paused}
+          onFrame={setFrame} onUnavailable={() => { select(0); fail("扩展动作加载失败，请重试"); }} />}
         <div className="pet-transport">
-          {run ? <button aria-label="停止连播" title="停止连播" onClick={() => select(row, step)}><Square /></button> :
+          {run ? <button aria-label="停止连播" title="停止连播" onClick={() => select(row, sceneStep)}><Square /></button> :
             <button aria-label={paused ? "播放" : "暂停"} title={paused ? "播放" : "暂停"}
               onClick={() => setCursor({ row, start: count ? Math.min(frame, count - 1) : frame, paused: !paused })}>
               {paused ? <Play /> : <Pause />}
@@ -172,15 +141,42 @@ export function SpritePreview({ sprite, title, status, disabled, onTrack, rehear
           <span>{friends && `${actorOf(row)} · `}{current.label}</span>
         </div>
         {run && <div className="pet-run-position">
-          <progress className="pet-run-progress" aria-label="连播进度" max={run.steps.length} value={run.index + 1} />
-          <span>{run.index + 1}/{run.steps.length}</span>
+          <progress className="pet-run-progress" aria-label="连播进度" max={run.flow.steps.length - 1} value={index} />
+          <span>{index}/{run.flow.steps.length - 1}</span>
         </div>}
-        {!draft && <p className="pet-action-info">{Array.from(guide.usage[row]).join("、") || "仅手动试播"}</p>}
+        <p className="pet-action-info">{Array.from(guide.usage[row]).join("、") || "仅手动试播"}</p>
       </div>
       <div className="pet-action-panel">
-        {hasSleep && <SpriteChains storageKey={chainKey(sprite.tracks.length, sprite.pack)} clips={guide.clips} friends={friends}
-          presets={sequences} all={all} row={row} step={step} playing={run?.steps} play={play} select={select}
-          draft={draft} setDraft={setDraft} disabled={disabled} />}
+        {templates && scene && <div className="pet-chains">
+          <div className="pet-action-heading">
+            <h3><Workflow aria-hidden="true" />动作模板</h3>
+            <div className="pet-chain-tools">
+              <button onClick={() => play(templates.all)} aria-pressed={run?.flow === templates.all}><ListVideo />动作连播</button>
+              {onArrange ? <button aria-haspopup="dialog" disabled={disabled} onClick={() => {
+                select(row, sceneStep);
+                onArrange(scene);
+              }}><Workflow />在工坊编排</button> : <p>启用精灵图后可在工坊编排</p>}
+            </div>
+          </div>
+          <div className="pet-sequences" role="group" aria-label="试播动作模板">
+            {[...templates.presets, ...templates.saved].map(flow =>
+              <button key={flow.template} aria-pressed={run?.flow === flow} data-scene={flow === scene}
+                onClick={() => play(flow)}><Play aria-hidden="true" />{flow.name}</button>)}
+          </div>
+          {templates.warning && <p role="status">{templates.warning}</p>}
+          <div className="pet-chain" role="group" aria-label="试播顺序">
+            {scene.steps.map((s, i) => {
+              if (s.kind !== "play") return null;
+              const item = items.get(s.action)!;
+              const r = item.row!;
+              return <div key={s.id}>
+                {i > 1 && <ChevronRight aria-hidden="true" />}
+                <button aria-label={`查看第 ${i} 步：${item.label}`} aria-current={sceneStep === s.id && row === r ? "step" : undefined}
+                  onClick={() => select(r, s.id)}>{friends && <small>{actorOf(r)}</small>}{item.label}</button>
+              </div>;
+            })}
+          </div>
+        </div>}
         {companion && <div className="pet-action-heading">
           <h3><LayoutGrid aria-hidden="true" />动作库</h3>
           {sprite.pack && <div className="pet-categories" role="group" aria-label="动作分类">

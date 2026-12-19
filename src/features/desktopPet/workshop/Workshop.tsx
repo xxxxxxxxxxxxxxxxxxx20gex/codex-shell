@@ -9,10 +9,11 @@ import { DesignChat } from "./DesignChat";
 import { errorMessage } from "../../../shared/errors";
 import { useDropPaths } from "../../../shared/useDropPaths";
 import type { PetState } from "../petController";
+import type { Sprite } from "../sprite";
 import { phases } from "../petRules";
 import { maxFlows, maxSteps, sequence, start, triggers, validateFlow, validatePlan, type Flow, type Plan, type Step } from "./graph";
 import { library, sheet, type Motion } from "./library";
-import { initialPlan, templates } from "./templates";
+import { initialPlan, openTemplate, templates } from "./templates";
 import { portable, readPlan, references, savePlan, unpack } from "./plans";
 import { arrange, create, insert, link, remove, type Link } from "./edit";
 import { Canvas, Poster, Stage } from "./Canvas";
@@ -22,12 +23,12 @@ import { Palette, type Drop } from "./Palette";
 import { Performance, type Run } from "./Performance";
 import "./workshop.css";
 
-type Props = { pet: PetState; close: () => void; askAgent?: PluginAgent };
+type Props = { pet: PetState; close: () => void; askAgent?: PluginAgent; template?: Flow; sprite?: Sprite };
 export default function Workshop(props: Props) {
   return <ReactFlowProvider><Editor {...props} /></ReactFlowProvider>;
 }
 type Snapshot = { plan: Plan; index: number };
-function Editor({ pet, close, askAgent }: Props) {
+function Editor({ pet, close, askAgent, template, sprite }: Props) {
   const graph = useReactFlow();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -50,12 +51,15 @@ function Editor({ pet, close, askAgent }: Props) {
   const dirty = plan !== saved;
   const [message, status] = useState("");
   const [error, fail] = useState("");
-  const [confirm, ask] = useState<"离开" | "恢复默认" | "删除工作流" | "导出分享" | "载入方案">();
+  const [confirm, ask] = useState<"离开" | "恢复默认" | "删除工作流" | "导出分享" | "载入方案" | "替换触发">();
   const history = useRef<{undo: Snapshot[]; redo: Snapshot[]}>({ undo: [], redo: [] });
   const request = useRef<AbortController | null>(null);
   const flow = plan.flows[index];
   const node = flow.steps.find(s => s.id === selected);
-  const items = useMemo(() => library(pet.clips, plan.media), [pet.clips, plan.media]);
+  const items = useMemo(() => library(pet.clips, plan.media, sprite), [pet.clips, plan.media, sprite]);
+  const event = start(flow);
+  const conflict = plan.flows.find(f => f !== flow && f.enabled && start(f).event === event.event &&
+    (event.event !== "clock" || start(f).time === event.time));
   const used = useMemo(() => references(plan), [plan]);
   const item = detail && items.get(detail);
   const usage = item ? [...used.get(item.id) ?? []] : [];
@@ -69,17 +73,29 @@ function Editor({ pet, close, askAgent }: Props) {
   useEffect(() => {
     let live = true;
     const controller = new AbortController();
-    void stageDog(controller.signal).then(value => { if (live) setBase(value); }, e => {
+    if (sprite?.pack) setBase(sprite);
+    else void stageDog(controller.signal).then(value => { if (live) setBase(value); }, e => {
       if (live) fail(`组合动作预览不可用：${errorMessage(e)}`);
     });
+    return () => { live = false; controller.abort(); };
+  }, [sprite]);
+  useEffect(() => {
+    let live = true;
     void Promise.all([readPlan("draft"), readPlan("active")]).then(([draft, applied]) => {
       if (!live) return;
       setActive(applied);
       const current = draft ?? applied ?? initialPlan();
       setPlan(current); setSaved(current);
+      if (template) {
+        const next = openTemplate(current, template);
+        if (next.plan !== current) history.current.undo.push({ plan: current, index: 0 });
+        setPlan(next.plan);
+        choose(next.index);
+        select(start(next.plan.flows[next.index]).id);
+      }
     }).catch(reason => { if (live) fail(errorMessage(reason)); }).finally(() => { if (live) setBusy(false); });
-    return () => { live = false; controller.abort(); request.current?.abort(); };
-  }, []);
+    return () => { live = false; request.current?.abort(); };
+  }, [template]);
   async function task(job: (signal: AbortSignal) => Promise<void>) {
     if (busy) return;
     const controller = new AbortController();
@@ -204,6 +220,8 @@ function Editor({ pet, close, askAgent }: Props) {
   }
   function confirmAction() {
     ask(undefined);
+    if (confirm === "替换触发") edit({ ...plan, flows: plan.flows.map(f =>
+      f === conflict ? { ...f, enabled: false } : f === flow ? { ...f, enabled: true } : f) });
     if (confirm === "离开") close();
     if (confirm === "载入方案") input.current?.click();
     if (confirm === "删除工作流") {
@@ -294,9 +312,12 @@ function Editor({ pet, close, askAgent }: Props) {
           edit({...plan, flows:[...plan.flows, sequence("新工作流", unbound ?? "clock", [])]}, plan.flows.length); select("s");
         }} />
         <CompactIconButton label="复制工作流" icon={<Copy />} disabled={plan.flows.length >= maxFlows} onClick={() => edit({ ...plan,
-          flows:[...plan.flows, {...flow, name: flow.name.slice(0,28) + " 副本", enabled:false}] }, plan.flows.length)} />
+          flows:[...plan.flows, {...flow, template:undefined, name: flow.name.slice(0,28) + " 副本", enabled:false}] }, plan.flows.length)} />
         <CompactIconButton label="删除工作流" icon={<Trash2 />} disabled={plan.flows.length < 2} onClick={() => ask("删除工作流")} />
-        <label><input type="checkbox" role="switch" checked={flow.enabled} onChange={e => update({...flow, enabled:e.target.checked})} />参与调度</label>
+        <label><input type="checkbox" role="switch" checked={flow.enabled} onChange={e => {
+          if (e.target.checked && conflict) ask("替换触发");
+          else update({...flow, enabled:e.target.checked});
+        }} />参与调度</label>
         <label>优先级<select value={flow.priority} onChange={e => update({...flow, priority:Number(e.target.value)})}>
           {Array.from({length:11}, (_,i) => <option key={i}>{i}</option>)}
         </select></label>
@@ -347,7 +368,8 @@ function Editor({ pet, close, askAgent }: Props) {
       </div></Stage.Provider>
     </div>
     {confirm && <div className="pw-confirm"><div>
-      <strong>{{"离开":"放弃未保存的更改？", "载入方案":"载入后会替换未保存的编辑。", "删除工作流":`删除「${flow.name}」？`,
+      <strong>{{"替换触发":`「${triggers[event.event]}」已绑定「${conflict?.name}」。停用它并改用「${flow.name}」？`,
+        "离开":"放弃未保存的更改？", "载入方案":"载入后会替换未保存的编辑。", "删除工作流":`删除「${flow.name}」？`,
         "导出分享":"文件包含引用的本地 GIF。请确认可以分享这些素材。", "恢复默认":"停用自定义工作流，保留已保存的草稿？"}[confirm]}</strong>
       <div className="pw-row"><button autoFocus onClick={() => ask(undefined)}>取消</button><button className="pet-apply" onClick={confirmAction}>确认{confirm}</button></div>
     </div></div>}

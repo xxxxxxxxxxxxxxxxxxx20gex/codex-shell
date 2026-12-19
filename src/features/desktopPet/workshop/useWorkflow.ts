@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { phases, type Clip } from "../petRules";
+import { dozeDelay, phases, type Clip } from "../petRules";
+import type { Sprite } from "../sprite";
 import type { Mood } from "../usePetReaction";
 import { critical, start, type Plan, type Trigger } from "./graph";
 import { library } from "./library";
@@ -10,7 +11,7 @@ type Live = Run & { event: Trigger };
 const sustained = new Set<Trigger>([...phases, "typing", "thinking"]);
 const outcomes = new Set<Trigger>(["turnCompleted", "turnInterrupted", "turnFailed"]);
 
-export function useWorkflow(clips: Clip[], enabled: boolean, { phase, reaction, typing, thinking }: Mood) {
+export function useWorkflow(clips: Clip[], enabled: boolean, { phase, reaction, typing, thinking }: Mood, sprite?: Sprite) {
   const [plan, setPlan] = useState<Plan>();
   const [run, show] = useState<Live>();
   const [visible, setVisible] = useState(false);
@@ -21,10 +22,10 @@ export function useWorkflow(clips: Clip[], enabled: boolean, { phase, reaction, 
   useEffect(() => watchPlan(setPlan), []);
   const configured = useMemo(() => {
     if (!plan || !enabled) return;
-    const items = library(clips, plan.media);
+    const items = library(clips, plan.media, sprite);
     const flows = plan.flows.filter(f => f.enabled && f.steps.every(s => s.kind !== "play" || items.has(s.action)));
     return { items, flows, events: new Set(flows.map(f => start(f).event)) };
-  }, [plan, clips, enabled]);
+  }, [plan, clips, enabled, sprite]);
   const stop = useCallback(() => {
     current.current = undefined;
     show(undefined);
@@ -37,12 +38,17 @@ export function useWorkflow(clips: Clip[], enabled: boolean, { phase, reaction, 
     const old = current.current;
     if (old && (old.flow === flow || (!critical(event) && !outcomes.has(event) && (critical(old.event) || old.flow.priority > flow.priority)))) return true;
     if (critical(phase) && !critical(event)) return false;
-    current.current = { flow, library: configured.items, event };
+    current.current = { flow, library: configured.items, event, base: sprite?.pack ? sprite : undefined };
     show(current.current);
     return true;
-  }, [configured, phase]);
+  }, [configured, phase, sprite]);
   const state = phase === "working" && thinking ? "thinking" : phase === "idle" && typing ? "typing" : phase;
   useLayoutEffect(stop, [configured, stop]);
+  useEffect(() => {
+    if (!configured?.events.has("doze") || state !== "idle") return;
+    const timer = window.setTimeout(() => trigger("doze"), dozeDelay);
+    return () => window.clearTimeout(timer);
+  }, [configured, state, trigger]);
   useLayoutEffect(() => {
     const old = current.current;
     if (!old || (outcomes.has(old.event) && phase === "idle")) return;
@@ -58,7 +64,8 @@ export function useWorkflow(clips: Clip[], enabled: boolean, { phase, reaction, 
   useEffect(() => {
     if (!configured) return;
     const old = current.current;
-    if (old && (old.event === "thinking" || old.event === "typing") && old.event !== state) stop();
+    if (old && ((old.event === "doze" && state !== "idle") ||
+      ((old.event === "thinking" || old.event === "typing") && old.event !== state))) stop();
     const respond = () => {
       const playing = current.current;
       if (playing && !sustained.has(playing.event)) return;

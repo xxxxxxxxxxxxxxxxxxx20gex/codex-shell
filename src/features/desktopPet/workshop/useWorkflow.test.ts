@@ -66,3 +66,25 @@ it("triggers on local time, hides on disable and cancels stale pending activity"
   expect(result.current.run).toBeUndefined();
   unmount(); expect(vi.getTimerCount()).toBe(0);
 });
+
+it("waits for ten continuous idle minutes, stops on input and ignores disabled chains", () => {
+  plan.flows = [sequence("打个盹", "doze", ["sprite:1", "sprite:6"])];
+  const {result,rerender,unmount} = mount();
+  const idle = {phase:"idle",reaction:null} as const;
+  rerender(idle);
+  tick(599_999);
+  expect(result.current.run).toBeUndefined();
+  rerender({...idle,typing:true});
+  tick(1000);
+  expect(result.current.run).toBeUndefined();
+  rerender(idle);
+  tick(600_000);
+  expect(result.current.run?.event).toBe("doze");
+  rerender({...idle,typing:true});
+  expect(result.current.run).toBeUndefined();
+  rerender({...idle, enabled:false});
+  tick(600_000);
+  expect(result.current.run).toBeUndefined();
+  unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});

@@ -47,20 +47,23 @@ export function Performance({ run, phase, end, focus, ready }: Props) {
         const item = run.library.get(step.action);
         if (!item) throw Error("动作已移除，请重新选择");
         timer = window.setTimeout(() => stop("动作读取超时，请重试"), 15000);
-        const sprite = item.row === undefined ? await sheet(item, signal)
-          : base ??= await sheet(run.library.get("sprite:0")!, signal);
+        const sprite = item.local ?? (item.row === undefined ? await sheet(item, signal)
+          : base ??= await sheet(run.library.get("sprite:0")!, signal));
         if (signal.aborted) return;
         if (base && !run.base) bases.set(run.library, base);
         const present = () => {
           prior = sprite;
           latest.current.ready?.();
-          setFrame({ sprite, row: item.row ?? 0, pace: step.direct ? "direct" : "auto", speed: step.speed,
+          const story = step.hold !== undefined && step.repeat === 1 && !step.direct && item.row !== undefined && !item.local;
+          setFrame({ sprite, row: item.row ?? 0, pace: step.direct ? "direct" : story ? "story" : "auto",
+            speed: story && step.speed === 100 ? undefined : step.speed,
             label: item.label, cut: step.direct, onUnavailable: () => stop(`无法加载「${item.label}」`),
             onReady(duration, schedule) {
               if (signal.aborted || current !== token) return;
               window.clearTimeout(timer);
-              const passes = Math.max(step.repeat, Math.ceil((step.hold ?? 0) / duration));
-              schedule?.(duration * passes, () => { if (current === token) void advance(); });
+              const dwell = story ? Math.max(duration, step.hold ?? 0)
+                : duration * Math.max(step.repeat, Math.ceil((step.hold ?? 0) / duration));
+              schedule?.(dwell, () => { if (current === token) void advance(); });
             } });
         };
         if (prior && prior !== sprite && !step.direct) {

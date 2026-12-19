@@ -63,6 +63,7 @@ export async function portable(plan: Plan, items: Map<string, Motion>) {
   for (const id of references(plan).keys()) {
     const item = items.get(id);
     if (!item) throw Error("请先替换缺失的动作");
+    if (item.local) throw Error("本地精灵图仅限本机使用，请先替换对应动作再分享");
     if (item.row !== undefined || (item.clip && curated.has(item.clip.name))) continue;
     const bytes = new Uint8Array(await (await source(item)).arrayBuffer());
     const key = await assetId(bytes);

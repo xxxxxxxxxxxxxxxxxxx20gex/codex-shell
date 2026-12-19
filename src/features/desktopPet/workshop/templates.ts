@@ -1,7 +1,6 @@
-import { companionPack, whitePack } from "../sprite";
-import { friendsPack } from "../dogLife";
-import { chainKey, loadChains, type ChainClip } from "../previewChains";
-import { sequence, type Plan } from "./graph";
+import { roleCount } from "../companion";
+import { spriteFlows } from "./spriteFlows";
+import { maxFlows, sequence, type Flow, type Plan } from "./graph";
 
 export function templates(): Plan {
   const work = sequence("陪伴工作", "working", ["sprite:1", "sprite:7"], 3);
@@ -22,15 +21,14 @@ export function templates(): Plan {
 export function initialPlan() {
   const plan = templates();
   for (const pack of ["friends-v1", "white-v1"] as const) {
-    const clips: ChainClip[] = (pack === "friends-v1" ? friendsPack : whitePack).clips;
-    const { chains } = loadChains(chainKey(companionPack.clips.length, pack), clips);
-    for (const chain of chains) {
-      const ids = chain.steps.map(([row]) => clips[row].tag ? `gif:${clips[row].tag}` : clips[row].name);
-      const flow = sequence(chain.name, "click", ids);
-      flow.enabled = false;
-      flow.steps.forEach((s, i) => { if (s.kind === "play") s.hold = chain.steps[i - 1][1]; });
-      plan.flows.push(flow);
-    }
+    plan.flows.push(...spriteFlows(roleCount, pack)!.saved);
   }
   return plan;
+}
+
+export function openTemplate(plan: Plan, template: Flow) {
+  const index = plan.flows.findIndex(flow => flow.template === template.template);
+  if (index >= 0) return { plan, index };
+  if (plan.flows.length >= maxFlows) throw Error(`工作流已满（${maxFlows} 条），请先移除一条再添加模板`);
+  return { plan: { ...plan, flows: [...plan.flows, template] }, index: plan.flows.length };
 }

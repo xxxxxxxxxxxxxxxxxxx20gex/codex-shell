@@ -83,34 +83,11 @@ export async function checkFriends(page, panel, button, choose, player) {
   await button('盖被子').click();
   await showing('盖被子');
   await cast('基础').click();
-  await button('新建').press('Enter');
-  await panel.getByRole('button',{name:'素材包',disabled:true}).waitFor({timeout:2000});
-  assert.equal(await cast('基础').getAttribute('aria-pressed'),'true');
-  const name = panel.getByLabel('动作链名称');
-  assert(await name.evaluate(el => document.activeElement === el));
-  await name.fill('午后');
-  assert(await button('保存').isDisabled());
-  await button('伸懒腰').click();
-  await cast('双狗').click();
-  await button('击掌').click();
-  await button('击掌').click();
-  await button('前移一步').click();
-  await button('前移一步').click();
-  await button('查看第 1 步：击掌').waitFor();
-  await button('后移一步').click();
-  await button('移除这一步').click();
-  await button('试播').click();
-  await showing('伸懒腰');
-  await showing('击掌');
-  await button('保存').click();
-  assert(await button('午后').evaluate(el=>document.activeElement===el));
-  await button('编辑').click();
-  await name.fill('一起工作');
-  await button('保存').click();
-  await panel.getByText(/名称已使用/).waitFor();
-  await name.press('Escape');
-  await button('午后').waitFor();
-  await button('动作连播').click();
+  assert.equal(await button('新建').count(),0);
+  await button('打个盹').press('Enter');
+  await showing('工作');
+  await button('停止连播').click();
+  await button('在工坊编排').waitFor();
   for (const [width,height] of [[1440,900],[1280,780],[1024,720],[900,700]]) {
     await page.setViewportSize({width,height});
     await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
@@ -133,7 +110,6 @@ export async function checkFriends(page, panel, button, choose, player) {
       await screenshot(panel,`${theme}-friends-${width}.png`);
     }
   }
-  await button('停止连播').click();
   await verifyPages(page);
   const pending = page.waitForEvent('download');
   await button('导出 PNG').click();
@@ -142,14 +118,9 @@ export async function checkFriends(page, panel, button, choose, player) {
   await button('取消预览').click();
   await choose('导入精灵图', file);
   await categories.waitFor();
-  await button('午后').click();
-  await button('查看第 2 步：击掌').press('Enter');
-  await button('编辑').click();
-  await button('删除动作链').click();
-  await button('取消删除').click();
-  await button('删除动作链').click();
-  await button('确认删除').click();
-  assert.equal(await button('午后').count(),0);
+  await button('打个盹').click();
+  await button('查看第 2 步：犯困').press('Enter');
+  await showing('犯困');
   await button('启用精灵图').click();
   const seen = name => player.locator(`canvas[aria-label="${name}"][aria-busy="false"]`).waitFor({timeout:8000});
   const send = kind => page.evaluate(event=>window.reportActivity(event),kind);

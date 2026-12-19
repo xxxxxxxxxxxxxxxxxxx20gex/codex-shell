@@ -51,7 +51,7 @@ export function designTools(original: Flow, items: Map<string, Motion>, selected
         default: throw Error("未知节点类型");
       }
     });
-    const next = { name: data.name ?? flow.name, priority: data.priority ?? flow.priority, enabled: flow.enabled, steps } as Flow;
+    const next = { ...flow, name: data.name ?? flow.name, priority: data.priority ?? flow.priority, steps } as Flow;
     validateFlow(next, true);
     const unchanged = next.steps.length === flow.steps.length && next.steps.every(s => {
       const old = flow.steps.find(t => t.id === s.id);

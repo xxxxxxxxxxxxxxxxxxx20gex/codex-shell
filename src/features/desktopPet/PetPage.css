@@ -148,7 +148,7 @@
 .pet-export { margin-right: auto; }
 .pet-frame-preview { margin-top: var(--space-2); border-top: 1px solid var(--border-subtle); font-variant-numeric: tabular-nums; }
 .pet-action-panel { min-width: 0; }
-.pet-page .pet-chain-tools [data-chain] { background: var(--surface-selected); color: var(--text-primary); font-weight: 500; }
+.pet-page .pet-chain-tools [aria-haspopup] { background: var(--surface-selected); color: var(--text-primary); font-weight: 500; }
 .pet-frame-preview .pet-frame-toggle { color: var(--text-secondary); font-weight: 500; padding-left: 0; }
 .pet-frame-preview button[aria-expanded=true] svg { transform: rotate(90deg); }
 .pet-frame-layout { display: grid; grid-template-columns: var(--pet-preview-width) minmax(0, 1fr); align-items: start; gap: var(--space-5); padding-top: var(--space-4); }
@@ -160,17 +160,11 @@
 .pet-transport button { flex: none; width: var(--control-height-compact); justify-content: center; padding: 0; }
 .pet-transport svg { fill: currentColor; width: 12px; height: 12px; }
 .pet-run-position { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--text-meta); }
-.pet-action-heading, .pet-sequences, .pet-categories, .pet-chain-editor, .pet-chain-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.pet-action-heading, .pet-sequences, .pet-categories, .pet-chain-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .pet-action-heading { justify-content: space-between; min-height: var(--control-height-compact); margin-bottom: var(--space-2); }
 .pet-action-heading h3 { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-title); font-weight: 600; margin: 0; }
 .pet-action-heading h3 svg { width: var(--icon-size); height: var(--icon-size); color: var(--text-secondary); }
 .pet-chains { padding-bottom: var(--space-4); margin-bottom: var(--space-4); border-bottom: 1px solid var(--border-subtle); }
-.pet-chain-editor input { flex: 1 1 9em; }
-.pet-chain-tools .pet-delete { margin-left: auto; }
-.pet-chains .pet-delete { color: var(--accent-danger); }
-.pet-chains > .pet-chain-tools { margin-top: var(--space-2); }
-.pet-chain-tools button[aria-label] { padding: 0; width: var(--control-height-compact); justify-content: center; }
-.pet-chain-tools p, .pet-chain-editor p { margin-right: var(--space-2); }
 .pet-sequences button { overflow-wrap: anywhere; max-width: 100%; }
 .pet-sequences svg { width: 11px; height: 11px; }
 .pet-action-panel button { min-height: var(--control-height-compact); }

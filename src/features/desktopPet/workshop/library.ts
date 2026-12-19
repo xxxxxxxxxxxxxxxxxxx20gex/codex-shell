@@ -1,15 +1,19 @@
 import { atlasClips } from "../dogAtlas";
 import { groupOf } from "../petCatalog";
 import { clipLabel, type Clip } from "../petRules";
-import { companionPack, columns, type Sprite } from "../sprite";
+import { companionPack, columns, spriteLabels, type Sprite } from "../sprite";
 import { gifBlob } from "../PetImage";
 import { decodeGifs } from "../gifSprite";
 import type { Plan } from "./graph";
 
-export type Motion = { id: string; label: string; actor: string; scene: string; clip?: Clip; row?: number; gif?: string };
+export type Motion = { id: string; label: string; actor: string; scene: string; clip?: Clip; row?: number; gif?: string; local?: Sprite };
 const extras = new Map(atlasClips.map(c => [c.tag, c]));
 
-export function library(clips: Clip[], media: Plan["media"]) {
+export function localId(count: number, row: number) {
+  return `local:${count}:${row}`;
+}
+
+export function library(clips: Clip[], media: Plan["media"], sprite?: Sprite) {
   const items = new Map<string, Motion>();
   for (const clip of clips) {
     const [actor, scene] = groupOf(clip);
@@ -21,6 +25,10 @@ export function library(clips: Clip[], media: Plan["media"]) {
   for (const { name, row, label } of companionPack.clips) {
     items.set(name, { id: name, label, actor: "小白", scene: "组合", row });
   }
+  if (sprite && !sprite.pack) sprite.tracks.forEach((_, row) => {
+    const id = localId(sprite.tracks.length, row);
+    items.set(id, { id, label: spriteLabels[row], actor: "本地精灵图", scene: "本机", row, local: sprite });
+  });
   for (const [id, { label, gif }] of Object.entries(media)) items.set(id, { id, label, actor: "自定义", scene: "随方案", gif });
   return items;
 }

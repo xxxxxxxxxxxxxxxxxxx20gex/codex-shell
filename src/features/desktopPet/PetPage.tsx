@@ -11,6 +11,7 @@ import { PetGallery, PetPicker } from "./PetGallery";
 import { PetImage } from "./PetImage";
 import { SpriteStudio } from "./SpriteStudio";
 import { PetContext } from "./petContext";
+import type { Flow } from "./workshop/graph";
 import "./PetPage.css";
 
 const Workshop = lazy(() => import("./workshop/Workshop"));
@@ -31,7 +32,7 @@ export default function PetPage({ onClose, askAgent }: PluginPageProps): ReactEl
   const [folder, setFolder] = useState(false);
   const [studio, setStudio] = useState<boolean>();
   const [offset, setOffset] = useState(0);
-  const [workshop, setWorkshop] = useState(false);
+  const [workshop, setWorkshop] = useState<{ template?: Flow }>();
   const editingSprite = studio ?? !!sprites.active;
   function switchView(sprite: boolean) {
     // Keep the visible switch anchored even when the new panel is shorter than the viewport.
@@ -89,7 +90,7 @@ export default function PetPage({ onClose, askAgent }: PluginPageProps): ReactEl
     <div className="workspace-page-content" style={{ minHeight: `calc(100% + ${offset}px)` }}>
       <header>
         <button className="pet-back" onClick={onClose}><ArrowLeft />返回会话</button>
-        {pet?.rules && <button className="pet-workshop" aria-haspopup="dialog" onClick={() => setWorkshop(true)}><Workflow aria-hidden="true" />桌宠工坊</button>}
+        {pet?.rules && <button className="pet-workshop" aria-haspopup="dialog" onClick={() => setWorkshop({})}><Workflow aria-hidden="true" />桌宠工坊</button>}
       </header>
       {pet && (pet.clips.length > 0 || pet.mode !== "off") && <div className="pet-setting">
         <h2>显示方式</h2>
@@ -118,7 +119,8 @@ export default function PetPage({ onClose, askAgent }: PluginPageProps): ReactEl
             </div>
           </div>
           {!!pet.clips.length && !editingSprite && add}
-          <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite} />
+          <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite}
+            onArrange={template => setWorkshop({ template })} />
         </section>
         {!!pet.clips.length && !editingSprite && folderActions}
         {!editingSprite && sprites.active && <div className="pet-row">
@@ -128,7 +130,9 @@ export default function PetPage({ onClose, askAgent }: PluginPageProps): ReactEl
         {!editingSprite && sprites.error && <p role="alert">{sprites.error}</p>}
       </>}
       {pet?.rules && <div hidden={editingSprite}><RuleEditor pet={pet} rules={pet.rules} /></div>}
-      {pet?.rules && workshop && <Suspense fallback={<p role="status">正在打开工坊…</p>}><Workshop pet={pet} askAgent={askAgent} close={() => setWorkshop(false)} /></Suspense>}
+      {pet?.rules && workshop && <Suspense fallback={<p role="status">正在打开工坊…</p>}>
+        <Workshop pet={pet} askAgent={askAgent} sprite={sprites.active} template={workshop.template} close={() => setWorkshop(undefined)} />
+      </Suspense>}
     </div>
   </section>;
 }

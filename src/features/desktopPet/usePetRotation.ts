@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { WorkspacePhase } from "@xizhou/plugin-api";
-import { isMealPreset, scheduledSlot, type Clip, type PetRules, type poolsFor } from "./petRules";
+import { dozeDelay, isMealPreset, scheduledSlot, type Clip, type PetRules, type poolsFor } from "./petRules";
 import { curated, picks } from "./petCatalog";
 import { usePetCue } from "./usePetCue";
 import { role } from "./companion";
@@ -12,7 +12,7 @@ const phaseSeconds = { working: 20, waitingOnApproval: 90, waitingOnUserInput: 1
 const workCycle = 45_000;
 
 export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetRules, phase: WorkspacePhase,
-  paused: boolean, typing: boolean, pick: (clips: Clip[]) => string, lastMeal: RefObject<string>, companion?: Sprite) {
+  paused: boolean, typing: boolean, pick: (clips: Clip[]) => string, lastMeal: RefObject<string>, companion?: Sprite, customDoze = false) {
   const { pools, initial, byName, idle, calm, themed } = library;
   const friends = companion?.pack === "friends-v1";
   const scene = useRef(0);
@@ -156,7 +156,7 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
 
   useEffect(() => {
     setResting("");
-    if (!daily || fixed || phase !== "idle" || !pools.doze.length) return;
+    if (customDoze || !daily || fixed || phase !== "idle" || !pools.doze.length) return;
     let rotate: number | undefined;
     const transitions: number[] = [];
     if (friends) {
@@ -164,7 +164,7 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
       transitions.push(window.setTimeout(() => {
         clear();
         setResting(`sprite:${day[scene.current].tired}`);
-      }, 595_000));
+      }, dozeDelay - 5000));
     } else if (companion) {
       // Finish one stretch and one yawn just before bedtime, not a full minute of yawning.
       let before = 0;
@@ -175,7 +175,7 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
         transitions.push(window.setTimeout(() => {
           if (companion.pack) clear();
           setResting(`sprite:${row}`);
-        }, 600_000 - before));
+        }, dozeDelay - before));
       }
     } else if (!library.customized("doze")) {
       for (const [after, tags] of [[180_000, picks.settle], [540_000, picks.tired]] as const) {
@@ -191,9 +191,9 @@ export function usePetRotation(library: ReturnType<typeof poolsFor>, rules: PetR
         if (friends) nextScene();
         nap();
       }, 180_000);
-    }, 600_000);
+    }, dozeDelay);
     return () => { window.clearTimeout(timer); window.clearInterval(rotate); transitions.forEach(id => window.clearTimeout(id)); };
-  }, [daily, fixed, phase, pools.doze, library, themed, play, pick, clear, companion, friends, nextScene]);
+  }, [customDoze, daily, fixed, phase, pools.doze, library, themed, play, pick, clear, companion, friends, nextScene]);
 
   const current = persistent ? phaseName : fixed ?? (resting || name);
   const story = cue ? cue.kind === "break" : !!resting && !pools.doze.some(c => c.name === resting);

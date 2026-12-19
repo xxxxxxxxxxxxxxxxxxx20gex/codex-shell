@@ -40,6 +40,7 @@ const companions: Partial<Record<Action, string[]>> = {
 };
 
 export const maxClipTime = 12_000;
+export const dozeDelay = 600_000;
 export function clipTime(duration: number, minimum = 1800) {
   if (!duration) return 3000;
   return Math.min(maxClipTime, duration * Math.min(3, Math.ceil(minimum / duration)));

@@ -10,7 +10,8 @@ import "@xyflow/react/dist/base.css";
 
 export const Stage = createContext<React.ComponentProps<typeof SpriteFrame>["sprite"] | undefined>(undefined);
 export function Poster({ item }: { item: Motion }) {
-  const base = useContext(Stage);
+  const stage = useContext(Stage);
+  const base = item.local ?? stage;
   if (item.gif) return <img src={`data:image/gif;base64,${item.gif}`} alt="" draggable={false} />;
   if (item.clip) return <PetImage clip={item.clip} poster />;
   if (base && item.row !== undefined) return <SpriteFrame sprite={base} row={item.row} thumbnail start={base.tracks[item.row].enter} />;

@@ -66,7 +66,7 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     const fresh = choices.filter(c => !history.includes(c.name));
     return fresh[Math.floor(Math.random() * fresh.length)].name;
   }, []);
-  const workflow = useWorkflow(gif.clips, !hidden && !pinned, { phase, reaction: reaction ?? null, typing, thinking });
+  const workflow = useWorkflow(gif.clips, !hidden && !pinned, { phase, reaction: reaction ?? null, typing, thinking }, sprite);
   const event = automatic && reaction && reaction !== dismissed && reaction !== workflow.consumed ? reaction : null;
   const action = useMemo(() => {
     if (!event) return;
@@ -81,7 +81,8 @@ export function PetPlayer({ sprite, phase = "idle", typing = false, thinking, re
     (phase === "idle" && typing) || (phase === "working" && !!thinking));
   const pondering = !!companion && phase === "working" && (linked ? steady : thinking);
   const listening = linked ? phase === "idle" && steady : typing;
-  const rotation = usePetRotation(library, rules, phase, hidden || !!workflow.run || !!pinned || !!action || !!cue || !!pondering, listening, pick, lastMeal ?? localMeal, companion);
+  const rotation = usePetRotation(library, rules, phase, hidden || !!workflow.run || !!pinned || !!action || !!cue || !!pondering,
+    listening, pick, lastMeal ?? localMeal, companion, workflow.events?.has("doze"));
   const [looking, setLooking] = useState<typeof cue>(null);
   const [noticed, setNoticed] = useState<typeof cue>(null);
   const chosen = cue && byName.get(cue.name);

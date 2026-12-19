@@ -10,6 +10,7 @@ import type { Clip } from "./petRules";
 import { SpritePreview } from "./SpritePreview";
 import type { SpriteStore } from "./useSprite";
 import { whiteDog } from "./whiteDog";
+import type { Flow } from "./workshop/graph";
 import type { SpritePack } from "./spriteTiming";
 
 type Draft = { sprite: Sprite; revision: number; row: number; rehearse: boolean };
@@ -57,10 +58,9 @@ function SpriteMenu({ label, menuLabel = label, icon, disabled, busy, children }
   </div>;
 }
 
-export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean }) {
+export function SpriteStudio({ clips, store, off, visible, onArrange }: { clips: Clip[]; store: SpriteStore; off: boolean; visible: boolean; onArrange: (flow: Flow) => void }) {
   const [draft, setDraft] = useState<Draft>();
   const [making, setMaking] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [sources, setSources] = useState<GifSources>([]);
   const [removing, setRemoving] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -72,7 +72,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   const importing = useRef<"portrait" | "sheet" | number>("portrait");
   const preview = draft?.sprite ?? store.saved;
   const busy = loading || store.busy;
-  const locked = busy || removing || editing;
+  const locked = busy || removing;
   if (!visible) return null;
   const active = off ? "桌宠已关闭" : `当前使用：${store.active ? artwork(store.active) : "GIF 表情"}`;
 
@@ -114,7 +114,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
   }
 
   const activePack = off ? undefined : store.active?.pack;
-  const disabled = removing || editing || making;
+  const disabled = removing || making;
   return <>
     <div className="pet-options pet-sources" role="group" aria-label="精灵图素材">
       <SpriteMenu label="素材包" menuLabel="试用素材包" icon={<Package />} disabled={disabled} busy={busy}>
@@ -156,7 +156,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
       {busy ? <p role="status">处理中…</p> : status && <p role="status">{status}</p>}
       {!making && preview && <>
         <SpritePreview key={`${preview.pack ?? preview.tracks.length}:${draft?.revision ?? 0}`} sprite={preview} rehearse={!!draft?.rehearse} initialRow={draft?.row ?? 0}
-          onReplace={pick} onEditing={setEditing}
+          onReplace={pick} onArrange={preview.pack || preview === store.active ? onArrange : undefined}
           title={artwork(preview)} status={draft ? `仅预览\n${active}` : !store.active ? `已保存\n${active}` : off ? "已选用，桌宠已关闭" : "使用中"} disabled={busy || removing}
           onTrack={(row, next) => {
             setStatus("");
@@ -164,7 +164,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
             tracks[row] = preview.pack ? { ...next, customTiming: true } : next;
             setDraft({ sprite: { ...preview, tracks }, row, revision: draft?.revision ?? 0, rehearse: false });
           }} />
-        {!editing && <footer>
+        <footer>
           <button className="pet-export" onClick={() => download(preview)}><Download />导出 PNG</button>
           {draft ? <button disabled={busy} onClick={() => { setDraft(undefined); setError(""); setStatus(""); }}>取消预览</button> : removing ? <>
             <p>仅删除本地副本，保留原文件。</p>
@@ -173,7 +173,7 @@ export function SpriteStudio({ clips, store, off, visible }: { clips: Clip[]; st
           </> : <button disabled={busy} onClick={() => setRemoving(true)}><Trash2 />移除精灵图</button>}
           {!removing && (draft || !store.active ? <button className="pet-apply" disabled={busy} onClick={() => commit(preview, true)}>
             {draft && store.saved ? "替换并启用" : "启用精灵图"}</button> : <button disabled={busy} onClick={() => commit(preview, false)}>切回 GIF</button>)}
-        </footer>}
+        </footer>
       </>}
     </div>
   </>;

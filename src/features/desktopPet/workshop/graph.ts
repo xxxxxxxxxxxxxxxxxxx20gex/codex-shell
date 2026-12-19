@@ -2,8 +2,8 @@ import { actions, phases } from "../petRules";
 import type { WorkspacePhase } from "@xizhou/plugin-api";
 
 export const triggers = {
-  ...Object.fromEntries(Object.entries(actions).filter(([key]) => key !== "wake" && key !== "doze")
-    .map(([key, [label]]) => [key, label])) as Record<Exclude<keyof typeof actions, "wake" | "doze">, string>,
+  ...Object.fromEntries(Object.entries(actions).filter(([key]) => key !== "wake")
+    .map(([key, [label]]) => [key, label])) as Record<Exclude<keyof typeof actions, "wake">, string>,
   idle: "待机", click: "单击", puzzled: "连续四击", thinking: "思考中", clock: "每天定时",
 };
 export type Trigger = keyof typeof triggers;
@@ -15,7 +15,7 @@ export type Step = { id: string; x: number; y: number; next?: string } & (
   { kind: "random"; chance: number; alt?: string } |
   { kind: "loop"; count: number; alt?: string }
 );
-export type Flow = { name: string; enabled: boolean; priority: number; steps: Step[] };
+export type Flow = { name: string; enabled: boolean; priority: number; steps: Step[]; template?: string };
 export type Plan = { version: 1; name: string; flows: Flow[]; media: Record<string, { label: string; gif: string }> };
 export const maxFlows = 48, maxSteps = 80;
 export const fork = (s: Step) => s.kind === "condition" || s.kind === "random" || s.kind === "loop";
@@ -54,7 +54,8 @@ function valid(s: Step): boolean {
 }
 
 export function validateFlow(flow: Flow, complete: boolean) {
-  if (!flow || !text(flow.name, 32) || !number(flow.priority, 0, 10) || typeof flow.enabled !== "boolean" ||
+  if (!flow || !text(flow.name, 32) || (flow.template !== undefined && !text(flow.template, 80)) ||
+    !number(flow.priority, 0, 10) || typeof flow.enabled !== "boolean" ||
     !Array.isArray(flow.steps) || flow.steps.length > maxSteps || !flow.steps.every(valid) || flow.steps.filter(s => s.kind === "start").length !== 1)
     throw Error("请检查工作流名称、触发和节点参数");
   const nodes = new Map(flow.steps.map(s => [s.id, s]));

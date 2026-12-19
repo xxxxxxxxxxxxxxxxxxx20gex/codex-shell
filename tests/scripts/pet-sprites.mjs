@@ -156,7 +156,7 @@ async function checkTransitions(page,panel,button,choose,player) {
   // The injected failure is the third action, after two full loops and their entrances.
   await showing('工作');
   await showing('睡觉');
-  await panel.getByRole('alert').filter({hasText:'扩展动作加载失败'}).waitFor({timeout:5500});
+  await panel.getByRole('alert').filter({hasText:'无法加载'}).waitFor({timeout:5500});
   assert.equal(await page.evaluate(()=>window.failNext),false);
   assert.equal(await panel.getByRole('progressbar').count(),0);
   await button('联动').click();
@@ -329,6 +329,7 @@ export async function checkSprites(page,overlay) {
   await panel.getByText(/循环第 3–6 帧/).waitFor();
   await button('工作链').click();
   await button('停止连播').click();
+  await panel.getByText('启用精灵图后可在工坊编排').waitFor();
   await button('取消预览').click();
   await choose('从立绘生成',await png('opaque'));
   await panel.getByText(/缺少透明背景/).waitFor();

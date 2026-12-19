@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { actorOf, atlasClips, baseSources, dog, pages } from "./dogAtlas";
-import { day, friendsGesture, friendsPack, sameCast, stories, thinkingRow, workShifts } from "./dogLife";
+import { day, friendsGesture, friendsPack, sameCast, thinkingRow, workShifts } from "./dogLife";
 import { role } from "./companion";
 import { curated, picks } from "./petCatalog";
 import { actionKeys, isMealPreset, poolsFor, type Clip } from "./petRules";
@@ -73,7 +73,6 @@ it("routes every action through live events, gestures, meals or scenes, without 
     reachable.add(clip.row);
   }
   expect(clips.filter(c => !reachable.has(c.row))).toEqual([]);
-  for (const { steps } of stories) for (const [row] of steps) expect(clips[row]).toBeDefined();
 });
 
 it("closes props before a partner joins and can reverse a half-finished arrival", () => {
