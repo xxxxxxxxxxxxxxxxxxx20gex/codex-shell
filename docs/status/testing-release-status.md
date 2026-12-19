@@ -39,7 +39,7 @@
 
 | 范围 | 验证依据 | 已验证与限制 |
 | --- | --- | --- |
-| Windows 任务栏图标 | 2026-12-12，`check-window-icon.ps1` | PowerShell 5 和 7 在真实 Debug 窗口验证小图标存在、大图标与 EXE 和源 ICO 逐像素一致，不代表 Explorer 固定项缓存已刷新。 |
+| Windows 图标 | 2026-12-19，`WindowTitleBar.test.tsx`、Chrome 构建预览、隔离 Debug、`check-window-icon.ps1` | 标题栏 5 项通过。18px 标识与标签页图标同源，双主题渲染一致，非透明实色像素最低对比度浅色 3.28、深色 3.13。16 份派生资源与重新生成结果一致（ICNS 按条目比较）。EXE 内 16、24、32、48、64、256px 六档与源 ICO 逐字节一致，窗口大图标与 EXE 及源 ICO 像素一致，小图标已核对。未验证系统固定图标、托盘实际绘制及安装包实装。 |
 | Edge 兼容性 | 2026-12-13、2026-12-14 | 覆盖未读菜单、当前会话审查／问答、MCP、侧聊、Soft Notebook、草稿、设置和技能。 |
 | 截图留存 | 2026-12-15，Chrome 四尺寸 | `test:soft-notebook-layout` 默认不落盘；`test:history-projects` 指定目录重复运行覆盖同名截图。图标脚本当日只复查编译。 |
 | 主题与共用界面 | 2026-12-15，`test:soft-notebook-layout` | Chrome 四尺寸深浅主题覆盖技能、详情、斜杠菜单、设置、空状态和 Portal；对比度、系统主题切换、焦点、Escape／外部点击、文字下限通过。技能列表检查更新、卸载、开关的键盘顺序及旧副本确认框的取消焦点和 Escape 返回，并在 360px 内容宽度下复查标题对齐、操作区命中及长名称。使用真实子组件与模拟 IPC，不代表 WebView2 端到端更新。 |

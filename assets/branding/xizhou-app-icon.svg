@@ -1,8 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="56" fill="#DCE9FA"/>
-  <path d="M106 118 128 76 173 122 143 134Z" fill="#537EB4"/>
-  <path d="M128 76 173 122 143 134Z" fill="#38649C"/>
-  <path d="M43 128 128 148 216 111Q221 109 219 115L195 160Q191 168 181 168H77Q69 168 64 161L39 134Q36 129 43 128Z" fill="#28548C"/>
-  <path d="M50 133 128 151 208 117" fill="none" stroke="#DCE9FA" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
-  <path d="M60 185Q88 192 108 189M151 190Q174 191 194 183" fill="none" stroke="#6D91BE" stroke-linecap="round" stroke-width="6"/>
+  <defs>
+    <linearGradient id="current" gradientUnits="userSpaceOnUse" x1="27" y1="158" x2="221" y2="49">
+      <stop offset="0" stop-color="#3B64CE"/>
+      <stop offset="1" stop-color="#408DC7"/>
+    </linearGradient>
+    <linearGradient id="arc" gradientUnits="userSpaceOnUse" x1="44" y1="142" x2="111" y2="17">
+      <stop offset="0" stop-color="#5388D8"/>
+      <stop offset="1" stop-color="#4266C3"/>
+    </linearGradient>
+    <linearGradient id="return" gradientUnits="userSpaceOnUse" x1="35" y1="207" x2="229" y2="98">
+      <stop offset="0" stop-color="#408DC7"/>
+      <stop offset="1" stop-color="#3B64CE"/>
+    </linearGradient>
+    <linearGradient id="reflection" gradientUnits="userSpaceOnUse" x1="212" y1="114" x2="145" y2="239">
+      <stop offset="0" stop-color="#5388D8"/>
+      <stop offset="1" stop-color="#4266C3"/>
+    </linearGradient>
+  </defs>
+  <path d="M14 152C14 56 100 0 174 20C185 23 184 36 173 38C122 48 94 68 74 97C120 75 169 89 214 44C221 37 231 43 227 53C193 132 90 83 35 160C28 169 14 166 14 152Z" fill="url(#current)"/>
+  <path d="M14 152C14 56 100 0 174 20C185 23 184 36 173 38C122 48 94 68 74 97C57 105 33 120 14 152Z" fill="url(#arc)"/>
+  <path d="M242 104C242 200 156 256 82 236C71 233 72 220 83 218C134 208 162 188 182 159C136 181 87 167 42 212C35 219 25 213 29 203C63 124 166 173 221 96C228 87 242 90 242 104Z" fill="url(#return)"/>
+  <path d="M242 104C242 200 156 256 82 236C71 233 72 220 83 218C134 208 162 188 182 159C199 151 223 136 242 104Z" fill="url(#reflection)"/>
 </svg>

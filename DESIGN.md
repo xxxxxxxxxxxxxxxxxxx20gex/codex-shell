@@ -7,7 +7,7 @@
 
 xizhou (栖舟) is a personal Windows AI development workstation. The interface must feel quiet, precise, and operational: optimized for long sessions, scanning, comparison, and repeated action. It is not a marketing surface, a dashboard of decorative cards, or a showcase for visual effects.
 
-**Studio Notebook** pairs pearl surfaces and soft violet actions in light mode with neutral black and gray layers in dark mode. Keep the mist-blue sailboat and optional pet distinctive without competing with the conversation.
+**Studio Notebook** pairs pearl surfaces and soft violet actions in light mode with neutral black and gray layers in dark mode. Keep the xizhou mark and optional pet distinctive without competing with the conversation.
 
 ### Design decisions
 
@@ -185,10 +185,9 @@ Radii:
 
 - User-facing Windows product metadata, installers, uninstall entries and newly created shortcuts use “栖舟”. Legacy installation registry keys and the application identifier are compatibility identities, not display names.
 
-- The xizhou application mark is the mist-blue sailboat in `assets/branding/xizhou-app-icon.svg`: a `#DCE9FA` rounded-square tile, a dark blue hull (`#28548C`), two folded-sail facets (`#537EB4`, `#38649C`), a thin cutwater and two offset wakes (`#6D91BE`). The final silhouette is hand-refined as vector artwork from the specified `gpt-image-2.6-flare` concept. Keep the off-center sail, rising bow, fine rim and separated wakes; they distinguish it from a generic centered paper-boat glyph at small sizes. No embedded raster, external resources, gradients or glow.
-- Preserve the broad boat silhouette, centered visual balance, rounded hull corners and visible sail fold. Keep the brand colors identical in both appearance modes, independent of UI semantic tokens; this does not change the workbench theme palette.
-- Title-bar branding uses the SVG master. Generate platform icons with `pnpm tauri icon assets/branding/xizhou-app-icon.svg`; do not hand-edit individual PNG, ICO, or ICNS derivatives or maintain a second raster master.
-- Keep the transparent corners and rounded-square silhouette intact so the mark remains legible in Windows taskbar, shortcut, and installer sizes.
+- The xizhou mark in `assets/branding/xizhou-app-icon.svg` pairs a boat and its reflection as two blue curves rotated 180° apart. Keep the rounded tips, open ends and rising channel recognizable in a single-color silhouette. Preserve transparency without a tile, outline, glow or embedded raster.
+- Keep the brand colors identical in both appearance modes, independent of UI semantic tokens. Check the silhouette against both title-bar surfaces at 18px and at 16px and 32px for Windows.
+- The title bar and browser tab share the SVG master. Generate platform icons with `pnpm tauri icon assets/branding/xizhou-app-icon.svg` in a temporary output directory (`-o <directory>`) and refresh the top-level files in `src-tauri/icons`. Do not hand-edit individual PNG, ICO, or ICNS derivatives or maintain a second raster master.
 - Before showing a Windows window, set its taskbar large icon from the executable's Tauri-generated ICO resource; the small window icon alone does not cover the running taskbar button. Keep both native icon roles aligned with the approved master.
 
 ## Controls
