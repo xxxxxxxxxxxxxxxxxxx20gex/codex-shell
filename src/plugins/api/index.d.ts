@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ComponentType, PropsWithChildren } from "react";
+import type { ComponentType, PropsWithChildren, ReactNode } from "react";
 
 // Type-only boundary. A separately built package needs no runtime import from the shell.
 export type WorkspacePhase = "working" | "waitingOnApproval" | "waitingOnUserInput" | "idle";
@@ -15,7 +15,11 @@ export type PluginTool = {
 export type PluginAgent = (request: {
   prompt: string; instructions: string; tools: PluginTool[]; signal: AbortSignal;
 }) => Promise<string>;
-export type PluginPageProps = { onClose: () => void; askAgent?: PluginAgent };
+export type PluginPageProps = {
+  onClose: () => void;
+  askAgent?: PluginAgent;
+  renderModelPicker?: (options: { scope: string; disabled: boolean }) => ReactNode;
+};
 export type PluginProviderProps = PropsWithChildren<{ subscribe: Subscribe }>;
 export type WidgetSlot = "welcome" | "conversationDock";
 

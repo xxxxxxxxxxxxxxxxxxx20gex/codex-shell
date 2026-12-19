@@ -1,9 +1,8 @@
-import { ArrowUp, ChevronDown, ChevronLeft, Link2, Maximize2, Minimize2, Square, X } from "lucide-react";
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowUp, ChevronLeft, Maximize2, Minimize2, Square, X } from "lucide-react";
+import { useRef, type FormEvent, type KeyboardEvent } from "react";
 import type { Model } from "../../generated/app-server/v2/Model";
 import { ComposerResizeHandle } from "../composer/ComposerResizeHandle";
-import { ModelQuickPicker } from "../models/ModelQuickPicker";
-import { modelIdDisplayName } from "../models/modelPresentation";
+import { ScopedModelPicker } from "../models/ScopedModelPicker";
 import { ConversationTimeline } from "../threads/ConversationTimeline";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import type { SideChat } from "./useSideChat";
@@ -20,12 +19,7 @@ interface Props {
 
 export function SideChatPanel({ chat, loadModels, maximized, onToggleMaximize, onClose, onBack }: Props) {
   const draft = chat.draft;
-  const [pickerOpen, setPickerOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const { modelId, reasoningEffort } = chat.modelSettings;
-  const model = modelIdDisplayName(modelId) || "选择模型";
-  const modelTitle = [chat.followsMain ? "跟随主对话" : "仅当前侧聊", model, reasoningEffort, chat.running && "下轮生效"].filter(Boolean).join(" · ");
 
   async function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -81,24 +75,8 @@ export function SideChatPanel({ chat, loadModels, maximized, onToggleMaximize, o
           placeholder={!chat.thread ? "正在准备侧聊…" : chat.running ? "可先起草，回复后再发送…" : "输入侧聊消息…"}
           disabled={!chat.thread} readOnly={chat.submitting} rows={2} />
         <div className="side-chat-composer-footer">
-          <div className="model-picker-anchor" onBlur={event => {
-            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPickerOpen(false);
-          }}>
-            <button type="button" className="model-button" ref={trigger} disabled={!chat.thread}
-              title={modelTitle} aria-label={`侧聊模型：${modelTitle}`} aria-haspopup="dialog" aria-expanded={pickerOpen}
-              onClick={() => setPickerOpen(open => !open)}>
-              {chat.followsMain && <Link2 aria-hidden="true" size={14} />}
-              <span>{model}</span>{reasoningEffort && <small>{reasoningEffort}</small>}
-              <ChevronDown className="chevron-icon" aria-hidden="true" />
-            </button>
-            {pickerOpen && <ModelQuickPicker settings={chat.modelSettings} loadModels={loadModels}
-              onChange={chat.setModelOverride} onClose={() => setPickerOpen(false)}
-              followMain={{ active: chat.followsMain, select: () => {
-                chat.setModelOverride(null);
-                setPickerOpen(false);
-                trigger.current?.focus();
-              } }} />}
-          </div>
+          <ScopedModelPicker scope="侧聊" settings={chat.modelSettings} loadModels={loadModels}
+            disabled={!chat.thread} running={chat.running} followsMain={chat.followsMain} onChange={chat.setModelOverride} />
           {chat.running ? (
             <button type="button" className="stop-button" onClick={() => void chat.interrupt()} title="停止侧边聊天" aria-label="停止侧边聊天"><Square aria-hidden="true" /></button>
           ) : (

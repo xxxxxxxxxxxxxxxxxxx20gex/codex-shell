@@ -36,9 +36,16 @@
   line-height: var(--space-5); font-size: var(--text-title); scrollbar-width: thin; overscroll-behavior: contain;
 }
 .pw-design textarea:focus-visible { outline: none; }
-.pw-design textarea::placeholder, .pw-design [role=status] { color: var(--text-secondary); }
-.pw-design [role=status] { font-size: var(--text-label); line-height: var(--control-height-compact); }
-.pw-design [role=status]:empty { display: none; }
+.pw-design textarea::placeholder, .pw-design-options > span { color: var(--text-secondary); }
+.pw-design-options { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
+.pw-design-options:has(.model-picker-anchor) { width: 30%; }
+.pw-design-options > span { flex: none; font-size: var(--text-label); line-height: var(--control-height-compact); }
+.pw-design-options > span:empty { display: none; }
+.pet-page .pw-design .model-button { height: var(--control-height-compact); gap: var(--space-1); padding-inline: var(--space-1); }
+.pw-design .model-button > small { display: none; }
+.pw-design .model-button svg { width: var(--icon-size-inline); }
+.pw-design .model-picker-popover { left: auto; right: 0; max-height: calc(100vh - 320px); overflow-y: auto; }
+.pet-page .pw-design .model-picker-options button { min-height: var(--control-height); overflow-wrap: anywhere; }
 .pet-page .pw-design :is(.pw-send,.pw-stop) { border-radius: 50%; background: var(--surface-raised); transition: none; }
 .pet-page .pw-design .pw-send:enabled { background: var(--surface-action); color: var(--text-on-action); }
 .pet-page .pw-design .pw-send:enabled:hover { box-shadow: inset 0 0 0 1px var(--accent-action); }

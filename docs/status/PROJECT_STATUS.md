@@ -1,7 +1,7 @@
 # 项目总状态
 
 - 当前阶段：Milestone 2 · P0 Windows 桌面编程工作台。
-- 最后更新：2026-12-18
+- 最后更新：2026-12-19
 
 ## 跨模块当前快照
 
@@ -16,7 +16,7 @@
 
 - **执行与配置**：React / Tauri 通过 stdio JSON-RPC 连接唯一执行核心 `codex app-server`。主窗[收起到后台与重复启动](ui-shell-status.md#窗口与设置)保留原进程，主动退出和更新安装共用[核心清理](runtime-status.md)。所有会话共用一个[激活渠道](model-config-status.md)，切换时重启内核；[会话权限](approvals-status.md)以 Core 回执为准，切换模型不重置权限。
 - **会话与文件**：[项目与线程](workspace-thread-status.md)负责恢复、分叉、排队、临时只读侧聊和文件预览；[时间线](timeline-status.md)呈现消息、工具过程、审批和[文件变更摘要](diff-status.md)。
-- **数据与扩展**：[运行目录](runtime-status.md)与官方 Codex 隔离，支持仅切换或校验复制后切换，迁移后可单独确认清理重复历史和粘贴图片；渠道密钥只存于 Windows Credential Manager；[可选凭证技能](credentials-status.md)另用明文文件。[技能与 MCP](agent-capabilities-status.md)由工作台管理，[内置 UI 插件](../plugin-development.md)可独立开发、随应用编译接入，不接入 Core 插件市场。栖舟提供[插件对话连接](../plugin-development.md#插件对话)，业务工具由插件定义。
+- **数据与扩展**：[运行目录](runtime-status.md)与官方 Codex 隔离，支持仅切换或校验复制后切换，迁移后可单独确认清理重复历史和粘贴图片；渠道密钥只存于 Windows Credential Manager；[可选凭证技能](credentials-status.md)另用明文文件。[技能与 MCP](agent-capabilities-status.md)由工作台管理，[内置 UI 插件](../plugin-development.md)可独立开发、随应用编译接入，不接入 Core 插件市场。栖舟提供[插件对话连接与独立选模](../plugin-development.md#插件对话)，业务工具由插件定义。
 
 ## 项目级风险
 
@@ -33,5 +33,5 @@
 
 ## 完整验证基线
 
-- 2026-12-18，`pnpm test:quality` 通过，100 个前端测试文件共 810 项、34 项高德离线、83 项 Rust（另 2 项按需运行），以及类型、静态分析和生产前端构建检查。
+- 2026-12-19，`pnpm test:quality` 通过，100 个前端测试文件共 814 项、34 项高德离线、83 项 Rust（另 2 项按需运行），以及类型、静态分析和生产前端构建检查。
 - [Debug 与协议验证](testing-release-status.md#当前验证基线)、[浏览器、桌面与技能离线专项](testing-release-status.md#专项覆盖与边界)独立执行。已发布内容以[发布记录](testing-release-status.md#最近发布)为准。

@@ -3,7 +3,7 @@ import { AppServerClient } from "./appServerClient";
 import { FakeTransport } from "./appServerClientTestSupport";
 import { ownsPluginThread, runPluginAgent } from "./pluginAgent";
 
-const settings = { modelId: "test-model", reasoningEffort: null, reasoningSummary: null, verbosity: null, serviceTier: "default" } as const;
+const settings = { modelId: "test-model", reasoningEffort: "high", reasoningSummary: null, verbosity: null, serviceTier: "default" } as const;
 const threadId = "private", turnId = "run";
 async function setup() {
   const transport = new FakeTransport();
@@ -16,10 +16,11 @@ async function setup() {
   const result = run();
   const last = () => transport.sent[transport.sent.length - 1];
   const request = last();
-  expect(request.params).toMatchObject({ ephemeral: true, permissions: ":read-only", approvalPolicy: "never", environments: [],
+  expect(request.params).toMatchObject({ model: settings.modelId, ephemeral: true, permissions: ":read-only", approvalPolicy: "never", environments: [],
     dynamicTools: [{ type: "function", name: "notes_edit", inputSchema: { type: "object" }, deferLoading: false }] });
   transport.emit({ id: request.id, result: { thread:{ id:threadId, ephemeral:true }, approvalPolicy:"never", sandbox:{type:"readOnly",networkAccess:false} } });
   await vi.waitFor(() => expect(last().method).toBe("turn/start"));
+  expect(last().params).toMatchObject({ model: settings.modelId, effort: settings.reasoningEffort, serviceTier: settings.serviceTier });
   expect(ownsPluginThread(client,threadId)).toBe(true);
   expect(ownsPluginThread(client,"main")).toBe(false);
   transport.emit({ id: last().id, result: { turn:{id:turnId} } });

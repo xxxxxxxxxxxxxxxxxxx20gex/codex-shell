@@ -12,7 +12,7 @@ interface Props {
   onChange: (settings: ModelSettings) => void;
   onDisplayName?: (displayName: string | null) => void;
   onAdvanced?: () => void;
-  followMain?: { active: boolean; select: () => void };
+  followMain?: { scope: string; active: boolean; select: () => void };
   onClose: () => void;
 }
 
@@ -43,7 +43,7 @@ export function ModelQuickPicker({ settings, loadModels, onChange, onDisplayName
     ?? (settings.reasoningEffort ? [{ reasoningEffort: settings.reasoningEffort, description: settings.reasoningEffort }] : []);
 
   return (
-    <div ref={rootRef} className="model-picker-popover" role="dialog" aria-label={followMain ? "侧聊模型选择" : "模型选择"}>
+    <div ref={rootRef} className="model-picker-popover" role="dialog" aria-label={`${followMain?.scope ?? ""}模型选择`}>
       <div className="model-picker-section">
         <span className="model-picker-label">模型</span>
         <div className="model-picker-options">

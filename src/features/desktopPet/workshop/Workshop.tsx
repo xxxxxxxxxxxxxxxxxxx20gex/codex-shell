@@ -3,7 +3,7 @@ import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { ArrowLeft, Check, Copy, Download, Import, LayoutList, Pencil, Play, Plus, Redo2, RotateCcw, Square, Trash2, Undo2, X } from "lucide-react";
 import { CompactIconButton } from "../../../shared/CompactIconButton";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { PluginAgent, WorkspacePhase } from "@xizhou/plugin-api";
+import type { PluginPageProps, WorkspacePhase } from "@xizhou/plugin-api";
 import { Sparkles } from "lucide-react";
 import { DesignChat } from "./DesignChat";
 import { errorMessage } from "../../../shared/errors";
@@ -23,12 +23,12 @@ import { Palette, type Drop } from "./Palette";
 import { Performance, type Run } from "./Performance";
 import "./workshop.css";
 
-type Props = { pet: PetState; close: () => void; askAgent?: PluginAgent; template?: Flow; sprite?: Sprite };
+type Props = Pick<PluginPageProps, "askAgent" | "renderModelPicker"> & { pet: PetState; close: () => void; template?: Flow; sprite?: Sprite };
 export default function Workshop(props: Props) {
   return <ReactFlowProvider><Editor {...props} /></ReactFlowProvider>;
 }
 type Snapshot = { plan: Plan; index: number };
-function Editor({ pet, close, askAgent, template, sprite }: Props) {
+function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: Props) {
   const graph = useReactFlow();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -45,7 +45,7 @@ function Editor({ pet, close, askAgent, template, sprite }: Props) {
   const [playing, focus] = useState<string>();
   const [detail, inspect] = useState<string>();
   const [busy, setBusy] = useState(true);
-  const [designing, design] = useState(false);
+  const [designing, design] = useState(true);
   const designButton = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState(plan);
   const dirty = plan !== saved;
@@ -255,7 +255,7 @@ function Editor({ pet, close, askAgent, template, sprite }: Props) {
       if (tools) { e.preventDefault(); tools.focus({ preventScroll: true }); }
       return;
     }
-    if (target.closest("input,select,textarea,[contenteditable=true]")) return;
+    if (target.closest("input,select,textarea,[contenteditable=true],.pw-design")) return;
     if (e.key === "Delete" && !detail && !panelRun) {
       const focused = target.closest<HTMLElement>(".react-flow__node");
       if (focused && focused.dataset.id !== selected) return;
@@ -356,7 +356,7 @@ function Editor({ pet, close, askAgent, template, sprite }: Props) {
             <CompactIconButton label="关闭预览" icon={<X />} onClick={() => { end(); inspect(undefined); }} />
           </div>}
         </Canvas>
-        {askAgent && designing && <DesignChat ask={askAgent} plan={plan} index={index} selected={selected} items={items}
+        {askAgent && designing && <DesignChat ask={askAgent} renderModelPicker={renderModelPicker} plan={plan} index={index} selected={selected} items={items}
           blocked={busy || !!confirm} close={() => { design(false); designButton.current?.focus(); }} apply={(next, playNow) => {
             inspect(undefined); select(undefined);
             if (next !== flow) {

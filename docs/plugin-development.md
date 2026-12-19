@@ -46,7 +46,8 @@ export const notes = {
 
 类型包 1.5 起，主窗页面可在用户主动提交时调用 `askAgent({ prompt, instructions, tools, signal })`，返回本轮助手文本。宿主负责连接和回合生命周期，插件负责定义业务操作。未提供该能力时保留手工操作。仅可信编译期插件可用，不向主聊天、侧聊、挂件或独立窗口全局注册工具。
 
-- 宿主复用当前模型，按次创建只读临时线程，不继承主会话历史。每个客户端同时限一次插件请求；回合等待 120 秒，最多 12 次插件工具调用。协议归属和释放见[客户端状态](status/app-server-client-status.md)。
+- 默认跟随主对话。类型包 1.6 起，页面可渲染 `renderModelPicker?.({ scope: "编排", disabled: pending })`。宿主管理当前页的选模、推理强度和渠道隔离；插件不读取渠道配置，也不向 `askAgent` 传入模型参数。选择器缺失时仍可用默认模型。
+- 提交时按当前选择创建只读临时线程，不继承主会话历史。每个客户端同时限一次插件请求；回合等待 120 秒，最多 12 次插件工具调用。协议归属和释放见[客户端状态](status/app-server-client-status.md)。
 - 插件提供带业务前缀的 `PluginTool`：`name`、`description`、`inputSchema` 和同步 `call(unknown): string`。回调自行校验参数；抛出可修正的错误时宿主返回失败结果给模型。不要在回调里直接写入正式配置，先更新临时副本，成功结束且原数据未变再合并。模型文本不作为执行指令或操作成功的依据。
 - 只发送任务所需数据，避免文件内容、路径和凭据。用户取消、页面卸载、目标切换和并发手改都应中止 `AbortSignal` 并丢弃迟到结果。测试需要覆盖失败、撤销、跨线程隔离及释放。参考[工具定义](../src/features/desktopPet/workshop/designTools.ts)和[调用方](../src/features/desktopPet/workshop/DesignChat.tsx)。
 

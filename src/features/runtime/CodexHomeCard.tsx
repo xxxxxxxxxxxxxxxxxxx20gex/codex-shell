@@ -155,7 +155,7 @@ function StorageCleanup({ path, disabled }: Pick<Props, "path" | "disabled">) {
   }
 
   return <>
-    <button className="secondary-button danger-button" disabled={disabled || busy} onClick={() => void check(null)}>清理原目录</button>
+    <button className="secondary-button danger-entry" disabled={disabled || busy} onClick={() => void check(null)}>清理原目录</button>
     <dialog ref={dialog} className="storage-dialog" aria-labelledby="cleanup-title" onKeyDown={event => event.stopPropagation()}
       onCancel={event => { if (busy && summary) event.preventDefault(); }}>
       <h3 id="cleanup-title">清理原目录</h3>

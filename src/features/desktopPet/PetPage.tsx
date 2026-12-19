@@ -16,7 +16,7 @@ import "./PetPage.css";
 
 const Workshop = lazy(() => import("./workshop/Workshop"));
 
-export default function PetPage({ onClose, askAgent }: PluginPageProps): ReactElement {
+export default function PetPage({ onClose, askAgent, renderModelPicker }: PluginPageProps): ReactElement {
   const { pet, sprites, setManaging } = useContext(PetContext)!;
   useEffect(() => {
     setManaging(true);
@@ -131,7 +131,7 @@ export default function PetPage({ onClose, askAgent }: PluginPageProps): ReactEl
       </>}
       {pet?.rules && <div hidden={editingSprite}><RuleEditor pet={pet} rules={pet.rules} /></div>}
       {pet?.rules && workshop && <Suspense fallback={<p role="status">正在打开工坊…</p>}>
-        <Workshop pet={pet} askAgent={askAgent} sprite={sprites.active} template={workshop.template} close={() => setWorkshop(undefined)} />
+        <Workshop pet={pet} askAgent={askAgent} renderModelPicker={renderModelPicker} sprite={sprites.active} template={workshop.template} close={() => setWorkshop(undefined)} />
       </Suspense>}
     </div>
   </section>;

@@ -34,6 +34,16 @@ try {
     const {PluginHost,pluginPages,PluginSlot,reportActivity}=await import('/tests/scripts/plugin-fixture.ts');
     window.reportActivity=reportActivity;
     const PetSettings=pluginPages.find(p=>p.id==='pet').Panel;
+    const {AgentPluginPage}=await import('/src/plugins/AgentPluginPage.tsx');
+    const settings={modelId:'main-model',reasoningEffort:'low',serviceTier:'priority'};
+    const loadModels=async()=>{
+      window.catalogReads=(window.catalogReads??0)+1;
+      if(!window.catalogReady) throw Error('offline');
+      return ['main-model','workshop-model','custom-'+'long'.repeat(18)].map(model=>({
+        id:model,model,defaultReasoningEffort:'medium',serviceTiers:[],
+        supportedReasoningEfforts:['medium','high'].map(reasoningEffort=>({reasoningEffort}))
+      }));
+    };
     window.isTauri=true;
     const callbacks=new Map(), events=new Map();
     let id=0;
@@ -76,7 +86,9 @@ try {
     window.mount=(label,count=0)=>root.render(h(React.StrictMode,null,h(PluginHost,{label,key:window.clips.length},
       h('div',{className:'app-shell',style:{display:'block'}},count===-1 ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'桌宠'),
-          h(PetSettings,{onClose:()=>window.mount('main'),askAgent:window.askAgent})) : count ?
+          window.askAgent ? h(AgentPluginPage,{Panel:PetSettings,onClose:()=>window.mount('main'),
+            askAgent:window.askAgent,channelId:'example',settings,loadModels}) :
+            h(PetSettings,{onClose:()=>window.mount('main')})) : count ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'你好'),
           h(ConversationTimeline,{turns:turns.slice(0,count),running:false}),h(PluginSlot,{slot:'conversationDock'}),
           h('div',{className:'composer-wrap'},h('div',{className:'composer'},h('textarea',{placeholder:'描述任务'}),h('div',{className:'composer-toolbar'})))) :

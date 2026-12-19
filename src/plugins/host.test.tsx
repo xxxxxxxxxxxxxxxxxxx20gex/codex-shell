@@ -7,6 +7,8 @@ import type { PluginPageProps, PluginProviderProps, ShellPlugin } from "./api";
 import { createPluginHost, PluginSlot } from "./host";
 import { reportActivity, useComposerActivity, watchActivity } from "./workspaceActivity";
 import { rejected } from "./registry";
+import { AgentPluginPage } from "./AgentPluginPage";
+import { appendOpenAiBuiltinModels, defaultConversation } from "../features/models/channels";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -52,6 +54,36 @@ const clock = {
   page: { label: "时钟", Icon: Notebook, Panel: () => <div>时钟设置</div> },
   widgets: { welcome: () => <span>时间</span> },
 } as const satisfies ShellPlugin;
+
+it("scopes a plugin model to its page and channel without replacing the draft or changing main settings", async () => {
+  const agent = vi.fn(async () => "done");
+  const request = { prompt: "test", instructions: "", tools: [], signal: new AbortController().signal };
+  function Panel({ askAgent, renderModelPicker }: PluginPageProps) {
+    return <><input aria-label="草稿" />{renderModelPicker?.({ scope: "笔记", disabled: false })}
+      <button onClick={() => void askAgent?.(request)}>发送</button></>;
+  }
+  const { PluginHost, pluginPages } = createPluginHost([{ ...notes, page: { ...notes.page, Panel } }]);
+  const catalog = appendOpenAiBuiltinModels([]);
+  const loadModels = vi.fn(async () => catalog);
+  const page = (channelId: string, modelId: string) => <PluginHost label="main">
+    <AgentPluginPage Panel={pluginPages[0].Panel} onClose={vi.fn()} channelId={channelId}
+      settings={{ ...defaultConversation(), modelId }} loadModels={loadModels} askAgent={agent} />
+  </PluginHost>;
+  const view = render(page("a", "main"));
+  const draft = screen.getByLabelText("草稿");
+  fireEvent.change(draft, { target: { value: "保留" } });
+  expect(loadModels).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /笔记模型：跟随主对话/ }));
+  fireEvent.click(await screen.findByRole("button", { name: catalog[0].model }));
+  view.rerender(page("a", "changed"));
+  fireEvent.click(screen.getByText("发送"));
+  expect(agent).toHaveBeenLastCalledWith(request, expect.objectContaining({ modelId: catalog[0].model }));
+  view.rerender(page("b", "another"));
+  expect(screen.getByDisplayValue("保留")).toBe(draft);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByText("发送"));
+  expect(agent).toHaveBeenLastCalledWith(request, expect.objectContaining({ modelId: "another" }));
+});
 
 it("registers two plugins, keeps the first on conflicts and rejects reserved routes and unsupported API versions", () => {
   expect(rejected).toEqual([]);

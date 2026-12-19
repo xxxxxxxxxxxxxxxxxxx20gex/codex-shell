@@ -1,7 +1,7 @@
 # 栖舟 · xizhou Design Standard
 
 > Status: Studio Notebook contract v3. Applies to all workbench surfaces and both appearance modes.
-> Last updated: 2026-12-17.
+> Last updated: 2026-12-19.
 
 ## Product Character
 
@@ -128,7 +128,7 @@ Rules:
 - In light mode the soft violet fill appears once per local action group. Lavender active text and selected surfaces do not become filled primary buttons.
 - Text contrast must meet WCAG AA against its actual surface.
 - Reserve pure white and black for defined roles such as the light panel and sketch canvas. Avoid decorative gradients, glows and large tinted backgrounds.
-- Destructive controls stay neutral until hover or confirmation, then use danger semantics.
+- Keep destructive entry points neutral at rest; use danger on hover or keyboard focus, and persist it on the final destructive confirmation. See [settings actions](#settings-actions).
 
 ### Appearance modes
 
@@ -196,7 +196,7 @@ Radii:
 - `primary`: `--surface-action` with `--text-on-action`, soft violet in light and pale gray in dark; one per action group. The sidebar new-conversation action uses a quiet raised surface and primary text, with the selected surface on hover or keyboard focus; do not use the bright primary fill across the navigation row.
 - `secondary`: borderless text action with a neutral hover surface, except for [settings actions](#settings-actions).
 - `ghost`: transparent until hover; default for toolbar and row actions.
-- `danger`: neutral by default, danger color on hover and in confirmation. In settings, label destructive text actions explicitly and use a danger outline before hover.
+- `danger`: distinguish the entry point from the action that commits an irreversible change. Never rely on color alone to communicate the consequence.
 - All variants share the same typography, icon geometry, focus ring, and disabled behavior.
 - Text buttons use sentence-case action labels. Icon buttons use familiar symbols without redundant visible text.
 - Binary switches use a compact 32px by 20px rounded track and a 16px circular thumb; `--surface-accent` denotes enabled (light lavender in light, neutral gray in dark), neutral selected surface denotes disabled. Keep this fill separate from readable accent text (`--accent-action`). An unavailable feature must not show an enabled-looking switch; provide its prerequisite action or explain its availability instead.
@@ -204,6 +204,7 @@ Radii:
 
 ### Settings Actions
 
+- Keep previews and delete icons neutral until hover or keyboard focus. Only the final destructive text action (e.g. 永久清理 or 确认删除) uses a persistent danger label and outline. Place the consequence next to that decision.
 - In settings and advanced settings, align the name and read-only state at the left and actions at the right. Keep descriptions and consequences below the name. Put group actions in the group heading and item actions in the affected row. Use one subtle outline per group, with internal dividers rather than nested cards.
 - Use outlined 28px secondary actions in rows. Reserve the filled action for the preferred commit; align Cancel and Save on the right at 32px and keep independent checks on the left. Icon-only edit and delete remain compact ghost controls with accessible names. Distinguish a selected option with a check or inset outline, not just a different text color.
 - Keep frequent actions anchored at the trailing edge; insert conditional actions before them in both visual and keyboard order. Reserve room for pending labels and asynchronous statistics. Wrap long values or feedback below the row, never between its actions. Verify positions before and after loading, on failure and on retry.

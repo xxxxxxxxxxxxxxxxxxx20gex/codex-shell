@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Sparkles, Square, X } from "lucide-react";
-import type { PluginAgent } from "@xizhou/plugin-api";
+import type { PluginAgent, PluginPageProps } from "@xizhou/plugin-api";
 import { CompactIconButton } from "../../../shared/CompactIconButton";
 import { errorMessage } from "../../../shared/errors";
 import { designTools } from "./designTools";
@@ -8,11 +8,12 @@ import type { Motion } from "./library";
 import type { Flow, Plan } from "./graph";
 
 type Props = {
+  renderModelPicker?: PluginPageProps["renderModelPicker"];
   ask: PluginAgent; plan: Plan; index: number; items: Map<string, Motion>; selected?: string;
   blocked: boolean; close: () => void; apply: (next: Flow, preview: boolean) => void;
 };
 
-export function DesignChat({ ask, plan, index, items, selected, blocked, close, apply }: Props) {
+export function DesignChat({ ask, renderModelPicker, plan, index, items, selected, blocked, close, apply }: Props) {
   const [text, setText] = useState("");
   const [reply, setReply] = useState<{ flow: Flow; message: string }>();
   const [error, fail] = useState("");
@@ -58,7 +59,7 @@ export function DesignChat({ ask, plan, index, items, selected, blocked, close, 
     }
   }
   return <form className="pw-design" onSubmit={e => { e.preventDefault(); void send(); }} onKeyDown={e => {
-    if (e.nativeEvent.isComposing) return;
+    if (e.defaultPrevented || e.nativeEvent.isComposing) return;
     if (e.key === "Escape") { e.preventDefault(); if (pending) cancel(); else close(); }
   }}>
     {error && <p role="alert">{error}</p>}
@@ -72,7 +73,10 @@ export function DesignChat({ ask, plan, index, items, selected, blocked, close, 
         if (!e.repeat) e.currentTarget.form?.requestSubmit();
       }}
       onChange={e => { setText(e.target.value); fail(""); setReply(undefined); }} />
-    <span role="status">{pending ? "编排中…" : reply?.flow === flow && reply.message}</span>
+    <div className="pw-design-options">
+      <span role="status">{pending ? "编排中…" : reply?.flow === flow && reply.message}</span>
+      {renderModelPicker?.({ scope: "编排", disabled: pending || blocked })}
+    </div>
     {pending ? <CompactIconButton key="stop" className="pw-stop" label="停止编排" icon={<Square />} onClick={e => { e.preventDefault(); cancel(); }} /> :
       <CompactIconButton label="发送编排要求" title="发送编排要求 (Enter) · 换行 (Shift+Enter)" type="submit" icon={<ArrowUp />} disabled={!text.trim()} className="pw-send" />}
     <CompactIconButton label="关闭 AI 编排" icon={<X />} onClick={close} />

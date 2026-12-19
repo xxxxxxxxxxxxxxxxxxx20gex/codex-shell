@@ -554,9 +554,9 @@ export function useAgentSession(
   const runningThreadIds = new Set(runningTurns.keys());
 
   return {
-    askPluginAgent: async (request: Parameters<PluginAgent>[0]) => {
-      if (!settingsReady || !settings.modelId) throw Error("请先在设置中选择可用模型");
-      return runPluginAgent(await ensureConnected(), settings, request);
+    askPluginAgent: async (request: Parameters<PluginAgent>[0], model: ModelSettings) => {
+      if (!settingsReady || !model.modelId) throw Error("请先在设置中选择可用模型");
+      return runPluginAgent(await ensureConnected(), model, request);
     },
     acquireRuntimeChange: () => {
       if (hasRunningTurns() || submitting || sideChat.anySubmitting) throw new Error("有任务正在执行或提交，请完成后再试");
