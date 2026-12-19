@@ -6,8 +6,8 @@ import { PluginBoundary, PluginFailure } from "./PluginBoundary";
 import { watchActivity } from "./workspaceActivity";
 import "./host.css";
 
-type PageTarget = PluginPageProps & { id: string; node: HTMLElement };
-type Targets = Partial<Record<WidgetSlot, HTMLElement | null>> & { page?: PageTarget | null };
+type PageTarget = PluginPageProps & { node: HTMLElement };
+type Targets = Partial<Record<WidgetSlot, HTMLElement | null>> & { pages: Map<string, PageTarget> };
 const Outlets = createContext<React.Dispatch<React.SetStateAction<Targets>> | null>(null);
 
 export function PluginSlot({ slot }: { slot: WidgetSlot }) {
@@ -18,7 +18,7 @@ export function PluginSlot({ slot }: { slot: WidgetSlot }) {
   return <div ref={ref} className={`plugin-slot plugin-${slot}`} />;
 }
 
-function PageOutlet({ id, onClose, askAgent, renderModelPicker }: PluginPageProps & { id: string }) {
+function PageOutlet({ id, active = true, setRetained, onClose, askAgent, renderModelPicker }: PluginPageProps & { id: string }) {
   const set = useContext(Outlets);
   const close = useRef(onClose);
   close.current = onClose;
@@ -26,10 +26,15 @@ function PageOutlet({ id, onClose, askAgent, renderModelPicker }: PluginPageProp
   agent.current = askAgent;
   const available = !!askAgent;
   const ref = useCallback((node: HTMLDivElement | null) => {
-    set?.(prev => ({ ...prev, page: node && { id, node, renderModelPicker, onClose: () => close.current(),
-      askAgent: available ? request => agent.current!(request) : undefined } }));
-  }, [id, set, available, renderModelPicker]);
-  return <div className="plugin-page-outlet" ref={ref} />;
+    set?.(prev => {
+      const pages = new Map(prev.pages);
+      if (node) pages.set(id, { node, active, setRetained, renderModelPicker, onClose: () => close.current(),
+        askAgent: available ? request => agent.current!(request) : undefined });
+      else pages.delete(id);
+      return { ...prev, pages };
+    });
+  }, [id, set, active, setRetained, available, renderModelPicker]);
+  return <div className="plugin-page-outlet" ref={ref} hidden={!active} inert={!active} />;
 }
 
 // Commit the loader above its Suspense boundary. Only an error retry or a new mount
@@ -43,12 +48,13 @@ function PluginView<P extends object>({ entry, props }: { entry: PluginEntry<P>;
 // Each provider owns only its own portals. The application is never its child.
 function PluginTree({ plugin, targets }: { plugin: ShellPlugin; targets: Targets }) {
   const { Provider, page, widgets } = plugin;
-  const target = targets.page?.id === plugin.id ? targets.page : null;
+  const target = targets.pages.get(plugin.id);
   const failedPage = (retry: () => void) => target && createPortal(
     <PluginFailure retry={retry} onClose={target.onClose} />, target.node);
   const views = <>
     {page && target && createPortal(<PluginBoundary fallback={retry => <PluginFailure retry={retry} onClose={target.onClose} />}>
-      <PluginView entry={page.Panel} props={{ onClose: target.onClose, askAgent: target.askAgent, renderModelPicker: target.renderModelPicker }} />
+      <PluginView entry={page.Panel} props={{ active: target.active, setRetained: target.setRetained,
+        onClose: target.onClose, askAgent: target.askAgent, renderModelPicker: target.renderModelPicker }} />
     </PluginBoundary>, target.node)}
     {(["welcome", "conversationDock"] as const).map(slot => {
       const Widget = widgets?.[slot];
@@ -62,7 +68,7 @@ function PluginTree({ plugin, targets }: { plugin: ShellPlugin; targets: Targets
 }
 
 function MainPlugins({ plugins, children }: PropsWithChildren<{ plugins: readonly ShellPlugin[] }>) {
-  const [targets, setTargets] = useState<Targets>({});
+  const [targets, setTargets] = useState<Targets>(() => ({ pages: new Map() }));
   return <Outlets.Provider value={setTargets}>
     {children}
     {plugins.map(plugin => <PluginTree key={plugin.id} plugin={plugin} targets={targets} />)}

@@ -350,9 +350,10 @@ function App() {
             <strong title={mainView === "conversation" && session.thread ? threadFullTitle(session.thread) : undefined}>{page?.label ?? (mainView === "skills" ? "技能" : session.thread ? threadTitle(session.thread) : "新对话")}</strong>
             <CompactIconButton className="drawer-toggle-right" onClick={() => setInspectorOpen((open) => !open)} label={inspectorOpen ? "隐藏右侧功能区" : "显示右侧功能区"} icon={<PanelRight aria-hidden="true" />} />
           </header>
-          {page ? <AgentPluginPage key={page.id} Panel={page.Panel} askAgent={session.askPluginAgent}
+          {pluginPages.map(({ id, Panel }) => <AgentPluginPage key={id} Panel={Panel} active={mainView === id} askAgent={session.askPluginAgent}
             channelId={settings.activeChannelId} settings={conversation} loadModels={loadModels}
-            onClose={() => setMainView("conversation")} /> : mainView === "skills" ? <SkillManagementPage key={session.codexHome} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
+            onClose={() => setMainView("conversation")} />)}
+          {page ? null : mainView === "skills" ? <SkillManagementPage key={session.codexHome} loadSkills={session.listSkills} revision={session.skillsRevision} codexHome={session.codexHome} setEnabled={setSkillEnabled} readSkillContent={session.extensions.readSkillContent} onOpenSkillPath={openResourceInExplorer} onChanged={session.extensionsChanged} onClose={() => setMainView("conversation")} /> : <>
           {session.turns.length > 0 ? (
             <ConversationTimeline
               key={session.thread?.id ?? "new"}

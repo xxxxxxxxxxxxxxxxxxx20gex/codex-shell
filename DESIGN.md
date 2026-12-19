@@ -28,6 +28,8 @@ Resolve conflicts in this order: correctness and safety, accessibility and opera
 
 The host places sidebar pages after Skills and owns the welcome stack and conversation dock. Widgets must fit the supplied space, leave no gap when empty, and never cover the composer. If a widget fails, remove only that widget. Failed pages offer retry and return; failed secondary windows offer retry and close. Never replace the conversation with a plugin error.
 
+Long-running editors use the full center pane below its header, not a modal over the workbench. Keep navigation available. Switching away from an open editor preserves its draft and pending work; returning shows the same editor. Hidden editors must not take focus or intercept input. Explicit exit is distinct from navigation.
+
 ### Desktop pet
 
 Use original GIFs without recoloring or redrawing. Sprite sheets share the same player footprint, gestures and workspace signals. Preview actions before switching the active artwork; keep GIF preferences separate. Reserve 162×123px on the welcome screen only in inline mode with an installed pack. Floating mode uses a transparent, draggable, always-on-top window fitted to the player. Do not show controls or tooltips on hover. Group playback and window commands in a native context menu accessible by right-click or keyboard. Closing the pet must not quit the app.

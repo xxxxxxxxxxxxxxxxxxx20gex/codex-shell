@@ -63,7 +63,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .conversation-header > strong { margin-right: auto; }
 .conversation { --conversation-edge-space: max(var(--column-gutter), calc(var(--control-height-compact) + var(--space-3))); }
 .conversation:has(> .timeline-shell) { background: var(--surface-reading); }
-.conversation:has(> .workspace-page, > .plugin-page-outlet) { container-type: inline-size; }
+.conversation:has(> .workspace-page, > .plugin-page-outlet:not([hidden])) { container-type: inline-size; }
 .workspace-page { grid-row: 2 / 4; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; }
 .workspace-page-content { width: min(100%, var(--column-content-width), 100cqw - 2 * var(--conversation-edge-space, var(--column-gutter))); margin-inline: auto; }
 .conversation-header strong { min-width: 0; overflow: hidden; color: var(--text-primary); font-size: var(--text-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

@@ -17,7 +17,6 @@ async function checkTabs(page) {
   await gif.waitFor();
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height});
-    await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
     for (const theme of ['light','dark']) {
       await page.evaluate(t => { document.documentElement.dataset.theme=t; document.querySelector('.app-shell').dataset.theme=t; },theme);
       await panel.evaluate(el=>el.scrollTop=0);
@@ -44,7 +43,6 @@ async function checkTabs(page) {
   await tab('待机').click();
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height});
-    await page.locator('.conversation').evaluate(el=>el.style.width=(innerWidth-248)+'px');
     for (const theme of ['light','dark']) {
       await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.querySelector('.app-shell').dataset.theme=t;},theme);
       await panel.evaluate(el=>el.scrollTop=0);
@@ -87,9 +85,13 @@ export async function checkWorkshop(page, bundled, originals) {
       window.sentModel=model;
       const call = (name, args={}) => tools.find(t=>t.name===name).call(args);
       const {steps}=JSON.parse(call('pet_read_canvas'));
-      if (prompt==='中止' || prompt.startsWith('在回应前')) return new Promise(done=>signal.addEventListener('abort',()=>done('cancelled'),{once:true}));
+      if (prompt==='中止' || prompt.startsWith('在回应前')) {
+        window.designSignal=signal;
+        return new Promise(done=>signal.addEventListener('abort',()=>done('cancelled'),{once:true}));
+      }
       if (prompt==='错误') throw Error('测试失败');
       if (prompt==='插入等待') {
+        await new Promise(done=>{window.finishDesign=()=>{done();return !signal.aborted;};});
         steps.push({id:'pause',kind:'wait',ms:2000,next:steps[1].next});
         steps[1].next='pause';
       } else {
@@ -166,6 +168,23 @@ export async function checkWorkshop(page, bundled, originals) {
   assert(await picker.evaluate(el=>el===document.activeElement));
   assert.equal(await prompt.inputValue(),'单击后探头\n');
   assert.match(await picker.getAttribute('aria-label'),/workshop-model.*high/);
+  const navigate = name => page.getByRole('navigation').getByRole('button',{name}).click();
+  await cards.nth(1).click();
+  await button('放大').click();
+  const viewport = root.locator('.react-flow__viewport');
+  const transform = await viewport.getAttribute('style');
+  const original = await root.elementHandle();
+  await navigate('会话 A');
+  await root.waitFor({state:'hidden'});
+  assert(await root.evaluate(el=>!!el.closest('[inert]')));
+  await navigate('桌宠');
+  await tools.waitFor();
+  assert(await original.evaluate(el=>el===document.querySelector('.pw')));
+  assert.equal(await viewport.getAttribute('style'),transform);
+  assert.equal(await prompt.inputValue(),'单击后探头\n');
+  assert.match(await picker.getAttribute('aria-label'),/workshop-model.*high/);
+  await page.keyboard.press('Escape');
+  await button('适应画布').click();
   assert.equal(await page.evaluate(()=>window.catalogReads),failedReads+1);
   const sendBox = await submit.boundingBox();
   const send = async text => { await prompt.fill(text); await prompt.press('Enter'); };
@@ -190,8 +209,19 @@ export async function checkWorkshop(page, bundled, originals) {
   await button('撤销').click();
   await waitCount(3);
   await send('插入等待');
+  await button('停止编排').waitFor();
+  await navigate('会话 A');
+  await navigate('会话 B');
+  const chat=page.getByPlaceholder('描述任务');
+  await chat.fill('另一会话的输入');
+  await page.setViewportSize({width:900,height:700});
+  assert(await page.evaluate(()=>window.finishDesign()));
   await waitCount(4);
+  assert(await chat.evaluate(el=>document.activeElement===el && el.value==='另一会话的输入'));
+  await navigate('桌宠');
   await cards.getByText('2 秒').waitFor();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.pw-card')].every(el=>el.getBoundingClientRect().right<=innerWidth));
+  await insideCanvas(cards.last());
   assert.equal(await root.locator('.react-flow__edge-path').count(),3);
   await send('改成三秒');
   await cards.getByText('3 秒').waitFor();
@@ -202,6 +232,8 @@ export async function checkWorkshop(page, bundled, originals) {
     for(const theme of ['light','dark']) {
       await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.querySelector('.app-shell').dataset.theme=t;},theme);
       await button('适应画布').click();
+      assert(await root.evaluate(el=>el.getBoundingClientRect().left===248 &&
+        [...el.querySelectorAll('.pw-bar')].every(bar=>bar.scrollWidth<=bar.clientWidth)));
       await picker.click();
       await menu.getByText(/^custom-/).click();
       const popup=await menu.boundingBox();
@@ -237,6 +269,18 @@ export async function checkWorkshop(page, bundled, originals) {
       await insideCanvas(cards.last());
     }
   }
+  const pane = page.locator('.conversation');
+  await pane.evaluate(el=>el.style.width='440px');
+  await palette.waitFor({state:'hidden'});
+  await button('动作库').click();
+  await palette.waitFor();
+  await screenshot(page,'compact-library.png');
+  await button('动作库').click();
+  await button('适应画布').click();
+  await screenshot(page,'compact-workshop.png');
+  await insideCanvas(cards.last());
+  assert(await root.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight));
+  await pane.evaluate(el=>el.style.width='calc(100% - 248px)');
   await page.setViewportSize({width:1280,height:780});
   await button('撤销').click();
   await waitCount(3);
@@ -551,7 +595,10 @@ export async function checkWorkshop(page, bundled, originals) {
   await button('恢复默认').click();
   await button('确认恢复默认').click();
   await root.getByText('已恢复默认行为，保留草稿').waitFor();
+  await send('中止');
+  await button('停止编排').waitFor();
   await button('桌宠').click();
+  assert(await page.evaluate(()=>window.designSignal.aborted));
   await page.evaluate(()=>window.mount('main'));
   await player.locator('img').waitFor();
   console.log('Workshop preview, edits, activation and playback passed');

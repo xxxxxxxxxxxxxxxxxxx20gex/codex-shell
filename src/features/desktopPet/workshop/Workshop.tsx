@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { ArrowLeft, Check, Copy, Download, Import, LayoutList, Pencil, Play, Plus, Redo2, RotateCcw, Square, Trash2, Undo2, X } from "lucide-react";
 import { CompactIconButton } from "../../../shared/CompactIconButton";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { PluginPageProps, WorkspacePhase } from "@xizhou/plugin-api";
-import { Sparkles } from "lucide-react";
+import { Library, Sparkles } from "lucide-react";
 import { DesignChat } from "./DesignChat";
 import { errorMessage } from "../../../shared/errors";
 import { useDropPaths } from "../../../shared/useDropPaths";
@@ -23,14 +23,15 @@ import { Palette, type Drop } from "./Palette";
 import { Performance, type Run } from "./Performance";
 import "./workshop.css";
 
-type Props = Pick<PluginPageProps, "askAgent" | "renderModelPicker"> & { pet: PetState; close: () => void; template?: Flow; sprite?: Sprite };
+type Props = Pick<PluginPageProps, "askAgent" | "renderModelPicker"> & { visible: boolean; pet: PetState; close: () => void; template?: Flow; sprite?: Sprite };
 export default function Workshop(props: Props) {
   return <ReactFlowProvider><Editor {...props} /></ReactFlowProvider>;
 }
 type Snapshot = { plan: Plan; index: number };
-function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: Props) {
+function Editor({ visible, pet, close, askAgent, renderModelPicker, template, sprite }: Props) {
   const graph = useReactFlow();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const fitAfterEdit = useRef(false);
+  const root = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const flowName = useRef<HTMLInputElement>(null);
@@ -46,6 +47,7 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
   const [detail, inspect] = useState<string>();
   const [busy, setBusy] = useState(true);
   const [designing, design] = useState(true);
+  const [libraryOpen, showLibrary] = useState(false);
   const designButton = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState(plan);
   const dirty = plan !== saved;
@@ -65,11 +67,18 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
   const usage = item ? [...used.get(item.id) ?? []] : [];
   const nodeRun = run?.singleNode ? run : undefined;
   const panelRun = run?.singleNode ? undefined : run;
-  useLayoutEffect(() => {
-    const modal = dialog.current!;
-    modal.showModal();
-    return () => modal.close();
-  }, []);
+  // A hidden canvas still has its old dimensions. Let ResizeObserver measure it
+  // on return before framing a new AI edit; ordinary navigation preserves zoom.
+  useEffect(() => {
+    if (!visible || !fitAfterEdit.current) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        fitAfterEdit.current = false;
+        void graph.fitView({ maxZoom: 1 });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible, flow, graph]);
   useEffect(() => {
     let live = true;
     const controller = new AbortController();
@@ -138,6 +147,7 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
     select(id); inspect(undefined);
   }
   function add(value: string | Step, point?: Drop) {
+    showLibrary(false);
     if (point?.replace && typeof value === "string") return replace(point.replace, value);
     if (flow.steps.length >= maxSteps) return fail(`每条工作流最多 ${maxSteps} 个节点`);
     const origin = node ?? flow.steps[flow.steps.length - 1];
@@ -157,7 +167,7 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
   }
   function erase() {
     if (!node || node.kind === "start") return;
-    dialog.current?.focus({ preventScroll: true });
+    root.current?.focus({ preventScroll: true });
     update(remove(flow, node)); select(undefined);
   }
   function preview(target: Flow, mode: "flow" | "library" | "node") {
@@ -171,6 +181,7 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
     } catch (e) { fail(errorMessage(e)); }
   }
   function inspectAction(m: Motion) {
+    showLibrary(false);
     inspect(m.id);
     preview(sequence("试播", "click", [m.id]), "library");
   }
@@ -198,7 +209,7 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
       else status(`已加入 ${count} 个动作`);
     });
   }
-  useDropPaths(dialog, paths => importGifs(false, paths), fail);
+  useDropPaths(root, paths => importGifs(false, paths), fail);
   function save(enable: boolean) {
     void task(async signal => {
       validatePlan(plan, enable);
@@ -242,16 +253,34 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
   function exit() { if (dirty) ask("离开"); else close(); }
   function closeTools() {
     end(); select(undefined);
-    dialog.current?.querySelector<HTMLElement>(".react-flow__node.selected")?.focus({ preventScroll: true });
+    root.current?.querySelector<HTMLElement>(".react-flow__node.selected")?.focus({ preventScroll: true });
   }
   const copied = useRef<Step | null>(null);
   function keys(e: KeyboardEvent) {
-    if (busy || confirm || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (confirm) ask(undefined);
+      else if (libraryOpen) showLibrary(false);
+      else if (run || detail) { end(); inspect(undefined); }
+      else if (selected) closeTools();
+      else if (!busy) exit();
+      return;
+    }
+    if (busy || confirm) return;
     if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(false); return; }
-    if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); search.current?.select(); return; }
+    if (e.ctrlKey && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      if (search.current?.getClientRects().length) search.current.select();
+      else {
+        showLibrary(true);
+        requestAnimationFrame(() => search.current?.select());
+      }
+      return;
+    }
     const target = e.target as Element;
     if (e.key === "Tab" && !e.shiftKey && target.matches(".react-flow__node.selected")) {
-      const tools = dialog.current?.querySelector<HTMLElement>(".pw-actions button:enabled");
+      const tools = root.current?.querySelector<HTMLElement>(".pw-actions button:enabled");
       if (tools) { e.preventDefault(); tools.focus({ preventScroll: true }); }
       return;
     }
@@ -271,13 +300,7 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
     }
     e.preventDefault();
   }
-  return <dialog className="pw" ref={dialog} aria-label="桌宠工坊" onKeyDown={keys} onCancel={e => {
-    e.preventDefault();
-    if (confirm) ask(undefined);
-    else if (run || detail) { end(); inspect(undefined); }
-    else if (selected) closeTools();
-    else if (!busy) exit();
-  }}>
+  return <section className="pw" ref={root} tabIndex={-1} aria-label="桌宠工坊" onKeyDown={keys}>
     <div className="pw-editor" inert={busy || !!confirm}>
       <div className="pw-bar">
         <button onClick={exit}><ArrowLeft />桌宠</button>
@@ -291,15 +314,16 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
           });
         }} />
         <CompactIconButton label="导出分享" icon={<Download />} onClick={() => ask("导出分享")} />
-        <button disabled={!active} onClick={() => ask("恢复默认")}><RotateCcw />恢复默认</button>
+        <button disabled={!active} aria-label="恢复默认" title="恢复默认" onClick={() => ask("恢复默认")}><RotateCcw /><span>恢复默认</span></button>
         <p className="pw-space" role="status">{busy ? "处理中…" : message || (dirty ? "未保存" : active ? `使用中：${active.name}` : "默认行为")}</p>
-        <button className="pw-play" onClick={() => panelRun ? end() : preview(flow, "flow")}>
-          {panelRun ? <><Square />停止</> : <><Play />试播工作流</>}
+        <button className="pw-play" aria-label={panelRun ? "停止" : "试播工作流"} title={panelRun ? "停止" : "试播工作流"} onClick={() => panelRun ? end() : preview(flow, "flow")}>
+          {panelRun ? <><Square /><span>停止</span></> : <><Play /><span>试播工作流</span></>}
         </button>
         <button title="保存草稿 (Ctrl+S)" onClick={() => save(false)}>保存草稿</button>
         <button className="pet-apply" onClick={() => save(true)}><Check />启用方案</button>
       </div>
       <div className="pw-bar">
+        <button className="pw-library-toggle" aria-expanded={libraryOpen} aria-label="动作库" title="动作库" onClick={() => showLibrary(!libraryOpen)}><Library /></button>
         <select aria-label="选择工作流" value={index} onChange={e => switchFlow(Number(e.target.value))}>
           {plan.flows.map((f,i) => <option key={i} value={i}>{f.name}{f.enabled ? "" : " · 停用"}</option>)}
         </select>
@@ -327,7 +351,7 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
         <CompactIconButton label="重做" title="重做 (Ctrl+Y)" icon={<Redo2 />} disabled={!history.current.redo.length} onClick={() => restore("redo")} />
         <CompactIconButton label="自动排列" icon={<LayoutList />} onClick={() => { update(arrange(flow)); requestAnimationFrame(() => graph.fitView({maxZoom:1})); }} />
       </div>
-      <Stage.Provider value={base}><div className="pw-body">
+      <Stage.Provider value={base}><div className="pw-body" data-library={libraryOpen}>
         {error && <p role="alert" className="pw-error">{error}<CompactIconButton label="关闭提示" icon={<X />} onClick={() => fail("")} /></p>}
         <Palette searchRef={search} items={items} used={used} add={add} choose={folder => importGifs(folder)} inspect={inspectAction} highlight={highlight} />
         <Canvas key={index} flow={flow} items={items} selected={selected} active={nodeRun ? selected : item ? undefined : playing} drop={drop} change={change} connect={connect} preview={previewNode}
@@ -335,10 +359,10 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
           {!panelRun && !item && node && <Inspector key={node.id} step={node} flow={flow} nameRef={flowName} items={items}
             close={closeTools} preview={() => nodeRun ? end() : previewNode(node)}
             rename={name => update({...flow,name})} change={change} connect={connect} remove={erase} copy={() => add(node)}>
-            {nodeRun && <Performance run={nodeRun} phase={phase} end={end} />}
+            {nodeRun && visible && <Performance run={nodeRun} phase={phase} end={end} />}
           </Inspector>}
           {(panelRun || item) && <div className="pw-dock" role="group" aria-label="试播预览">
-            <div className="pw-screen">{panelRun ? <Performance run={panelRun} phase={phase} end={end} focus={focus} /> : item && <Poster item={item} />}</div>
+            <div className="pw-screen">{visible && (panelRun ? <Performance run={panelRun} phase={phase} end={end} focus={focus} /> : item && <Poster item={item} />)}</div>
             {item ? <div className="pw-dock-actions">
               <div className="pw-row"><strong title={item.label}>{item.label}</strong>
                 {usage.length ? <select aria-label="查看引用工作流" value="" onChange={e => switchFlow(Number(e.target.value))}>
@@ -356,12 +380,12 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
             <CompactIconButton label="关闭预览" icon={<X />} onClick={() => { end(); inspect(undefined); }} />
           </div>}
         </Canvas>
-        {askAgent && designing && <DesignChat ask={askAgent} renderModelPicker={renderModelPicker} plan={plan} index={index} selected={selected} items={items}
+        {askAgent && designing && <DesignChat ask={askAgent} renderModelPicker={visible ? renderModelPicker : undefined} plan={plan} index={index} selected={selected} items={items}
           blocked={busy || !!confirm} close={() => { design(false); designButton.current?.focus(); }} apply={(next, playNow) => {
             inspect(undefined); select(undefined);
             if (next !== flow) {
+              fitAfterEdit.current = true;
               update(next);
-              requestAnimationFrame(() => graph.fitView({ maxZoom: 1 }));
             }
             if (playNow) preview(next, "flow");
           }} />}
@@ -373,5 +397,5 @@ function Editor({ pet, close, askAgent, renderModelPicker, template, sprite }: P
         "导出分享":"文件包含引用的本地 GIF。请确认可以分享这些素材。", "恢复默认":"停用自定义工作流，保留已保存的草稿？"}[confirm]}</strong>
       <div className="pw-row"><button autoFocus onClick={() => ask(undefined)}>取消</button><button className="pet-apply" onClick={confirmAction}>确认{confirm}</button></div>
     </div></div>}
-  </dialog>;
+  </section>;
 }

@@ -24,7 +24,7 @@ export function DesignChat({ ask, renderModelPicker, plan, index, items, selecte
   function cancel() {
     active.current?.abort(); active.current = null;
     setPending(false);
-    input.current?.focus();
+    if (input.current?.form?.matches(":focus-within")) input.current.focus();
   }
   useLayoutEffect(() => {
     if (active.current) {
@@ -66,7 +66,7 @@ export function DesignChat({ ask, renderModelPicker, plan, index, items, selecte
     <Sparkles aria-hidden="true" />
     <textarea ref={input} rows={1} autoFocus aria-label="AI 编排要求"
       maxLength={2000} value={text} readOnly={pending} aria-keyshortcuts="Enter"
-      placeholder={selected ? "想怎么改这个节点？" : "描述动作链，例如：探头后等 2 秒再回应"}
+      placeholder={selected ? "想怎么改这个节点？" : "描述动作链…"}
       onKeyDown={e => {
         if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
         e.preventDefault();

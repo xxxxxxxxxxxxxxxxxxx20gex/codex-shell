@@ -84,11 +84,17 @@ try {
     const turns=Array.from({length:36},(_,i)=>({id:'t'+i,status:'completed',itemsView:'full',error:null,
       items:[{id:'u'+i,type:'userMessage',content:[{type:'text',text:'你好',text_elements:[]}]}]}));
     window.mount=(label,count=0)=>root.render(h(React.StrictMode,null,h(PluginHost,{label,key:window.clips.length},
-      h('div',{className:'app-shell',style:{display:'block'}},count===-1 ?
+      h('div',{className:'app-shell',style:{display:'block'}},window.askAgent ?
+        h(React.Fragment,null,
+          h('nav',{className:'sidebar',style:{float:'left',width:248,height:'100%'}},
+            ...['桌宠','会话 A','会话 B'].map((title,i)=>h('button',{key:title,className:'sidebar-action',onClick:()=>window.mount('main',i||-1)},title))),
+          h('section',{className:'conversation panel',style:{width:'calc(100% - 248px)'}},
+            h('header',{className:'conversation-header'},count===-1?'桌宠':'你好'),
+            h(AgentPluginPage,{Panel:PetSettings,active:count===-1,onClose:()=>window.mount('main'),
+              askAgent:window.askAgent,channelId:'example',settings,loadModels}),
+            count===-1 ? null : count ? h('textarea',{key:count,placeholder:'描述任务'}) : h(EmptyWorkspace))) : count===-1 ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'桌宠'),
-          window.askAgent ? h(AgentPluginPage,{Panel:PetSettings,onClose:()=>window.mount('main'),
-            askAgent:window.askAgent,channelId:'example',settings,loadModels}) :
-            h(PetSettings,{onClose:()=>window.mount('main')})) : count ?
+          h(PetSettings,{onClose:()=>window.mount('main')})) : count ?
         h('section',{className:'conversation panel'}, h('header',{className:'conversation-header'},'你好'),
           h(ConversationTimeline,{turns:turns.slice(0,count),running:false}),h(PluginSlot,{slot:'conversationDock'}),
           h('div',{className:'composer-wrap'},h('div',{className:'composer'},h('textarea',{placeholder:'描述任务'}),h('div',{className:'composer-toolbar'})))) :

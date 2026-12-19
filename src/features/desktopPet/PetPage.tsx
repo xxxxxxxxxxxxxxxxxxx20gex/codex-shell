@@ -1,4 +1,4 @@
-import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, ChevronRight, FolderOpen, Import, Pencil, Plus, Trash2, Workflow } from "lucide-react";
 import type { PluginPageProps } from "@xizhou/plugin-api";
@@ -16,7 +16,7 @@ import "./PetPage.css";
 
 const Workshop = lazy(() => import("./workshop/Workshop"));
 
-export default function PetPage({ onClose, askAgent, renderModelPicker }: PluginPageProps): ReactElement {
+export default function PetPage({ onClose, askAgent, renderModelPicker, active = true, setRetained }: PluginPageProps): ReactElement {
   const { pet, sprites, setManaging } = useContext(PetContext)!;
   useEffect(() => {
     setManaging(true);
@@ -33,6 +33,20 @@ export default function PetPage({ onClose, askAgent, renderModelPicker }: Plugin
   const [studio, setStudio] = useState<boolean>();
   const [offset, setOffset] = useState(0);
   const [workshop, setWorkshop] = useState<{ template?: Flow }>();
+  const opener = useRef<HTMLElement | null>(null);
+  function enterWorkshop(template?: Flow) {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setWorkshop({ template });
+  }
+  useLayoutEffect(() => {
+    if (!workshop) {
+      opener.current?.focus({ preventScroll: true });
+      opener.current = null;
+      return;
+    }
+    setRetained?.(true);
+    return () => setRetained?.(false);
+  }, [workshop, setRetained]);
   const editingSprite = studio ?? !!sprites.active;
   function switchView(sprite: boolean) {
     // Keep the visible switch anchored even when the new panel is shorter than the viewport.
@@ -86,11 +100,12 @@ export default function PetPage({ onClose, askAgent, renderModelPicker }: Plugin
     <div className="pet-options"><button onClick={()=>importFolder(false)}>全部 GIF</button>
       <button className="pet-apply" onClick={()=>importFolder(true)}>仅精选 · {curated.size}</button></div>
   </div>;
-  return <section ref={page} className="workspace-page pet-page" aria-label="桌宠管理">
+  return <>
+  <section ref={page} className="workspace-page pet-page" aria-label="桌宠管理" hidden={!!workshop}>
     <div className="workspace-page-content" style={{ minHeight: `calc(100% + ${offset}px)` }}>
       <header>
         <button className="pet-back" onClick={onClose}><ArrowLeft />返回会话</button>
-        {pet?.rules && <button className="pet-workshop" aria-haspopup="dialog" onClick={() => setWorkshop({})}><Workflow aria-hidden="true" />桌宠工坊</button>}
+        {pet?.rules && <button className="pet-workshop" onClick={() => enterWorkshop()}><Workflow aria-hidden="true" />桌宠工坊</button>}
       </header>
       {pet && (pet.clips.length > 0 || pet.mode !== "off") && <div className="pet-setting">
         <h2>显示方式</h2>
@@ -120,7 +135,7 @@ export default function PetPage({ onClose, askAgent, renderModelPicker }: Plugin
           </div>
           {!!pet.clips.length && !editingSprite && add}
           <SpriteStudio clips={pet.clips} store={sprites} off={pet.mode === "off"} visible={editingSprite}
-            onArrange={template => setWorkshop({ template })} />
+            onArrange={enterWorkshop} />
         </section>
         {!!pet.clips.length && !editingSprite && folderActions}
         {!editingSprite && sprites.active && <div className="pet-row">
@@ -130,11 +145,14 @@ export default function PetPage({ onClose, askAgent, renderModelPicker }: Plugin
         {!editingSprite && sprites.error && <p role="alert">{sprites.error}</p>}
       </>}
       {pet?.rules && <div hidden={editingSprite}><RuleEditor pet={pet} rules={pet.rules} /></div>}
-      {pet?.rules && workshop && <Suspense fallback={<p role="status">正在打开工坊…</p>}>
-        <Workshop pet={pet} askAgent={askAgent} renderModelPicker={renderModelPicker} sprite={sprites.active} template={workshop.template} close={() => setWorkshop(undefined)} />
-      </Suspense>}
     </div>
-  </section>;
+  </section>
+  {pet?.rules && workshop && <div className="workspace-page pet-page pet-workshop-page">
+    <Suspense fallback={<p role="status">正在打开工坊…</p>}>
+      <Workshop visible={active} pet={pet} askAgent={askAgent} renderModelPicker={renderModelPicker} sprite={sprites.active} template={workshop.template} close={() => setWorkshop(undefined)} />
+    </Suspense>
+  </div>}
+  </>;
 }
 
 function CustomClip({ clip, pet, onDeleted }: { clip: Clip; pet: PetState; onDeleted: () => void }) {

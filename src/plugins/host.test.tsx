@@ -55,6 +55,34 @@ const clock = {
   widgets: { welcome: () => <span>时间</span> },
 } as const satisfies ShellPlugin;
 
+it("retains only an open editor across navigation and releases it on exit", () => {
+  function Panel({ active, setRetained }: PluginPageProps) {
+    return <><input aria-label="草稿" /><button onClick={() => setRetained?.(true)}>编辑</button>
+      <button onClick={() => setRetained?.(false)}>退出</button>{active && <span>笔记前台</span>}</>;
+  }
+  const { PluginHost, pluginPages } = createPluginHost([{ ...notes, page: { ...notes.page, Panel } }, clock]);
+  const page = (id: string) => <StrictMode><PluginHost label="main">
+    {pluginPages.map(p => <AgentPluginPage key={p.id} active={p.id === id} Panel={p.Panel} onClose={vi.fn()}
+      channelId={null} settings={defaultConversation()} loadModels={vi.fn()} askAgent={vi.fn()} />)}
+  </PluginHost></StrictMode>;
+  const view = render(page("conversation"));
+  expect(screen.queryByLabelText("草稿")).toBeNull();
+  view.rerender(page("notes"));
+  const draft = screen.getByLabelText("草稿");
+  fireEvent.change(draft, { target: { value: "保留" } });
+  fireEvent.click(screen.getByText("编辑"));
+  view.rerender(page("clock"));
+  expect(screen.getByText("时钟设置")).toBeTruthy();
+  expect(screen.queryByText("笔记前台")).toBeNull();
+  expect(draft.closest("[hidden][inert]")).toBeTruthy();
+  view.rerender(page("notes"));
+  expect(screen.getByDisplayValue("保留")).toBe(draft);
+  expect(screen.queryByText("时钟设置")).toBeNull();
+  fireEvent.click(screen.getByText("退出"));
+  view.rerender(page("conversation"));
+  expect(screen.queryByLabelText("草稿")).toBeNull();
+});
+
 it("scopes a plugin model to its page and channel without replacing the draft or changing main settings", async () => {
   const agent = vi.fn(async () => "done");
   const request = { prompt: "test", instructions: "", tools: [], signal: new AbortController().signal };

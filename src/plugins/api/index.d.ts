@@ -17,6 +17,8 @@ export type PluginAgent = (request: {
 }) => Promise<string>;
 export type PluginPageProps = {
   onClose: () => void;
+  active?: boolean;
+  setRetained?: (retained: boolean) => void;
   askAgent?: PluginAgent;
   renderModelPicker?: (options: { scope: string; disabled: boolean }) => ReactNode;
 };
