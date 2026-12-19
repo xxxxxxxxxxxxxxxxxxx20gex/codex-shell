@@ -12,8 +12,10 @@ export function DiagnosticsPreferences({ noticeStore, logStore }: Props) {
   return (
     <div className="preferences-section preferences-diagnostics">
       <h3>诊断</h3>
-      <RuntimeNoticeList store={noticeStore} />
-      <RuntimeLogPanel store={logStore} />
+      <div className="preferences-group">
+        <RuntimeNoticeList store={noticeStore} />
+        <RuntimeLogPanel store={logStore} />
+      </div>
     </div>
   );
 }

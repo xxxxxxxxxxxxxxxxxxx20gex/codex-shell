@@ -173,6 +173,22 @@ try {
           assert.equal(await page.evaluate(() => window.panelReads), reads, 'panel must not reload the catalog during a switch or retry');
         }
         if (kind === "providers") {
+          const row = page.getByRole('article', {name:'DeepSeek 官方直连备用路由'});
+          const actions = row.getByRole('button');
+          const actionBoxes = await actions.evaluateAll(buttons => buttons.map(button => {
+            const {left,top,width,height} = button.getBoundingClientRect();
+            const hit = x => button.contains(document.elementFromPoint(x,top + height/2));
+            return {left,top,width,height,reachable:hit(left+2) && hit(left+width-2)};
+          }));
+          assert.equal(actionBoxes.length,3);
+          assert(actionBoxes.every(box=>box.reachable && box.height>=28 && box.width>=28 && box.top===actionBoxes[0].top));
+          const activate = row.getByRole('button', {name:'激活'});
+          assert.notEqual(await activate.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+          await activate.hover();
+          assert.equal((await activate.boundingBox()).x,actionBoxes[0].left);
+          await page.getByRole('button',{name:'新增渠道 · DeepSeek'}).click();
+          await page.getByRole('heading',{name:'新增 DeepSeek 渠道'}).waitFor();
+          await page.getByRole('button',{name:'取消',exact:true}).click();
           await page.getByRole("button", { name: "编辑 DeepSeek 官方直连备用路由" }).click();
           await page.getByLabel("名称", { exact: true }).fill("未保存的渠道名称");
           await assertSurface(kind, viewport);
@@ -225,10 +241,18 @@ try {
           await page.getByRole('link', {name:'项目仓库'}).focus();
           assert(await page.getByRole('link', {name:'项目仓库'}).evaluate(el=>el===document.activeElement));
           await screenshot(page, `about-${theme}-${width}.png`);
+          await page.keyboard.press('Tab');
+          assert(await page.getByRole('button',{name:'关闭设置'}).evaluate(el=>el===document.activeElement));
+          await page.keyboard.press('Shift+Tab');
+          assert(await page.getByRole('link',{name:'项目仓库'}).evaluate(el=>el===document.activeElement));
           const runtime = page.getByRole('button',{name:'运行环境 新版'});
           assert(await runtime.evaluate(el=>el.scrollWidth<=el.clientWidth));
           await runtime.click();
           await page.getByText('新版本 v0.4.0').waitFor();
+          const update = page.getByRole('button',{name:'检查并更新'});
+          const updateBox = await update.boundingBox();
+          const setupBox = await page.getByRole('button',{name:'使用管理员权限配置'}).boundingBox();
+          assert.equal(updateBox.x+updateBox.width,setupBox.x+setupBox.width);
           await assertSurface(kind, viewport);
           await screenshot(page, `update-${theme}-${width}.png`);
           await page.mouse.click(2, 2);

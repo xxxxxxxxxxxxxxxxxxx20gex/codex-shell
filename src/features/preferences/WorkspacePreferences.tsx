@@ -36,18 +36,20 @@ export function WorkspacePreferences({ workspace, onWorkspaceChange, disabled }:
 
   return (
     <section className="preferences-runtime-card" aria-label="普通对话工作目录">
-      <header><span><FolderOpen aria-hidden="true" />普通对话工作目录</span></header>
+      <header>
+        <span><FolderOpen aria-hidden="true" />普通对话工作目录</span>
+        <div className="codex-home-actions">
+          {(!workspace || workspace.custom) && <button className="secondary-button" disabled={disabled || busy} onClick={() => void change(true)}>恢复默认</button>}
+          <button className="secondary-button" disabled={!root || busy || !!workspace?.error} onClick={() => {
+            setError("");
+            void invoke("reveal_path_in_explorer", { path: root }).catch(reason => setError(errorMessage(reason)));
+          }}>打开目录</button>
+          <button ref={choose} className="secondary-button" disabled={disabled || busy} onClick={() => void change(false)}>更改位置</button>
+        </div>
+      </header>
       <strong role="status">{root || "工作目录不可用，请重新选择或恢复默认。"}</strong>
       <p>新建普通对话按日期创建文件夹。已有对话和自选项目不变。</p>
       {(error || workspace?.error) && <small className="codex-home-error" role="alert">{error || workspace?.error}</small>}
-      <div className="codex-home-actions">
-        <button className="secondary-button" disabled={!root || busy || !!workspace?.error} onClick={() => {
-          setError("");
-          void invoke("reveal_path_in_explorer", { path: root }).catch(reason => setError(errorMessage(reason)));
-        }}>打开目录</button>
-        <button ref={choose} className="secondary-button" disabled={disabled || busy} onClick={() => void change(false)}>更改位置</button>
-        {(!workspace || workspace.custom) && <button className="secondary-button" disabled={disabled || busy} onClick={() => void change(true)}>恢复默认</button>}
-      </div>
     </section>
   );
 }

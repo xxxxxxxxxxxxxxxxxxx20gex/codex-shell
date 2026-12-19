@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { errorMessage } from "../../shared/errors";
+import { CompactIconButton } from "../../shared/CompactIconButton";
 import { VENDORS, activeChannel, createChannel, defaultConversation, vendorDescriptor } from "./channels";
 import { modelIdDisplayName } from "./modelPresentation";
 import type { Channel, ChannelSecretChange, ProviderSettings, VendorId } from "./types";
@@ -194,10 +195,12 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
       {!draft && VENDORS.map((vendor) => {
         const channels = settings.channels.filter((channel) => channel.vendor === vendor.id);
         return (
-          <section className="channel-vendor" key={vendor.id}>
+          <section className="preferences-group channel-vendor" key={vendor.id} aria-label={vendor.label}>
             <header>
-              <span><strong>{vendor.label}</strong></span>
+              <strong>{vendor.label}</strong>
               <button
+                className="secondary-button"
+                aria-label={`新增渠道 · ${vendor.label}`}
                 type="button"
                 disabled={busy}
                 onClick={() => openDraft({
@@ -214,9 +217,9 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
             </header>
             {channels.length === 0 && <p className="channel-empty">尚未配置渠道</p>}
             {channels.map((channel) => (
-              <article className={`channel-row ${channel.id === current?.id ? "active" : ""}`} key={channel.id}>
+              <article className={`channel-row ${channel.id === current?.id ? "active" : ""}`} key={channel.id} aria-label={channel.name}>
                 <div className="channel-row-main">
-                  <strong>{channel.name}</strong>
+                  <strong title={channel.name}>{channel.name}</strong>
                   <small>
                     {hostOf(channel.baseUrl)} · {channel.conversation.modelId ? modelIdDisplayName(channel.conversation.modelId) : "目录默认模型"} · {keyedChannels.includes(channel.id) ? "已保存密钥" : "未保存密钥"}
                   </small>
@@ -225,29 +228,27 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
                   {channel.id === current?.id
                     ? <span className="channel-active-flag">{busy ? "同步中" : syncError ? "待同步" : <><Check aria-hidden="true" />当前</>}</span>
                     : <button
+                        className="secondary-button"
                         type="button"
                         disabled={busy || switchDisabled}
                         title={switchDisabled ? "有回合正在执行，完成或中断后再切换渠道" : `切换到 ${channel.name}`}
                         onClick={() => void commit({ ...settings, activeChannelId: channel.id }, true)}
                       >激活</button>}
-                  <button
-                    type="button"
-                    aria-label={`编辑 ${channel.name}`}
+                  <CompactIconButton
+                    label={`编辑 ${channel.name}`}
+                    icon={<Pencil aria-hidden="true" />}
                     title="编辑渠道"
                     disabled={busy}
                     onClick={() => openDraft({ id: channel.id, vendor: channel.vendor, name: channel.name, baseUrl: channel.baseUrl, modelId: channel.conversation.modelId, isNew: false })}
-                  >
-                    <Pencil aria-hidden="true" />
-                  </button>
-                  <button type="button" disabled={busy} aria-label={`删除 ${channel.name}`} title="删除渠道" className="danger" onClick={() => setPendingDelete(channel.id)}>
-                    <Trash2 aria-hidden="true" />
-                  </button>
+                  />
+                  <CompactIconButton disabled={busy} label={`删除 ${channel.name}`} title="删除渠道" className="danger"
+                    icon={<Trash2 aria-hidden="true" />} onClick={() => setPendingDelete(channel.id)} />
                 </div>
                 {pendingDelete === channel.id && (
                   <div className="channel-confirm">
                     <span>删除后该渠道的密钥也会移除，历史对话不受影响。</span>
-                    <button type="button" onClick={() => setPendingDelete(null)}>取消</button>
-                    <button type="button" disabled={busy} className="danger" onClick={() => void remove(channel)}>确认删除</button>
+                    <button type="button" className="secondary-button" onClick={() => setPendingDelete(null)}>取消</button>
+                    <button type="button" disabled={busy} className="secondary-button danger-button" onClick={() => void remove(channel)}>确认删除</button>
                   </div>
                 )}
               </article>

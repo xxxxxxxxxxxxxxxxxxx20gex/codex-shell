@@ -54,7 +54,10 @@ const skills=['image-gen','amap','project-management-docs','cs-docs','code-revie
 skills.push({name:'project-skill-with-a-very-long-name-for-narrow-windows',description:'项目范围的工具。',path:'C:/project/skills/tool/SKILL.md',enabled:true,scope:'repo'});
 const loadSkills=async()=>skills;
 window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
-  if(command==='storage_info')return {path:'C:/fixture',defaultPath:'C:/default',conversations:1024,attachments:2048,other:512,canClean:true};
+  if(command==='storage_info'){
+    if(window.deferUsage)await new Promise(resolve=>{window.loadUsage=()=>{window.deferUsage=false;resolve()};});
+    return {path:'C:/fixture',defaultPath:'C:/default',conversations:1024,attachments:2048,other:512,canClean:true};
+  }
   if(command==='cleanup_storage'){
     if(args.confirmation)window.cleaned=true;
     return {source:'C:/'+ 'long-source-'.repeat(10),files:3,bytes:2048,skipped:2,confirmation:args.confirmation?null:'preview'};
@@ -74,6 +77,10 @@ window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
   throw Error('Unexpected IPC: '+command);
 }};
 const logStore=new RuntimeLogStore(), noticeStore=new RuntimeNoticeStore();
+window.addDiagnostics=()=>{
+  noticeStore.push({kind:'security',destination:'diagnostics',title:'模拟提示',message:'需要检查运行环境'});
+  logStore.enqueue('WARN sample');
+};
 function Settings(props) {
  const [workspace,onWorkspaceChange]=React.useState({rootPath:'C:/Documents/Codex-Shell',custom:false});
  return h(PreferencesPanel,{...props,workspace,onWorkspaceChange});
@@ -134,6 +141,7 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
       });
       assert.deepEqual(contrast.filter(x => x.ratio < 4.5), [], `${theme} readable text contrast`);
       for (const view of ["skills", "slash", "appearance", "personalization", "runtime", "diagnostics", "empty", "context"]) {
+        if (view === "runtime") await page.evaluate(()=>{window.deferUsage=true;});
         await page.evaluate(view => window.show(view), view);
         const locator = page.locator(view === "skills" ? ".skill-management-page" : view === "slash" ? ".slash-command-menu" : view === "empty" ? ".conversation-empty" : view === "context" ? ".explorer-context-menu" : ".preferences-modal");
         await locator.waitFor();
@@ -211,12 +219,37 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await page.getByRole('option').first().click();
           assert.equal(await page.evaluate(()=>window.selectedCommand),'skills');
         }
+        if (view === "diagnostics") {
+          const clearNotices = page.getByRole('button',{name:'清空提示'});
+          const clearLogs = page.getByRole('button',{name:'清空日志'});
+          assert(await clearNotices.isDisabled() && await clearLogs.isDisabled());
+          await page.evaluate(()=>window.addDiagnostics());
+          await page.getByText('WARN sample').waitFor();
+          await clearNotices.press('Enter');
+          assert(await clearNotices.isDisabled() && await clearLogs.isEnabled());
+          await clearLogs.click();
+          assert(await clearLogs.isDisabled());
+        }
         if (view === "runtime") {
           const home=page.locator('.codex-home-card');
           const choose=home.getByRole('button',{name:'更改位置'});
           const workspace=page.getByRole('region',{name:'普通对话工作目录'});
           const change=workspace.getByRole('button',{name:'更改位置'});
           const reset=workspace.getByRole('button',{name:'恢复默认'});
+          await page.getByText('正在统计…').waitFor();
+          const positions = () => Promise.all([choose.boundingBox(),change.boundingBox()]);
+          const initial = await positions();
+          await page.evaluate(()=>window.loadUsage());
+          await home.getByRole('button',{name:'清理原目录'}).waitFor();
+          assert.deepEqual(await positions(),initial,'storage usage must not move directory controls');
+          assert.equal(initial[0].x,initial[1].x);
+          const setup = page.getByRole('button',{name:'使用管理员权限配置'});
+          const setupBox = await setup.boundingBox();
+          const update = page.getByRole('button',{name:'检查并更新'});
+          const updateBox = await update.boundingBox();
+          assert.equal(setupBox.x+setupBox.width,updateBox.x+updateBox.width);
+          assert.equal(updateBox.x+updateBox.width,initial[0].x+initial[0].width);
+          await screenshot(page,`directories-${theme}-${width}.png`);
           await page.evaluate(()=>{window.workspaceWrites=0; window.cancelPicker=true;});
           await change.click();
           assert.equal(await page.evaluate(()=>window.workspaceWrites),0);
@@ -266,18 +299,22 @@ window.show=view=>root.render(h(Host,{key:view+Date.now(),view})); window.show('
           await home.getByRole('button',{name:'恢复默认'}).click();
           await dialog.getByText('确认切换').click();
           assert.equal(await page.evaluate(()=>window.storageChange.path),null);
-          await page.getByRole('button',{name:'使用管理员权限配置'}).click();
+          await setup.click();
+          assert.deepEqual(await page.getByRole('button',{name:'正在配置…'}).boundingBox(),setupBox);
           assert(await choose.isDisabled());
           assert(await change.isDisabled());
           assert(await cleanup.isDisabled());
           assert(await page.getByRole('button',{name:'正在配置…'}).isDisabled());
           await page.evaluate(()=>window.failSetup());
+          assert.deepEqual(await page.getByRole('button',{name:'重新配置'}).boundingBox(),setupBox);
           await page.getByRole('alert').filter({hasText:'沙箱配置服务不可用'}).waitFor();
           assert(await page.getByRole('button',{name:'重新配置'}).isEnabled());
           const sandbox = page.locator('.sandbox-preferences-card');
           const details = sandbox.locator('details');
           assert.equal(await details.evaluate(el=>el.open),false);
-          await details.locator('summary').focus();
+          await page.getByRole('button',{name:'重新配置'}).focus();
+          await page.keyboard.press('Tab');
+          assert(await details.locator('summary').evaluate(el=>el===document.activeElement));
           await page.keyboard.press('Enter');
           assert(await details.evaluate(el=>el.open && el.scrollWidth<=el.clientWidth));
           await page.evaluate(()=>window.readySetup());

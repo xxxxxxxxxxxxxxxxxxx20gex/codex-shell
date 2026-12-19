@@ -250,8 +250,8 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .model-settings-group + .model-settings-group { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
 .settings-modal .model-settings-group + .model-settings-group .field { display: grid; align-items: center; grid-template-columns: minmax(5rem,1fr) minmax(0,3fr); gap: var(--space-3); }
 .model-settings-group .tier-options { grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); grid-template-columns: none; }
-.model-settings-group .segmented { padding: var(--space-1); background: var(--surface-input); }
-.model-settings-group .segmented button.active { color: var(--text-primary); background: var(--surface-selected); font-weight: 600; }
+.model-settings-group .segmented { padding: var(--space-1); background: var(--surface-input); box-shadow: inset 0 0 0 1px var(--border-default); }
+.model-settings-group .segmented button.active { color: var(--text-primary); background: var(--surface-selected); box-shadow: inset 0 0 0 1px var(--border-strong); font-weight: 600; }
 @media (max-width: 520px) { .settings-modal .model-settings-group + .model-settings-group .field { grid-template-columns: minmax(0,1fr); } }
 .settings-modal .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 .settings-modal .field > span { color: var(--text-secondary); font-size: var(--text-ui); font-weight: 500; line-height: 20px; }
@@ -277,11 +277,38 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 .safe-mode-note, .form-status { padding: 10px 11px; border-radius: var(--radius-control); font-size: var(--text-meta); line-height: 16px; }
 .safe-mode-note { color: var(--accent-warning); background: var(--surface-raised); }.form-status { margin-top: 8px; color: var(--accent-danger); background: var(--surface-raised); }
 .settings-modal > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--border-subtle); }
-.settings-modal > footer button { flex: none; min-height: 32px; padding: 6px 14px; font-size: var(--text-ui); line-height: 20px; }
 .model-settings-feedback { align-self: center; margin-right: auto; max-height: 32px; overflow-y: auto; overflow-wrap: anywhere; color: var(--text-secondary); font-size: var(--text-meta); line-height: 16px; }
 .model-settings-feedback[role="alert"] { color: var(--accent-danger); }
 .secondary-button { border: 0; border-radius: var(--radius-control); color: var(--text-secondary); background: transparent; cursor: pointer; }
 .secondary-button:hover { color: var(--text-primary); background: var(--surface-raised); }
+
+:is(.preferences-modal, .settings-modal) :is(.primary-button, .secondary-button) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-compact);
+  padding: 0 10px;
+  font: 500 var(--text-label)/20px var(--font-ui);
+  white-space: nowrap;
+}
+:is(.preferences-modal, .settings-modal) .secondary-button {
+  color: var(--text-primary);
+  background: var(--surface-panel);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-default) 80%, var(--text-muted));
+}
+:is(.preferences-modal, .settings-modal) .secondary-button:hover:enabled { background: var(--surface-raised); }
+:is(.preferences-modal, .settings-modal) .primary-button:hover:enabled { background: color-mix(in srgb, var(--surface-action) 90%, var(--text-on-action)); }
+:is(.preferences-modal, .settings-modal) :is(.primary-button, .secondary-button):disabled { color: var(--text-disabled); background: var(--surface-input); cursor: not-allowed; }
+:is(.preferences-modal, .settings-modal) > footer :is(.primary-button, .secondary-button),
+.preferences-modal :is(.channel-editor-actions, .storage-dialog) button {
+  min-height: var(--control-height);
+  padding-inline: var(--space-4);
+  font-size: var(--text-ui);
+}
+.preferences-modal .secondary-button.danger-button:enabled { color: var(--accent-danger); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-danger) 45%, var(--border-subtle)); }
+.preferences-modal .secondary-button.danger-button:hover:enabled { background: color-mix(in srgb, var(--accent-danger) 7%, var(--surface-panel)); }
 
 .composer-workspace-selector { position: relative; z-index: 0; display: flex; width: fit-content; max-width: min(100%, calc(var(--column-content-width) / 2)); min-height: 32px; align-items: center; gap: 4px; margin: 0 0 var(--space-2); padding: 0; border: 0; background: transparent; }
 .composer-workspace-selector.empty-project { min-height: 28px; }
@@ -512,8 +539,6 @@ code { color: var(--text-secondary); font-family: var(--font-mono); }
 
 .channel-picker-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .channel-picker-header > span { color: var(--text-secondary); font-size: var(--text-ui); font-weight: 500; }
-.channel-picker-manage { display: inline-flex; height: var(--control-height-compact); align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-control); color: var(--text-muted); background: transparent; font-size: var(--text-label); cursor: pointer; }
-.channel-picker-manage:hover { color: var(--text-primary); background: var(--surface-raised); }
 .channel-picker-manage svg, .channel-picker button svg { width: 16px; height: 16px; flex: none; stroke-width: 1.75; }
 .channel-picker { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px; }
 .channel-picker > small { padding: 0 10px; color: var(--text-muted); font-size: var(--text-label); }

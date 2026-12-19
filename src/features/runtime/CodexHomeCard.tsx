@@ -80,20 +80,22 @@ export function CodexHomeCard({ path, disabled, onChangeHome }: Props) {
       <header>
         <span><HardDrive aria-hidden="true" />数据存储</span>
         {usage && <i>{usage.partial ? "部分统计 " : "共 "}{size(usage.conversations + usage.attachments + usage.other)}</i>}
+        <div className="codex-home-actions">
+          {usage?.canClean && usage.path === current && <StorageCleanup key={current} path={current} disabled={unavailable} />}
+          {(usage ? current !== usage.defaultPath : scanError) && <button className="secondary-button" disabled={unavailable} onClick={() => confirm(null)}>恢复默认</button>}
+          <button className="secondary-button" disabled={!current || changing} onClick={() => {
+            setError("");
+            void invoke("reveal_path_in_explorer", { path: current }).catch(reason => setError(errorMessage(reason)));
+          }}>打开目录</button>
+          <button className="secondary-button" disabled={unavailable} onClick={() => void choosePath()}>{!current && scanError ? "仅切换目录" : "更改位置"}</button>
+        </div>
       </header>
       <strong>{current || (scanError ? "无法读取当前位置" : "正在读取…")}</strong>
-      {usage && <p className="storage-usage"><span>对话 {size(usage.conversations)}</span><span>附件 {size(usage.attachments)}</span><span>技能及其他 {size(usage.other)}</span></p>}
+      {!scanError && <p className="storage-usage">{usage
+        ? <><span>对话 {size(usage.conversations)}</span><span>附件 {size(usage.attachments)}</span><span>技能及其他 {size(usage.other)}</span></>
+        : "正在统计…"}</p>}
       {scanError && <small className="codex-home-error">{scanError}</small>}
       {!change && error && <small role="alert" className="codex-home-error">{error}</small>}
-      <div className="codex-home-actions">
-        <button className="secondary-button" disabled={!current || changing} onClick={() => {
-          setError("");
-          void invoke("reveal_path_in_explorer", { path: current }).catch(reason => setError(errorMessage(reason)));
-        }}>打开目录</button>
-        <button className="secondary-button" disabled={unavailable} onClick={() => void choosePath()}>{!current && scanError ? "仅切换目录" : "更改位置"}</button>
-        {current !== usage?.defaultPath && <button className="secondary-button" disabled={unavailable} onClick={() => confirm(null)}>恢复默认</button>}
-        {usage?.canClean && usage.path === current && <StorageCleanup key={current} path={current} disabled={unavailable} />}
-      </div>
       {disabled && <small className="codex-home-note">请等待任务完成后再切换目录。</small>}
       <dialog ref={dialog} className="storage-dialog" aria-labelledby="storage-title" onKeyDown={event => event.stopPropagation()}
         onCancel={event => { if (changing) event.preventDefault(); else { setChange(null); setError(""); } }}>
@@ -153,7 +155,7 @@ function StorageCleanup({ path, disabled }: Pick<Props, "path" | "disabled">) {
   }
 
   return <>
-    <button className="secondary-button" disabled={disabled || busy} onClick={() => void check(null)}>清理原目录</button>
+    <button className="secondary-button danger-button" disabled={disabled || busy} onClick={() => void check(null)}>清理原目录</button>
     <dialog ref={dialog} className="storage-dialog" aria-labelledby="cleanup-title" onKeyDown={event => event.stopPropagation()}
       onCancel={event => { if (busy && summary) event.preventDefault(); }}>
       <h3 id="cleanup-title">清理原目录</h3>

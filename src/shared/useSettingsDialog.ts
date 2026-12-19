@@ -11,7 +11,7 @@ export function useSettingsDialog(onClose: () => void) {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") onCloseRef.current();
       if (event.key === "Tab") {
-        const controls = dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]');
+        const controls = dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], summary, [tabindex="0"]');
         const visible = Array.from(controls ?? []).filter((element) => !element.closest("[inert]") && element.getClientRects().length > 0);
         const first = visible[0];
         const last = visible[visible.length - 1];

@@ -46,7 +46,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | --- | --- | --- |
 | `pnpm test:studio-workspace` | 1435 | 工作台导航、模式、主题、动画开关取消与保存、草稿、弹窗焦点恢复、分栏拖动与三档预览宽度跨页对齐，含 1920×1080。 |
 | `pnpm test:workbench-layout` | 1435 | 消息时间与操作布局、复制反馈与重试、标题截断、列对齐、菜单键盘与外部关闭。reduced-motion 仅截图。 |
-| `pnpm test:soft-notebook-layout` | 1435 | 技能列表与详情、斜杠菜单、设置（含普通对话工作目录切换和恢复）、空状态、Portal、对比度、系统主题切换与浅深预览取色。 |
+| `pnpm test:soft-notebook-layout` | 1435 | 技能列表与详情、斜杠菜单、设置（目录统计延迟、工作目录切换与恢复、沙箱忙态和诊断清空范围）、空状态、Portal、对比度、系统主题切换与浅深预览取色。 |
 | `pnpm test:history-projects` | 1437 | 普通对话跨目录分组、项目嵌套、排序、置顶、移除与重新添加、刷新保序。 |
 | `pnpm test:history-order-layout` | 1436 | 会话拖拽与键盘排序、未读菜单、取消、焦点与边缘滚动。 |
 | `pnpm test:composer-layout` | 1435 | 输入区缩放、队列、权限、菜单与焦点、系统减少动态效果时停止键描边仍移动及应用关闭动画后静止，以及窄输入框中图片和文件移除的点击区与键盘操作。 |
@@ -59,7 +59,7 @@ pnpm test:workbench-layout $playwrightEntry $browserPath 1435
 | `pnpm test:explorer-menu-layout` | 1435 | 文件树上下文菜单与窗口边界。 |
 | `pnpm test:image-annotation-layout` | 1435 | 图片批注与草图编辑。 |
 | `pnpm test:pdf-preview` | 固定 1436 | **第三个参数必须是两页 PDF 的绝对路径**。真实 PDF.js 和 Worker 验证渲染、翻页、损坏文件和卸载。 |
-| `pnpm test:channel-layout` | 1435 | 渠道列表、编辑、删除确认、同步失败与重试、偏好保存按钮位置、高级设置焦点循环与目录请求。 |
+| `pnpm test:channel-layout` | 1435 | 渠道行操作命中、按厂商新增、编辑、删除确认、同步失败与重试；偏好保存和更新按钮位置、关于和高级设置焦点循环与目录请求。 |
 | `pnpm test:mcp-layout` | 1435 | 列表刷新与表单校验时的位置稳定性、编辑、刷新保留草稿、删除确认与关闭。 |
 | `pnpm test:workspace-dogs` | 1441 | 通过宿主验证欢迎页、停靠和悬浮窗，覆盖模拟导入、改名、删除、动作关联和规则恢复。[精灵图专项](pet-sprites.mjs)检查素材包菜单、键盘焦点与试用重试、小白连播与扩展时序、同规格换图与循环帧替换、编码失败重试、PNG 往返、保存时离开页面及停用后的跨窗同步。[双狗联动](pet-friends.mjs)核对精选来源、扩展帧边界、四尺寸双主题下的预览与动作区布局、按角色试播、动作模板与步骤、任务打断。悬浮菜单仅测右键和键盘命令触发，系统菜单另用 Windows Debug 验收。 |
 | `XIZHOU_TEST_WORKSHOP=1` 下运行 `pnpm test:workspace-dogs` | 1441 | [工坊专项](pet-workshop.mjs)使用真实内置 GIF；端口后可另传原版 GIF 目录。逐张解码、四尺寸双主题切页定位、管理页标题对齐与制作菜单键盘操作、拖放与连线、取消与替换、节点删除与撤销、模拟插件对话连续编辑与撤销、取消、手改中止和失败恢复、工具条焦点与缩放、贴边和未接线试播、素材与整链预览、方案启用和文件往返、错误恢复、实际播放器与模拟工作台信号。连播跨模板后进入画布，复测草稿定位、绑定冲突取消和确认替换。 |

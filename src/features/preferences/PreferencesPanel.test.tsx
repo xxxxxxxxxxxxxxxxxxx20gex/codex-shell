@@ -113,7 +113,7 @@ describe("PreferencesPanel", () => {
     expect(section.textContent).toContain("D:/offline");
     expect(section.textContent).toContain("工作目录不可用");
     expect(Array.from(section.querySelectorAll("button"), el => [el.textContent, el.disabled])).toEqual([
-      ["打开目录", true], ["更改位置", false], ["恢复默认", false],
+      ["恢复默认", false], ["打开目录", true], ["更改位置", false],
     ]);
   });
 

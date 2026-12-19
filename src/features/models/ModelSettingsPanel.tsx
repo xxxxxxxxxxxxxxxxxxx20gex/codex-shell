@@ -85,7 +85,7 @@ export function ModelSettingsPanel({
         <div className="settings-body" inert={saving}>
           <section className="model-settings-group"><h3>模型连接</h3>
           <div className="field">
-            <div className="channel-picker-header"><span>渠道</span><button className="channel-picker-manage" onClick={onManageChannels} title="前往设置管理渠道">管理渠道<ArrowRight aria-hidden="true" /></button></div>
+            <div className="channel-picker-header"><span>渠道</span><button className="channel-picker-manage secondary-button" onClick={onManageChannels} title="前往设置管理渠道">管理渠道<ArrowRight aria-hidden="true" /></button></div>
             <div className="channel-picker" role="group" aria-label="渠道选择">
               {providerSettings.channels.length === 0 && <small>尚未配置渠道，请先在设置中新增。</small>}
               {providerSettings.channels.map((item) => (
