@@ -2,6 +2,9 @@ use serde::Serialize;
 use std::time::Duration;
 
 use crate::config::key_for_destination;
+mod directory;
+#[cfg(all(test, windows))]
+mod live;
 
 /// 只读取模型目录，不发起推理；公开目录可读不代表密钥有调用权限。
 const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
@@ -13,6 +16,7 @@ pub struct ChannelProbeReport {
     pub endpoint: String,
     pub status: u16,
     pub model_count: Option<usize>,
+    pub models: Vec<directory::DiscoveredModel>,
     pub message: String,
 }
 
@@ -22,8 +26,8 @@ fn models_endpoint(base_url: &str) -> Result<String, String> {
     if !crate::config::is_allowed_base_url(trimmed) {
         return Err("Base URL 必须使用 HTTPS；本机调试地址可使用 HTTP".to_string());
     }
-    if trimmed.chars().any(char::is_whitespace) {
-        return Err("Base URL 不能包含空白字符".to_string());
+    if trimmed.contains(['?', '#']) {
+        return Err("网关地址不能包含查询参数或片段。".to_string());
     }
     Ok(format!("{trimmed}/models"))
 }
@@ -42,15 +46,9 @@ fn resolve_secret(
     stored()
 }
 
+#[cfg(test)]
 fn count_models(body: &str) -> Option<usize> {
-    let value: serde_json::Value = serde_json::from_str(body).ok()?;
-    if !value["error"].is_null() || value["success"] == false {
-        return None;
-    }
-    let data = value.get("data")?.as_array()?;
-    data.iter()
-        .all(|item| item["id"].as_str().is_some_and(|id| !id.trim().is_empty()))
-        .then_some(data.len())
+    directory::parse(body).map(|models| models.len())
 }
 
 fn describe_probe(status: u16, model_count: Option<usize>) -> String {
@@ -75,7 +73,7 @@ pub(crate) fn install_crypto_provider() {
     }
 }
 
-/// 只报告模型目录的读取结果，不回传密钥或响应正文。
+/// 仅返回展示所需的模型标识及协议提示，不回传密钥或响应正文。
 #[tauri::command]
 pub async fn test_channel_connection(
     app: tauri::AppHandle,
@@ -88,30 +86,45 @@ pub async fn test_channel_connection(
         let id = channel_id.as_deref().ok_or("请先填写 API Key")?;
         key_for_destination(&app, id, &base_url)
     })?;
+    fetch_directory(endpoint, &api_key).await
+}
+
+async fn fetch_directory(endpoint: String, api_key: &str) -> Result<ChannelProbeReport, String> {
     install_crypto_provider();
     let client = reqwest::Client::builder()
         .timeout(PROBE_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
         .user_agent(USER_AGENT)
         .build()
         .map_err(|error| format!("无法初始化网络客户端：{error}"))?;
-    let response = client
+    let mut response = client
         .get(&endpoint)
-        .bearer_auth(&api_key)
+        .bearer_auth(api_key)
         .send()
         .await
         .map_err(|error| format!("无法连接 {endpoint}：{error}"))?;
     let status = response.status().as_u16();
-    let model_count = if response.status().is_success() {
-        let body = response
-            .text()
+    let models = if response.status().is_success() {
+        let mut body = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
             .await
-            .map_err(|_| "读取模型列表失败，请重试")?;
-        count_models(&body)
+            .map_err(|_| "读取模型列表失败，请重试")?
+        {
+            if body.len() + chunk.len() > 4 * 1024 * 1024 {
+                return Err("模型目录超过 4 MiB，请手动输入模型 ID。".into());
+            }
+            body.extend_from_slice(&chunk);
+        }
+        directory::parse(std::str::from_utf8(&body).map_err(|_| "目录编码无效")?)
+            .filter(|items| !items.iter().any(|m| m.id.contains(api_key)))
     } else {
         None
     };
+    let model_count = models.as_ref().map(Vec::len);
     Ok(ChannelProbeReport {
+        models: models.unwrap_or_default(),
         message: describe_probe(status, model_count),
         endpoint,
         status,
@@ -144,6 +157,9 @@ mod tests {
             "file:///C:/keys.txt",
             "ftp://host",
             "http://public.example.com",
+            "https://user@example.invalid/v1",
+            "https://example.invalid/v1?param=value",
+            "https://example.invalid/v1#fragment",
         ] {
             assert!(
                 models_endpoint(base_url).is_err(),

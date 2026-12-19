@@ -206,6 +206,35 @@ try {
           await page.getByRole('button',{name:'新增渠道 · DeepSeek'}).click();
           await page.getByRole('heading',{name:'新增 DeepSeek 渠道'}).waitFor();
           await page.getByRole('button',{name:'取消',exact:true}).click();
+          await page.getByRole('button',{name:'新增渠道 · 云驿'}).click();
+          assert.equal(await page.getByLabel("Base URL").inputValue(), "https://gateway.doublell.online/v1");
+          await page.evaluate(() => {
+            window.__TAURI_INTERNALS__ = { invoke: async (method) => {
+              if (method !== "test_channel_connection") throw Error("unexpected IPC " + method);
+              const models = [
+                {id:"approved-chat",protocol:"chat",toolOnly:false},
+                {id:"gateway/"+"long-alias".repeat(12),protocol:"responses",toolOnly:false},
+                {id:"unknown",protocol:null,toolOnly:false},
+                {id:"picture",protocol:null,toolOnly:true},
+              ];
+              return { status:200,modelCount:models.length,models,message:"已读取模型目录" };
+            }};
+          });
+          await page.getByLabel("API Key").fill("fixture-only");
+          await page.getByRole("button",{name:"测试连接并获取模型"}).click();
+          await page.getByRole("button",{name:"全选对话模型"}).click();
+          await page.getByRole("button",{name:"调整协议"}).click();
+          await page.getByLabel("approved-chat 协议").selectOption("claude");
+          await page.getByText("更多模型 · 1").click();
+          await page.getByLabel("unknown 协议").selectOption("gemini");
+          await page.getByRole("button",{name:"unknown 设为默认"}).click();
+          assert.equal(await page.getByLabel("默认模型 ID").inputValue(),"unknown");
+          await page.locator('.gateway-directory').scrollIntoViewIfNeeded();
+          assert.equal(await page.locator('.gateway-list').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+          await assertSurface(kind,viewport);
+          await screenshot(page, `gateway-${theme}-${width}.png`);
+          await page.getByRole('button',{name:'取消',exact:true}).click();
+          await page.evaluate(()=>{delete window.__TAURI_INTERNALS__;});
           await page.getByRole("button", { name: "编辑 DeepSeek 官方直连备用路由" }).click();
           await page.getByLabel("名称", { exact: true }).fill("未保存的渠道名称");
           const key = page.getByLabel("API Key", { exact: true });

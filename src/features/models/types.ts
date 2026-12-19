@@ -17,10 +17,12 @@ export interface ModelSettings {
   serviceTier: ServiceTier;
 }
 
-export type VendorId = "openai" | "deepseek";
+export type VendorId = "openai" | "deepseek" | "yunyi" | "gateway";
 
-/** 内置目录沿用 Codex Core 的模型列表；文件目录指向一个 `models.json`。 */
-type ChannelCatalog = { kind: "vendorDefault" } | { kind: "file"; path: string };
+export type ModelProtocol = "responses" | "chat" | "claude" | "gemini";
+export interface ModelRoute { id: string; protocol: ModelProtocol }
+export interface DiscoveredModel { id: string; protocol: ModelProtocol | null; toolOnly: boolean }
+type ChannelCatalog = { kind: "vendorDefault" } | { kind: "file"; path: string } | { kind: "gateway"; models: ModelRoute[] };
 
 /** 渠道 = 路由 + 模型目录 + 该渠道的对话参数。密钥不在这里，只以 `id` 索引系统凭据。 */
 export interface Channel {

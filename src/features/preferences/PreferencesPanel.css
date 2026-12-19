@@ -116,7 +116,9 @@
 .channel-editor .preferences-field { display: grid; grid-template-columns: minmax(6rem, 25%) minmax(0,1fr); align-items: center; gap: var(--space-3); }
 .channel-editor input { width: 100%; min-width: 0; min-height: var(--control-height); padding: var(--space-2) var(--space-3); border: 1px solid var(--border-input); border-radius: var(--radius-control); color: var(--text-primary); background: var(--surface-input); font: var(--text-ui)/20px var(--font-ui); }
 .channel-editor input:focus-visible { outline: 2px solid var(--accent-info); outline-offset: 2px; }
-.channel-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.channel-editor-actions { position: sticky; bottom: 0; background: var(--surface-panel); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding-block: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.channel-editor { scroll-margin-bottom: 64px; }
+.channel-editor :is(input, select, summary, button) { scroll-margin-bottom: 64px; }
 .channel-probe { display: flex; overflow-wrap: anywhere; align-items: center; gap: 6px; margin-top: 10px; font-size: var(--text-meta); line-height: 16px; }
 .preferences-providers .form-status { overflow-wrap: anywhere; }
 .channel-probe svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.75; }

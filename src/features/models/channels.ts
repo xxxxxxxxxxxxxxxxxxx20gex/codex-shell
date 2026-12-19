@@ -19,6 +19,8 @@ export const VENDORS: VendorDescriptor[] = [
     label: "DeepSeek",
     defaultBaseUrl: "https://api.deepseek.com",
   },
+  { id: "yunyi", label: "云驿", defaultBaseUrl: "https://gateway.doublell.online/v1" },
+  { id: "gateway", label: "自定义网关", defaultBaseUrl: "" },
 ];
 
 // Product shortcuts, not a claim of gateway availability. Core metadata wins when available.

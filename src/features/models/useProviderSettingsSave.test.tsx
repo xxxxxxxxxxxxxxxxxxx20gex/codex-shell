@@ -27,6 +27,20 @@ function setup(ready = true) {
   return { ...hook, initial, next, session, release, synchronize };
 }
 
+it("restarts once for mixed routes but not for changing models on that channel", async () => {
+  const { result, initial, session, synchronize } = setup();
+  const current = initial.channels[0];
+  const catalog = {kind:"gateway" as const, models:[{ id:"original", protocol:"responses" as const },{ id:"second",protocol:"chat" as const }]};
+  const change = (modelId:string) => ({...initial,channels:[{...current,catalog,conversation:{...current.conversation,modelId}}]});
+  await act(() => result.current.save(change("original")));
+  await act(() => result.current.save(change("second")));
+  expect(session.restart).toHaveBeenCalledTimes(1);
+  expect(synchronize).toHaveBeenCalledTimes(2);
+  await expect(result.current.save(change("unknown"))).rejects.toThrow("启用");
+  await act(() => result.current.save(initial));
+  expect(session.restart).toHaveBeenCalledTimes(2);
+});
+
 it("commits active identity before restart and waits for catalog and synchronization", async () => {
   const { result, next, session, release, synchronize } = setup();
   let finish!: () => void;

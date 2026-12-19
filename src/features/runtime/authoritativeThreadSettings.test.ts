@@ -67,6 +67,15 @@ function threadSettings(overrides: Partial<ThreadSettings> = {}): ThreadSettings
 }
 
 describe("authoritative Thread settings", () => {
+  it("ignores retired models from a resumed thread but accepts another enabled route", () => {
+    const gateway: ProviderSettings = { ...providerSettings, channels: [{
+      ...providerSettings.channels[0],
+      catalog: { kind: "gateway", models: [{ id: "gpt-a", protocol: "responses" }, { id: "alias", protocol: "chat" }] },
+    }] };
+    expect(providerSettingsFromThread(gateway, threadSettings({ model: "retired" }))).toBe(gateway);
+    expect(providerSettingsFromThread(gateway, threadSettings({ model: "alias" })).channels[0].conversation.modelId).toBe("alias");
+  });
+
   it("applies Core-owned model parameters without replacing provider-only settings", () => {
     expect(modelSettingsFromThread(current, threadSettings())).toEqual({
       ...current,

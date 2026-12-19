@@ -20,6 +20,15 @@ try {
     & pnpm quality:knip
     if ($LASTEXITCODE -ne 0) { throw "Knip 无效代码检查失败，退出码：$LASTEXITCODE" }
 
+    & pnpm bridge:stage
+    if ($LASTEXITCODE -ne 0) { throw "Bridge build failed" }
+    & go -C bridge test -mod=readonly -timeout 60s ./...
+    if ($LASTEXITCODE -ne 0) { throw "Bridge tests failed" }
+    & go -C bridge vet -mod=readonly ./...
+    if ($LASTEXITCODE -ne 0) { throw "Bridge vet failed" }
+    & pnpm bridge:probe
+    if ($LASTEXITCODE -ne 0) { throw "Bridge protocol probe failed" }
+
     & pnpm rust:check
     if ($LASTEXITCODE -ne 0) { throw "Rust 校验失败，退出码：$LASTEXITCODE" }
 

@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "../../shared/errors";
 import type { AgentSession } from "../runtime/useAgentSession";
 import { activeChannel, reconcileConversation, replaceChannel } from "./channels";
+import { gatewayModels, routingChanged } from "./gatewayModels";
 import type { ChannelSecretChange, ProviderSettings } from "./types";
 
 export function useProviderSettingsSave(
@@ -24,8 +25,12 @@ export function useProviderSettingsSave(
     if (saving.current) throw new Error("渠道配置正在保存，请稍后重试");
     const previous = activeChannel(settings);
     const target = activeChannel(next);
+    if (target?.catalog.kind === "gateway" && !target.catalog.models.some(m => m.id === target.conversation.modelId)) {
+      throw new Error("请先在渠道中启用该模型，或选择已启用的模型。");
+    }
     const restart = restartRequired.current || requiresRestart || previous?.id !== target?.id
       || previous?.baseUrl !== target?.baseUrl || previous?.vendor !== target?.vendor
+      || routingChanged(previous?.catalog, target?.catalog)
       || previous?.conversation.verbosity !== target?.conversation.verbosity
       || (secretChange !== undefined && secretChange.channelId === target?.id);
     const release = restart ? session.acquireRuntimeChange() : () => {};
@@ -44,7 +49,9 @@ export function useProviderSettingsSave(
       if (restart) {
         if (!await session.restart(Boolean(target))) throw new Error("执行核心重启失败");
         if (target) {
-          const reconciled = reconcileConversation(target.conversation, await session.listModels());
+          const core = await session.listModels();
+          const reconciled = reconcileConversation(target.conversation, target.catalog.kind === "gateway"
+            ? gatewayModels(target.catalog.models, core) : core);
           if (reconciled) {
             const calibrated = replaceChannel(next, { ...target, conversation: reconciled });
             if ("__TAURI_INTERNALS__" in window) await invoke("save_model_settings", { settings: calibrated, expected: next });

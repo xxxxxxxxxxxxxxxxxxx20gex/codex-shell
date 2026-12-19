@@ -6,6 +6,9 @@ that the application can run without a separate Codex installation.
 - `Apache-2.0.txt` is the Apache License 2.0 text used by the Codex project.
 - `PDFJS-NOTICE.txt` covers PDF.js (Apache-2.0) and bundled Foxit / Liberation fonts and Adobe CMaps used for internal PDF preview.
 - `CODEX-NOTICE` is the notice file distributed with the Codex source tree.
+- `BRIDGE-NOTICES.txt` covers the optional local model adapter, including the
+  CLIProxyAPI translation SDK (MIT), Go standard library and linked dependencies.
+  Recheck the linked modules and notices when updating `bridge/go.mod`.
 - `MALTESE-NOTICE.txt` preserves the non-commercial fan collection's notice for
   the desktop pet GIFs. Artwork © Moonlab Studio and Myeongmi Lee. Source:
   https://github.com/n0tssss/maltese-gif/tree/49319d2467d0f5211ac18883b7d701370141bb88.

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter, State};
 
 pub mod thread_title;
+pub(crate) mod bridge;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -22,6 +23,7 @@ struct AppServerSession {
     child: Child,
     stdin: ChildStdin,
     channel: Channel,
+    bridge: Option<bridge::Bridge>,
     _startup_dir: Option<tempfile::TempDir>,
 }
 
@@ -146,19 +148,31 @@ pub fn app_server_start(
         ),
         None => None,
     };
-    let arguments = app_server_arguments(&channel, catalog_path.as_deref(), model.as_deref())?;
-
     let mut command = Command::new(&executable);
     let application =
         std::env::current_exe().map_err(|error| format!("无法解析栖舟可执行文件路径：{error}"))?;
     let tool_path =
         crate::runtime::bundled_tool_path(&application, std::env::var_os("PATH").as_deref())?;
+    let bridge = bridge::Bridge::launch(
+        &application.with_file_name("xizhou-bridge.exe"), &channel, &api_key,
+    )?;
+    if bridge.is_some() {
+        // The session token and conversations must not traverse a configured HTTP proxy.
+        let mut bypass = std::env::var_os("NO_PROXY").unwrap_or_default();
+        if !bypass.is_empty() { bypass.push(","); }
+        bypass.push("127.0.0.1");
+        command.env("NO_PROXY", bypass);
+    }
+    let arguments = app_server_arguments(
+        &channel, catalog_path.as_deref(), model.as_deref(),
+        bridge.as_ref().map(|b| b.base_url.as_str()),
+    )?;
     command
         .args(arguments)
         .current_dir(process_directory)
         .env("CODEX_HOME", &codex_home)
-        .env("OPENAI_API_KEY", api_key)
         .envs(crate::mcp_credentials::read_environment(&codex_home)?)
+        .env("OPENAI_API_KEY", bridge.as_ref().map_or(&api_key, |b| &b.token))
         .env("PATH", tool_path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -198,12 +212,30 @@ pub fn app_server_start(
     let event_app = app.clone();
     let output_process = process;
     let stopped_process = process;
+    let mixed = bridge.is_some();
+    *session = Some(AppServerSession {
+        child,
+        stdin,
+        channel,
+        bridge,
+        _startup_dir: startup_dir,
+    });
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             let _ = event_app.emit(
                 "app-server://message",
                 AppServerOutput::new(output_process, line),
             );
+        }
+        if mixed {
+            use tauri::Manager;
+            if let Some(state) = event_app.try_state::<AppServerState>()
+                && let Ok(mut session) = state.session.lock()
+                && state.next_generation.load(Ordering::Relaxed) == stopped_process.generation
+                && let Some(current) = session.as_mut()
+            {
+                current.bridge.take();
+            }
         }
         let _ = event_app.emit("app-server://stopped", stopped_process);
     });
@@ -215,12 +247,6 @@ pub fn app_server_start(
         }
     });
 
-    *session = Some(AppServerSession {
-        child,
-        stdin,
-        channel,
-        _startup_dir: startup_dir,
-    });
     Ok(StartedServer { process, previous_homes })
 }
 
@@ -231,9 +257,10 @@ fn app_server_arguments(
     channel: &Channel,
     catalog_path: Option<&Path>,
     encoded_model: Option<&str>,
+    local_url: Option<&str>,
 ) -> Result<Vec<String>, String> {
     const PROVIDER_ID: &str = "codex_shell_gateway";
-    let base_url = serde_json::to_string(&channel.base_url)
+    let base_url = serde_json::to_string(local_url.unwrap_or(&channel.base_url))
         .map_err(|error| format!("Base URL 编码失败：{error}"))?;
     let mut arguments = vec![
         "app-server".to_string(),
@@ -264,6 +291,11 @@ fn app_server_arguments(
         "-c".to_string(),
         format!("model_providers.{PROVIDER_ID}.requires_openai_auth=false"),
     ]);
+    if local_url.is_some() {
+        for option in ["request_max_retries=0", "stream_max_retries=0"] {
+            arguments.extend(["-c".to_string(), format!("model_providers.{PROVIDER_ID}.{option}")]);
+        }
+    }
     if let Some(catalog_path) = catalog_path {
         let encoded = serde_json::to_string(&catalog_path.to_string_lossy())
             .map_err(|error| format!("模型目录路径编码失败：{error}"))?;

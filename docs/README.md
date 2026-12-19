@@ -32,6 +32,7 @@
 - [ADR-003：允许通过协议门禁的 Runtime 兼容更新](decisions/ADR-003-compatible-runtime-updates.md)
 - [ADR-004：以厂商分组的渠道承载模型路由](decisions/ADR-004-model-provider-channels.md)
 - [ADR-005：使用 Core 原生迁移保留旧会话编辑](decisions/ADR-005-native-history-migration.md)
+- [ADR-006：按需启用混合渠道协议转换](decisions/ADR-006-optional-model-bridge.md)
 
 ## 配套资料
 

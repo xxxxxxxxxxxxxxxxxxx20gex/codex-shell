@@ -30,6 +30,8 @@ export function providerSettingsFromThread(
 ): ProviderSettings {
   const channel = activeChannel(current);
   if (!channel) return current;
+  // A resumed thread may report a model outside this gateway's explicit allowlist.
+  if (channel.catalog.kind === "gateway" && !channel.catalog.models.some(route => route.id === authoritative.model)) return current;
   const conversation = modelSettingsFromThread(channel.conversation, authoritative);
   return replaceChannel(current, { ...channel, conversation });
 }

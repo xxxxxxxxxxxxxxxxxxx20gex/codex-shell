@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager};
 use crate::credentials::channel_id_is_valid;
 
 mod channel_keys;
+pub(crate) mod gateway;
 pub(crate) use channel_keys::{active_channel_with_key, key_for_destination};
 
 const CONFIG_FILE_NAME: &str = "settings.json";
@@ -26,7 +27,7 @@ pub struct ChannelSecretChange {
 pub const SETTINGS_SCHEMA_VERSION: u32 = 2;
 pub const VENDOR_OPENAI: &str = "openai";
 pub const VENDOR_DEEPSEEK: &str = "deepseek";
-pub const KNOWN_VENDORS: [&str; 2] = [VENDOR_OPENAI, VENDOR_DEEPSEEK];
+pub const KNOWN_VENDORS: [&str; 4] = [VENDOR_OPENAI, VENDOR_DEEPSEEK, "yunyi", "gateway"];
 
 /// 与 provider 无关的对话参数。`None` 表示不覆盖 Core 与模型目录的默认值。
 ///
@@ -64,6 +65,9 @@ impl Default for ChannelConversationSettings {
 pub enum ChannelCatalog {
     #[default]
     VendorDefault,
+    Gateway {
+        models: Vec<gateway::ModelRoute>,
+    },
     File {
         path: String,
     },
@@ -191,17 +195,17 @@ fn host_of(base_url: &str) -> &str {
 }
 
 pub(crate) fn is_allowed_base_url(base_url: &str) -> bool {
-    if base_url.chars().any(char::is_whitespace) {
+    if base_url.chars().any(char::is_whitespace) || base_url.contains('\\') {
         return false;
     }
     let Some((scheme, rest)) = base_url.split_once("://") else {
         return false;
     };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    let host_part = authority
-        .rsplit_once('@')
-        .map(|(_, value)| value)
-        .unwrap_or(authority);
+    if authority.contains('@') || reqwest::Url::parse(base_url).is_err() {
+        return false;
+    }
+    let host_part = authority;
     let host = if let Some(value) = host_part.strip_prefix('[') {
         value.split(']').next().unwrap_or_default().to_ascii_lowercase()
     } else {
@@ -332,6 +336,15 @@ fn normalize_settings(mut settings: ModelSettings) -> ModelSettings {
 fn validate_settings(settings: &ModelSettings) -> Result<(), String> {
     let mut seen: Vec<&str> = Vec::new();
     for channel in &settings.channels {
+        if let ChannelCatalog::Gateway { models } = &channel.catalog {
+            gateway::validate(models)?;
+            if !models.iter().any(|route| Some(route.id.as_str()) == channel.conversation.model_id.as_deref()) {
+                return Err("请选择已启用的默认模型。".into());
+            }
+            if channel.base_url.contains(['?', '#']) {
+                return Err("网关地址不能包含查询参数或片段。".into());
+            }
+        }
         if matches!(channel.catalog, ChannelCatalog::File { .. }) {
             return Err("尚不支持文件模型目录，请使用 vendorDefault".to_string());
         }

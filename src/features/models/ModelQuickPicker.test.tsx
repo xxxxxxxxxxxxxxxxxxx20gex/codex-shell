@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Model } from "../../generated/app-server/v2/Model";
 import { ModelQuickPicker } from "./ModelQuickPicker";
 import { appendOpenAiBuiltinModels } from "./channels";
+import { gatewayModels } from "./gatewayModels";
 
 afterEach(cleanup);
 
@@ -42,6 +43,21 @@ function model(id: string, serviceTiers: Model["serviceTiers"] = []): Model {
 }
 
 describe("ModelQuickPicker", () => {
+  it("filters a large gateway and only reuses exact native metadata", async () => {
+    const items = gatewayModels([
+      { id: "Native", protocol: "responses" }, { id: "native", protocol: "responses" },
+      ...Array.from({ length: 12 }, (_, i) => ({ id: "alias-" + i, protocol: "chat" as const })),
+    ], [model("Native"), model("alias-11")]);
+    expect(items[0].supportedReasoningEfforts).toHaveLength(2);
+    expect(items[1].supportedReasoningEfforts).toHaveLength(0);
+    const onChange = vi.fn();
+    render(<ModelQuickPicker settings={settings} loadModels={async () => items} onChange={onChange} onClose={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("搜索模型"), { target: { value: "ALIAS-11" } });
+    expect(screen.queryByText("alias-1")).toBeNull();
+    fireEvent.click(screen.getByText("alias-11"));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ modelId: "alias-11", reasoningEffort: null }));
+  });
+
   it("changes the model and reasoning effort without requesting a new Session", async () => {
     const onChange = vi.fn();
     const onDisplayName = vi.fn();

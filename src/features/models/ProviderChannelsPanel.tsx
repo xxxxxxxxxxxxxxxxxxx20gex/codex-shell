@@ -5,7 +5,9 @@ import { errorMessage } from "../../shared/errors";
 import { CompactIconButton } from "../../shared/CompactIconButton";
 import { VENDORS, activeChannel, createChannel, defaultConversation, vendorDescriptor } from "./channels";
 import { modelIdDisplayName } from "./modelPresentation";
-import type { Channel, ChannelSecretChange, ProviderSettings, VendorId } from "./types";
+import type { Channel, ChannelSecretChange, DiscoveredModel, ModelRoute, ProviderSettings, VendorId } from "./types";
+import { GatewayDirectory } from "./GatewayDirectory";
+import { routingChanged } from "./gatewayModels";
 
 interface Props {
   settings: ProviderSettings;
@@ -20,6 +22,7 @@ interface ChannelProbeReport {
   endpoint: string;
   status: number;
   modelCount: number | null;
+  models?: DiscoveredModel[];
   message: string;
 }
 
@@ -35,6 +38,9 @@ interface ChannelDraft {
   baseUrl: string;
   modelId: string;
   isNew: boolean;
+  rows?: DiscoveredModel[];
+  enabled?: ModelRoute[];
+  unavailable?: string[];
 }
 
 function isTauri() {
@@ -54,14 +60,18 @@ function hostOf(baseUrl: string): string {
 }
 
 function channelFromDraft(draft: ChannelDraft, existing: Channel | null): Channel {
-  const conversation = existing?.conversation ?? defaultConversation();
+  const modelId = draft.modelId.trim();
+  const manual = draft.vendor === "gateway" || draft.vendor === "yunyi";
+  const enabled: ModelRoute[] = draft.enabled?.length ? draft.enabled : manual && modelId ? [{ id: modelId, protocol: "responses" }] : [];
+  const conversation = enabled.length && existing?.conversation.modelId !== modelId
+    ? defaultConversation() : existing?.conversation ?? defaultConversation();
   return {
     id: draft.id,
     vendor: draft.vendor,
     name: draft.name.trim(),
     baseUrl: draft.baseUrl.trim(),
-    catalog: existing?.catalog ?? { kind: "vendorDefault" },
-    conversation: { ...conversation, modelId: draft.modelId.trim() },
+    catalog: enabled.length ? { kind: "gateway", models: enabled } : { kind: "vendorDefault" },
+    conversation: { ...conversation, modelId },
   };
 }
 
@@ -102,7 +112,9 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
     setApiKey("");
     resetProbe();
     setStatus("");
-    setDraft(next);
+    const channel = settings.channels.find(item => item.id === next?.id);
+    const enabled = channel?.catalog.kind === "gateway" ? channel.catalog.models : [];
+    setDraft(next && { ...next, enabled, rows: enabled.map(item => ({ ...item, toolOnly: false })) });
   }
 
   async function testConnection() {
@@ -125,7 +137,21 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
         channelId: draft.isNew ? null : draft.id,
         secret: apiKey.trim() ? apiKey : null,
       });
-      if (request === probeRequest.current) setProbe({ ok: report.status >= 200 && report.status < 300 && report.modelCount != null, message: report.message });
+      if (request !== probeRequest.current) return;
+      const ok = report.status >= 200 && report.status < 300 && report.modelCount != null;
+      setProbe({ ok, message: report.message });
+      if (ok && report.models) {
+        const rows = report.models;
+        setDraft(current => {
+          if (!current) return current;
+          const enabled = current.enabled ?? [];
+          const selectable = new Set(rows.filter(item => !item.toolOnly).map(item => item.id));
+          const retained = enabled.filter(item => selectable.has(item.id));
+          const removed = enabled.filter(item => !selectable.has(item.id));
+          return { ...current, rows, enabled: retained, unavailable: removed.map(item => item.id),
+            modelId: removed.some(item => item.id === current.modelId) ? retained[0]?.id ?? "" : current.modelId };
+        });
+      }
     } catch (error) {
       if (request === probeRequest.current) setProbe({ ok: false, message: errorMessage(error) });
     } finally {
@@ -153,17 +179,26 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
 
   async function saveDraft() {
     if (!draft || busy) return;
-    if (!draft.name.trim() || !draft.baseUrl.trim()) {
+    if ((!draft.name.trim() && draft.vendor !== "gateway") || !draft.baseUrl.trim()) {
       setStatus("渠道名称与 Base URL 不能为空");
       return;
     }
     const channel = channelFromDraft(draft, existing);
+    if (!channel.name) channel.name = hostOf(channel.baseUrl);
+    if ((draft.vendor === "gateway" || draft.vendor === "yunyi" || draft.unavailable?.length) && !channel.conversation.modelId) {
+      setStatus("请获取并勾选对话模型，或填写默认模型 ID。");
+      return;
+    }
+    if (channel.catalog.kind === "gateway" && !channel.catalog.models.some(m => m.id === channel.conversation.modelId)) {
+      setStatus("请选择已启用的默认模型。");
+      return;
+    }
     const channels = existing
       ? settings.channels.map((current) => (current.id === channel.id ? channel : current))
       : [...settings.channels, channel];
     const activeChannelId = settings.activeChannelId ?? channel.id;
     const baseUrlChanged = Boolean(existing) && existing?.baseUrl !== channel.baseUrl;
-    const requiresRestart = activeChannelId === channel.id && (Boolean(apiKey) || !existing || baseUrlChanged);
+    const requiresRestart = activeChannelId === channel.id && (Boolean(apiKey) || !existing || baseUrlChanged || routingChanged(existing?.catalog, channel.catalog));
 
     if (requiresRestart && switchDisabled) {
       setStatus("有回合正在执行，完成或中断后再修改会重启执行核心的渠道");
@@ -212,7 +247,7 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
                 onClick={() => openDraft({
                   id: createChannel(vendor.id, settings.channels).id,
                   vendor: vendor.id,
-                  name: "",
+                  name: vendor.id === "yunyi" ? vendor.label : "",
                   baseUrl: vendor.defaultBaseUrl,
                   modelId: "",
                   isNew: true,
@@ -267,23 +302,38 @@ export function ProviderChannelsPanel({ settings, onSave, switchDisabled = false
           <label className="preferences-field"><span>名称</span><input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="例如 官方直连、备用中转" /></label>
           <label className="preferences-field"><span>Base URL</span><input value={draft.baseUrl} onChange={(event) => {
             resetProbe();
-            if (destination(event.target.value) !== destination(draft.baseUrl)) setApiKey("");
-            setDraft({ ...draft, baseUrl: event.target.value });
+            const changed = destination(event.target.value) !== destination(draft.baseUrl);
+            if (changed) setApiKey("");
+            setDraft({ ...draft, baseUrl: event.target.value, ...(changed && {
+              rows: [], enabled: [], unavailable: [], modelId: draft.enabled?.length ? "" : draft.modelId,
+            }) });
           }} /></label>
-          <label className="preferences-field"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => { resetProbe(); setApiKey(event.target.value); }} placeholder={changedAddress || draft.isNew ? "填写此地址的 API Key" : "保留为空则继续使用已保存的密钥"} autoComplete="off" /></label>
+          <label className="preferences-field"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => {
+            resetProbe();
+            setApiKey(event.target.value);
+            setDraft({ ...draft, rows: draft.enabled?.map(item => ({ ...item, toolOnly: false })), unavailable: [] });
+          }} placeholder={changedAddress || draft.isNew ? "填写此地址的 API Key" : "保留为空则继续使用已保存的密钥"} autoComplete="off" /></label>
           <label className="preferences-field"><span>默认模型 ID</span><input value={draft.modelId} onChange={(event) => setDraft({ ...draft, modelId: event.target.value })} placeholder="留空则使用该渠道目录的默认模型" /></label>
           <small className="preferences-hint">{needsKey ? "地址已更改，请重新填写 API Key。" : "密钥保存在 Windows 凭据管理器中。"}</small>
-          <div className="channel-editor-actions">
-            <button type="button" className="secondary-button" disabled={probing || busy || needsKey} onClick={() => void testConnection()}>{probing ? "正在测试" : "测试连接"}</button>
-            <button type="button" className="secondary-button" disabled={busy} onClick={() => openDraft(null)}>取消</button>
-            <button type="button" className="primary-button" disabled={busy || needsKey} onClick={() => void saveDraft()}>{busy ? "正在保存" : "保存渠道"}</button>
-          </div>
           {probe && (
             <small className={`channel-probe ${probe.ok ? "ok" : "error"}`} role="status">
               {probe.ok ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
               {probe.message}
             </small>
           )}
+          {!!draft.unavailable?.length && <small className="preferences-hint" role="status">
+            有 {draft.unavailable.length} 个原模型未列为对话模型，已取消勾选。取消编辑可保留原配置。
+          </small>}
+          {(!!draft.rows?.length || draft.vendor === "gateway" || draft.vendor === "yunyi") && (
+            <GatewayDirectory rows={draft.rows ?? []} enabled={draft.enabled ?? []} modelId={draft.modelId}
+              onChange={(enabled, modelId, added) => setDraft({ ...draft, enabled, modelId,
+                rows: added ? [...(draft.rows ?? []), added] : draft.rows })} />
+          )}
+          <div className="channel-editor-actions">
+            <button type="button" className="secondary-button" disabled={probing || busy || needsKey} onClick={() => void testConnection()}>{probing ? "正在测试" : "测试连接并获取模型"}</button>
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => openDraft(null)}>取消</button>
+            <button type="button" className="primary-button" disabled={busy || needsKey} onClick={() => void saveDraft()}>{busy ? "正在保存" : "保存渠道"}</button>
+          </div>
         </section>
       )}
       {!draft && presenceError && <div role="alert" className="form-status">{presenceError}</div>}

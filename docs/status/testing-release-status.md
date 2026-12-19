@@ -2,20 +2,29 @@
 
 - 模块职责：维护质量门禁、Runtime 兼容验证、Windows 发布证据及未覆盖边界；模块行为由对应状态文档维护，历史由 Git 保留。
 - 当前状态：[最近发布](#最近发布)仅记录已上传资产。源码版支持可选自动下载，安装需要用户确认；本地 Debug 验证不代表正式发布。
-- 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。Rust 检查使用仓库内独立的 `.codex-shell-cargo-check/`，不与桌面构建共用产物。完整门禁不包含浏览器和原生界面专项；按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择[测试脚本](../../tests/scripts/README.md)和人工验证范围。
+- 当前接口：`pnpm test:quality` 执行 TypeScript、ESLint、Vitest、高德离线测试、production build、Knip、兼容组件构建与 Go test/vet、四协议离线探针、Cargo check、Rust 单测、严格 Clippy 和 diff 检查。Rust 检查使用仓库内独立的 `.codex-shell-cargo-check/`，不与桌面构建共用产物。完整门禁不包含浏览器和原生界面专项；按 [UI 验收分级](../../AGENTS.md#ui-验收分级)选择[测试脚本](../../tests/scripts/README.md)和人工验证范围。
 - 已知问题：缺少 CI、Windows Authenticode 和超长活动虚拟化。Vite 主 chunk 超过 500 kB；Rust 既有格式差异尚未整理，`cargo fmt --check` 未纳入门禁。
 - 下一步：优先验证干净 Windows 安装升级、真实凭据与多渠道对话，其余见[未覆盖范围](#未覆盖范围)。
-- 最后更新：2026-12-19
+- 最后更新：2026-12-20
 
 ## 当前验证基线
 
 - 全量门禁结果只记在[项目总状态](PROJECT_STATUS.md#完整验证基线)。下列构建与专项单独执行，复现步骤见[测试脚本](../../tests/scripts/README.md)。
-- `pnpm desktop:build` 固定覆盖 `src-tauri/target/debug/xizhou.exe`，与 Rust 检查缓存隔离。2026-12-19 验证构建路径、Runtime 与三个 helper 的 0.177.4 哈希及随包技能；`pnpm rust:check` 未生成第二份桌面程序。`runtime:probe-tools` 验证隔离 PATH 下可使用随包 rg。
+- `pnpm desktop:build` 固定覆盖 `src-tauri/target/debug/xizhou.exe`，与 Rust 检查缓存隔离。2026-12-20 验证构建路径、Runtime 与三个 helper 的 0.177.4 哈希、兼容组件与暂存文件哈希一致及 57 个技能资源条目；`pnpm rust:check` 未生成第二份桌面程序。`runtime:probe-tools` 验证隔离 PATH 下可使用随包 rg。
 - `pnpm test:protocol-surface` 通过。`check-brand-shortcuts.ps1` 在临时目录编译模板创建函数及迁移宏，验证桌面、开始菜单的冲突保护；`check-release-output.ps1` 覆盖缺失、空、同版本、残缺、版本不匹配和混合目录。生产包验证见[最近发布](#最近发布)。
 
 ## 专项覆盖与边界
 
 四尺寸指 1440×900、1280×780、1024×720、900×700。浏览器使用前端或模拟数据，不代表原生桌面验收；真实 Core 配合模拟网关不代表收费渠道可用。日期对应各专项，不表示每次构建都会重跑。
+
+### 多协议验证
+
+2026-12-20，Windows x64，Core 0.177.4，Go 1.27.5。复测步骤见[测试脚本](../../tests/scripts/README.md#日常检查)。
+
+- **真实渠道**：用户授权的单一渠道返回 11 个 GPT 模型。通过 Rust 启动随包组件，Responses 和 Chat 各一次短文本，HTTP 200、流式完成且文本符合预期。目录无 Claude 或 Gemini 模型，未验证这两类真实上游、真实收费工具链或跨厂商长历史。
+- **隔离验证**：`bridge:probe` 在同进程同会话依次通过 Responses、Chat、Claude、Gemini 本机模拟上游；逐轮检查历史、动态工具结果、Core 命令审批、测试文件读取和最终文本，重启 Core 后核对四轮历史。另验未授权请求和 stdin 关闭退出。Go 测试覆盖取消、断流、重定向、无效返回与模型路径。Rust 测试覆盖纯原生无组件、混合启动失败不回退、目录校验与保存。
+- **回归**：`runtime:probe-protocol`、`runtime:probe-upgrade`（不含旧内核）、`test:protocol-surface` 和 `runtime:probe-tools` 通过。Chrome `test:channel-layout` 四尺寸双主题覆盖渠道获取、搜索、协议调整、默认模型和工具分组。未用 WebView2 改写个人渠道配置。
+- **开销**：一次四轮本地探针握手 39 ms，结束后组件工作集约 30 MiB，空闲 4 秒采样进程 CPU 时间未增长。并非长期稳定性指标。相同 NSIS `/SOLID lzma` 参数，改前 Debug 主程序负载 10,100,121 字节，改后含主程序、组件和许可 15,764,488 字节，增量 **5.40 MiB**。未生成正式包，发版仍需复核实际增量。
 
 ### 对话与输入
 

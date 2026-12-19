@@ -72,7 +72,7 @@ pub async fn generate_thread_title(
     model: String,
     text: String,
 ) -> Result<Option<String>, String> {
-    let channel = {
+    let (channel, local) = {
         let session = state.session.lock().map_err(|_| "运行环境不可用")?;
         let Some(session) = session.as_ref() else {
             return Ok(None);
@@ -80,14 +80,25 @@ pub async fn generate_thread_title(
         if state.next_generation.load(Ordering::Relaxed) != generation {
             return Ok(None);
         }
-        session.channel.clone()
+        let local = session.bridge.as_ref()
+            .map(|bridge| (bridge.base_url.clone(), bridge.token.clone()));
+        if session.channel.mixed_routes().is_some() && local.is_none() {
+            return Ok(None);
+        }
+        (session.channel.clone(), local)
     };
     if !is_allowed_base_url(&channel.base_url) || text.trim().is_empty() || model.trim().is_empty()
     {
         return Ok(None);
     }
-    let key = key_for_destination(&app, &channel.id, &channel.base_url)?;
-    let url = format!("{}/responses", channel.base_url.trim_end_matches('/'));
+    let (base, key) = match local {
+        Some(pair) => pair,
+        None => {
+            let key = key_for_destination(&app, &channel.id, &channel.base_url)?;
+            (channel.base_url, key)
+        }
+    };
+    let url = format!("{}/responses", base.trim_end_matches('/'));
     request_title(&url, &key, &model, &text).await
 }
 
@@ -98,7 +109,11 @@ async fn request_title(
     text: &str,
 ) -> Result<Option<String>, String> {
     install_crypto_provider();
-    let client = reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder();
+    if url.starts_with("http://127.0.0.1:") {
+        builder = builder.no_proxy();
+    }
+    let client = builder
         .timeout(Duration::from_secs(15))
         .redirect(reqwest::redirect::Policy::none())
         .retry(reqwest::retry::never())

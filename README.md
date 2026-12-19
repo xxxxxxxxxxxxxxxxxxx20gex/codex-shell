@@ -26,13 +26,18 @@
 | --- | --- | --- |
 | OpenAI 官方 GPT API | OpenAI | `https://api.openai.com/v1` |
 | DeepSeek 官方 API | DeepSeek | `https://api.deepseek.com` |
-| 自建或第三方兼容网关 | 按所用模型选择 OpenAI 或 DeepSeek | 填写服务商提供的地址，需支持 Codex 使用的 Responses API |
+| 第三方 Responses 网关 | OpenAI 或 DeepSeek | 填写服务商提供的 API 根地址 |
+| 多模型中转站（源码版） | 云驿或自定义网关 | 云驿预填地址；其他服务填写 API 根地址，通常包含 `/v1` |
 
 1. 新增渠道，填写一个便于识别的名称、服务地址和 API Key；默认模型 ID 可选。 编辑已有渠道时，更换服务地址或 API 路径需重新填写密钥，仅增减末尾的 `/` 除外。
 2. 保存并激活渠道，在对话输入区选择模型；推理强度等参数按模型支持情况调整。
 3. 在“设置 → 运行环境”查看 Windows 沙箱。支持 MXC 的系统优先使用它，显示“已就绪”就不需要管理员配置。仅在显示“未配置”或“需要更新”时，点击“使用管理员权限配置”。无需将会话改为“完全访问”。
 
-OpenAI 使用 Core 目录并补充栖舟快捷 ID，DeepSeek 使用随应用提供的目录。目录外可手动填写模型 ID。列出模型不代表服务商支持该模型、图片或工具；只支持 Chat Completions 的网关不能用于此对话渠道。
+**多模型中转站（源码版）**：填写地址和密钥，点「测试连接并获取模型」，勾选对话模型并设置默认项，再保存、激活。以后在输入框选择已启用的模型，可在原会话继续，不用重新启动。换模型后，历史消息和工具结果可能会发给新模型；不希望携带历史时请新建对话。
+
+栖舟优先采用目录声明的接口。未声明接口的项目在「更多模型」中，勾选后默认按 Chat Completions 尝试；服务商有特殊要求时可用「调整协议」。支持 Responses、Chat Completions、Claude Messages、Gemini；后两种已在模拟上游验证，实际兼容性取决于中转站。生图等工具不在对话列表中，见[技能](#技能)。不需要自行部署代理或安装 Go。
+
+不选择网关模型时，原有 OpenAI 渠道继续使用 Core 目录及栖舟快捷 ID，DeepSeek 使用随包目录。原版 v0.4.0 只支持 Responses。目录可见不保证有模型使用权限、支持图片或工具。
 
 保存会等待重启和参数同步完成。若提示“配置已保存，但运行状态同步失败”，请排除连接问题后重试保存；源码版也可在“设置 → 模型渠道”点击「重试同步」。“测试连接”只检查 `/models` 是否返回有效目录，不保证密钥权限、对话或工具可用。其他限制见 [模型配置状态](docs/status/model-config-status.md)。
 
@@ -164,7 +169,7 @@ MCP 的 reload、OAuth 和已配置服务器可能主动连接各自服务端；
 
 对话由 `codex app-server` 发往你配置的模型服务或网关，不经栖舟自营的模型服务转发。
 
-开启[智能命名（源码版）](#会话命名)时，栖舟后端另向首轮渠道的 `/responses` 发送简短指令和首条消息中最多 160 个字符的文本，不附带图片、附件内容、历史或模型回复。该请求可能单独计费。
+开启[智能命名（源码版）](#会话命名)时，栖舟后端另向首轮模型发送简短指令和首条消息中最多 160 个字符的文本，不附带图片、附件内容、历史或模型回复。该请求经过同一渠道，可能单独计费。
 
 一次用户发起的任务中，请求可能包含：
 
@@ -219,7 +224,7 @@ Composer 中的权限选择对应 app-server 的原生沙盒边界：
 
 ## 从源码运行
 
-日常开发使用 `main`。Windows 需要 Node.js、pnpm、Rust、Visual Studio C++ Build Tools、WebView2 以及同源的 `codex.exe` 与三个配套程序。Runtime 二进制不在 Git 中。Debug 构建不需要发布私钥。
+日常开发使用 `main`。Windows 需要 Node.js、pnpm、Rust、Go 1.26.10 或更高版本（仅构建协议兼容组件）、Visual Studio C++ Build Tools、WebView2 以及同源的 `codex.exe` 与三个配套程序。Runtime 二进制不在 Git 中。Debug 构建不需要发布私钥。
 
 ### 换电脑继续开发
 
@@ -237,9 +242,9 @@ pnpm desktop:build
 
 直接运行 `src-tauri/target/debug/xizhou.exe`，无需安装。`pnpm desktop:build` 每次覆盖这个固定路径，任务栏只需固定这一个程序。调试界面可用 `pnpm dev`；调试完整桌面端用 `pnpm tauri dev`。首次运行新内核前先按[升级说明](#下载-windows-安装包)备份数据，Debug 默认与安装版使用相同的数据目录。
 
-首次构建必须先暂存内核，`desktop:build` 只自动准备 ripgrep。临时指定来源可用 `pnpm runtime:stage -Source "C:\tools\candidate\codex.exe"`。`CODEX_SHELL_RUNTIME` 还会影响实际启动；[暂存与运行时的查找顺序](docs/status/runtime-status.md#内核来源)不同。
+首次构建必须先暂存内核，`desktop:build` 自动准备 ripgrep 并构建模型兼容组件。临时指定来源可用 `pnpm runtime:stage -Source "C:\tools\candidate\codex.exe"`。`CODEX_SHELL_RUNTIME` 还会影响实际启动；[暂存与运行时的查找顺序](docs/status/runtime-status.md#内核来源)不同。
 
-Tauri 开发与构建会准备并校验 `rg.exe`，无需修改系统 PATH。网络受限时可用 `pnpm tools:stage -Proxy http://127.0.0.1:7897`，离线可用 `pnpm tools:stage -Source "C:\tools\rg.exe"`（须匹配固定版本和哈希）。代理只用于此次下载。直接调用 Cargo 前先运行 `pnpm tools:stage`。
+Tauri 开发与构建会准备并校验 `rg.exe`，无需修改系统 PATH。网络受限时可用 `pnpm tools:stage -Proxy http://127.0.0.1:7897`，离线可用 `pnpm tools:stage -Source "C:\tools\rg.exe"`（须匹配固定版本和哈希）。代理只用于此次下载。直接调用 Cargo 前先运行 `pnpm tools:stage`、`pnpm bridge:stage`。
 
 ## 构建与质量验证
 
