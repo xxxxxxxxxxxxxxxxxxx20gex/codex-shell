@@ -1,9 +1,9 @@
 use serde::Serialize;
 use std::time::Duration;
 
-use crate::credentials::read_channel_secret;
+use crate::config::key_for_destination;
 
-/// 探针只验证「路由可达 + 密钥被接受 + 目录可读」，不发送推理请求，因此不产生用量。
+/// 只读取模型目录，不发起推理；公开目录可读不代表密钥有调用权限。
 const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 const USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
 
@@ -29,31 +29,41 @@ fn models_endpoint(base_url: &str) -> Result<String, String> {
 }
 
 /// 优先使用界面上刚输入的密钥；没有时才回读该渠道已经保存的密钥。
-fn resolve_secret(channel_id: Option<&str>, secret: Option<String>) -> Result<String, String> {
+fn resolve_secret(
+    secret: Option<String>,
+    stored: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
     if let Some(secret) = secret
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
     {
         return Ok(secret);
     }
-    let channel_id = channel_id.ok_or_else(|| "请先填写 API Key".to_string())?;
-    read_channel_secret(channel_id)?.ok_or_else(|| "该渠道尚未保存 API Key".to_string())
+    stored()
 }
 
 fn count_models(body: &str) -> Option<usize> {
     let value: serde_json::Value = serde_json::from_str(body).ok()?;
-    Some(value.get("data")?.as_array()?.len())
+    if !value["error"].is_null() || value["success"] == false {
+        return None;
+    }
+    let data = value.get("data")?.as_array()?;
+    data.iter()
+        .all(|item| item["id"].as_str().is_some_and(|id| !id.trim().is_empty()))
+        .then_some(data.len())
 }
 
 fn describe_probe(status: u16, model_count: Option<usize>) -> String {
     match status {
         200..=299 => match model_count {
             Some(count) => format!("连接正常，模型目录返回 {count} 个模型。"),
-            None => "路由与密钥可用，但响应不是模型列表格式。".to_string(),
+            None => "未收到有效的模型列表，请检查服务地址和 API Key。".to_string(),
         },
         401 | 403 => "路由可达，但 API Key 被拒绝。".to_string(),
-        404 => "路由可达，但没有 /models 接口；请检查 Base URL 是否包含正确的版本路径。".to_string(),
-        429 => "路由与密钥可用，但当前请求被限流。".to_string(),
+        404 => {
+            "路由可达，但没有 /models 接口；请检查 Base URL 是否包含正确的版本路径。".to_string()
+        }
+        429 => "请求被限流，请稍后重试。".to_string(),
         other => format!("路由返回 HTTP {other}。"),
     }
 }
@@ -65,18 +75,23 @@ pub(crate) fn install_crypto_provider() {
     }
 }
 
-/// 测试渠道的路由与密钥，只返回可展示的结论，不回传密钥本身。
+/// 只报告模型目录的读取结果，不回传密钥或响应正文。
 #[tauri::command]
 pub async fn test_channel_connection(
+    app: tauri::AppHandle,
     base_url: String,
     channel_id: Option<String>,
     secret: Option<String>,
 ) -> Result<ChannelProbeReport, String> {
     let endpoint = models_endpoint(&base_url)?;
-    let api_key = resolve_secret(channel_id.as_deref(), secret)?;
+    let api_key = resolve_secret(secret, || {
+        let id = channel_id.as_deref().ok_or("请先填写 API Key")?;
+        key_for_destination(&app, id, &base_url)
+    })?;
     install_crypto_provider();
     let client = reqwest::Client::builder()
         .timeout(PROBE_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
         .user_agent(USER_AGENT)
         .build()
         .map_err(|error| format!("无法初始化网络客户端：{error}"))?;
@@ -87,8 +102,15 @@ pub async fn test_channel_connection(
         .await
         .map_err(|error| format!("无法连接 {endpoint}：{error}"))?;
     let status = response.status().as_u16();
-    let body = response.text().await.unwrap_or_default();
-    let model_count = count_models(&body);
+    let model_count = if response.status().is_success() {
+        let body = response
+            .text()
+            .await
+            .map_err(|_| "读取模型列表失败，请重试")?;
+        count_models(&body)
+    } else {
+        None
+    };
     Ok(ChannelProbeReport {
         message: describe_probe(status, model_count),
         endpoint,
@@ -115,24 +137,34 @@ mod tests {
 
     #[test]
     fn rejects_endpoints_that_cannot_carry_a_bearer_token() {
-        for base_url in ["", "   ", "api.deepseek.com", "file:///C:/keys.txt", "ftp://host", "http://public.example.com"] {
+        for base_url in [
+            "",
+            "   ",
+            "api.deepseek.com",
+            "file:///C:/keys.txt",
+            "ftp://host",
+            "http://public.example.com",
+        ] {
             assert!(
                 models_endpoint(base_url).is_err(),
                 "expected {base_url:?} to be rejected"
             );
         }
         assert!(models_endpoint("https://host/with space").is_err());
-        assert_eq!(models_endpoint("http://127.0.0.1:8080/v1").unwrap(), "http://127.0.0.1:8080/v1/models");
+        assert_eq!(
+            models_endpoint("http://127.0.0.1:8080/v1").unwrap(),
+            "http://127.0.0.1:8080/v1/models"
+        );
     }
 
     #[test]
     fn prefers_the_typed_secret_over_the_stored_one() {
         assert_eq!(
-            resolve_secret(None, Some(" typed ".to_string())).unwrap(),
+            resolve_secret(Some(" typed ".to_string()), || panic!("unexpected lookup")).unwrap(),
             "typed"
         );
-        assert!(resolve_secret(None, None).is_err());
-        assert!(resolve_secret(None, Some("  ".to_string())).is_err());
+        assert!(resolve_secret(None, || Err("missing".into())).is_err());
+        assert!(resolve_secret(Some("  ".into()), || Err("wrong destination".into())).is_err());
     }
 
     #[test]
@@ -141,6 +173,14 @@ mod tests {
         assert_eq!(count_models(r#"{"data":[]}"#), Some(0));
         assert_eq!(count_models(r#"{"error":{"message":"nope"}}"#), None);
         assert_eq!(count_models("not json"), None);
+        for invalid in [
+            r#"{"data":[{}]}"#,
+            r#"{"data":[{"id":" "}]}"#,
+            r#"{"error":"bad","data":[]}"#,
+            r#"{"success":false,"data":[]}"#,
+        ] {
+            assert_eq!(count_models(invalid), None);
+        }
     }
 
     #[test]
@@ -149,5 +189,8 @@ mod tests {
         assert!(describe_probe(401, None).contains("被拒绝"));
         assert!(describe_probe(404, None).contains("版本路径"));
         assert!(describe_probe(503, None).contains("503"));
+        for status in [200, 429] {
+            assert!(!describe_probe(status, None).contains("密钥可用"));
+        }
     }
 }

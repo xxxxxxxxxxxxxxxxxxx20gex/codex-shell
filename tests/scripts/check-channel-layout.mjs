@@ -208,6 +208,11 @@ try {
           await page.getByRole('button',{name:'取消',exact:true}).click();
           await page.getByRole("button", { name: "编辑 DeepSeek 官方直连备用路由" }).click();
           await page.getByLabel("名称", { exact: true }).fill("未保存的渠道名称");
+          const key = page.getByLabel("API Key", { exact: true });
+          await key.fill("fixture-only");
+          await page.getByLabel("Base URL").fill("https://other.example.test/v1");
+          assert.equal(await key.inputValue(), "");
+          assert.equal(await key.getAttribute("placeholder"), "填写此地址的 API Key");
           await assertSurface(kind, viewport);
           await screenshot(page, `editor-${theme}-${width}.png`);
           assert.equal(await page.getByRole("button", { name: /最大化设置|最小化设置|恢复设置|还原设置窗口/ }).count(), 0);

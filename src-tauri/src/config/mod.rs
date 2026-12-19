@@ -8,6 +8,9 @@ use tauri::{AppHandle, Manager};
 
 use crate::credentials::channel_id_is_valid;
 
+mod channel_keys;
+pub(crate) use channel_keys::{active_channel_with_key, key_for_destination};
+
 const CONFIG_FILE_NAME: &str = "settings.json";
 const PREFERENCES_FILE_NAME: &str = "preferences.json";
 const LEGACY_BACKUP_FILE_NAME: &str = "settings.v1.bak.json";
@@ -445,9 +448,13 @@ pub fn save_model_settings(app: AppHandle, settings: ModelSettings, expected: Mo
     validate_settings(&settings)?;
     let settings = normalize_settings(settings);
     let path = config_path(&app)?;
-    if read_settings_file(&path)? != normalize_settings(expected) {
+    let current = read_settings_file(&path)?;
+    if current != normalize_settings(expected) {
         return Err("模型配置已被其他操作修改，请重新打开设置后重试".to_string());
     }
+    channel_keys::validate_destinations(&current, &settings, secret_change.as_ref(), |id| {
+        crate::credentials::read_channel_secret(id).map(|secret| secret.is_some())
+    })?;
     let commit = || write_settings_file(&path, &settings);
     if let Some(change) = secret_change {
         if change.secret.is_some() && !settings.channels.iter().any(|channel| channel.id == change.channel_id) {

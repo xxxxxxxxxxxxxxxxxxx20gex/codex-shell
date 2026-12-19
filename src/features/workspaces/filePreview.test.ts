@@ -25,6 +25,15 @@ describe("decodeFilePreview", () => {
     });
   });
 
+  it("stops at the byte limit without splitting UTF-8 characters", () => {
+    for (const [length, suffix] of [[200000, "x"], [199999, "中文"], [199997, "🚢!"]] as const) {
+      const prefix = "a".repeat(length);
+      const data = btoa(prefix + String.fromCharCode(...new TextEncoder().encode(suffix)));
+      const preview = decodeFilePreview("notes.md", data);
+      expect(preview.kind === "text" && preview.truncated && preview.content === prefix).toBe(true);
+    }
+  });
+
   it("does not render binary bytes as source text", () => {
     expect(decodeFilePreview("program.exe", encode(new Uint8Array([1, 0, 2])))).toEqual({
       kind: "binary",

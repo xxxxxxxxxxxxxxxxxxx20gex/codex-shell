@@ -1,6 +1,5 @@
 use crate::codex_home::resolve_codex_home;
-use crate::config::{Channel, VENDOR_DEEPSEEK, read_settings};
-use crate::credentials::read_channel_secret;
+use crate::config::{Channel, VENDOR_DEEPSEEK, active_channel_with_key};
 use crate::runtime::resolve_codex_executable;
 use crate::workspace::resolve_default_project_directory;
 use serde::Serialize;
@@ -127,13 +126,7 @@ pub fn app_server_start(
         }
     }
 
-    let settings = read_settings(&app)?;
-    let channel = settings
-        .active_channel()
-        .ok_or_else(|| "尚未配置模型渠道，请先在设置中新增渠道".to_string())?
-        .clone();
-    let api_key = read_channel_secret(&channel.id)?
-        .ok_or_else(|| format!("渠道「{}」尚未保存 API Key", channel.name))?;
+    let (channel, api_key) = active_channel_with_key(&app)?;
     let executable = resolve_codex_executable()?;
     let codex_home = resolve_codex_home(&app)?;
     let previous_homes = crate::codex_home::previous_homes(&codex_home)?;

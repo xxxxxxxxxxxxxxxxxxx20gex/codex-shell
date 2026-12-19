@@ -2,7 +2,7 @@
 
 - 模块职责：管理厂商渠道、模型目录、路由与对话参数；[凭据安全](credentials-status.md)负责密钥与配置失败补偿。
 - 当前状态：OpenAI、DeepSeek 按厂商分组。渠道可增删、编辑、激活及测试连接，所有会话共用一个 `activeChannelId`。高级设置区分模型连接与回答偏好；视觉规范见 [DESIGN.md](../../DESIGN.md)。
-- 最近变更：插件页面与侧聊复用[独立模型选择器](../../src/features/models/ScopedModelPicker.tsx)，可指定模型与推理强度或恢复跟随主对话。
+- 最近变更：渠道改址后清空已输入的密钥；有已存密钥时需重新填写，后台按[凭据规则](credentials-status.md)核对地址。
 - 当前接口：`ModelSettingsPanel`、`ProviderChannelsPanel`、`load_model_settings`、`save_model_settings(settings, expected, secretChange)`、`channel_secret_presence` 和 `test_channel_connection`。
 - 最后更新：2026-12-19
 
@@ -18,6 +18,7 @@
 ## 保存与切换
 
 - 配置写入后同步失败，渠道列表显示「待同步」。本次运行内保留已写入的配置快照，可重新打开设置重试同步；成功后清除提示。修改地址、密钥或退出编辑会使旧连接测试结果失效。
+- [连接测试](../../src-tauri/src/channel_probe.rs)不跟随重定向。仅 HTTP 2xx 且返回有效的 `data` 数组才显示成功；每项需有非空字符串 ID。空数组显示 0 个模型，错误响应、无效目录或限流不证明密钥可用。
 - 已打开的快捷选择器不会因切换模型或推理强度重复读取目录。高级设置保存时暂停弹窗的目录读取，由保存流程负责重启后的参数校准。
 - 配置读取失败禁止保存和自动启动；首次读取持久化初始渠道 ID。读写拒绝 `catalog.file`。连接测试与启动都要求 HTTPS，仅 localhost、127.0.0.1、::1 允许 HTTP。
 - [保存流程](../../src/features/models/useProviderSettingsSave.ts)拒绝并发保存，后端按预期配置检查冲突。切换激活渠道，或更改其地址、厂商、冗余度或密钥时需要重启；非激活渠道仅换密钥不触发重启。删除最后一个渠道只停止 Runtime。
@@ -27,5 +28,5 @@
 
 - 已知问题：不支持并行多渠道、自动切换或渠道级代理。外部修改冲突需重启读取。`/models` 成功不代表 Responses 或工具可用，`model/list` 不提供完整冗余度及推理摘要能力。
 - 下一步：人工验证系统凭据与多渠道对话切换，不自动消耗额度。
-- 验证证据：2026-12-13，默认提供方缺失、同提供方分页与隔离 Core 切换随包目录通过；2026-12-14，换模后三档权限保持通过。快捷排序、大小写去重、旧选择保留和服务层级回退有定向回归。[命名与侧聊换模专项](testing-release-status.md#对话与输入)使用本地服务，不代表收费渠道可用。
+- 验证证据：2026-12-19，Vitest、Rust 单测及 Chrome 渠道布局专项覆盖改址后重新输入密钥、无效目录及限流提示。2026-12-13，默认提供方缺失、同提供方分页与隔离 Core 切换随包目录通过；2026-12-14，换模后三档权限保持通过。快捷排序、大小写去重、旧选择保留和服务层级回退有定向回归。[命名与侧聊换模专项](testing-release-status.md#对话与输入)使用本地服务，不代表收费渠道可用。
 - 相关决策：[ADR-004](../decisions/ADR-004-model-provider-channels.md)。

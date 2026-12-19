@@ -161,6 +161,7 @@ describe("ProviderChannelsPanel", () => {
     fireEvent.click(screen.getByText("测试连接"));
     fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://second.example.test" } });
     const first = finish;
+    fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "replacement" } });
     fireEvent.click(screen.getByText("测试连接"));
     await act(async () => first());
     expect(screen.getByText("正在测试")).toBeTruthy();
@@ -168,6 +169,35 @@ describe("ProviderChannelsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "编辑 DeepSeek 官方" }));
     await act(async () => finish());
     expect(screen.queryByText("旧连接成功")).toBeNull();
+  });
+
+  it("requires a fresh key for a changed destination, including the API path", async () => {
+    const onSave = createOnSave();
+    render(<ProviderChannelsPanel settings={providerSettings} onSave={onSave} />);
+    await screen.findByText(/已保存密钥/);
+    fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
+    const key = screen.getByLabelText("API Key") as HTMLInputElement;
+    fireEvent.change(key, { target: { value: "previous" } });
+    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://api.openai.com/other" } });
+    expect(key.value).toBe("");
+    fireEvent.click(screen.getByText("测试连接"));
+    fireEvent.click(screen.getByText("保存渠道"));
+    expect(invoke).not.toHaveBeenCalledWith("test_channel_connection", expect.anything());
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.change(key, { target: { value: "replacement" } });
+    fireEvent.click(screen.getByText("保存渠道"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.anything(), true, {
+      channelId: openAiChannel.id, secret: "replacement",
+    }));
+  });
+
+  it("does not show success on HTTP 200 without a model list", async () => {
+    vi.mocked(invoke).mockImplementation(async command => command === "channel_secret_presence"
+      ? [] : { status: 200, modelCount: null, message: "目录无效" });
+    render(<ProviderChannelsPanel settings={providerSettings} onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "编辑 OpenAI 官方" }));
+    fireEvent.click(screen.getByText("测试连接"));
+    expect((await screen.findByText("目录无效")).classList.contains("error")).toBe(true);
   });
 
   it("clears validation on cancel and never styles successful saves as errors", async () => {
@@ -219,7 +249,7 @@ describe("ProviderChannelsPanel", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: /新增渠道/ })[0]);
     fireEvent.change(screen.getByPlaceholderText("例如 官方直连、备用中转"), { target: { value: "第二条路由" } });
-    fireEvent.change(screen.getByPlaceholderText("保留为空则继续使用已保存的密钥"), { target: { value: "test-only-key" } });
+    fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "test-only-key" } });
     fireEvent.click(screen.getByRole("button", { name: "保存渠道" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());

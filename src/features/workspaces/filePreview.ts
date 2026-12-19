@@ -31,7 +31,7 @@ function decodedSize(dataBase64: string) {
 
 function decodePrefix(dataBase64: string) {
   const base64Length = Math.ceil(MAX_TEXT_BYTES / 3) * 4;
-  const binary = atob(dataBase64.slice(0, base64Length));
+  const binary = atob(dataBase64.slice(0, base64Length)).slice(0, MAX_TEXT_BYTES);
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
@@ -47,7 +47,9 @@ export function decodeFilePreview(path: string, dataBase64: string): FilePreview
 
   const bytes = decodePrefix(dataBase64);
   if (bytes.some((byte) => byte === 0)) return { kind: "binary", byteSize };
-  const decoded = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  const truncated = byteSize > bytes.length;
+  // Only flush a partial UTF-8 character at real EOF, not at a preview boundary.
+  const decoded = new TextDecoder().decode(bytes, { stream: truncated });
   const lines = decoded.split(/\r?\n/);
   const lineTruncated = lines.length > MAX_TEXT_LINES;
   const content = (lineTruncated ? lines.slice(0, MAX_TEXT_LINES) : lines).join("\n");
@@ -55,7 +57,7 @@ export function decodeFilePreview(path: string, dataBase64: string): FilePreview
     kind: "text",
     content,
     byteSize,
-    truncated: byteSize > bytes.length || lineTruncated,
+    truncated: truncated || lineTruncated,
   };
 }
 

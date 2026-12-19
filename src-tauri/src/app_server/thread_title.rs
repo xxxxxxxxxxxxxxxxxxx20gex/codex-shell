@@ -1,7 +1,6 @@
 use super::{AppServerState, Ordering, State};
 use crate::{
-    channel_probe::install_crypto_provider, config::is_allowed_base_url,
-    credentials::read_channel_secret,
+    channel_probe::install_crypto_provider, config::{is_allowed_base_url, key_for_destination},
 };
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -67,6 +66,7 @@ fn response_title(bytes: &[u8]) -> Option<String> {
 
 #[tauri::command]
 pub async fn generate_thread_title(
+    app: tauri::AppHandle,
     state: State<'_, AppServerState>,
     generation: u64,
     model: String,
@@ -86,7 +86,7 @@ pub async fn generate_thread_title(
     {
         return Ok(None);
     }
-    let key = read_channel_secret(&channel.id)?.ok_or("未配置渠道密钥")?;
+    let key = key_for_destination(&app, &channel.id, &channel.base_url)?;
     let url = format!("{}/responses", channel.base_url.trim_end_matches('/'));
     request_title(&url, &key, &model, &text).await
 }
